@@ -74,13 +74,12 @@ class SolicitudServicioRepository(
             statement = statement.where(SolicitudServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
         if aprobado is not None:
             statement = statement.where(SolicitudServicio.aprobado == aprobado)
-        if aprobado is not None:
-            statement = statement.where(SolicitudServicio.aprobado == aprobado)
         if search:
             pattern = f"%{search}%"
             statement = statement.where(
                 or_(
                     SolicitudServicio.codigo_proyecto.ilike(pattern),
+                    SolicitudServicio.codigo_solicitud.ilike(pattern),
                     SolicitudServicio.descripcion.ilike(pattern),
                 )
             )
@@ -104,11 +103,14 @@ class SolicitudServicioRepository(
             statement = statement.where(SolicitudServicio.estado == estado)
         if no_confirmadas:
             statement = statement.where(SolicitudServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
+        if aprobado is not None:
+            statement = statement.where(SolicitudServicio.aprobado == aprobado)
         if search:
             pattern = f"%{search}%"
             statement = statement.where(
                 or_(
                     SolicitudServicio.codigo_proyecto.ilike(pattern),
+                    SolicitudServicio.codigo_solicitud.ilike(pattern),
                     SolicitudServicio.descripcion.ilike(pattern),
                 )
             )
