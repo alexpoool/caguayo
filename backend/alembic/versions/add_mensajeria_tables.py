@@ -92,18 +92,6 @@ def upgrade() -> None:
             ["id_usuario"],
             unique=False,
         )
-        op.create_index(
-            "ix_conversation_participant_id_conversation",
-            "conversation_participant",
-            ["id_conversation"],
-            unique=False,
-        )
-        op.create_index(
-            "ix_conversation_participant_id_usuario",
-            "conversation_participant",
-            ["id_usuario"],
-            unique=False,
-        )
 
     inspector = sa.inspect(op.get_bind())
     tables = set(inspector.get_table_names())
@@ -151,18 +139,6 @@ def upgrade() -> None:
             "idx_message_conversation_created",
             "message",
             ["id_conversation", "created_at"],
-            unique=False,
-        )
-        op.create_index(
-            "ix_message_id_conversation",
-            "message",
-            ["id_conversation"],
-            unique=False,
-        )
-        op.create_index(
-            "ix_message_sender_id",
-            "message",
-            ["sender_id"],
             unique=False,
         )
 
