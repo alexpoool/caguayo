@@ -13,6 +13,8 @@ from src.utils.codigos_entidad import (
     siguiente_secuencia_anio,
 )
 from src.models.cliente import Cliente
+from src.models.cliente_natural import ClienteNatural
+from src.models.cliente_tcp import ClienteTCP
 from src.models.servicio import (
     PersonaEtapa,
     Certificacion,
@@ -417,6 +419,16 @@ class TareaEtapaService:
                 Cliente.nombre.ilike(pattern), Cliente.codigo.ilike(pattern),
                 Cliente.nit.ilike(pattern), Cliente.telefono.ilike(pattern),
                 Cliente.email.ilike(pattern),
+                Cliente.cliente_natural.has(or_(
+                    ClienteNatural.nombre.ilike(pattern),
+                    ClienteNatural.primer_apellido.ilike(pattern),
+                    ClienteNatural.segundo_apellido.ilike(pattern),
+                )),
+                Cliente.cliente_tcp.has(or_(
+                    ClienteTCP.nombre.ilike(pattern),
+                    ClienteTCP.primer_apellido.ilike(pattern),
+                    ClienteTCP.segundo_apellido.ilike(pattern),
+                )),
             ))
         statement = statement.order_by(Cliente.nombre).offset(skip).limit(limit)
         result = await db.exec(statement)
