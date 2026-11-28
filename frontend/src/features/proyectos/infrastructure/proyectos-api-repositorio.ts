@@ -129,6 +129,7 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
 
   getClientes: (...args) => clientesService.getClientes(...args),
   getCliente: (id) => clientesService.getCliente(id),
+  getClientesByIds: (ids) => clientesService.getClientesByIds(ids),
   createCliente: (data) => clientesService.createCliente(data),
   getPersonasNaturales: () => clientesService.getPersonasNaturales(),
   getTiposEntidad: () => tiposEntidadService.getTiposEntidad(),
