@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from src.database.connection import get_current_db
 from src.dto.mensajeria_dto import (
     ConversationCreate,
     ConversationRead,
@@ -176,11 +177,18 @@ class MensajeriaService:
         conversation = await MensajeriaService._require_membership(
             db, conversation_id, user_id
         )
+        content = data.content.strip()
+        if not content:
+            raise HTTPException(
+                status_code=422,
+                detail="El mensaje no puede estar vacío",
+            )
+
         message = await mensajeria_repo.create_message(
             db,
             conversation=conversation,
             sender_id=user_id,
-            content=data.content.strip(),
+            content=content,
         )
         await db.commit()
         await db.refresh(message)
@@ -190,13 +198,22 @@ class MensajeriaService:
             if conversation.tipo == MessageChannel.PERSON_TO_AGENT.value
             else MessageEventType.CREATED
         )
+        participant_ids = await mensajeria_repo.get_participant_ids(
+            db, conversation.id_conversation
+        )
+        recipient_id = next(
+            (participant_id for participant_id in participant_ids if participant_id != user_id),
+            None,
+        )
+
         event = MessageEvent(
             event_type=event_type,
-            tenant_id="current",
-            conversation_id=str(conversation.id_conversation),
-            message_id=str(message.id_message),
+            tenant_id=get_current_db(),
+            conversation_id=conversation.id_conversation,
+            message_id=message.id_message,
             channel=MessageChannel(conversation.tipo),
             sender_id=user_id,
+            recipient_id=recipient_id,
             payload=MessagePayload(text=message.content),
         )
         try:
