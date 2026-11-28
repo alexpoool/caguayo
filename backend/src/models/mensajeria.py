@@ -45,11 +45,9 @@ class ConversationParticipant(SQLModel, table=True):
     )
     id_conversation: int = Field(
         foreign_key="conversation.id_conversation",
-        index=True,
     )
     id_usuario: int = Field(
         foreign_key="usuarios.id_usuario",
-        index=True,
     )
     joined_at: datetime = Field(
         default_factory=utc_now,
@@ -72,12 +70,10 @@ class Message(SQLModel, table=True):
     )
     id_conversation: int = Field(
         foreign_key="conversation.id_conversation",
-        index=True,
     )
     sender_id: Optional[int] = Field(
         default=None,
         foreign_key="usuarios.id_usuario",
-        index=True,
     )
     content: str = Field(sa_column=Column(Text, nullable=False))
     created_at: datetime = Field(
