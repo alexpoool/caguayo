@@ -39,6 +39,7 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
   getAllEtapas: () => etapasProyectoService.getAllEtapas(),
   getEtapasBySolicitud: (solicitudId) =>
     etapasProyectoService.getEtapasBySolicitud(solicitudId),
+  getEtapasBySolicitudPaginado: (...args) => etapasProyectoService.getEtapasBySolicitudPaginado(...args),
   getEtapa: (id) => etapasProyectoService.getEtapa(id),
   createEtapa: (data) => etapasProyectoService.createEtapa(data),
   updateEtapa: (id, data) => etapasProyectoService.updateEtapa(id, data),
@@ -53,6 +54,7 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
 
   getPersonasByEtapa: (etapaId) =>
     personaEtapaService.getPersonasByEtapa(etapaId),
+  getClientesByEtapa: (...args) => personaEtapaService.getClientesByEtapa(...args),
   createPersonaEtapa: (data) => personaEtapaService.createPersonaEtapa(data),
   updatePersonaEtapa: (etapaId, personaId, monedaId, data) => personaEtapaService.updatePersonaEtapa(etapaId, personaId, monedaId, data),
   deletePersonaEtapa: (etapaId, personaId) =>
