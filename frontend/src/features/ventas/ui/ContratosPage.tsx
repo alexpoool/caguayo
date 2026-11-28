@@ -131,11 +131,15 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
     const onScrollOrResize = () => setMenu(null);
     document.addEventListener('click', onDocClick);
     document.addEventListener('keydown', onEsc);
+    // Captura el scroll de cualquier contenedor desplazable, no solo el de window.
+    // Así el menú se cierra aunque la tabla esté dentro de un panel con overflow.
+    document.addEventListener('scroll', onScrollOrResize, true);
     window.addEventListener('scroll', onScrollOrResize, true);
     window.addEventListener('resize', onScrollOrResize);
     return () => {
       document.removeEventListener('click', onDocClick);
       document.removeEventListener('keydown', onEsc);
+      document.removeEventListener('scroll', onScrollOrResize, true);
       window.removeEventListener('scroll', onScrollOrResize, true);
       window.removeEventListener('resize', onScrollOrResize);
     };
