@@ -407,7 +407,10 @@ export function ClientesList({
                           </span>
                         )}
                         <div>
-                          <span className="font-medium text-gray-900 block">
+                          <span
+                            className="block max-w-[260px] truncate whitespace-nowrap font-medium text-gray-900"
+                            title={nombreMostrado(cliente) || "(Sin nombre)"}
+                          >
                             {nombreMostrado(cliente) || "(Sin nombre)"}
                           </span>
                           {cliente.valido === false && (
