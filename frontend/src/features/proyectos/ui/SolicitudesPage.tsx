@@ -124,6 +124,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const { data: estadosContrato = [] } = useQuery({
     queryKey: ['estados-contrato'],
     queryFn: () => casosUso.getEstadosContrato(),
+    enabled: view === 'form' || aprobarModal.isOpen,
   });
   const tiposContrato = [{ id: 1, nombre: 'SERVICIO' }, { id: 2, nombre: 'OBRA' }, { id: 3, nombre: 'MANTENIMIENTO' }, { id: 4, nombre: 'ALQUILER' }, { id: 5, nombre: 'COMPRA' }];
 
@@ -524,7 +525,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             <TableBody>
               {filteredSolicitudes.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-12 text-gray-500">
+                  <TableCell colSpan={4} className="text-center py-12 text-gray-500">
                     {searchTerm ? 'No se encontraron solicitudes que coincidan con la búsqueda' : 'No hay solicitudes'}
                   </TableCell>
                 </TableRow>
