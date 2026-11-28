@@ -285,13 +285,13 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
   useEffect(() => {
     if (selectedSolicitud && !selectedSolicitudItem) {
-      void queryClient.fetchQuery({ queryKey: ['solicitud-documento', selectedSolicitud], queryFn: () => casosUso.getSolicitud(selectedSolicitud), staleTime: 5 * 60 * 1000 }).then(setSelectedSolicitudItem).catch(console.error);
+      void queryClient.fetchQuery({ queryKey: ['solicitud-documento', selectedSolicitud], queryFn: () => casosUso.getSolicitud(selectedSolicitud!), staleTime: 5 * 60 * 1000 }).then(setSelectedSolicitudItem).catch(console.error);
     }
   }, [selectedSolicitud, selectedSolicitudItem, queryClient, casosUso]);
 
   useEffect(() => {
     if (selectedEtapa && !selectedEtapaItem) {
-      void queryClient.fetchQuery({ queryKey: ['etapa-documento', selectedEtapa], queryFn: () => casosUso.getEtapa(selectedEtapa), staleTime: 5 * 60 * 1000 }).then(etapa => {
+      void queryClient.fetchQuery({ queryKey: ['etapa-documento', selectedEtapa], queryFn: () => casosUso.getEtapa(selectedEtapa!), staleTime: 5 * 60 * 1000 }).then(etapa => {
         setSelectedEtapaItem(etapa);
         if (etapa?.id_solicitud_servicio && !selectedSolicitud) setSelectedSolicitud(etapa.id_solicitud_servicio);
       }).catch(console.error);
@@ -300,7 +300,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
   useEffect(() => {
     if (selectedPersona && !selectedPersonaItem) {
-      void queryClient.fetchQuery({ queryKey: ['cliente', selectedPersona], queryFn: () => casosUso.getCliente(selectedPersona), staleTime: 5 * 60 * 1000 }).then(setSelectedPersonaItem).catch(console.error);
+      void queryClient.fetchQuery({ queryKey: ['cliente', selectedPersona], queryFn: () => casosUso.getCliente(selectedPersona!), staleTime: 5 * 60 * 1000 }).then(setSelectedPersonaItem).catch(console.error);
     }
   }, [selectedPersona, selectedPersonaItem, queryClient, casosUso]);
 
