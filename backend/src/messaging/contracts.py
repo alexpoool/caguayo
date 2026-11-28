@@ -37,8 +37,8 @@ class MessageEvent(BaseModel):
     event_id: UUID = Field(default_factory=uuid4)
     event_type: MessageEventType = MessageEventType.CREATED
     tenant_id: str = Field(min_length=1, max_length=128)
-    conversation_id: UUID = Field(default_factory=uuid4)
-    message_id: UUID = Field(default_factory=uuid4)
+    conversation_id: int | UUID = Field(default_factory=uuid4)
+    message_id: int | UUID = Field(default_factory=uuid4)
     channel: MessageChannel
     sender_id: int
     recipient_id: int | None = None
