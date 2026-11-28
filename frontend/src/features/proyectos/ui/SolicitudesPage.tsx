@@ -6,7 +6,7 @@ import { Button, Input, Label, DateInput, Card, Table, TableHeader, TableBody, T
 } from '@/shared/ui/components';
 import { ClienteFormContainer as ClienteForm } from '@/app/container/terceros-cliente-form';
 
-import type { SolicitudServicio, SolicitudServicioCreate, SolicitudServicioUpdate, Etapa, Oferta } from '../domain/proyectos';
+import type { SolicitudServicio, SolicitudServicioCreate, SolicitudServicioUpdate } from '../domain/proyectos';
 import type { ContratoWithDetails, ContratoCreate, SuplementoWithDetails, SuplementoCreate } from '../domain/proyectos';
 import type { Cliente } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';
@@ -75,7 +75,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   } = useInfiniteList<SolicitudServicio>({
     queryKeyBase: 'solicitudes-servicio',
     queryFn: (skip, limit, search, onTotal) =>
-      casosUso.getSolicitudes(skip, limit, onTotal, { search }),
+      casosUso.getSolicitudes(skip, limit, onTotal, { search, aprobado: false }),
   });
 
   useEffect(() => {
@@ -138,44 +138,30 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   }, []);
 
   useEffect(() => {
-    const loadData = async () => {
+    if (view !== 'form' && !detailModal.isOpen && !aprobarModal.isOpen) return;
+    let cancelled = false;
+    const loadClientes = async () => {
       try {
-        const [clientesRes, monedasRes, etapasRes, ofertasRes] = await Promise.all([
-          fetchCatalogInBatches(queryClient, ['proyectos', 'clientes'], (skip, limit) => casosUso.getClientes(skip, limit)),
-          fetchCatalogInBatches(queryClient, ['proyectos', 'monedas'], (skip, limit) => casosUso.getMonedas(skip, limit)),
-          fetchCatalogInBatches(queryClient, ['proyectos', 'etapas'], (skip, limit) => casosUso.getAllEtapas(skip, limit)),
-          fetchCatalogInBatches(queryClient, ['proyectos', 'ofertas', 'todas'], (skip, limit) => casosUso.getOfertas(skip, limit))
-        ]);
-        setClientes(clientesRes);
-        setMonedas(monedasRes);
-        setAllEtapas(etapasRes);
-        setAllOfertas(ofertasRes);
-      } catch (error) { console.error('Error:', error); }
+        const data = await fetchCatalogInBatches(queryClient, ['proyectos', 'clientes'], (skip, limit) => casosUso.getClientes(skip, limit));
+        if (!cancelled) setClientes(data);
+      } catch (error) { console.error('Error al cargar clientes:', error); }
     };
-    loadData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    void loadClientes();
+    return () => { cancelled = true; };
+  }, [view, detailModal.isOpen, aprobarModal.isOpen, queryClient, casosUso]);
 
   useEffect(() => {
-    if (view !== 'list') return;
-    // La primera carga ya la hizo el efecto de datos maestros.
-    if (!conteosCargadosRef.current) {
-      conteosCargadosRef.current = true;
-      return;
-    }
-    const loadConteos = async () => {
+    if (!aprobarModal.isOpen) return;
+    let cancelled = false;
+    const loadMonedas = async () => {
       try {
-        const [etapasRes, ofertasRes] = await Promise.all([
-          fetchCatalogInBatches(queryClient, ['proyectos', 'etapas'], (skip, limit) => casosUso.getAllEtapas(skip, limit)),
-          fetchCatalogInBatches(queryClient, ['proyectos', 'ofertas', 'todas'], (skip, limit) => casosUso.getOfertas(skip, limit))
-        ]);
-        setAllEtapas(etapasRes);
-        setAllOfertas(ofertasRes);
-      } catch (error) { console.error('Error:', error); }
+        const data = await fetchCatalogInBatches(queryClient, ['proyectos', 'monedas'], (skip, limit) => casosUso.getMonedas(skip, limit));
+        if (!cancelled) setMonedas(data);
+      } catch (error) { console.error('Error al cargar monedas:', error); }
     };
-    loadConteos();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view]);
+    void loadMonedas();
+    return () => { cancelled = true; };
+  }, [aprobarModal.isOpen, queryClient, casosUso]);
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -417,39 +403,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     setView('form');
   };
 
-  const filteredSolicitudes = useMemo(
-    () => solicitudes.filter(s => ['PENDIENTE', 'EN NEGOCIACION'].includes(s.estado || '')),
-    [solicitudes],
-  );
-
-  const conteosPorSolicitud = useMemo(() => {
-    const etapasPorSolicitud = new Map<number, number>();
-    const etapaPorId = new Map<number, Etapa>();
-    const ofertasPorSolicitud = new Map<number, { total: number; pendientes: number; confirmadas: number }>();
-
-    for (const etapa of allEtapas) {
-      etapasPorSolicitud.set(
-        etapa.id_solicitud_servicio,
-        (etapasPorSolicitud.get(etapa.id_solicitud_servicio) || 0) + 1
-      );
-      etapaPorId.set(etapa.id_etapa, etapa);
-    }
-    for (const solicitudId of etapasPorSolicitud.keys()) {
-      ofertasPorSolicitud.set(solicitudId, { total: 0, pendientes: 0, confirmadas: 0 });
-    }
-    for (const oferta of allOfertas) {
-      if (!oferta.id_etapa) continue;
-      const etapa = etapaPorId.get(oferta.id_etapa);
-      if (!etapa) continue;
-      const acc = ofertasPorSolicitud.get(etapa.id_solicitud_servicio) || { total: 0, pendientes: 0, confirmadas: 0 };
-      acc.total += 1;
-      if (oferta.estado === 'CONFIRMADA') acc.confirmadas += 1;
-      else acc.pendientes += 1;
-      ofertasPorSolicitud.set(etapa.id_solicitud_servicio, acc);
-    }
-
-    return { etapasPorSolicitud, ofertasPorSolicitud };
-  }, [allEtapas, allOfertas]);
+  const filteredSolicitudes = solicitudes;
 
   const renderList = () => (
     <div className="space-y-6">
@@ -490,8 +444,6 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           </div>
         ) : (
           filteredSolicitudes.map((item) => {
-            const ofertas = conteosPorSolicitud.ofertasPorSolicitud.get(item.id_solicitud_servicio) || { total: 0, pendientes: 0, confirmadas: 0 };
-            const etapasCount = conteosPorSolicitud.etapasPorSolicitud.get(item.id_solicitud_servicio) || 0;
             return (
               <MobileRecordCard
                 key={item.id_solicitud_servicio}
@@ -515,11 +467,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     )}
                   </>
                 }
-                fields={[
-                  { label: 'Cliente', value: nombreMostrado(clientes.find(c => c.id_cliente === item.id_cliente)) || 'N/A' },
-                  { label: 'Ofertas', value: ofertas.total },
-                  { label: 'Etapas', value: etapasCount },
-                ]}
+                fields={[]}
                 onOpen={() => setDetailModal({ isOpen: true, item })}
                 openLabel={`Ver detalle de la solicitud ${item.codigo_solicitud || item.id_solicitud_servicio}`}
                 actions={
@@ -570,31 +518,13 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </TableHead>
                 <TableHead>Fecha</TableHead>
                 <TableHead>Estado</TableHead>
-                <TableHead>
-                  <div className="flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-amber-600" />
-                    Ofertas
-                  </div>
-                </TableHead>
-                <TableHead>
-                  <div className="flex items-center gap-2">
-                    <Layers className="h-4 w-4 text-brand-600" />
-                    Etapas
-                  </div>
-                </TableHead>
-                <TableHead>
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4 text-brand-600" />
-                    Cliente
-                  </div>
-                </TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredSolicitudes.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12 text-gray-500">
+                  <TableCell colSpan={5} className="text-center py-12 text-gray-500">
                     {searchTerm ? 'No se encontraron solicitudes que coincidan con la búsqueda' : 'No hay solicitudes'}
                   </TableCell>
                 </TableRow>
@@ -622,52 +552,6 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       ) : (
                         <span className="text-gray-400 text-xs">—</span>
                       )}
-                    </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      {(() => {
-                        const ofertas = conteosPorSolicitud.ofertasPorSolicitud.get(item.id_solicitud_servicio) || { total: 0, pendientes: 0, confirmadas: 0 };
-                        return (
-                          <button
-                            onClick={() => navigate(`/proyectos/ofertas?solicitud=${item.id_solicitud_servicio}`)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                              ofertas.pendientes > 0
-                                ? 'bg-amber-100 text-amber-700 hover:bg-amber-200'
-                                : ofertas.total > 0
-                                ? 'bg-brand-100 text-brand-700 hover:bg-brand-200'
-                                : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                            }`}
-                            title="Ver ofertas de la solicitud"
-                          >
-                            <FileText className="h-3.5 w-3.5" />
-                            {ofertas.total === 1 ? 'oferta' : 'ofertas'}
-                          </button>
-                        );
-                      })()}
-                    </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      {(() => {
-                        const count = conteosPorSolicitud.etapasPorSolicitud.get(item.id_solicitud_servicio) || 0;
-                        return (
-                          <button
-                            onClick={() => navigate(`/proyectos/etapas?solicitud=${item.id_solicitud_servicio}`)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                              count > 0
-                                ? 'bg-brand-100 text-brand-700 hover:bg-brand-200'
-                                : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                            }`}
-                            title="Ver etapas de la solicitud"
-                          >
-                            <Layers className="h-3.5 w-3.5" />
-                            {count === 1 ? 'etapa' : 'etapas'}
-                          </button>
-                        );
-                      })()}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <User className="h-4 w-4 text-gray-400" />
-                        {nombreMostrado(clientes.find(c => c.id_cliente === item.id_cliente)) || 'N/A'}
-                      </div>
                     </TableCell>
                     <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-end gap-2">
