@@ -734,11 +734,12 @@ export const solicitudesService = {
     skip = 0,
     limit = 100,
     onTotal?: (total: number | null) => void,
-    filtros?: { estado?: string; search?: string; no_confirmadas?: boolean }
+    filtros?: { estado?: string; search?: string; no_confirmadas?: boolean; aprobado?: boolean }
   ): Promise<SolicitudServicio[]> {
     const qs = new URLSearchParams({ skip: String(skip), limit: String(limit) });
     if (filtros?.estado) qs.set('estado', filtros.estado);
     if (filtros?.no_confirmadas !== undefined) qs.set('no_confirmadas', String(filtros.no_confirmadas));
+    if (filtros?.aprobado !== undefined) qs.set('aprobado', String(filtros.aprobado));
     if (filtros?.search) qs.set('search', filtros.search);
     return apiClient.get<SolicitudServicio[]>(
       `/solicitudes-servicio?${qs.toString()}`,
@@ -773,6 +774,11 @@ export const etapasProyectoService = {
   async getEtapasBySolicitud(solicitudId: number): Promise<Etapa[]> {
     return apiClient.get<Etapa[]>(`/etapas/solicitud/${solicitudId}`);
   },
+  async getEtapasBySolicitudPaginado(solicitudId: number, skip = 0, limit = 100, search?: string, onTotal?: (t: number | null) => void): Promise<Etapa[]> {
+    const params = new URLSearchParams({ skip: String(skip), limit: String(limit) });
+    if (search) params.set('search', search);
+    return apiClient.get<Etapa[]>(`/etapas/solicitud/${solicitudId}/paginado?${params.toString()}`, undefined, captureTotal(onTotal));
+  },
   async getEtapa(id: number): Promise<Etapa> {
     return apiClient.get<Etapa>(`/etapas/${id}`);
   },
@@ -805,6 +811,11 @@ export const tareasEtapaService = {
 export const personaEtapaService = {
   async getPersonasByEtapa(etapaId: number): Promise<PersonaEtapa[]> {
     return apiClient.get<PersonaEtapa[]>(`/persona-etapa/etapa/${etapaId}`);
+  },
+  async getClientesByEtapa(etapaId: number, skip = 0, limit = 100, search?: string, onTotal?: (t: number | null) => void): Promise<Cliente[]> {
+    const params = new URLSearchParams({ skip: String(skip), limit: String(limit) });
+    if (search) params.set('search', search);
+    return apiClient.get<Cliente[]>(`/persona-etapa/etapa/${etapaId}/clientes?${params.toString()}`, undefined, captureTotal(onTotal));
   },
   async createPersonaEtapa(data: PersonaEtapaCreate): Promise<PersonaEtapa> {
     return apiClient.post<PersonaEtapa>('/persona-etapa', data);
