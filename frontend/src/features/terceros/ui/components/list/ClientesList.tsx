@@ -74,6 +74,7 @@ export function ClientesList({
   casosUso,
 }: ClientesListProps) {
   const navigate = useNavigate();
+  const [opcionesAbiertas, setOpcionesAbiertas] = useState<number | null>(null);
   const location = useLocation();
   const rutaProveedor = (segmento: string) =>
     `${location.pathname.startsWith("/terceros") ? "/terceros" : "/compra"}/${segmento}`;
@@ -348,11 +349,7 @@ export function ClientesList({
                 </TableHead>
                 <TableHead>Código</TableHead>
                 <TableHead>Tipo</TableHead>
-                <TableHead>Cuentas</TableHead>
-                <TableHead>
-                  {isProveedorView ? "Convenios" : "Contratos"}
-                </TableHead>
-                {isProveedorView && <TableHead>Liquidaciones</TableHead>}
+                <TableHead>Opciones</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
@@ -360,7 +357,7 @@ export function ClientesList({
               {isLoading ? (
                 <TableRow>
                   <TableCell
-                    colSpan={isProveedorView ? 7 : 6}
+                    colSpan={5}
                     className="text-center py-12 text-gray-500"
                   >
                     <div className="flex flex-col items-center gap-2">
@@ -372,7 +369,7 @@ export function ClientesList({
               ) : clientes.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={isProveedorView ? 7 : 6}
+                    colSpan={5}
                     className="text-center py-12 text-gray-500"
                   >
                     {searchTerm || filtroTipo !== "TODOS"
@@ -440,62 +437,40 @@ export function ClientesList({
                       </span>
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          navigate(
-                            isProveedorView
-                              ? `${rutaProveedor("cuentas")}?proveedor=${cliente.id_cliente}`
-                              : `/ventas/cuentas?cliente=${cliente.id_cliente}`,
-                          )
-                        }
-                        className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
-                      >
-                        <CreditCard className="h-3.5 w-3.5" />
-                        Cuentas
-                      </Button>
-                    </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          isProveedorView
-                            ? navigate(
-                                `${rutaProveedor("convenios")}?proveedor=${cliente.id_cliente}`,
-                              )
-                            : navigate(
-                                `/ventas/contratos?cliente=${cliente.id_cliente}`,
-                              )
-                        }
-                        className={`gap-1 ${
-                          isProveedorView
-                            ? "text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
-                            : "text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700"
-                        }`}
-                      >
-                        <ScrollText className="h-3.5 w-3.5" />
-                        {isProveedorView ? "Convenio" : "Contrato"}
-                      </Button>
-                    </TableCell>
-                    {isProveedorView && (
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            navigate(
-                              `${rutaProveedor("liquidaciones")}?proveedor=${cliente.id_cliente}`,
-                            )
-                          }
-                          className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
-                        >
-                          <DollarSign className="h-3.5 w-3.5" />
-                          Liquidación
+                      <div className="relative inline-block">
+                        <Button type="button" variant="outline" size="sm"
+                          aria-label={`Opciones de ${nombreMostrado(cliente) || "registro"}`}
+                          aria-expanded={opcionesAbiertas === cliente.id_cliente}
+                          onClick={() => setOpcionesAbiertas(opcionesAbiertas === cliente.id_cliente ? null : cliente.id_cliente)}
+                          className="h-9 w-9 p-0 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700">
+                          <Menu className="h-4 w-4" />
                         </Button>
-                      </TableCell>
-                    )}
+                        {opcionesAbiertas === cliente.id_cliente && (
+                          <div className="absolute left-0 top-full z-30 mt-1 w-48 rounded-xl border border-gray-200 bg-white py-1 shadow-xl">
+                            <button type="button" onClick={() => {
+                              setOpcionesAbiertas(null);
+                              navigate(isProveedorView ? `${rutaProveedor("cuentas")}?proveedor=${cliente.id_cliente}` : `/ventas/cuentas?cliente=${cliente.id_cliente}`);
+                            }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-brand-50 hover:text-brand-700">
+                              <CreditCard className="h-4 w-4 text-brand-600" /> Cuentas
+                            </button>
+                            <button type="button" onClick={() => {
+                              setOpcionesAbiertas(null);
+                              navigate(isProveedorView ? `${rutaProveedor("convenios")}?proveedor=${cliente.id_cliente}` : `/ventas/contratos?cliente=${cliente.id_cliente}`);
+                            }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-brand-50 hover:text-brand-700">
+                              <ScrollText className="h-4 w-4 text-brand-600" /> {isProveedorView ? "Convenios" : "Contratos"}
+                            </button>
+                            {isProveedorView && (
+                              <button type="button" onClick={() => {
+                                setOpcionesAbiertas(null);
+                                navigate(`${rutaProveedor("liquidaciones")}?proveedor=${cliente.id_cliente}`);
+                              }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-brand-50 hover:text-brand-700">
+                                <DollarSign className="h-4 w-4 text-brand-600" /> Liquidaciones
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell
                       className="text-right"
                       onClick={(e) => e.stopPropagation()}
