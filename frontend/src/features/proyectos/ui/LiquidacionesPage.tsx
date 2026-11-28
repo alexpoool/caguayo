@@ -244,10 +244,14 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     }
   }, [monedas, formData.id_moneda]);
 
+  const idsPersonasLiquidaciones = useMemo(
+    () => [...new Set(liquidaciones.map((item: PersonaLiquidacion) => item.id_persona).filter((id): id is number => Boolean(id)))],
+    [liquidaciones],
+  );
   const { data: personas = [] } = useQuery({
-    queryKey: ['clientes-documentos'],
-    queryFn: () => casosUso.getClientes(0, 1000),
-    enabled: view === 'list' || printModal.isOpen,
+    queryKey: ['clientes-liquidaciones', idsPersonasLiquidaciones],
+    queryFn: () => casosUso.getClientesByIds(idsPersonasLiquidaciones),
+    enabled: view === 'list' && idsPersonasLiquidaciones.length > 0,
     staleTime: 5 * 60 * 1000,
   });
 
