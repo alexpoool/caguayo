@@ -1290,7 +1290,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
                 </div>
 
                 <div className="md:col-span-2">
-                  <Label>Cliente / Persona *</Label>
+                  <Label>Cliente *</Label>
                   {selectedEtapa ? <PagedSearchSelect<Cliente>
                     queryKeyBase="liquidaciones-clientes-etapa"
                     extraQueryKeyParams={[selectedEtapa]}
