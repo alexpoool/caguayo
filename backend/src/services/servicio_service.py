@@ -400,6 +400,7 @@ class TareaEtapaService:
         return obj is not None
 
 
+class PersonaEtapaService:
     @staticmethod
     async def get_clientes_by_etapa(db: AsyncSession, id_etapa: int, skip: int = 0, limit: int = 100, search: Optional[str] = None) -> List[ClienteRead]:
         statement = (
@@ -448,11 +449,20 @@ class TareaEtapaService:
                 Cliente.nombre.ilike(pattern), Cliente.codigo.ilike(pattern),
                 Cliente.nit.ilike(pattern), Cliente.telefono.ilike(pattern),
                 Cliente.email.ilike(pattern),
+                Cliente.cliente_natural.has(or_(
+                    ClienteNatural.nombre.ilike(pattern),
+                    ClienteNatural.primer_apellido.ilike(pattern),
+                    ClienteNatural.segundo_apellido.ilike(pattern),
+                )),
+                Cliente.cliente_tcp.has(or_(
+                    ClienteTCP.nombre.ilike(pattern),
+                    ClienteTCP.primer_apellido.ilike(pattern),
+                    ClienteTCP.segundo_apellido.ilike(pattern),
+                )),
             ))
         result = await db.exec(statement)
         return result.one()
 
-class PersonaEtapaService:
     @staticmethod
     async def create(db: AsyncSession, data: PersonaEtapaCreate) -> PersonaEtapaRead:
         if data.por_cobrar is None or data.por_cobrar == Decimal("0"):
