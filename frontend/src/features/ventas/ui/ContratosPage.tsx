@@ -516,7 +516,12 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
                       </span>
                     </TableCell>
                     <TableCell>
-                      <span className="font-medium text-gray-900">{item.nombre}</span>
+                      <span
+                        className="block max-w-[220px] truncate whitespace-nowrap font-medium text-gray-900"
+                        title={item.nombre}
+                      >
+                        {item.nombre}
+                      </span>
                     </TableCell>
                     <TableCell className="text-right text-gray-700">{Number(item.monto || 0).toFixed(2)}</TableCell>
                     <TableCell>
