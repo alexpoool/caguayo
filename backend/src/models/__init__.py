@@ -44,6 +44,7 @@ from .oferta_tienda import OfertaTienda, ItemOfertaTienda
 from .item_venta_efectivo import ItemVentaEfectivo
 from .cuenta_dependencia import CuentaDependencia
 from .log import LogEntry
+from .mensajeria import Conversation, ConversationParticipant, Message
 from .pago import Pago
 from .rrhh_catalogos import (
     RrhhTipoContrato,
@@ -141,6 +142,9 @@ __all__ = [
     "ItemVentaEfectivo",
     "CuentaDependencia",
     "LogEntry",
+    "Conversation",
+    "ConversationParticipant",
+    "Message",
     "Pago",
     "Servicio",
     "SolicitudServicio",
