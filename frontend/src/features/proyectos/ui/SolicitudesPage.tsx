@@ -75,7 +75,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   } = useInfiniteList<SolicitudServicio>({
     queryKeyBase: 'solicitudes-servicio-no-confirmadas',
     queryFn: (skip, limit, search, onTotal) =>
-      casosUso.getSolicitudes(skip, limit, onTotal, { search, aprobado: false }),
+      casosUso.getSolicitudes(skip, limit, onTotal, { search, no_confirmadas: true }),
   });
 
   useEffect(() => {
