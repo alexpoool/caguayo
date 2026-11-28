@@ -154,6 +154,7 @@ export interface ProyectosRepositorio {
 
   getAllEtapas(): Promise<Etapa[]>;
   getEtapasBySolicitud(solicitudId: number): Promise<Etapa[]>;
+  getEtapasBySolicitudPaginado(solicitudId: number, skip?: number, limit?: number, search?: string, onTotal?: (total: number | null) => void): Promise<Etapa[]>;
   getEtapa(id: number): Promise<Etapa>;
   createEtapa(data: EtapaCreate): Promise<Etapa>;
   updateEtapa(id: number, data: EtapaUpdate): Promise<Etapa>;
@@ -165,6 +166,7 @@ export interface ProyectosRepositorio {
   deleteTareaEtapa(id: number): Promise<void>;
 
   getPersonasByEtapa(etapaId: number): Promise<PersonaEtapa[]>;
+  getClientesByEtapa(etapaId: number, skip?: number, limit?: number, search?: string, onTotal?: (total: number | null) => void): Promise<Cliente[]>;
   createPersonaEtapa(data: PersonaEtapaCreate): Promise<PersonaEtapa>;
   updatePersonaEtapa(etapaId: number, personaId: number, monedaId: number, data: PersonaEtapaUpdate): Promise<PersonaEtapa>;
   deletePersonaEtapa(etapaId: number, personaId: number): Promise<void>;
