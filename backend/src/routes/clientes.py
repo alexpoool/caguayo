@@ -127,6 +127,14 @@ async def listar_clientes_naturales(
 
 
 
+@router.get("/por-ids", response_model=List[ClienteRead])
+async def listar_clientes_por_ids(
+    ids: List[int] = Query(...),
+    db: AsyncSession = Depends(get_session),
+):
+    return await ClienteService.get_clientes_by_ids(db, ids)
+
+
 @router.get("/{cliente_id}", response_model=ClienteRead)
 async def obtener_cliente(
     cliente_id: int,
