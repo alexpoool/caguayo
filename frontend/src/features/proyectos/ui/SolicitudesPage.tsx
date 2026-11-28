@@ -120,7 +120,6 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const [monedas, setMonedas] = useState<Moneda[]>([]);
   const [allEtapas, setAllEtapas] = useState<Etapa[]>([]);
   const [allOfertas, setAllOfertas] = useState<Oferta[]>([]);
-  const conteosCargadosRef = useRef(false);
   const { data: estadosContrato = [] } = useQuery({
     queryKey: ['estados-contrato'],
     queryFn: () => casosUso.getEstadosContrato(),
