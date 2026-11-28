@@ -187,7 +187,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
   // Moneda del contrato: fija, no se puede cambiar
   const { data: monedaDeEtapa } = useMonedaContratoDeEtapa(casosUso, selectedEtapa);
   const { data: monedaDeSolicitud } = useMonedaContrato(casosUso, 
-    solicitudParam ? Number(solicitudParam) : null,
+    selectedSolicitud,
   );
   const monedaContrato = monedaDeEtapa ?? monedaDeSolicitud;
   useEffect(() => {
@@ -247,7 +247,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
   const { data: personas = [] } = useQuery({
     queryKey: ['clientes-documentos'],
     queryFn: () => casosUso.getClientes(0, 1000),
-    enabled: printModal.isOpen,
+    enabled: view === 'list' || printModal.isOpen,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -1274,7 +1274,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
                   {selectedSolicitud ? <PagedSearchSelect<Etapa>
                     queryKeyBase="liquidaciones-etapas-proyecto"
                     extraQueryKeyParams={[selectedSolicitud]}
-                    queryFn={(skip, limit, search, onTotal) => casosUso.getEtapasBySolicitudPaginado(selectedSolicitud, skip, limit, search, onTotal)}
+                    queryFn={(skip, limit, search, onTotal) => casosUso.getEtapasBySolicitudPaginado(selectedSolicitud!, skip, limit, search, onTotal)}
                     value={selectedEtapa}
                     selectedLabel={selectedEtapaItem ? (selectedEtapaItem.nombre_etapa || 'Etapa ' + selectedEtapaItem.numero_etapa) : undefined}
                     placeholder="Buscar etapa..."
@@ -1289,7 +1289,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
                   {selectedEtapa ? <PagedSearchSelect<Cliente>
                     queryKeyBase="liquidaciones-clientes-etapa"
                     extraQueryKeyParams={[selectedEtapa]}
-                    queryFn={(skip, limit, search, onTotal) => casosUso.getClientesByEtapa(selectedEtapa, skip, limit, search, onTotal)}
+                    queryFn={(skip, limit, search, onTotal) => casosUso.getClientesByEtapa(selectedEtapa!, skip, limit, search, onTotal)}
                     value={selectedPersona}
                     selectedLabel={selectedPersonaItem ? nombreMostrado(selectedPersonaItem) : undefined}
                     placeholder="Buscar cliente..."
