@@ -1,6 +1,6 @@
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlalchemy import func
+from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from decimal import Decimal
@@ -39,6 +39,7 @@ from src.dto.servicio_dto import (
     ItemOfertaCreate,
 )
 from src.repository.base import CRUDBase
+from src.utils.codigos_entidad import siguiente_secuencia_liquidacion
 
 
 # ==========================================
@@ -54,16 +55,67 @@ class SolicitudServicioRepository(
     CRUDBase[SolicitudServicio, SolicitudServicioCreate, SolicitudServicioUpdate]
 ):
     async def get_all_with_details(
-        self, db: AsyncSession, skip: int = 0, limit: int = 100
+        self,
+        db: AsyncSession,
+        skip: int = 0,
+        limit: int = 100,
+        estado: Optional[str] = None,
+        search: Optional[str] = None,
+        no_confirmadas: bool = False,
+        aprobado: Optional[bool] = None,
     ) -> List[SolicitudServicio]:
+        # Filtros opcionales para que el conteo del header X-Total-Count (y la
+        # lista) reflejen lo que ve el usuario. Los campos son los mismos que
+        # filtraba el cliente: codigo_proyecto + descripcion.
+        statement = select(SolicitudServicio)
+        if estado:
+            statement = statement.where(SolicitudServicio.estado == estado)
+        if no_confirmadas:
+            statement = statement.where(SolicitudServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
+        if aprobado is not None:
+            statement = statement.where(SolicitudServicio.aprobado == aprobado)
+        if search:
+            pattern = f"%{search}%"
+            statement = statement.where(
+                or_(
+                    SolicitudServicio.codigo_proyecto.ilike(pattern),
+                    SolicitudServicio.codigo_solicitud.ilike(pattern),
+                    SolicitudServicio.descripcion.ilike(pattern),
+                )
+            )
         statement = (
-            select(SolicitudServicio)
-            .offset(skip)
+            statement.offset(skip)
             .limit(limit)
             .order_by(SolicitudServicio.id_solicitud_servicio.desc())
         )
         results = await db.exec(statement)
         return results.all()
+
+    async def count_all(
+        self, db: AsyncSession, estado: Optional[str] = None, search: Optional[str] = None,
+        no_confirmadas: bool = False,
+        aprobado: Optional[bool] = None,
+    ) -> int:
+        """Total de solicitudes, con el mismo WHERE que get_all_with_details.
+        Sin filtros: total de la tabla completa."""
+        statement = select(func.count()).select_from(SolicitudServicio)
+        if estado:
+            statement = statement.where(SolicitudServicio.estado == estado)
+        if no_confirmadas:
+            statement = statement.where(SolicitudServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
+        if aprobado is not None:
+            statement = statement.where(SolicitudServicio.aprobado == aprobado)
+        if search:
+            pattern = f"%{search}%"
+            statement = statement.where(
+                or_(
+                    SolicitudServicio.codigo_proyecto.ilike(pattern),
+                    SolicitudServicio.codigo_solicitud.ilike(pattern),
+                    SolicitudServicio.descripcion.ilike(pattern),
+                )
+            )
+        result = await db.exec(statement)
+        return result.one()
 
     async def get_by_cliente(
         self, db: AsyncSession, id_cliente: int
@@ -113,15 +165,24 @@ class EtapaRepository(CRUDBase[Etapa, EtapaCreate, EtapaUpdate]):
         return result.first()
 
     async def get_by_solicitud(
-        self, db: AsyncSession, id_solicitud: int
+        self, db: AsyncSession, id_solicitud: int, skip: int = 0,
+        limit: int = 10000, search: Optional[str] = None,
     ) -> List[Etapa]:
-        statement = (
-            select(Etapa)
-            .where(Etapa.id_solicitud_servicio == id_solicitud)
-            .order_by(Etapa.numero_etapa)
-        )
+        statement = select(Etapa).where(Etapa.id_solicitud_servicio == id_solicitud)
+        if search:
+            pattern = f"%{search}%"
+            statement = statement.where(or_(Etapa.nombre_etapa.ilike(pattern), Etapa.descripcion.ilike(pattern), cast(Etapa.numero_etapa, String).ilike(pattern)))
+        statement = statement.order_by(Etapa.numero_etapa).offset(skip).limit(limit)
         results = await db.exec(statement)
         return results.all()
+
+    async def count_by_solicitud(self, db: AsyncSession, id_solicitud: int, search: Optional[str] = None) -> int:
+        statement = select(func.count()).select_from(Etapa).where(Etapa.id_solicitud_servicio == id_solicitud)
+        if search:
+            pattern = f"%{search}%"
+            statement = statement.where(or_(Etapa.nombre_etapa.ilike(pattern), Etapa.descripcion.ilike(pattern), cast(Etapa.numero_etapa, String).ilike(pattern)))
+        result = await db.exec(statement)
+        return result.one()
 
 
 etapa_repo = EtapaRepository(Etapa)
@@ -174,8 +235,20 @@ class FacturaServicioRepository(
             .limit(limit)
             .order_by(FacturaServicio.id_factura_servicio.desc())
         )
+        # Las facturas anuladas por pagos (borrado lógico) no se listan.
+        statement = statement.where(FacturaServicio.estado != "CANCELADA")
         results = await db.exec(statement)
         return results.all()
+
+    async def count(self, db: AsyncSession) -> int:
+        """Total con el mismo WHERE que get_all_with_details (X-Total-Count)."""
+        statement = (
+            select(func.count())
+            .select_from(FacturaServicio)
+            .where(FacturaServicio.estado != "CANCELADA")
+        )
+        result = await db.exec(statement)
+        return result.one()
 
     async def get_by_etapa(
         self, db: AsyncSession, id_etapa: int
@@ -291,6 +364,7 @@ class PagoFacturaServicioRepository(
                 == PagoFacturaServicio.id_factura_servicio,
             )
             .where(FacturaServicio.id_etapa == id_etapa)
+            .options(selectinload(PagoFacturaServicio.factura))
             .order_by(PagoFacturaServicio.fecha.desc())
         )
         results = await db.exec(statement)
@@ -306,6 +380,12 @@ pago_factura_servicio_repo = PagoFacturaServicioRepository(PagoFacturaServicio)
 class PersonaLiquidacionRepository(
     CRUDBase[PersonaLiquidacion, PersonaLiquidacionCreate, PersonaLiquidacionUpdate]
 ):
+    async def siguiente_secuencia(self, db: AsyncSession, anio: int) -> int:
+        """Siguiente número visible del año, continuando la serie del legacy."""
+        return await siguiente_secuencia_liquidacion(
+            db, "persona_liquidacion", "numero", anio
+        )
+
     async def get_all_with_details(
         self, db: AsyncSession, skip: int = 0, limit: int = 100
     ) -> List[PersonaLiquidacion]:
@@ -356,7 +436,11 @@ class PersonaLiquidacionRepository(
         return results.all()
 
     async def get_total_liquidado_by_persona_etapa(
-        self, db: AsyncSession, id_etapa: int, id_persona: int
+        self,
+        db: AsyncSession,
+        id_etapa: int,
+        id_persona: int,
+        id_moneda: Optional[int] = None,
     ) -> Decimal:
         from sqlalchemy import func
 
@@ -367,6 +451,10 @@ class PersonaLiquidacionRepository(
             PersonaLiquidacion.id_persona == id_persona,
             PersonaLiquidacion.confirmado,
         )
+        # Un artista puede cobrar la misma etapa en CUC y en CUP: sin la moneda
+        # se sumarían las dos y el por cobrar saldría descuadrado.
+        if id_moneda is not None:
+            statement = statement.where(PersonaLiquidacion.id_moneda == id_moneda)
         result = await db.exec(statement)
         return result.one() or Decimal("0")
 
@@ -449,6 +537,14 @@ class OfertaRepository(
         )
         results = await db.exec(statement)
         return results.all()
+
+    async def count_all(self, db: AsyncSession, estado: Optional[str] = None) -> int:
+        """Total con el mismo WHERE que get_all_with_details (header X-Total-Count)."""
+        statement = select(func.count()).select_from(Oferta)
+        if estado:
+            statement = statement.where(Oferta.estado == estado)
+        result = await db.exec(statement)
+        return result.one()
 
     async def get_by_etapa(self, db: AsyncSession, id_etapa: int) -> List[Oferta]:
         statement = (

@@ -1,10 +1,10 @@
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from typing import List, Literal, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
 from sqlalchemy.exc import IntegrityError
 from src.database.connection import get_session
-from src.services.cliente_service import ClienteService
+from src.services.cliente_service import ClienteService, ClienteConReferenciasError
 from src.dto import ClienteCreate, ClienteRead, ClienteUpdate
 from src.models.cliente_natural import ClienteNatural
 from src.models.cliente import Cliente
@@ -15,15 +15,41 @@ router = APIRouter(prefix="/clientes", tags=["clientes"], redirect_slashes=False
 @router.get("", response_model=List[ClienteRead])
 async def listar_clientes(
     skip: int = Query(0, ge=0),
-    limit: int = Query(10000, ge=1, le=100000),
+    limit: int = Query(100, ge=1, le=1000),
     tipo_relacion: Optional[str] = Query(
         None, description="Filtrar por tipo_relacion (CLIENTE, PROVEEDOR, AMBAS)"
     ),
+    search: Optional[str] = Query(
+        None, description="Buscar por código, nombre, NIT, teléfono o email"
+    ),
+    tipo_persona: Optional[Literal["NATURAL", "JURIDICA", "TCP"]] = Query(
+        None,
+        description="Filtrar por tipo de persona (NATURAL, JURIDICA, TCP)",
+    ),
+    id_tipo_entidad: Optional[int] = Query(
+        None, ge=1, description="Filtrar jurídicas por tipo de entidad"
+    ),
     db: AsyncSession = Depends(get_session),
+    response: Response = None,
 ):
-    """Listar todos los clientes con paginación y opcionalmente filtrar por tipo_relacion."""
+    """Listar todos los clientes con paginación y filtros opcionales."""
+    response.headers["X-Total-Count"] = str(
+        await ClienteService.count_clientes(
+            db,
+            tipo_relacion=tipo_relacion,
+            search=search,
+            tipo_persona=tipo_persona,
+            id_tipo_entidad=id_tipo_entidad,
+        )
+    )
     return await ClienteService.get_clientes(
-        db, skip=skip, limit=limit, tipo_relacion=tipo_relacion
+        db,
+        skip=skip,
+        limit=limit,
+        tipo_relacion=tipo_relacion,
+        search=search,
+        tipo_persona=tipo_persona,
+        id_tipo_entidad=id_tipo_entidad,
     )
 
 
@@ -34,7 +60,6 @@ async def crear_cliente(
 ):
     """Crear un nuevo cliente."""
     try:
-        print(f"DEBUG ROUTE: Received cliente = {cliente.model_dump()}")
         return await ClienteService.create_cliente(db, cliente)
     except IntegrityError as e:
         error_msg = str(e.orig)
@@ -102,6 +127,14 @@ async def listar_clientes_naturales(
 
 
 
+@router.get("/por-ids", response_model=List[ClienteRead])
+async def listar_clientes_por_ids(
+    ids: List[int] = Query(..., min_length=1, max_length=100),
+    db: AsyncSession = Depends(get_session),
+):
+    return await ClienteService.get_clientes_by_ids(db, ids)
+
+
 @router.get("/{cliente_id}", response_model=ClienteRead)
 async def obtener_cliente(
     cliente_id: int,
@@ -126,7 +159,18 @@ async def actualizar_cliente(
         if not cliente:
             raise HTTPException(status_code=404, detail="Cliente no encontrado")
         return cliente
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="No se pudo actualizar: el código, NIT o carnet ya está registrado",
+        )
     except Exception as e:
+        await db.rollback()
         raise HTTPException(
             status_code=500, detail=f"Error al actualizar cliente: {str(e)}"
         )
@@ -140,9 +184,18 @@ async def eliminar_cliente(
     """Eliminar un cliente."""
     try:
         success = await ClienteService.delete_cliente(db, cliente_id)
-        if not success:
-            raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    except ClienteConReferenciasError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede eliminar: el registro tiene datos asociados",
+        )
     except Exception as e:
+        await db.rollback()
         raise HTTPException(
             status_code=500, detail=f"Error al eliminar cliente: {str(e)}"
         )
+    if not success:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")

@@ -19,6 +19,15 @@ def set_current_db(db_name: str):
     _current_db.set(db_name)
 
 
+def get_current_db() -> str:
+    """La base a la que atiende la sesión actual.
+
+    Todo lo que `get_session()` abre pasa por aquí, así que es la base que de
+    verdad está viendo la aplicación.
+    """
+    return _current_db.get()
+
+
 # Ensure we use the async driver
 DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
@@ -36,7 +45,7 @@ AUTH_DATABASE = os.environ["AUTH_DATABASE"]
 # Default engine for auth database
 engine = create_async_engine(
     DATABASE_URL,
-    echo=True,
+    echo=os.getenv("SQL_ECHO", "false").lower() == "true",
     future=True,
     connect_args={"server_settings": {"client_encoding": "utf8"}},
 )
@@ -56,6 +65,21 @@ def _get_engine_for_db(db_name: str) -> AsyncEngine:
             connect_args={"server_settings": {"client_encoding": "utf8"}},
         )
     return _engines[db_name]
+
+
+async def reset_engine(db_name: str) -> None:
+    """Descarta el engine cacheado de una BD y lo recalcula al próximo uso.
+
+    Tras un restore con swap (la BD original se renombra a _prev_ y el restore
+    ocupa su nombre), las conexiones pooled del engine apuntan a la BD vieja.
+    Evitar esto deja la app leyendo datos pre-restore a través del pool.
+    """
+    engine_descartado = _engines.pop(db_name, None)
+    if engine_descartado is not None:
+        await engine_descartado.dispose()
+        if db_name == AUTH_DATABASE:
+            # La BD de autenticación vuelve a su engine por defecto.
+            _engines[db_name] = engine
 
 
 async def get_session() -> AsyncSession:

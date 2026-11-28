@@ -1,11 +1,12 @@
 from typing import List
 import logging
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlmodel import select
+from sqlmodel import select, func
 from src.database.connection import get_session
 from src.services.movimiento_service import MovimientoService
-from src.models import TipoMovimiento
+from src.repository.movimientos_repo import movimiento_repo
+from src.models import TipoMovimiento, Movimiento
 from src.dto import (
     MovimientoCreate,
     MovimientoRead,
@@ -35,19 +36,30 @@ async def listar_movimientos(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     tipo: str = Query(None, description="Filtrar por tipo de movimiento"),
+    search: str | None = Query(None, min_length=2, max_length=100),
     db: AsyncSession = Depends(get_session),
+    response: Response = None,
 ):
-    """Listar todos los movimientos con paginación y filtro opcional por tipo."""
+    """Listar movimientos paginados con filtro por tipo y búsqueda."""
+    response.headers["X-Total-Count"] = str(
+        await movimiento_repo.count_multi(db, tipo=tipo, search=search)
+    )
     return await MovimientoService.get_movimientos(
-        db, skip=skip, limit=limit, tipo=tipo
+        db, skip=skip, limit=limit, tipo=tipo, search=search
     )
 
 
 @router.get("/pendientes", response_model=List[MovimientoRead])
 async def listar_movimientos_pendientes(
     db: AsyncSession = Depends(get_session),
+    response: Response = None,
 ):
     """Obtener todos los movimientos pendientes de confirmación."""
+    # Mismo WHERE que trae la lista (get_pendientes): estado 'pendiente'.
+    stmt_count = select(func.count()).select_from(Movimiento).where(
+        Movimiento.estado == "pendiente"
+    )
+    response.headers["X-Total-Count"] = str((await db.exec(stmt_count)).one())
     return await MovimientoService.get_movimientos_pendientes(db)
 
 
@@ -145,7 +157,7 @@ async def crear_ajuste(
         import os
 
         # Obtener DB actual del usuario
-        db_name_actual = os.getenv("AUTH_DATABASE", "caguayo_inventario")
+        db_name_actual = os.getenv("AUTH_DATABASE")
 
         # Separar destinos en DB actual vs otras DBs
         destinos_misma_db = []

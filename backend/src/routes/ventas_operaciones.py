@@ -1,13 +1,21 @@
 import logging
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlmodel.ext.asyncio.session import AsyncSession
 from typing import List, Optional
+from sqlalchemy.exc import IntegrityError
 from src.database.connection import get_auth_session, get_session
+from src.core.exceptions import BusinessLogicError
 from src.services.contrato_service import (
     ContratoService,
     SuplementoService,
     FacturaService,
     VentaEfectivoService,
+)
+from src.services.oferta_tienda_service import OfertaTiendaService
+from src.repository.contratos_repo import (
+    contrato_repo,
+    suplemento_repo,
+    venta_efectivo_repo,
 )
 from src.dto import (
     ContratoCreate,
@@ -23,6 +31,9 @@ from src.dto import (
     VentaEfectivoReadWithDetails,
     VentaEfectivoUpdate,
     ItemAnexoDisponible,
+    OfertaTiendaCreate,
+    OfertaTiendaReadWithDetails,
+    OfertaTiendaUpdate,
 )
 from src.utils import _get_denominacion_from_token, _get_user_dependencia_id, verify_auth
 from src.core.exceptions import AppError
@@ -61,11 +72,16 @@ async def obtener_contratos(
     skip: int = 0,
     limit: int = 10000,
     id_cliente: Optional[int] = None,
+    search: Optional[str] = None,
     db: AsyncSession = Depends(get_session),
+    response: Response = None,
 ):
-    """Obtener todos los contratos, opcionalmente filtrados por id_cliente."""
+    """Obtener todos los contratos, opcionalmente filtrados por id_cliente o búsqueda."""
     try:
-        return await ContratoService.get_all(db, skip, limit, id_cliente)
+        response.headers["X-Total-Count"] = str(
+            await contrato_repo.count_all(db, id_cliente=id_cliente, search=search)
+        )
+        return await ContratoService.get_all(db, skip, limit, id_cliente, search)
     except Exception as e:
         logger.error("Error al obtener contratos", exc_info=True)
         raise HTTPException(status_code=500, detail="Error interno del servidor")
@@ -133,6 +149,14 @@ async def eliminar_contrato(
             raise HTTPException(status_code=404, detail="Contrato no encontrado")
     except HTTPException:
         raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede eliminar: el contrato tiene registros asociados",
+        )
     except Exception as e:
         logger.error("Error al eliminar contrato", exc_info=True)
         raise HTTPException(status_code=500, detail="Error interno del servidor")
@@ -181,9 +205,11 @@ async def obtener_suplementos(
     skip: int = 0,
     limit: int = 100,
     db: AsyncSession = Depends(get_session),
+    response: Response = None,
 ):
     """Obtener todos los suplementos."""
     try:
+        response.headers["X-Total-Count"] = str(await suplemento_repo.count(db))
         return await SuplementoService.get_all(db, skip, limit)
     except Exception as e:
         logger.error("Error al obtener suplementos", exc_info=True)
@@ -237,6 +263,14 @@ async def eliminar_suplemento(
             raise HTTPException(status_code=404, detail="Suplemento no encontrado")
     except HTTPException:
         raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede eliminar: el suplemento tiene registros asociados",
+        )
     except Exception as e:
         logger.error("Error al eliminar suplemento", exc_info=True)
         raise HTTPException(status_code=500, detail="Error interno del servidor")
@@ -260,6 +294,8 @@ async def crear_factura(
         return await FacturaService.create(db, factura, denominacion=denominacion, id_dependencia_usuario=id_dependencia)
     except HTTPException:
         raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error("Error al crear factura: %s", str(e), exc_info=True)
         raise HTTPException(status_code=500, detail="Error interno del servidor")
@@ -269,11 +305,12 @@ async def crear_factura(
 async def obtener_facturas(
     skip: int = 0,
     limit: int = 100,
+    tipo: str = "FACTURA",
     db: AsyncSession = Depends(get_session),
 ):
-    """Obtener todas las facturas."""
+    """Obtener todas las facturas o pre-facturas según `tipo`."""
     try:
-        return await FacturaService.get_all(db, skip, limit)
+        return await FacturaService.get_all(db, skip, limit, tipo)
     except Exception as e:
         logger.error("Error al obtener facturas", exc_info=True)
         raise HTTPException(status_code=500, detail="Error interno del servidor")
@@ -284,13 +321,45 @@ async def obtener_facturas(
 )
 async def obtener_facturas_por_contrato(
     contrato_id: int,
+    tipo: str = "FACTURA",
     db: AsyncSession = Depends(get_session),
 ):
-    """Obtener todas las facturas de un contrato."""
+    """Obtener las facturas o pre-facturas de un contrato."""
     try:
-        return await FacturaService.get_by_contrato(db, contrato_id)
+        return await FacturaService.get_by_contrato(db, contrato_id, tipo)
     except Exception as e:
         logger.error("Error al obtener facturas", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
+@facturas_router.post(
+    "/{factura_id}/aprobar", response_model=FacturaReadWithDetails
+)
+async def aprobar_factura(
+    factura_id: int,
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+):
+    """Aprobar una pre-factura: la convierte en factura y reserva stock."""
+    try:
+        await verify_auth(authorization=authorization, db=db)
+        denominacion = await _get_denominacion_from_token(authorization)
+        id_dependencia = await _get_user_dependencia_id(authorization)
+        factura = await FacturaService.aprobar(
+            db,
+            factura_id,
+            denominacion=denominacion,
+            id_dependencia_usuario=id_dependencia,
+        )
+        if not factura:
+            raise HTTPException(status_code=404, detail="Pre-factura no encontrada")
+        return factura
+    except HTTPException:
+        raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Error al aprobar pre-factura", exc_info=True)
         raise HTTPException(status_code=500, detail="Error interno del servidor")
 
 
@@ -341,6 +410,14 @@ async def eliminar_factura(
             raise HTTPException(status_code=404, detail="Factura no encontrada")
     except HTTPException:
         raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede eliminar: la factura tiene registros asociados",
+        )
     except Exception as e:
         logger.error("Error al eliminar factura", exc_info=True)
         raise HTTPException(status_code=500, detail="Error interno del servidor")
@@ -377,9 +454,11 @@ async def obtener_ventas_efectivo(
     skip: int = 0,
     limit: int = 100,
     db: AsyncSession = Depends(get_session),
+    response: Response = None,
 ):
     """Obtener todas las ventas en efectivo."""
     try:
+        response.headers["X-Total-Count"] = str(await venta_efectivo_repo.count(db))
         return await VentaEfectivoService.get_all(db, skip, limit)
     except Exception as e:
         logger.error("Error al obtener ventas en efectivo", exc_info=True)
@@ -426,6 +505,174 @@ async def actualizar_venta_efectivo(
         raise HTTPException(status_code=500, detail="Error interno del servidor")
 
 
+ofertas_tienda_router = APIRouter(
+    prefix="/ofertas-tienda", tags=["ofertas-tienda"], redirect_slashes=False
+)
+
+
+@ofertas_tienda_router.post("", response_model=OfertaTiendaReadWithDetails, status_code=201)
+async def crear_oferta_tienda(
+    oferta: OfertaTiendaCreate,
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+):
+    """Crear una nueva oferta de tienda (no toca stock)."""
+    try:
+        denominacion = await _get_denominacion_from_token(authorization)
+        return await OfertaTiendaService.create(db, oferta, denominacion=denominacion)
+    except HTTPException:
+        raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Error al crear oferta de tienda: %s", str(e), exc_info=True)
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
+@ofertas_tienda_router.get("", response_model=List[OfertaTiendaReadWithDetails])
+async def obtener_ofertas_tienda(
+    skip: int = 0,
+    limit: int = 100,
+    estado: Optional[str] = None,
+    db: AsyncSession = Depends(get_session),
+):
+    """Obtener las ofertas de tienda.
+
+    Sin `estado` devuelve las vigentes (ACTIVA y CONVERTIDA); con `estado`
+    filtra por ACTIVA, CONVERTIDA, ANULADA o TODAS.
+    """
+    try:
+        return await OfertaTiendaService.get_all(db, skip, limit, estado)
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Error al obtener ofertas de tienda", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
+@ofertas_tienda_router.get(
+    "/contrato/{contrato_id}", response_model=List[OfertaTiendaReadWithDetails]
+)
+async def obtener_ofertas_tienda_por_contrato(
+    contrato_id: int,
+    estado: Optional[str] = None,
+    db: AsyncSession = Depends(get_session),
+):
+    """Obtener las ofertas de tienda de un contrato, con filtro opcional."""
+    try:
+        return await OfertaTiendaService.get_by_contrato(db, contrato_id, estado)
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Error al obtener ofertas de tienda", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
+@ofertas_tienda_router.get("/{oferta_id}", response_model=OfertaTiendaReadWithDetails)
+async def obtener_oferta_tienda(
+    oferta_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """Obtener una oferta de tienda por ID (incluye convertidas)."""
+    oferta = await OfertaTiendaService.get(db, oferta_id)
+    if not oferta:
+        raise HTTPException(status_code=404, detail="Oferta no encontrada")
+    return oferta
+
+
+@ofertas_tienda_router.put(
+    "/{oferta_id}", response_model=OfertaTiendaReadWithDetails
+)
+async def actualizar_oferta_tienda(
+    oferta_id: int,
+    update_data: OfertaTiendaUpdate,
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+):
+    """Actualizar una oferta de tienda (solo si está ACTIVA)."""
+    try:
+        await verify_auth(authorization=authorization, db=db)
+        oferta = await OfertaTiendaService.update(db, oferta_id, update_data)
+        if not oferta:
+            raise HTTPException(status_code=404, detail="Oferta no encontrada")
+        return oferta
+    except HTTPException:
+        raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Error al actualizar oferta de tienda", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
+@ofertas_tienda_router.delete("/{oferta_id}", status_code=204)
+async def eliminar_oferta_tienda(
+    oferta_id: int,
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+):
+    """Anular una oferta de tienda (borrado lógico)."""
+    try:
+        await verify_auth(authorization=authorization, db=db)
+        success = await OfertaTiendaService.delete(db, oferta_id)
+        if not success:
+            raise HTTPException(status_code=404, detail="Oferta no encontrada")
+    except HTTPException:
+        raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede eliminar: la oferta tiene registros asociados",
+        )
+    except Exception as e:
+        logger.error("Error al eliminar oferta de tienda", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
+@ofertas_tienda_router.post(
+    "/{oferta_id}/convertir", response_model=FacturaReadWithDetails, status_code=201
+)
+async def convertir_oferta_tienda(
+    oferta_id: int,
+    tipo: str = "FACTURA",
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+):
+    """Convertir una oferta de tienda en factura o pre-factura.
+
+    Con `tipo=FACTURA` valida stock: si no alcanza, la oferta queda activa y
+    no se crea nada; si alcanza, crea la factura (códigos autogenerados
+    nuevos), copia los items y crea los movimientos de venta pendientes.
+
+    Con `tipo=PREFACTURA` no valida stock ni crea movimientos: solo copia la
+    oferta en una pre-factura, que luego se aprueba desde Pre-facturas.
+    """
+    try:
+        await verify_auth(authorization=authorization, db=db)
+        denominacion = await _get_denominacion_from_token(authorization)
+        id_dependencia = await _get_user_dependencia_id(authorization)
+        factura = await OfertaTiendaService.convertir(
+            db,
+            oferta_id,
+            denominacion=denominacion,
+            id_dependencia_usuario=id_dependencia,
+            tipo=tipo,
+        )
+        if not factura:
+            raise HTTPException(status_code=404, detail="Oferta no encontrada")
+        return factura
+    except HTTPException:
+        raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Error al convertir oferta de tienda", exc_info=True)
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
 @ventas_efectivo_router.delete("/{venta_id}", status_code=204)
 async def eliminar_venta_efectivo(
     venta_id: int,
@@ -442,6 +689,14 @@ async def eliminar_venta_efectivo(
             )
     except HTTPException:
         raise
+    except AppError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message)
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede eliminar: la venta en efectivo tiene registros asociados",
+        )
     except Exception as e:
         logger.error("Error al eliminar venta en efectivo", exc_info=True)
         raise HTTPException(status_code=500, detail="Error interno del servidor")

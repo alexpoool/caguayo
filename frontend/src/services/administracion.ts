@@ -1,4 +1,4 @@
-import { apiClient } from '../lib/api';
+import { apiClient } from '@/shared/infrastructure/http/api';
 import type { TipoContrato, TipoContratoCreate, TipoContratoUpdate } from '../types/contrato';
 import type { EstadoContrato, EstadoContratoCreate, EstadoContratoUpdate } from '../types/contrato';
 import type {
@@ -11,13 +11,13 @@ import type {
   Especialidad,
   EspecialidadCreate,
   EspecialidadUpdate,
-  FicheroLegacy,
   EstadoMigracion,
   InformeMigracion,
 } from '../types/index';
 import type { Cuenta, CuentaCreate, CuentaUpdate, CuentaDependencia, CuentaDependenciaCreate, CuentaDependenciaUpdate } from '../types/cuenta';
 import type { Grupo, GrupoCreate, GrupoUpdate, Funcionalidad, Usuario, UsuarioCreate, UsuarioUpdate } from '../types/usuario';
 import type { TipoDependencia, TipoDependenciaCreate, TipoDependenciaUpdate, Dependencia, DependenciaConCuentasCreate, DependenciaUpdate, ConexionDatabase } from '../types/dependencia';
+import type { BackupListado, BackupJob, BackupJobIniciado } from '../types/backup';
 import type { Provincia, Municipio } from '../types/ubicacion';
 import type { Moneda } from '../types/moneda';
 
@@ -251,33 +251,44 @@ export const dependenciasService = {
   },
 };
 
+// Backups y restauración por base de datos (funcionalidad 'backups').
+// Una BD atiende N dependencias: por eso el anclaje es la BD, no la
+// dependencia. El dump y el restore corren como jobs en background en la API;
+// el frontend obtiene un job_id y hace polling de `getJob` hasta que termina.
+export const backupsService = {
+  listar: async (baseDatos: string): Promise<BackupListado> => {
+    return await apiClient.get(
+      `/backups/bases-datos/${encodeURIComponent(baseDatos)}/listar`,
+    );
+  },
+
+  crear: async (baseDatos: string): Promise<BackupJobIniciado> => {
+    return await apiClient.post(
+      `/backups/bases-datos/${encodeURIComponent(baseDatos)}/crear`,
+      {},
+    );
+  },
+
+  restaurar: async (baseDatos: string, archivo: string): Promise<BackupJobIniciado> => {
+    return await apiClient.post(
+      `/backups/bases-datos/${encodeURIComponent(baseDatos)}/restaurar`,
+      { archivo },
+    );
+  },
+
+  getJob: async (jobId: string): Promise<BackupJob> => {
+    return await apiClient.get(`/backups/jobs/${jobId}`);
+  },
+
+  eliminar: async (archivo: string): Promise<void> => {
+    await apiClient.delete(`/backups/${encodeURIComponent(archivo)}`);
+  },
+};
+
 
 export const migracionService = {
   getEstado: async (): Promise<EstadoMigracion> => {
     return await apiClient.get('/configuracion/migracion/estado');
-  },
-
-  /**
-   * El fichero va como cuerpo crudo, no como multipart. El backend no tiene
-   * python-multipart y no lo necesita: FastAPI lee el cuerpo con request.body().
-   */
-  subirFichero: async (rol: string, fichero: File): Promise<FicheroLegacy> => {
-    const contenido = await fichero.arrayBuffer();
-    return await apiClient.post(
-      `/configuracion/migracion/fichero?rol=${rol}`,
-      contenido,
-      {
-        raw: true,
-        headers: {
-          'Content-Type': 'application/octet-stream',
-          'X-Nombre-Fichero': fichero.name,
-        },
-      }
-    );
-  },
-
-  quitarFichero: async (rol: string): Promise<void> => {
-    await apiClient.delete(`/configuracion/migracion/fichero?rol=${rol}`);
   },
 
   analizar: async (): Promise<InformeMigracion> => {

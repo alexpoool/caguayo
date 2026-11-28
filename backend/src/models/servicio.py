@@ -47,8 +47,16 @@ class SolicitudServicio(SQLModel, table=True):
     aprobado: bool = Field(default=False)
     codigo_proyecto: Optional[str] = Field(default=None, max_length=50)
 
+    #: La Fase O pone TODAS las solicitudes en `EN PROCESO` para que aparezcan en
+    #: la pantalla de proyectos, que filtra por ese estado. En 337 de ellas el
+    #: legacy no decía si estaban aprobadas, así que el estado es provisional y
+    #: esto lo dice. `aprobado` conserva el valor real del legacy.
+    estado_por_revisar: bool = Field(default=False)
+    motivo_revision: Optional[str] = None
+
     etapas: List["Etapa"] = Relationship(
-        back_populates="solicitud", sa_relationship_kwargs={"lazy": "selectin"}
+        back_populates="solicitud",
+        sa_relationship_kwargs={"lazy": "selectin", "passive_deletes": "all"},
     )
 
 
@@ -76,18 +84,21 @@ class Etapa(SQLModel, table=True):
 
     solicitud: "SolicitudServicio" = Relationship(back_populates="etapas")
     tareas: List["TareaEtapa"] = Relationship(
-        back_populates="etapa", sa_relationship_kwargs={"lazy": "selectin"}
+        back_populates="etapa",
+        sa_relationship_kwargs={"lazy": "selectin", "passive_deletes": "all"},
     )
     personas: List["PersonaEtapa"] = Relationship(
-        back_populates="etapa", sa_relationship_kwargs={"lazy": "selectin"}
+        back_populates="etapa",
+        sa_relationship_kwargs={"lazy": "selectin", "passive_deletes": "all"},
+    )
+    certificaciones: List["Certificacion"] = Relationship(
+        back_populates="etapa",
+        sa_relationship_kwargs={"lazy": "selectin", "passive_deletes": "all"},
     )
     facturas: List["FacturaServicio"] = Relationship(
         back_populates="etapa", sa_relationship_kwargs={"lazy": "selectin"}
     )
     ofertas: List["Oferta"] = Relationship(
-        back_populates="etapa", sa_relationship_kwargs={"lazy": "selectin"}
-    )
-    certificaciones: List["Certificacion"] = Relationship(
         back_populates="etapa", sa_relationship_kwargs={"lazy": "selectin"}
     )
 
@@ -136,11 +147,26 @@ class PersonaEtapa(SQLModel, table=True):
         )
     )
     cobro: Decimal = Field(default=Decimal("0.00"))
-    id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
+    id_moneda: int = Field(
+        sa_column=Column(
+            ForeignKey("moneda.id_moneda"),
+            nullable=False,
+            primary_key=True,
+        )
+    )
     liquidada: bool = Field(default=False)
     por_cobrar: Decimal = Field(default=Decimal("0.00"))
 
-    etapa: "Etapa" = Relationship(back_populates="personas")
+    #: La migración del legacy no sabe en qué etapa va cada artista: `artista_
+    #: contrato` dice el contrato y el cobro, no la etapa. La Fase O los concentra
+    #: todos en la primera etapa del contrato y marca la fila para que se vea y se
+    #: rectifique. Es el mismo patrón que `clientes.valido` + `clientes.razon`.
+    asignada_por_migracion: bool = Field(default=False)
+    motivo_asignacion: Optional[str] = None
+
+    etapa: "Etapa" = Relationship(
+        back_populates="personas", sa_relationship_kwargs={"passive_deletes": True}
+    )
 
 
 class FacturaServicio(SQLModel, table=True):
@@ -240,18 +266,19 @@ class PersonaLiquidacion(SQLModel, table=True):
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     tipo_pago: str = Field(default="TRANSFERENCIA", max_length=50)
     importe: Decimal = Field(default=Decimal("0.00"))
-    porcentaje_caguayo: Decimal = Field(default=Decimal("10.00"))
-    importe_caguayo: Decimal = Field(default=Decimal("0.00"))
+    porcentaje_agencia: Decimal = Field(default=Decimal("10.00"))
+    importe_agencia: Decimal = Field(default=Decimal("0.00"))
     porciento_gestion: Decimal = Field(default=Decimal("0.00"))
     porciento_empresa: Decimal = Field(default=Decimal("0.00"))
     devengado: Decimal = Field(default=Decimal("0.00"))
     tributario: Decimal = Field(default=Decimal("0.00"))
     tributario_monto: Decimal = Field(default=Decimal("0.00"))
     comision_bancaria: Decimal = Field(default=Decimal("0.00"))
-    comision_admin_obra: Decimal = Field(default=Decimal("0.00"))
     neto_pagar: Decimal = Field(default=Decimal("0.00"))
     id_tipo_concepto: Optional[int] = None
     doc_pago_liquidacion: Optional[str] = Field(default=None, max_length=100)
+    referencia_bancaria: Optional[str] = Field(default=None, max_length=150)
+    factura: Optional[str] = Field(default=None, max_length=100)
     gasto_empresa: Decimal = Field(default=Decimal("0.00"))
     observacion: Optional[str] = None
     confirmado: bool = Field(default=False)

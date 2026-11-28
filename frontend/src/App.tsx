@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import { BrowserRouter as Router, Routes, Route, Link, Navigate } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
+import { Toaster, toast } from 'react-hot-toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import {
   ArrowLeftRight,
+  Banknote,
   Boxes,
   Clock,
   Home,
@@ -22,6 +23,7 @@ import {
   DollarSign,
   Wrench,
   ClipboardList,
+  ClipboardCheck,
   Layers,
   Users,
   Calculator,
@@ -30,101 +32,169 @@ import {
   Building,
   Wallet,
   Lock,
-  Key,
-  CreditCard,
-  Database,
-  MapPin,
   ChevronDown,
+  Menu,
+  X,
   ChevronUp,
-  ScrollText
+  ScrollText,
+  Library,
+  ShoppingBag,
+  DatabaseBackup
 } from 'lucide-react';
 
-import { LoginPage } from './pages/Login';
-import { RegisterPage } from './pages/Register';
-import { HomePage } from './pages/HomePage';
-import { Dashboard } from './pages/Dashboard';
-import { LoggerPage } from './pages/Logger';
-import { PerfilPage } from './pages/Perfil';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { ProductosPage } from './pages/Productos';
-import { ClientesPage } from './pages/Clientes';
-import { PerfilClientePage } from './pages/PerfilCliente';
-import { MovimientosPage } from './pages/Movimientos';
-import { MovimientosPendientesPage } from './pages/MovimientosPendientes';
-import { RecepcionesPage } from './pages/RecepcionesPage';
-import { MovimientoAjusteForm } from './pages/movimientos/MovimientoAjusteForm';
-import { ConfiguracionPage } from './pages/Configuracion';
-import { MonedasPage } from './pages/Monedas';
-import { UsuariosPage } from './pages/Usuarios';
-import { UsuariosCredencialesPage } from './pages/UsuariosCredenciales';
-import { GruposPage } from './pages/Grupos';
-import { DependenciasPage } from './pages/Dependencias';
-import { CuentasPage } from './pages/Cuentas';
-import { CuentasClientePage } from './pages/CuentasCliente';
-import { InventarioHome } from './pages/home/InventarioHome';
-import { VentaHome } from './pages/home/VentaHome';
-import { CompraHome } from './pages/home/CompraHome';
-import { ReportesHome } from './pages/home/ReportesHome';
-import { ProyectosHome } from './pages/home/ProyectosHome';
-import { AdministracionHome } from './pages/home/AdministracionHome';
-import ReporteExistencias from './pages/reportes/ReporteExistencias';
-import ReporteMovimientosDependencia from './pages/reportes/ReporteMovimientosDependencia';
-import ReporteMovimientosProducto from './pages/reportes/ReporteMovimientosProducto';
-import ReporteProveedores from './pages/reportes/ReporteProveedores';
-import ReporteClientes from './pages/reportes/ReporteClientes';
-import ReporteProyectos from './pages/reportes/ReporteProyectos';
-import ReporteCreadores from './pages/reportes/ReporteCreadores';
-import ReporteDesempeno from './pages/reportes/ReporteDesempeno';
-import ReporteOnat from './pages/reportes/ReporteOnat';
-import ReporteMincult from './pages/reportes/ReporteMincult';
-import ReporteLiquidaciones from './pages/reportes/ReporteLiquidaciones';
-import { ConveniosPage as CompraConveniosPage } from './pages/Convenios';
-import { AnexosPage as CompraAnexosPage } from './pages/Anexos';
-import { ProductosEnLiquidacionPage } from './pages/compra/ProductosEnLiquidacionPage';
-import { LiquidacionesPage } from './pages/compra/LiquidacionesPage';
-import { CrearLiquidacionPage } from './pages/compra/CrearLiquidacionPage';
-import { ContratosPage } from './pages/ventas/ContratosPage';
-import { SuplementosPage } from './pages/ventas/SuplementosPage';
-import { FacturasPage } from './pages/ventas/facturas/FacturasPage';
-import { VentasEfectivoPage } from './pages/ventas/VentasEfectivoPage';
-import { ServiciosPage } from './pages/proyecto/ServiciosPage';
-import { SolicitudesPage } from './pages/proyecto/SolicitudesPage';
-import { ProyectosPage } from './pages/proyecto/ProyectosPage';
-import { EtapasPage } from './pages/proyecto/EtapasPage';
-import { TareasEtapaPage } from './pages/proyecto/TareasEtapaPage';
-import { RealizadoresPage } from './pages/proyecto/RealizadoresPage';
-import { FacturasServicioPage } from './pages/proyecto/FacturasServicioPage';
-import { OfertasPage } from './pages/proyecto/OfertasPage';
-import { PreFacturasPage } from './pages/proyecto/PreFacturasPage';
-import { PagosFacturaServicioPage } from './pages/proyecto/PagosFacturaServicioPage';
-import { LiquidacionesPage as ProyectoLiquidacionesPage } from './pages/proyecto/LiquidacionesPage';
-import { CertificacionesPage } from './pages/proyecto/CertificacionesPage';
-import { DJ08Page } from './pages/dj08/DJ08Page';
+import { LoginPage } from './features/auth/ui/LoginPage';
+import { HomePage } from './app/layout/HomePage';
+import { AuthProvider } from './app/providers/AuthProvider';
+import { useAuth } from '@/shared/ui/auth';
+import { ConfirmModal, Modal, SkeletonPagina } from '@/shared/ui/components';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { useEmpresa } from './config/branding';
+import {
+  FUNCIONALIDADES_POR_MODULO,
+  moduloDeRuta,
+  obtenerRuta,
+  puedeAccederRuta,
+  type Modulo,
+} from './config/rutas';
+import {
+  cargarAdministracion,
+  cargarAdministracionHome,
+  cargarCompra,
+  cargarDashboard,
+  cargarDj08,
+  cargarInventario,
+  cargarProyectosCertificaciones,
+  cargarProyectosEtapas,
+  cargarProyectosFacturasServicio,
+  cargarProyectosHome,
+  cargarProyectosLiquidaciones,
+  cargarProyectosListado,
+  cargarProyectosOfertas,
+  cargarProyectosPagosFacturaServicio,
+  cargarProyectosPreFacturas,
+  cargarProyectosRealizadores,
+  cargarProyectosServicios,
+  cargarProyectosSolicitudes,
+  cargarProyectosTareasEtapa,
+  cargarReportes,
+  cargarRrhhAsistencia,
+  cargarRrhhAuditoria,
+  cargarRrhhCatalogos,
+  cargarRrhhEmpleados,
+  cargarRrhhEvaluacionDetalle,
+  cargarRrhhEvaluaciones,
+  cargarRrhhHome,
+  cargarRrhhMovimientos,
+  cargarRrhhNomina,
+  cargarRrhhNominaDetalle,
+  cargarRrhhNominaPagos,
+  cargarRrhhObjetivos,
+  cargarRrhhPagoResultadoDetalle,
+  cargarRrhhPagoResultadoNuevo,
+  cargarRrhhPagosResultado,
+  cargarRrhhReportes,
+  cargarRrhhSolicitudes,
+  cargarTerceros,
+  cargarVentaHome,
+  cargarVentas,
+} from './app/rutas/cargadores';
+import { precargarRuta, usePrecargaInactiva } from './hooks/usePrecarga';
+// Rutas públicas y de perfil: no bloquean el primer render del login.
+const RegisterPage = lazy(() =>
+  import('./features/auth/ui/RegisterPage').then(m => ({ default: m.RegisterPage })),
+);
+const PerfilPage = lazy(() =>
+  import('./features/auth/ui/PerfilPage').then(m => ({ default: m.PerfilPage })),
+);
+const LoggerPage = lazy(() =>
+  import('./pages/Logger').then(m => ({ default: m.LoggerPage })),
+);
 
-type Modulo = 'administracion' | 'venta' | 'compra' | 'inventario' | 'reportes' | 'home' | 'proyecto' | 'dj08';
+const DashboardPageContainer = lazy(() => cargarDashboard().then(m => ({ default: m.DashboardPageContainer })));
+const ProductosPage = lazy(() => cargarInventario().then(m => ({ default: m.ProductosPageContainer })));
+const ClientesPage = lazy(() => cargarTerceros().then(m => ({ default: m.ClientesPageContainer })));
+const PerfilClientePage = lazy(() => cargarTerceros().then(m => ({ default: m.PerfilClientePageContainer })));
+const MovimientosPage = lazy(() => cargarInventario().then(m => ({ default: m.MovimientosPageContainer })));
+const MovimientosPendientesPage = lazy(() => cargarInventario().then(m => ({ default: m.MovimientosPendientesPageContainer })));
+const RecepcionesPage = lazy(() => cargarInventario().then(m => ({ default: m.RecepcionesPageContainer })));
+const ConfiguracionPage = lazy(() => cargarAdministracion().then(m => ({ default: m.ConfiguracionPageContainer })));
+const MonedasPage = lazy(() => cargarAdministracion().then(m => ({ default: m.MonedasPageContainer })));
+const UsuariosPage = lazy(() => cargarAdministracion().then(m => ({ default: m.UsuariosPageContainer })));
+const UsuariosCredencialesPage = lazy(() => cargarAdministracion().then(m => ({ default: m.UsuariosCredencialesPageContainer })));
+const GruposPage = lazy(() => cargarAdministracion().then(m => ({ default: m.GruposPageContainer })));
+const DependenciasPage = lazy(() => cargarAdministracion().then(m => ({ default: m.DependenciasPageContainer })));
+const RespaldosPage = lazy(() => cargarAdministracion().then(m => ({ default: m.RespaldosPageContainer })));
+const CuentasPage = lazy(() => cargarAdministracion().then(m => ({ default: m.CuentasPageContainer })));
+const CuentasClientePage = lazy(() => cargarTerceros().then(m => ({ default: m.CuentasClientePageContainer })));
+const InventarioHome = lazy(() => cargarInventario().then(m => ({ default: m.InventarioHomeContainer })));
+const VentaHome = lazy(() => cargarVentaHome().then(m => ({ default: m.VentaHome })));
+const CompraHome = lazy(() => cargarCompra().then(m => ({ default: m.CompraHomeContainer })));
+const TercerosHome = lazy(() => cargarTerceros().then(m => ({ default: m.TercerosHomeContainer })));
+const ReportesHome = lazy(() => cargarReportes().then(m => ({ default: m.ReportesHomeContainer })));
+const ProyectosHome = lazy(() => cargarProyectosHome().then(m => ({ default: m.ProyectosHome })));
+const AdministracionHome = lazy(() => cargarAdministracionHome().then(m => ({ default: m.AdministracionHome })));
+const ReporteExistencias = lazy(() => cargarReportes().then(m => ({ default: m.ReporteExistenciasContainer })));
+const ReporteMovimientosDependencia = lazy(() => cargarReportes().then(m => ({ default: m.ReporteMovimientosDependenciaContainer })));
+const ReporteMovimientosProducto = lazy(() => cargarReportes().then(m => ({ default: m.ReporteMovimientosProductoContainer })));
+const ReporteProveedores = lazy(() => cargarReportes().then(m => ({ default: m.ReporteProveedoresContainer })));
+const ReporteClientes = lazy(() => cargarReportes().then(m => ({ default: m.ReporteClientesContainer })));
+const ReporteProyectos = lazy(() => cargarReportes().then(m => ({ default: m.ReporteProyectosContainer })));
+const ReporteCreadores = lazy(() => cargarReportes().then(m => ({ default: m.ReporteCreadoresContainer })));
+const ReporteMincult = lazy(() => cargarReportes().then(m => ({ default: m.ReporteMincultContainer })));
+const ReporteLiquidaciones = lazy(() => cargarReportes().then(m => ({ default: m.ReporteLiquidacionesContainer })));
+const CompraConveniosPage = lazy(() => cargarCompra().then(m => ({ default: m.ConveniosPageContainer })));
+const CompraAnexosPage = lazy(() => cargarCompra().then(m => ({ default: m.AnexosPageContainer })));
+const ProductosEnLiquidacionPage = lazy(() => cargarCompra().then(m => ({ default: m.ProductosEnLiquidacionPageContainer })));
+const LiquidacionesPage = lazy(() => cargarCompra().then(m => ({ default: m.LiquidacionesPageContainer })));
+const ContratosPage = lazy(() => cargarVentas().then(m => ({ default: m.ContratosPageContainer })));
+const SuplementosPage = lazy(() => cargarVentas().then(m => ({ default: m.SuplementosPageContainer })));
+const FacturasPage = lazy(() => cargarVentas().then(m => ({ default: m.FacturasPageContainer })));
+const OfertasTiendaPage = lazy(() => cargarVentas().then(m => ({ default: m.OfertasTiendaPageContainer })));
+const PreFacturasTiendaPage = lazy(() => cargarVentas().then(m => ({ default: m.PreFacturasPageContainer })));
+const VentasEfectivoPage = lazy(() => cargarVentas().then(m => ({ default: m.VentasEfectivoPageContainer })));
+const ServiciosPage = lazy(() => cargarProyectosServicios().then(m => ({ default: m.ServiciosPageContainer })));
+const SolicitudesPage = lazy(() => cargarProyectosSolicitudes().then(m => ({ default: m.SolicitudesPageContainer })));
+const ProyectosPage = lazy(() => cargarProyectosListado().then(m => ({ default: m.ProyectosPageContainer })));
+const EtapasPage = lazy(() => cargarProyectosEtapas().then(m => ({ default: m.EtapasPageContainer })));
+const TareasEtapaPage = lazy(() => cargarProyectosTareasEtapa().then(m => ({ default: m.TareasEtapaPageContainer })));
+const RealizadoresPage = lazy(() => cargarProyectosRealizadores().then(m => ({ default: m.RealizadoresPageContainer })));
+const FacturasServicioPage = lazy(() => cargarProyectosFacturasServicio().then(m => ({ default: m.FacturasServicioPageContainer })));
+const OfertasPage = lazy(() => cargarProyectosOfertas().then(m => ({ default: m.OfertasPageContainer })));
+const PreFacturasPage = lazy(() => cargarProyectosPreFacturas().then(m => ({ default: m.PreFacturasPageContainer })));
+const PagosFacturaServicioPage = lazy(() => cargarProyectosPagosFacturaServicio().then(m => ({ default: m.PagosFacturaServicioPageContainer })));
+const ProyectoLiquidacionesPage = lazy(() => cargarProyectosLiquidaciones().then(m => ({ default: m.ProyectoLiquidacionesPageContainer })));
+const CertificacionesPage = lazy(() => cargarProyectosCertificaciones().then(m => ({ default: m.CertificacionesPageContainer })));
+const DJ08Page = lazy(() => cargarDj08().then(m => ({ default: m.DJ08PageContainer })));
+const RrhhHome = lazy(() => cargarRrhhHome().then(m => ({ default: m.RrhhHome })));
+const CatalogosPage = lazy(() => cargarRrhhCatalogos().then(m => ({ default: m.CatalogosPageContainer })));
+const EmpleadosPage = lazy(() => cargarRrhhEmpleados().then(m => ({ default: m.EmpleadosPageContainer })));
+const AsistenciaPage = lazy(() => cargarRrhhAsistencia().then(m => ({ default: m.AsistenciaPageContainer })));
+const RrhhMovimientosPage = lazy(() => cargarRrhhMovimientos().then(m => ({ default: m.MovimientosPageContainer })));
+const NominaPage = lazy(() => cargarRrhhNomina().then(m => ({ default: m.NominaPageContainer })));
+const NominaDetallePage = lazy(() => cargarRrhhNominaDetalle().then(m => ({ default: m.NominaDetallePageContainer })));
+const NominaPagosPage = lazy(() => cargarRrhhNominaPagos().then(m => ({ default: m.NominaPagosPageContainer })));
+const PagosResultadoPage = lazy(() => cargarRrhhPagosResultado().then(m => ({ default: m.PagosResultadoPageContainer })));
+const PagoResultadoNuevoPage = lazy(() => cargarRrhhPagoResultadoNuevo().then(m => ({ default: m.PagoResultadoNuevoPageContainer })));
+const PagoResultadoDetallePage = lazy(() => cargarRrhhPagoResultadoDetalle().then(m => ({ default: m.PagoResultadoDetallePageContainer })));
+const RrhhSolicitudesPage = lazy(() => cargarRrhhSolicitudes().then(m => ({ default: m.SolicitudesPageContainer })));
+const EvaluacionesPage = lazy(() => cargarRrhhEvaluaciones().then(m => ({ default: m.EvaluacionesPageContainer })));
+const EvaluacionDetallePage = lazy(() => cargarRrhhEvaluacionDetalle().then(m => ({ default: m.EvaluacionDetallePageContainer })));
+const ObjetivosPage = lazy(() => cargarRrhhObjetivos().then(m => ({ default: m.ObjetivosPageContainer })));
+const ReportesPage = lazy(() => cargarRrhhReportes().then(m => ({ default: m.ReportesPageContainer })));
+const AuditoriaPage = lazy(() => cargarRrhhAuditoria().then(m => ({ default: m.AuditoriaPageContainer })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
       retry: 1,
-      staleTime: 0, // Siempre considerarse stale para obtener datos frescos
+      staleTime: 5 * 60_000, // 5 min; las mutaciones invalidan las claves afectadas
+      gcTime: 15 * 60_000, // conservar catálogos/listados al cambiar de módulo
     },
   },
 });
 
-const rutasPorModulo: Record<Modulo, string[]> = {
-  inventario: ['/inventario', '/movimientos', '/movimientos/pendientes', '/movimientos/ajuste', '/movimientos/seleccionar-recepcion', '/productos', '/dashboard', '/perfil'],
-  administracion: ['/administracion', '/configuracion', '/monedas', '/usuarios', '/usuarios-credenciales', '/grupos', '/dependencias', '/cuentas', '/perfil'],
-  venta: ['/venta', '/ventas', '/clientes', '/ventas/operaciones', '/ventas/contratos', '/ventas/suplementos', '/ventas/facturas', '/ventas/efectivo', '/ventas/cuentas', '/perfil'],
-  compra: ['/compra', '/compra/clientes', '/compra/convenios', '/compra/anexos', '/compra/liquidaciones', '/compra/productos-liquidacion', '/compra/cuentas', '/perfil'],
-  proyecto: ['/proyecto', '/proyectos', '/proyectos/servicios', '/proyectos/solicitudes', '/proyectos/proyectos', '/proyectos/etapas', '/proyectos/tareas-etapa', '/proyectos/realizadores', '/proyectos/facturas-servicio', '/proyectos/ofertas', '/proyectos/pre-facturas', '/proyectos/pagos-factura-servicio', '/proyectos/liquidaciones', '/perfil'],
-  reportes: ['/reportes', '/reportes/existencias', '/reportes/movimientos-dependencia', '/reportes/movimientos-producto', '/reportes/proveedores', '/reportes/registro-clientes', '/reportes/registro-proyectos', '/reportes/registro-creadores', '/reportes/informe-desempeno', '/reportes/resumen-liquidaciones', '/reportes/ingresos-retenciones', '/reportes/mincult', '/reportes/onat', '/perfil'],
-  home: ['/', '/perfil'],
-  dj08: ['/dj08', '/perfil'],
-};
-
-// Componente para proteger rutas según el módulo
+// Componente para proteger rutas según la funcionalidad requerida.
 function ProtectedRoute({
   children,
   currentPath,
@@ -133,24 +203,64 @@ function ProtectedRoute({
   currentPath: string;
   moduloActivo?: Modulo;
 }) {
-  const moduloRuta = (
-    Object.entries(rutasPorModulo) as [Modulo, string[]][]
-  ).find(([, rutas]) =>
-    rutas.some(route =>
-      route === '/' ? currentPath === route : currentPath === route || currentPath.startsWith(route)
-    )
-  )?.[0] as Modulo | undefined;
+  const { isAuthenticated, isLoading, hasFuncionalidad } = useAuth();
+  const ruta = obtenerRuta(currentPath);
+  const permitido = ruta ? puedeAccederRuta(currentPath, hasFuncionalidad) : false;
 
-  const rutasPermitidas = rutasPorModulo[moduloRuta ?? 'inventario'];
-  const isAllowed = rutasPermitidas.some(route =>
-    currentPath === route || (route !== '/' && currentPath.startsWith(route))
-  );
+  useEffect(() => {
+    if (!isLoading && isAuthenticated && !permitido) {
+      toast.error('No tienes permisos para acceder a esta sección');
+    }
+  }, [isAuthenticated, isLoading, permitido]);
 
-  if (!isAllowed) {
+  if (isLoading) {
+    return (
+      <div className="min-h-[40vh] flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!permitido) {
     return <Navigate to="/" replace />;
   }
 
   return <>{children}</>;
+}
+
+/**
+ * Alias del plural `/rrhh/pagos-resultados` hacia la ruta canónica
+ * `/rrhh/pagos-resultado`. Sin esto, el plural no coincide con ninguna ruta y
+ * React Router deja el área principal vacía.
+ */
+function RedirectPagoResultadoDetalle() {
+  const { id } = useParams<{ id: string }>();
+  return <Navigate to={`/rrhh/pagos-resultado/${id ?? ''}`} replace />;
+}
+
+/**
+ * Catálogos de RRHH abiertos desde Administración: se mantiene la URL
+ * `/configuracion/rrhh/<página>` para no cambiar de módulo.
+ */
+function CatalogoRrhhConfiguracion() {
+  const { catalogo = '' } = useParams<{ catalogo: string }>();
+  const navigate = useNavigate();
+  const tabId =
+    catalogo === 'periodos' ? 'periodos-evaluacion' : catalogo;
+  return (
+    <CatalogosPage
+      tabInicial={tabId}
+      onCambiarTab={(id) =>
+        navigate(
+          `/configuracion/rrhh/${id === 'periodos-evaluacion' ? 'periodos' : id}`,
+        )
+      }
+    />
+  );
 }
 
 // Componente estable de enlace del sidebar: navega SIEMPRE al destino al hacer
@@ -201,44 +311,52 @@ function SidebarLink({
       <span className={`
         group flex items-center ${slim ? 'justify-center' : 'gap-3'} ${slim ? 'px-0' : 'px-3'} py-2.5 rounded-lg
         transition-all duration-300 ease-out relative overflow-hidden
-        text-slate-600 opacity-40 cursor-not-allowed
+        text-gray-600 opacity-40 cursor-not-allowed
       `}>
-        <span className="transition-all duration-300 text-slate-600">
+        <span className="transition-all duration-300 text-gray-600">
           {children && React.Children.toArray(children)[0]}
         </span>
         {!slim && (
           <span className="font-medium flex items-center gap-2">
             {children && React.Children.toArray(children).slice(1)}
-            <Lock className="w-3.5 h-3.5 text-slate-500" />
+            <Lock className="w-3.5 h-3.5 text-gray-500" />
           </span>
         )}
-        {slim && <Lock className="w-3 h-3 text-slate-500 absolute -top-0.5 -right-0.5" />}
+        {slim && <Lock className="w-3 h-3 text-gray-500 absolute -top-0.5 -right-0.5" />}
       </span>
     );
   }
+
+  // Adelanta el chunk del destino mientras el puntero viaja al enlace.
+  const handlePrecarga = () => {
+    if (!disabled) precargarRuta(to);
+  };
 
   return (
     <Link
       to={to}
       onClick={handleClick}
+      onPointerEnter={handlePrecarga}
+      onFocus={handlePrecarga}
+      onTouchStart={handlePrecarga}
       className={`
         group flex items-center ${slim ? 'justify-center' : 'gap-3'} ${slim ? 'px-0' : 'px-3'} py-2.5 rounded-lg
         transition-all duration-300 ease-out relative overflow-hidden
         ${isActive
           ? 'bg-panel-800 text-white shadow-none border-l-4 border-brand-500'
-          : 'text-slate-300 hover:bg-panel-800 hover:text-white'
+          : 'text-gray-300 hover:bg-panel-800 hover:text-white'
         }
       `}
     >
       <span className={`
         absolute left-0 top-1/2 -translate-y-1/2 w-1 h-0
-        bg-blue-400 rounded-r-full transition-all duration-300
+        bg-brand-400 rounded-r-full transition-all duration-300
         group-hover:h-6
         ${isActive ? 'h-8 bg-white' : ''}
       `} />
       <span className={`
         transition-all duration-300
-        ${isActive ? 'text-white scale-110' : 'text-slate-500 group-hover:text-blue-400 group-hover:scale-110'}
+        ${isActive ? 'text-white scale-110' : 'text-gray-500 group-hover:text-brand-400 group-hover:scale-110'}
       `}>
         {children && React.Children.toArray(children)[0]}
       </span>
@@ -253,35 +371,332 @@ function SidebarLink({
 
 function InfoRow({ label, value }: { label: string; value?: string | number | null }) {
   return (
-    <div className="flex items-center justify-between min-w-0">
-      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide truncate">{label}</span>
+    <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+      <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide truncate">{label}</span>
       <span className="text-sm font-bold text-white truncate ml-3">{value || '-'}</span>
     </div>
   );
 }
 
-// Map each module to the funcionalidades it requires
-const MODULO_FUNCIONALIDADES: Record<Modulo, string[]> = {
-  inventario: ['movimientos', 'pendientes', 'productos'],
-  compra: ['proveedores', 'convenios', 'anexos', 'liquidaciones', 'productos_liquidacion'],
-  venta: ['clientes', 'contratos', 'suplementos', 'facturas', 'venta_efectivo'],
-  proyecto: ['servicios', 'solicitudes', 'proyectos', 'facturas_servicio', 'ofertas', 'pre_facturas', 'liquidaciones_servicio'],
-  reportes: ['reporte_existencias', 'reporte_movimientos_dependencia', 'reporte_movimientos_producto', 'reporte_proveedores', 'reporte_clientes', 'reporte_proyectos', 'reporte_creadores', 'reporte_desempeno', 'reporte_liquidaciones', 'reporte_onat', 'reporte_mincult'],
-  administracion: ['configuracion', 'monedas', 'usuarios', 'grupos', 'dependencias', 'cuentas'],
-  home: [],
-  dj08: [],
+interface AdminSeccionItem {
+  to: string;
+  label: string;
+  icon: React.ElementType;
+  func: string;
+}
+
+interface SidebarSeccionDef {
+  id: string;
+  label: string;
+  items: AdminSeccionItem[];
+}
+
+/** Título de cabecera de cada sidebar de módulo. */
+const TITULOS_MODULO: Partial<Record<Modulo, string>> = {
+  inventario: 'Gestión Inventario',
+  terceros: 'Gestión Terceros',
+  compra: 'Gestión Compra',
+  venta: 'Gestión Tienda',
+  proyecto: 'Gestión Proyectos',
+  administracion: 'Administración y Configuración',
+  reportes: 'Reportes',
+  rrhh: 'Gestión RRHH',
 };
+
+/** Grupos desplegables del sidebar de Administración. */
+const ADMIN_SECCIONES: { id: string; label: string; items: AdminSeccionItem[] }[] = [
+  {
+    id: 'sistema',
+    label: 'Sistema',
+    items: [
+      { to: '/grupos', label: 'Grupos', icon: Shield, func: 'grupos' },
+      { to: '/usuarios', label: 'Usuarios', icon: Users, func: 'usuarios' },
+      { to: '/monedas', label: 'Monedas', icon: Coins, func: 'monedas' },
+      { to: '/respaldos', label: 'Respaldos', icon: DatabaseBackup, func: 'configuracion' },
+    ],
+  },
+  {
+    id: 'dependencia',
+    label: 'Dependencia',
+    items: [
+      { to: '/dependencias', label: 'Dependencias', icon: Building, func: 'dependencias' },
+      { to: '/cuentas', label: 'Cuentas', icon: Wallet, func: 'cuentas' },
+      { to: '/configuracion/tipos-dependencia', label: 'Tipos de Dependencia', icon: Building, func: 'configuracion' },
+      { to: '/configuracion/tipos-cuenta', label: 'Tipos de Cuenta', icon: Wallet, func: 'configuracion' },
+    ],
+  },
+  {
+    id: 'terceros',
+    label: 'Terceros',
+    items: [
+      { to: '/configuracion/estados-contrato', label: 'Estados de Contrato', icon: FileText, func: 'configuracion' },
+      { to: '/configuracion/tipos-contrato', label: 'Tipos de Contrato', icon: FilePlus, func: 'configuracion' },
+      { to: '/configuracion/tipos-proveedores', label: 'Tipos de Proveedores', icon: Briefcase, func: 'configuracion' },
+      { to: '/configuracion/tipos-convenio', label: 'Tipos de Convenio', icon: FileText, func: 'configuracion' },
+      { to: '/configuracion/tipos-entidad', label: 'Tipos de Entidad', icon: Building, func: 'configuracion' },
+    ],
+  },
+  {
+    id: 'inventario',
+    label: 'Inventario',
+    items: [
+      { to: '/configuracion/categorias', label: 'Categorías', icon: Boxes, func: 'configuracion' },
+      { to: '/configuracion/subcategorias', label: 'Subcategorías', icon: Layers, func: 'configuracion' },
+    ],
+  },
+  {
+    id: 'declaracion-jurada',
+    label: 'Declaración Jurada',
+    items: [
+      { to: '/configuracion/actividades-economicas', label: 'Actividades Económicas', icon: Briefcase, func: 'configuracion' },
+      { to: '/configuracion/tributos', label: 'Tributos', icon: Coins, func: 'configuracion' },
+      { to: '/configuracion/especialidades', label: 'Especialidades', icon: FileText, func: 'configuracion' },
+    ],
+  },
+];
+
+/** Grupos desplegables del sidebar de Terceros. */
+const TERCEROS_SECCIONES: { id: string; label: string; items: AdminSeccionItem[] }[] = [
+  {
+    id: 'tienda',
+    label: 'Ventas',
+    items: [
+      { to: '/clientes', label: 'Clientes', icon: UserCircle, func: 'clientes' },
+      { to: '/terceros/contratos', label: 'Contratos', icon: FilePlus, func: 'contratos' },
+    ],
+  },
+  {
+    id: 'compra',
+    label: 'Compra',
+    items: [
+      { to: '/terceros/proveedores', label: 'Proveedores', icon: Briefcase, func: 'proveedores' },
+      { to: '/terceros/convenios', label: 'Convenios', icon: FileText, func: 'convenios' },
+    ],
+  },
+];
+
+/** Grupo "Facturación" del sidebar de Tienda (orden: oferta, pre-factura, factura). */
+const VENTA_FACTURACION: { id: string; label: string; items: AdminSeccionItem[] }[] = [
+  {
+    id: 'facturacion',
+    label: 'Facturación',
+    items: [
+      { to: '/ventas/ofertas', label: 'Oferta', icon: ShoppingBag, func: 'ofertas_tienda' },
+      { to: '/ventas/pre-facturas', label: 'Pre-factura', icon: FileText, func: 'pre_facturas_tienda' },
+      { to: '/ventas/facturas', label: 'Factura', icon: Receipt, func: 'facturas' },
+    ],
+  },
+];
+
+/** Grupo "Facturación" del sidebar de Proyectos (orden: oferta, pre-factura, factura). */
+const PROYECTO_FACTURACION: { id: string; label: string; items: AdminSeccionItem[] }[] = [
+  {
+    id: 'facturacion',
+    label: 'Facturación',
+    items: [
+      { to: '/proyectos/ofertas', label: 'Oferta', icon: FilePlus, func: 'ofertas' },
+      { to: '/proyectos/pre-facturas', label: 'Pre-factura', icon: FileText, func: 'pre_facturas' },
+      { to: '/proyectos/facturas-servicio', label: 'Factura', icon: Receipt, func: 'facturas_servicio' },
+    ],
+  },
+];
+
+/** Reportes del módulo Inventario (misma página Reportes, con el reporte preseleccionado). */
+const REPORTES_INVENTARIO: SidebarSeccionDef[] = [
+  {
+    id: 'reportes-inventario',
+    label: 'Reportes',
+    items: [
+      { to: '/inventario/existencias?report=existencias', label: 'Existencias', icon: Boxes, func: 'reporte_existencias' },
+      { to: '/inventario/movimientos-dependencia?report=movimientos-dependencia', label: 'Mov. por Dependencia', icon: ArrowLeftRight, func: 'reporte_movimientos_dependencia' },
+      { to: '/inventario/movimientos-producto', label: 'Mov. por Producto', icon: Package, func: 'reporte_movimientos_producto' },
+    ],
+  },
+];
+
+/** Reportes del módulo Terceros. */
+const REPORTES_TERCEROS: SidebarSeccionDef[] = [
+  {
+    id: 'reportes-terceros',
+    label: 'Reportes',
+    items: [
+      { to: '/terceros/registro-clientes?report=clientes', label: 'Registro de Clientes', icon: Users, func: 'reporte_clientes' },
+      { to: '/terceros/registro-proveedores?report=proveedores', label: 'Registro de Proveedores', icon: UserCircle, func: 'reporte_proveedores' },
+      { to: '/terceros/registro-realizadores?report=creadores', label: 'Registro de Realizadores', icon: Users, func: 'reporte_creadores' },
+      { to: '/terceros/informe-desempeno?report=desempeno', label: 'Informe de Desempeño', icon: BarChart3, func: 'reporte_desempeno' },
+    ],
+  },
+];
+
+/** Reportes del módulo Compra. */
+const REPORTES_COMPRA: SidebarSeccionDef[] = [
+  {
+    id: 'reportes-compra',
+    label: 'Reportes',
+    items: [
+      { to: '/compra/reporte-proveedores?report=proveedores', label: 'Registro de Proveedores', icon: UserCircle, func: 'reporte_proveedores' },
+      { to: '/compra/resumen-liquidaciones?report=liquidaciones', label: 'Resumen de Liquidaciones', icon: Calculator, func: 'reporte_liquidaciones' },
+    ],
+  },
+];
+
+/** Reportes del módulo Tienda. */
+const REPORTES_VENTA: SidebarSeccionDef[] = [
+  {
+    id: 'reportes-venta',
+    label: 'Reportes',
+    items: [
+      { to: '/ventas/registro-clientes?report=clientes', label: 'Registro de Clientes', icon: Users, func: 'reporte_clientes' },
+    ],
+  },
+];
+
+/** Reportes del módulo Proyectos. */
+const REPORTES_PROYECTO: SidebarSeccionDef[] = [
+  {
+    id: 'reportes-proyecto',
+    label: 'Reportes',
+    items: [
+      { to: '/proyectos/registro-proyectos?report=proyectos', label: 'Registro de Proyectos', icon: Layers, func: 'reporte_proyectos' },
+      { to: '/proyectos/registro-realizadores?report=creadores', label: 'Registro de Realizadores', icon: Users, func: 'reporte_creadores' },
+    ],
+  },
+];
+
+/** Grupo retráctil del sidebar. */
+function SidebarSeccion({
+  seccion,
+  abierta,
+  onToggle,
+  slim,
+  onLinkClick,
+  hasFuncionalidad,
+  iconClassName = 'w-4 h-4',
+}: {
+  seccion: { id: string; label: string; items: AdminSeccionItem[] };
+  abierta: boolean;
+  onToggle: (id: string) => void;
+  slim: boolean;
+  onLinkClick: () => void;
+  hasFuncionalidad: (func: string) => boolean;
+  iconClassName?: string;
+}) {
+  return (
+    <div>
+      {!slim && (
+        <button
+          type="button"
+          onClick={() => onToggle(seccion.id)}
+          className="flex w-full items-center justify-between gap-2 rounded px-2 pt-3 pb-1 text-xs font-bold uppercase tracking-widest text-gray-500 transition-colors hover:text-gray-300"
+          aria-expanded={abierta}
+        >
+          <span>{seccion.label}</span>
+          <ChevronDown
+            className={`h-3.5 w-3.5 transition-transform ${abierta ? 'rotate-180' : ''}`}
+          />
+        </button>
+      )}
+      {abierta &&
+        seccion.items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <SidebarLink
+              key={item.to}
+              slim={slim}
+              to={item.to}
+              onClick={onLinkClick}
+              disabled={!hasFuncionalidad(item.func)}
+            >
+              <Icon className={iconClassName} /> {item.label}
+            </SidebarLink>
+          );
+        })}
+    </div>
+  );
+}
+
+/**
+ * Una sección está abierta si el sidebar es slim o si el usuario la desplegó.
+ * Por defecto las secciones de Terceros, Tienda y Proyectos aparecen desplegadas.
+ */
+function seccionAbierta(
+  seccion: { id: string; items: AdminSeccionItem[] },
+  _pathname: string,
+  abiertas: Record<string, boolean>,
+  slim: boolean,
+): boolean {
+  return slim || (abiertas[seccion.id] ?? true);
+}
+
+/** Secciones de Reportes reutilizables dentro de cada módulo. */
+function GrupoReportes({
+  secciones,
+  abiertas,
+  setAbiertas,
+  slim,
+  onLinkClick,
+  hasFuncionalidad,
+  iconClassName = 'w-4 h-4',
+}: {
+  secciones: SidebarSeccionDef[];
+  abiertas: Record<string, boolean>;
+  setAbiertas: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+  slim: boolean;
+  onLinkClick: () => void;
+  hasFuncionalidad: (func: string) => boolean;
+  iconClassName?: string;
+}) {
+  return (
+    <>
+      {secciones.map((seccion) => {
+        const abierta = slim || (abiertas[seccion.id] ?? false);
+        return (
+          <SidebarSeccion
+            key={seccion.id}
+            seccion={seccion}
+            abierta={abierta}
+            onToggle={(id) =>
+              setAbiertas((prev) => ({ ...prev, [id]: !abierta }))
+            }
+            slim={slim}
+            onLinkClick={onLinkClick}
+            hasFuncionalidad={hasFuncionalidad}
+            iconClassName={iconClassName}
+          />
+        );
+      })}
+    </>
+  );
+}
 
 function App() {
   const { isAuthenticated, isLoading, user, logout, hasFuncionalidad, baseDatos } = useAuth();
+  usePrecargaInactiva(isAuthenticated);
+  const empresa = useEmpresa();
 
   // Check if user has access to an entire module (at least one funcionalidad)
   const hasModuloAccess = (moduloId: Modulo): boolean => {
-    const funcs = MODULO_FUNCIONALIDADES[moduloId] || [];
+    const funcs = FUNCIONALIDADES_POR_MODULO[moduloId] || [];
     return funcs.some(f => hasFuncionalidad(f));
   };
   const [moduloActivo, setModuloActivo] = useState<Modulo>('inventario');
-  const [slimSidebar, setSlimSidebar] = useState(false);
+  const [adminSeccionesAbiertas, setAdminSeccionesAbiertas] = useState<Record<string, boolean>>({});
+  const [tercerosSeccionesAbiertas, setTercerosSeccionesAbiertas] = useState<Record<string, boolean>>({});
+  const [ventaSeccionesAbiertas, setVentaSeccionesAbiertas] = useState<Record<string, boolean>>({});
+  const [proyectoSeccionesAbiertas, setProyectoSeccionesAbiertas] = useState<Record<string, boolean>>({});
+  const [reportesSeccionesAbiertas, setReportesSeccionesAbiertas] = useState<Record<string, boolean>>({});
+  const [slimSidebarManual, setSlimSidebar] = useState(false);
+  const [sidebarAbierto, setSidebarAbierto] = useState(false);
+  const [esMovil, setEsMovil] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches
+  );
+  // Entre 1024 y 1279 px el sidebar queda como riel para no robar ancho al contenido.
+  const [esRail, setEsRail] = useState(() =>
+    typeof window !== 'undefined' &&
+    window.matchMedia('(min-width: 1024px) and (max-width: 1279px)').matches
+  );
+  const slimSidebar = slimSidebarManual || esRail;
+  const sidebarRef = useRef<HTMLElement>(null);
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [empresaOpen, setEmpresaOpen] = useState(false);
@@ -302,13 +717,7 @@ function App() {
       setModuloActivo('home');
       return;
     }
-    for (const [moduloKey, rutas] of Object.entries(rutasPorModulo) as [Modulo, string[]][]) {
-      if (rutas.some(route => route === '/' ? path === route : path === route || (route !== '/' && path.startsWith(route)))) {
-        setModuloActivo(moduloKey);
-        return;
-      }
-    }
-    setModuloActivo('inventario');
+    setModuloActivo(moduloDeRuta(path) ?? 'inventario');
   }, [location.pathname]);
 
   // Ensure sidebar is expanded on initial load
@@ -316,11 +725,65 @@ function App() {
     setSlimSidebar(false);
   }, []);
 
+  // Cierra el drawer móvil al navegar.
+  useEffect(() => {
+    setSidebarAbierto(false);
+  }, [location.pathname]);
+
+  // Detecta el cambio móvil/escritorio y cierra el drawer al pasar a escritorio.
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const onChange = () => {
+      setEsMovil(mq.matches);
+      if (!mq.matches) setSidebarAbierto(false);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // Detecta el rango de escritorio estrecho (riel) frente al escritorio ancho.
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px) and (max-width: 1279px)');
+    const onChange = () => setEsRail(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // El aside cerrado no debe ser accesible ni enfocable en móvil.
+  useEffect(() => {
+    const aside = sidebarRef.current;
+    if (!aside) return;
+    const oculto = esMovil && !sidebarAbierto;
+    if (oculto) {
+      aside.setAttribute('inert', '');
+      aside.setAttribute('aria-hidden', 'true');
+    } else {
+      aside.removeAttribute('inert');
+      aside.removeAttribute('aria-hidden');
+    }
+  }, [sidebarAbierto, esMovil]);
+
+  // Drawer abierto: bloquea el scroll del contenido y cierra con Escape.
+  useEffect(() => {
+    if (!sidebarAbierto || !esMovil) return;
+    const main = document.querySelector('main');
+    const previousOverflow = main?.style.overflowY ?? '';
+    if (main) main.style.overflowY = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSidebarAbierto(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      if (main) main.style.overflowY = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [sidebarAbierto, esMovil]);
+
   // Early returns must come AFTER all hooks
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-600"></div>
       </div>
     );
   }
@@ -335,10 +798,13 @@ function App() {
     navigate('/login', { replace: true });
   };
 
-  const handleLinkClick = () => { };
+  const handleLinkClick = () => {
+    setSidebarAbierto(false);
+  };
 
   const handleModuloClick = (moduloId: Modulo) => {
     setModuloActivo(moduloId);
+    setSidebarAbierto(false);
     // Navegar a la página home del módulo
     navigate(`/${moduloId}`);
   };
@@ -346,62 +812,92 @@ function App() {
   // Sidebar and header are always visible
 
   const modulos: { id: Modulo; label: string; icon: React.ElementType }[] = [
+    { id: 'terceros', label: 'Terceros', icon: UserCircle },
     { id: 'compra', label: 'Compra', icon: UserCircle },
     { id: 'venta', label: 'Tienda', icon: Briefcase },
     { id: 'proyecto', label: 'Proyectos', icon: Wrench },
     { id: 'inventario', label: 'Inventario', icon: Boxes },
     { id: 'reportes', label: 'Reportes', icon: BarChart3 },
-    { id: 'administracion', label: 'Administración', icon: Settings },
-    { id: 'dj08', label: 'DJ-08', icon: ScrollText },
   ];
 
   function handleToggleSlim(): void {
     setSlimSidebar(prev => !prev);
   }
+
+  // RRHH está oculto del menú: sólo se entra escribiendo la URL. El guard de
+  // rutas valida la funcionalidad concreta de cada pantalla.
   return (
-    <QueryClientProvider client={queryClient}>
-      <div className={`grid ${hideSidebar ? 'grid-cols-1' : slimSidebar ? 'grid-cols-[4.5rem_1fr]' : 'grid-cols-[16rem_1fr]'} grid-rows-[auto_1fr] h-screen bg-surface w-full`}>
+    <>
+      <div className={`grid ${hideSidebar ? 'grid-cols-1' : slimSidebar ? 'grid-cols-1 lg:grid-cols-[4.5rem_minmax(0,1fr)]' : 'grid-cols-1 lg:grid-cols-[4.5rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]'} grid-rows-[auto_minmax(0,1fr)] app-height overflow-hidden bg-surface w-full`}>
+        {!hideSidebar && sidebarAbierto && (
+          <button
+            type="button"
+            aria-label="Cerrar menú de navegación"
+            onClick={() => setSidebarAbierto(false)}
+            className="fixed inset-0 z-40 bg-black/50 lg:hidden overflow-y-auto"
+          />
+        )}
         {!hideSidebar && (
-        <aside className={`row-span-2 col-start-1 col-end-2 h-full bg-gradient-to-b from-panel-900 to-panel-800 text-white flex flex-col shadow-xl min-h-screen transition-all duration-300 ${slimSidebar ? 'w-[4.5rem]' : 'w-64'}`}>
+        <aside id="sidebar-mobile" ref={sidebarRef} className={`fixed inset-y-0 left-0 z-50 row-span-2 col-start-1 col-end-2 h-full overflow-hidden bg-gradient-to-b from-panel-900 to-panel-800 text-white flex flex-col shadow-xl transition-transform duration-300 lg:static lg:translate-x-0 ${sidebarAbierto ? 'translate-x-0' : '-translate-x-full'} ${slimSidebar ? 'w-[4.5rem]' : 'w-64'}`}>
           <div className={`flex items-center ${slimSidebar ? 'justify-center px-0' : 'px-6'} py-4 border-b border-panel-800`}>
             {!slimSidebar && (
               <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-lg bg-brand-500 flex items-center justify-center text-white font-bold text-lg">C</div>
-                <h1 className="text-2xl font-bold tracking-wider text-white">CAGUAYO</h1>
+                <div className="w-9 h-9 rounded-lg bg-brand-500 flex items-center justify-center text-white font-bold text-lg capitalize">{empresa.nombre.charAt(0).toUpperCase()}</div>
+                <h1 className="text-2xl font-bold tracking-wider text-white">{empresa.nombre.toUpperCase()}</h1>
               </div>
             )}
             <button
+              onClick={() => setSidebarAbierto(false)}
+              title="Cerrar menú"
+              aria-label="Cerrar menú de navegación"
+              className="ml-auto p-2 rounded-full hover:bg-white/10 transition-colors lg:hidden"
+            >
+              <X className="w-6 h-6" />
+            </button>
+            <button
               onClick={handleToggleSlim}
               title={slimSidebar ? 'Expandir sidebar' : 'Contraer sidebar'}
-              className={`p-1 rounded-full hover:bg-white/10 transition-colors ${slimSidebar ? '' : 'ml-2'}`}
+              aria-label={slimSidebar ? 'Expandir sidebar' : 'Contraer sidebar'}
+              className={`hidden p-1 rounded-full hover:bg-white/10 transition-colors xl:inline-flex ${slimSidebar ? '' : 'ml-2'}`}
             >
               {slimSidebar ? <ChevronRight className="w-6 h-6" /> : <ChevronLeft className="w-6 h-6" />}
             </button>
           </div>
           {location.pathname !== '/' && (
-            <nav className={`flex-1 overflow-y-auto py-4 ${slimSidebar ? 'px-1' : ''}`}>
+            <nav className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-4 ${slimSidebar ? 'px-1' : ''}`}>
+              {!slimSidebar && TITULOS_MODULO[moduloActivo] && (
+                <div className="mb-4 flex items-center gap-2.5 px-4">
+                  <span className="h-5 w-1 shrink-0 rounded-full bg-brand-500" />
+                  <h2 className="truncate text-base font-bold text-white">
+                    {TITULOS_MODULO[moduloActivo]}
+                  </h2>
+                </div>
+              )}
               <>
               {moduloActivo === 'inventario' && (
-                <ul className={`space-y-1 ${slimSidebar ? 'px-0' : 'px-3'}`}>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/movimientos" onClick={handleLinkClick} exact disabled={!hasFuncionalidad('movimientos')}>
-                      <ArrowLeftRight className="w-5 h-5" />
-                      Movimientos
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/movimientos/pendientes" onClick={handleLinkClick} disabled={!hasFuncionalidad('pendientes')}>
-                      <Clock className="w-6 h-6" />
-                      Pendientes
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/productos" onClick={handleLinkClick} disabled={!hasFuncionalidad('productos')}>
-                      <Boxes className="w-6 h-6" />
-                      Productos
-                    </SidebarLink>
-                  </li>
-                </ul>
+                <div className={`space-y-1 ${slimSidebar ? 'px-0' : 'px-3'}`}>
+                  <SidebarLink slim={slimSidebar} to="/movimientos" onClick={handleLinkClick} exact disabled={!hasFuncionalidad('movimientos')}>
+                    <ArrowLeftRight className="w-5 h-5" />
+                    Movimientos
+                  </SidebarLink>
+                  <SidebarLink slim={slimSidebar} to="/movimientos/pendientes" onClick={handleLinkClick} disabled={!hasFuncionalidad('pendientes')}>
+                    <Clock className="w-6 h-6" />
+                    Pendientes
+                  </SidebarLink>
+                  <SidebarLink slim={slimSidebar} to="/productos" onClick={handleLinkClick} disabled={!hasFuncionalidad('productos')}>
+                    <Boxes className="w-6 h-6" />
+                    Productos
+                  </SidebarLink>
+                  <GrupoReportes
+                    secciones={REPORTES_INVENTARIO}
+                    abiertas={reportesSeccionesAbiertas}
+                    setAbiertas={setReportesSeccionesAbiertas}
+                    slim={slimSidebar}
+                    onLinkClick={handleLinkClick}
+                    hasFuncionalidad={hasFuncionalidad}
+                    iconClassName="w-6 h-6"
+                  />
+                </div>
               )}
               {moduloActivo === 'dj08' && (
                 <ul className="space-y-1 px-3">
@@ -413,165 +909,299 @@ function App() {
                   </li>
                 </ul>
               )}
-              {moduloActivo === 'administracion' && (
+              {moduloActivo === 'rrhh' && (
                 <ul className="space-y-1 px-3">
                   <li>
-                    <SidebarLink slim={slimSidebar} to="/configuracion" onClick={handleLinkClick} disabled={!hasFuncionalidad('configuracion')}>
-                      <Settings className="w-6 h-6" />
-                      Configuración
+                    <SidebarLink
+                      slim={slimSidebar}
+                      to="/rrhh/asistencia"
+                      onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_asistencia')}
+                    >
+                      <Clock className="w-6 h-6" />
+                      Asistencia
                     </SidebarLink>
                   </li>
                   <li>
-                    <SidebarLink slim={slimSidebar} to="/monedas" onClick={handleLinkClick} disabled={!hasFuncionalidad('monedas')}>
-                      <Coins className="w-6 h-6" />
-                      Monedas
+                    <SidebarLink
+                      slim={slimSidebar}
+                      to="/rrhh/nomina"
+                      onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_nomina')}
+                    >
+                      <Banknote className="w-6 h-6" />
+                      Nómina
                     </SidebarLink>
                   </li>
                   <li>
-                    <SidebarLink slim={slimSidebar} to="/usuarios" onClick={handleLinkClick} disabled={!hasFuncionalidad('usuarios')}>
-                      <Users className="w-6 h-6" />
-                      Usuarios
+                    <SidebarLink
+                      slim={slimSidebar}
+                      to="/rrhh/evaluaciones"
+                      onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_evaluaciones')}
+                    >
+                      <ClipboardCheck className="w-6 h-6" />
+                      Evaluaciones
                     </SidebarLink>
                   </li>
                   <li>
-                    <SidebarLink slim={slimSidebar} to="/grupos" onClick={handleLinkClick} disabled={!hasFuncionalidad('grupos')}>
-                      <Shield className="w-6 h-6" />
-                      Grupos
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/dependencias" onClick={handleLinkClick} disabled={!hasFuncionalidad('dependencias')}>
-                      <Building className="w-6 h-6" />
-                      Dependencias
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/cuentas" onClick={handleLinkClick} disabled={!hasFuncionalidad('cuentas')}>
-                      <Wallet className="w-6 h-6" />
-                      Cuentas
-                    </SidebarLink>
-                  </li>
-                </ul>
-              )}
-              {moduloActivo === 'compra' && (
-                <ul className="space-y-1 px-3">
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/compra/clientes" onClick={handleLinkClick} disabled={!hasFuncionalidad('proveedores')}>
-                      <UserCircle className="w-6 h-6" />
-                      Proveedores
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/compra/convenios" onClick={handleLinkClick} disabled={!hasFuncionalidad('convenios')}>
-                      <FileText className="w-6 h-6" />
-                      Convenios
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/compra/anexos" onClick={handleLinkClick} disabled={!hasFuncionalidad('anexos')}>
-                      <Boxes className="w-6 h-6" />
-                      Anexos
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/compra/liquidaciones" onClick={handleLinkClick} disabled={!hasFuncionalidad('liquidaciones')}>
-                      <Coins className="w-6 h-6" />
-                      Liquidaciones
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/compra/productos-liquidacion" onClick={handleLinkClick} disabled={!hasFuncionalidad('productos_liquidacion')}>
-                      <Coins className="w-6 h-6" />
-                      Productos en Liquidación
-                    </SidebarLink>
-                  </li>
-                </ul>
-              )}
-              {moduloActivo === 'venta' && (
-                <ul className="space-y-1 px-3">
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/clientes" onClick={handleLinkClick} disabled={!hasFuncionalidad('clientes')}>
-                      <UserCircle className="w-6 h-6" />
-                      Clientes
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/ventas/contratos" onClick={handleLinkClick} disabled={!hasFuncionalidad('contratos')}>
-                      <FilePlus className="w-6 h-6" />
-                      Contrato
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/ventas/suplementos" onClick={handleLinkClick} disabled={!hasFuncionalidad('suplementos')}>
-                      <FileText className="w-6 h-6" />
-                      Suplemento
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/ventas/facturas" onClick={handleLinkClick} disabled={!hasFuncionalidad('facturas')}>
-                      <Receipt className="w-6 h-6" />
-                      Factura
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/ventas/efectivo" onClick={handleLinkClick} disabled={!hasFuncionalidad('venta_efectivo')}>
-                      <DollarSign className="w-6 h-6" />
-                      Efectivo
-                    </SidebarLink>
-                  </li>
-                </ul>
-              )}
-              {moduloActivo === 'proyecto' && (
-                <ul className="space-y-1 px-3">
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/proyectos/solicitudes" onClick={handleLinkClick} disabled={!hasFuncionalidad('solicitudes')}>
+                    <SidebarLink
+                      slim={slimSidebar}
+                      to="/rrhh/solicitudes"
+                      onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_solicitudes')}
+                    >
                       <ClipboardList className="w-6 h-6" />
                       Solicitudes
                     </SidebarLink>
                   </li>
                   <li>
-                    <SidebarLink slim={slimSidebar} to="/proyectos/proyectos" onClick={handleLinkClick} disabled={!hasFuncionalidad('proyectos')}>
-                      <Layers className="w-6 h-6" />
-                      Proyectos
+                    <SidebarLink
+                      slim={slimSidebar}
+                      to="/rrhh/empleados"
+                      onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_empleados')}
+                    >
+                      <Users className="w-6 h-6" />
+                      Empleados
                     </SidebarLink>
                   </li>
                   <li>
-                    <SidebarLink slim={slimSidebar} to="/proyectos/facturas-servicio" onClick={handleLinkClick} disabled={!hasFuncionalidad('facturas_servicio')}>
-                      <Receipt className="w-6 h-6" />
-                      Facturas
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/proyectos/pre-facturas" onClick={handleLinkClick} disabled={!hasFuncionalidad('pre_facturas')}>
-                      <FileText className="w-6 h-6" />
-                      Pre-facturas
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/proyectos/ofertas" onClick={handleLinkClick} disabled={!hasFuncionalidad('ofertas')}>
-                      <FilePlus className="w-6 h-6" />
-                      Ofertas
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/proyectos/liquidaciones" onClick={handleLinkClick} disabled={!hasFuncionalidad('liquidaciones_servicio')}>
-                      <Calculator className="w-6 h-6" />
-                      Liquidaciones
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink slim={slimSidebar} to="/proyectos/servicios" onClick={handleLinkClick} disabled={!hasFuncionalidad('servicios')}>
-                      <Wrench className="w-6 h-6" />
-                      Servicios
+                    <SidebarLink
+                      slim={slimSidebar}
+                      to="/rrhh/catalogos"
+                      onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_catalogos')}
+                    >
+                      <Library className="w-6 h-6" />
+                      Catálogos
                     </SidebarLink>
                   </li>
                 </ul>
+              )}
+              {moduloActivo === 'terceros' && (
+                <div className={`${slimSidebar ? 'px-0' : 'px-3'} space-y-1`}>
+                  {TERCEROS_SECCIONES.map((seccion) => {
+                    const abierta = seccionAbierta(
+                      seccion,
+                      location.pathname,
+                      tercerosSeccionesAbiertas,
+                      slimSidebar,
+                    );
+                    return (
+                      <SidebarSeccion
+                        key={seccion.id}
+                        seccion={seccion}
+                        abierta={abierta}
+                        onToggle={(id) =>
+                          setTercerosSeccionesAbiertas((prev) => ({
+                            ...prev,
+                            [id]: !abierta,
+                          }))
+                        }
+                        slim={slimSidebar}
+                        onLinkClick={handleLinkClick}
+                        hasFuncionalidad={hasFuncionalidad}
+                        iconClassName="w-6 h-6"
+                      />
+                    );
+                  })}
+                  <GrupoReportes
+                    secciones={REPORTES_TERCEROS}
+                    abiertas={reportesSeccionesAbiertas}
+                    setAbiertas={setReportesSeccionesAbiertas}
+                    slim={slimSidebar}
+                    onLinkClick={handleLinkClick}
+                    hasFuncionalidad={hasFuncionalidad}
+                    iconClassName="w-6 h-6"
+                  />
+                </div>
+              )}
+              {moduloActivo === 'administracion' && (
+                <div className={`${slimSidebar ? 'px-0' : 'px-3'} space-y-1`}>
+                  {ADMIN_SECCIONES.map((seccion) => {
+                    const contieneRutaActual = seccion.items.some(
+                      (item) =>
+                        location.pathname === item.to ||
+                        location.pathname.startsWith(`${item.to}/`),
+                    );
+                    const abierta =
+                      slimSidebar ||
+                      (adminSeccionesAbiertas[seccion.id] ?? contieneRutaActual);
+                    return (
+                      <div key={seccion.id}>
+                        {!slimSidebar && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAdminSeccionesAbiertas((prev) => ({
+                                ...prev,
+                                [seccion.id]: !abierta,
+                              }))
+                            }
+                            className="flex w-full items-center justify-between gap-2 rounded px-2 pt-3 pb-1 text-xs font-bold uppercase tracking-widest text-gray-500 transition-colors hover:text-gray-300"
+                            aria-expanded={abierta}
+                          >
+                            <span>{seccion.label}</span>
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 transition-transform ${abierta ? 'rotate-180' : ''}`}
+                            />
+                          </button>
+                        )}
+                        {abierta &&
+                          seccion.items.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                              <SidebarLink
+                                key={item.to}
+                                slim={slimSidebar}
+                                to={item.to}
+                                onClick={handleLinkClick}
+                                disabled={!hasFuncionalidad(item.func)}
+                              >
+                                <Icon className="w-4 h-4" /> {item.label}
+                              </SidebarLink>
+                            );
+                          })}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {moduloActivo === 'compra' && (
+                <div className={`space-y-1 ${slimSidebar ? 'px-0' : 'px-3'}`}>
+                  <SidebarLink slim={slimSidebar} to="/compra/proveedores" onClick={handleLinkClick} disabled={!hasFuncionalidad('proveedores')}>
+                    <Briefcase className="w-6 h-6" />
+                    Proveedores
+                  </SidebarLink>
+                  <SidebarLink slim={slimSidebar} to="/compra/anexos" onClick={handleLinkClick} disabled={!hasFuncionalidad('anexos')}>
+                    <Boxes className="w-6 h-6" />
+                    Anexos
+                  </SidebarLink>
+                  <SidebarLink slim={slimSidebar} to="/compra/liquidaciones" onClick={handleLinkClick} disabled={!hasFuncionalidad('liquidaciones')}>
+                    <Coins className="w-6 h-6" />
+                    Liquidaciones
+                  </SidebarLink>
+                  <SidebarLink slim={slimSidebar} to="/compra/productos-liquidacion" onClick={handleLinkClick} disabled={!hasFuncionalidad('productos_liquidacion')}>
+                    <Coins className="w-6 h-6" />
+                    Productos en Liquidación
+                  </SidebarLink>
+                  <GrupoReportes
+                    secciones={REPORTES_COMPRA}
+                    abiertas={reportesSeccionesAbiertas}
+                    setAbiertas={setReportesSeccionesAbiertas}
+                    slim={slimSidebar}
+                    onLinkClick={handleLinkClick}
+                    hasFuncionalidad={hasFuncionalidad}
+                    iconClassName="w-6 h-6"
+                  />
+                </div>
+              )}
+              {moduloActivo === 'venta' && (
+                <div className={`${slimSidebar ? 'px-0' : 'px-3'} space-y-1`}>
+                  <SidebarLink slim={slimSidebar} to="/venta/clientes" onClick={handleLinkClick} disabled={!hasFuncionalidad('clientes')}>
+                    <UserCircle className="w-6 h-6" />
+                    Clientes
+                  </SidebarLink>
+                  <SidebarLink slim={slimSidebar} to="/ventas/efectivo" onClick={handleLinkClick} disabled={!hasFuncionalidad('venta_efectivo')}>
+                    <DollarSign className="w-6 h-6" />
+                    Efectivo
+                  </SidebarLink>
+                  {VENTA_FACTURACION.map((seccion) => {
+                    const abierta = seccionAbierta(
+                      seccion,
+                      location.pathname,
+                      ventaSeccionesAbiertas,
+                      slimSidebar,
+                    );
+                    return (
+                      <SidebarSeccion
+                        key={seccion.id}
+                        seccion={seccion}
+                        abierta={abierta}
+                        onToggle={(id) =>
+                          setVentaSeccionesAbiertas((prev) => ({
+                            ...prev,
+                            [id]: !abierta,
+                          }))
+                        }
+                        slim={slimSidebar}
+                        onLinkClick={handleLinkClick}
+                        hasFuncionalidad={hasFuncionalidad}
+                        iconClassName="w-6 h-6"
+                      />
+                    );
+                  })}
+                  <GrupoReportes
+                    secciones={REPORTES_VENTA}
+                    abiertas={reportesSeccionesAbiertas}
+                    setAbiertas={setReportesSeccionesAbiertas}
+                    slim={slimSidebar}
+                    onLinkClick={handleLinkClick}
+                    hasFuncionalidad={hasFuncionalidad}
+                    iconClassName="w-6 h-6"
+                  />
+                </div>
+              )}
+              {moduloActivo === 'proyecto' && (
+                <div className={`${slimSidebar ? 'px-0' : 'px-3'} space-y-1`}>
+                  <SidebarLink slim={slimSidebar} to="/proyectos/solicitudes" onClick={handleLinkClick} disabled={!hasFuncionalidad('solicitudes')}>
+                    <ClipboardList className="w-6 h-6" />
+                    Solicitudes
+                  </SidebarLink>
+                  <SidebarLink slim={slimSidebar} to="/proyectos/proyectos" onClick={handleLinkClick} disabled={!hasFuncionalidad('proyectos')}>
+                    <Layers className="w-6 h-6" />
+                    Proyectos
+                  </SidebarLink>
+                  <SidebarLink slim={slimSidebar} to="/proyectos/liquidaciones" onClick={handleLinkClick} disabled={!hasFuncionalidad('liquidaciones_servicio')}>
+                    <Calculator className="w-6 h-6" />
+                    Liquidaciones
+                  </SidebarLink>
+                  <SidebarLink slim={slimSidebar} to="/proyectos/servicios" onClick={handleLinkClick} disabled={!hasFuncionalidad('servicios')}>
+                    <Wrench className="w-6 h-6" />
+                    Servicios
+                  </SidebarLink>
+                  {PROYECTO_FACTURACION.map((seccion) => {
+                    const abierta = seccionAbierta(
+                      seccion,
+                      location.pathname,
+                      proyectoSeccionesAbiertas,
+                      slimSidebar,
+                    );
+                    return (
+                      <SidebarSeccion
+                        key={seccion.id}
+                        seccion={seccion}
+                        abierta={abierta}
+                        onToggle={(id) =>
+                          setProyectoSeccionesAbiertas((prev) => ({
+                            ...prev,
+                            [id]: !abierta,
+                          }))
+                        }
+                        slim={slimSidebar}
+                        onLinkClick={handleLinkClick}
+                        hasFuncionalidad={hasFuncionalidad}
+                        iconClassName="w-6 h-6"
+                      />
+                    );
+                  })}
+                  <GrupoReportes
+                    secciones={REPORTES_PROYECTO}
+                    abiertas={reportesSeccionesAbiertas}
+                    setAbiertas={setReportesSeccionesAbiertas}
+                    slim={slimSidebar}
+                    onLinkClick={handleLinkClick}
+                    hasFuncionalidad={hasFuncionalidad}
+                    iconClassName="w-6 h-6"
+                  />
+                </div>
               )}
               {moduloActivo === 'reportes' && (
                 <div className={`${slimSidebar ? 'px-0' : 'px-3'} space-y-1`}>
                   {/* Inventario */}
                   {!slimSidebar && (
-                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2 pt-2 pb-1">Inventario</p>
+                    <p className="text-xs font-bold text-gray-500 uppercase tracking-widest px-2 pt-2 pb-1">Inventario</p>
                   )}
                   <SidebarLink slim={slimSidebar} to="/reportes?report=existencias" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_existencias')}>
                     <Boxes className="w-4 h-4" /> Existencias
@@ -585,7 +1215,7 @@ function App() {
 
                   {/* Tienda */}
                   {!slimSidebar && (
-                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2 pt-3 pb-1">Tienda</p>
+                    <p className="text-xs font-bold text-gray-500 uppercase tracking-widest px-2 pt-3 pb-1">Tienda</p>
                   )}
                   <SidebarLink slim={slimSidebar} to="/reportes?report=clientes" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_clientes')}>
                     <Users className="w-4 h-4" /> Registro Clientes
@@ -593,7 +1223,7 @@ function App() {
 
                   {/* Compra */}
                   {!slimSidebar && (
-                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2 pt-3 pb-1">Compra</p>
+                    <p className="text-xs font-bold text-gray-500 uppercase tracking-widest px-2 pt-3 pb-1">Compra</p>
                   )}
                   <SidebarLink slim={slimSidebar} to="/reportes?report=proveedores" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_proveedores')}>
                     <UserCircle className="w-4 h-4" /> Registro de Proveedores
@@ -604,7 +1234,7 @@ function App() {
 
                   {/* Proyectos */}
                   {!slimSidebar && (
-                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2 pt-3 pb-1">Proyectos</p>
+                    <p className="text-xs font-bold text-gray-500 uppercase tracking-widest px-2 pt-3 pb-1">Proyectos</p>
                   )}
                   <SidebarLink slim={slimSidebar} to="/reportes?report=proyectos" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_proyectos')}>
                     <Layers className="w-4 h-4" /> Registro Proyectos
@@ -618,10 +1248,10 @@ function App() {
 
                   {/* Ministerios */}
                   {!slimSidebar && (
-                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2 pt-3 pb-1">Ministerios</p>
+                    <p className="text-xs font-bold text-gray-500 uppercase tracking-widest px-2 pt-3 pb-1">Ministerios</p>
                   )}
                   <SidebarLink slim={slimSidebar} to="/reportes?report=onat" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_onat')}>
-                    <FileText className="w-4 h-4" /> ONAT Retenciones
+                    <FileText className="w-4 h-4" /> ONAT · Valoración de terceros
                   </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/reportes?report=mincult" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_mincult')}>
                     <ClipboardList className="w-4 h-4" /> MINCULT Ingresos
@@ -633,10 +1263,10 @@ function App() {
         )}
 
         {location.pathname === '/' && (
-          <div className={`flex-1 overflow-y-auto ${slimSidebar ? 'px-2 py-3 flex justify-center' : 'px-5 py-5 space-y-5'}`}>
+          <div className={`min-h-0 flex-1 overflow-y-auto ${slimSidebar ? 'px-2 py-3 flex justify-center' : 'px-5 py-5 space-y-5'}`}>
             {!slimSidebar && (
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
                   <span className="text-sm font-bold text-white truncate">{user ? `${user.nombre} ${user.primer_apellido}` : '-'}</span>
                 </div>
                 <InfoRow label="Usuario" value={user?.alias} />
@@ -648,10 +1278,10 @@ function App() {
             )}
 
             {!slimSidebar && (
-              <div className="border-t border-slate-800 pt-4">
+              <div className="border-t border-gray-800 pt-4">
                   <button
                     onClick={() => setEmpresaOpen(!empresaOpen)}
-                    className="w-full flex items-center justify-between py-1 text-xs font-bold text-slate-400 uppercase tracking-wider hover:text-slate-300 transition-colors"
+                    className="w-full flex flex-wrap items-center justify-between gap-3 py-1 text-xs font-bold text-gray-400 uppercase tracking-wider hover:text-gray-300 transition-colors"
                   >
                     <span>Empresa</span>
                     {empresaOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -674,21 +1304,60 @@ function App() {
             )}
           </div>
         )}
+
+        {/* Footer del sidebar: perfil de usuario (visible en todos los módulos) */}
+        <div className={`border-t border-panel-800 ${slimSidebar ? 'flex justify-center py-3' : 'px-3 py-3'}`}>
+          <button
+            onClick={() => setShowAccountModal(true)}
+            className={`flex items-center rounded-lg p-1.5 hover:bg-white/10 transition-colors group ${slimSidebar ? 'justify-center' : 'gap-3 w-full'}`}
+            title="Perfil"
+          >
+            <div className="w-9 h-9 rounded-full bg-brand-500 flex items-center justify-center text-white font-bold shrink-0">
+              {user?.nombre ? user.nombre.charAt(0).toUpperCase() : 'U'}
+            </div>
+            {!slimSidebar && (
+              <div className="min-w-0 text-left leading-tight">
+                <span className="block text-sm font-medium text-gray-200 group-hover:text-white truncate">
+                  {user ? `${user.nombre} ${user.primer_apellido}` : 'Usuario'}
+                </span>
+                {user?.cargo && (
+                  <span className="block text-xs text-gray-400 group-hover:text-gray-300 truncate">
+                    {user.cargo}
+                  </span>
+                )}
+              </div>
+            )}
+          </button>
+        </div>
         </aside>
         )}
-        <header className={`${hideSidebar ? 'col-span-1 col-start-1 col-end-2' : 'col-start-2 col-end-3'} row-start-1 row-end-2 sticky top-0 z-40 bg-gradient-to-r from-panel-900 via-panel-700 to-panel-900 text-white shadow-md px-6 py-4 h-16 flex items-center justify-between`}>
+        <header className={`col-span-1 ${hideSidebar ? '' : 'lg:col-start-2 lg:col-end-3'} row-start-1 row-end-2 sticky top-0 z-30 min-w-0 bg-gradient-to-r from-panel-900 via-panel-700 to-panel-900 text-white shadow-md px-3 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] min-h-16 flex flex-wrap items-center justify-between gap-3 gap-2 md:px-6`}>
           <div className="flex items-center gap-2">
+            {!hideSidebar && (
+              <button
+                type="button"
+                onClick={() => setSidebarAbierto(true)}
+                aria-label="Abrir menú de navegación"
+                aria-controls="sidebar-mobile"
+                aria-expanded={sidebarAbierto}
+                title="Abrir menú"
+                className="p-2.5 rounded-lg hover:bg-white/10 transition-colors lg:hidden"
+              >
+                <Menu className="w-6 h-6" />
+              </button>
+            )}
             <Link
               to="/"
               onClick={() => setModuloActivo('home')}
-              className="p-2 rounded-lg hover:bg-gray-100 transition-all duration-300 ease-out hover:scale-110 active:scale-95 group"
+              className="p-2.5 rounded-lg hover:bg-gray-100 transition-all duration-300 ease-out hover:scale-110 active:scale-95 group"
               title="Inicio"
+              aria-label="Inicio"
             >
-              <Home className="w-6 h-6 text-slate-200 group-hover:text-white transition-colors" />
+              <Home className="w-6 h-6 text-gray-200 group-hover:text-white transition-colors" />
             </Link>
           </div>
 
-          <div className="flex items-center gap-6">
+          <nav className="hide-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto md:gap-4" aria-label="Módulos">
             {modulos.map((modulo) => {
               const isActive = moduloActivo === modulo.id;
               const isBlocked = modulo.id !== 'home' && modulo.id !== 'dj08' && !hasModuloAccess(modulo.id);
@@ -697,56 +1366,64 @@ function App() {
                 <button
                   key={modulo.id}
                   onClick={() => !isBlocked && handleModuloClick(modulo.id)}
+                  onPointerEnter={() => !isBlocked && precargarRuta(`/${modulo.id}`)}
+                  onFocus={() => !isBlocked && precargarRuta(`/${modulo.id}`)}
                   disabled={isBlocked}
-                  title={isBlocked ? 'No tienes acceso a este módulo' : undefined}
-                  className={`text-sm font-medium transition-all duration-300 ease-out hover:-translate-y-0.5 pb-1 flex items-center gap-1.5
+                  aria-label={modulo.label}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={isBlocked ? 'No tienes acceso a este módulo' : modulo.label}
+                  className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium transition-all duration-300 ease-out hover:-translate-y-0.5 sm:px-3
                     ${isBlocked
-                      ? 'text-slate-500 cursor-not-allowed hover:translate-y-0'
+                      ? 'text-gray-500 cursor-not-allowed hover:translate-y-0'
                       : isActive
-                        ? 'text-white font-semibold border-b-2 border-brand-500'
-                        : 'text-slate-300 hover:text-white'
+                        ? 'bg-white/10 text-white font-semibold'
+                        : 'text-gray-300 hover:bg-white/10 hover:text-white'
                     }
                   `}
                 >
                   <Icon className="w-4 h-4" />
-                  {modulo.label}
+                  <span>{modulo.label}</span>
                   {isBlocked && <Lock className="w-3 h-3 text-gray-300" />}
                 </button>
               );
             })}
-          </div>
+          </nav>
 
           <div className="flex items-center gap-2">
-            <Link
-              to="/perfil"
-              className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-100 transition-all duration-300 ease-out hover:scale-110 active:scale-95 group"
-              title="Perfil"
+            <button
+              onClick={() =>
+                hasModuloAccess('administracion') &&
+                handleModuloClick('administracion')
+              }
+              onPointerEnter={() =>
+                hasModuloAccess('administracion') && precargarRuta('/administracion')
+              }
+              onFocus={() =>
+                hasModuloAccess('administracion') && precargarRuta('/administracion')
+              }
+              disabled={!hasModuloAccess('administracion')}
+              aria-label="Administración"
+              title={
+                hasModuloAccess('administracion')
+                  ? 'Administración'
+                  : 'No tienes acceso a este módulo'
+              }
+              className={`p-2.5 rounded-lg transition-all duration-300 ease-out hover:scale-110 active:scale-95 group
+                ${!hasModuloAccess('administracion')
+                  ? 'text-gray-500 cursor-not-allowed hover:scale-100'
+                  : moduloActivo === 'administracion'
+                    ? 'bg-white/10 text-brand-400'
+                    : 'text-gray-200 hover:text-white hover:bg-gray-100'
+                }`}
             >
-              <div className="w-9 h-9 rounded-full bg-brand-500/90 flex items-center justify-center overflow-hidden">
-                {user ? (
-                  <span className="text-sm font-medium text-white">
-                    {user.nombre[0]}{user.primer_apellido[0]}
-                  </span>
-                ) : (
-                  <UserCircle className="w-5 h-5 text-white" />
-                )}
-              </div>
-              <div className="text-left leading-tight hidden sm:block">
-                <span className="block text-sm font-medium text-slate-200 group-hover:text-white">
-                  {user ? `${user.nombre} ${user.primer_apellido}` : 'Usuario'}
-                </span>
-                {user?.cargo && (
-                  <span className="block text-xs text-slate-400 group-hover:text-slate-300">
-                    {user.cargo}
-                  </span>
-                )}
-              </div>
-            </Link>
+              <Settings className="w-6 h-6 transition-colors" />
+            </button>
           </div>
         </header>
-        <div className={`${hideSidebar ? 'col-span-1 col-start-1 col-end-2' : 'col-start-2 col-end-3'} row-start-2 row-end-3 min-w-0 flex flex-col w-full`}>
-          <main className={`flex-1 overflow-y-auto ${hideSidebar ? 'bg-surface' : 'bg-gray-50'} ${hideSidebar ? 'p-6' : 'p-8'} w-full`}>
-            <div className="animate-fade-in-up animation-fill-both">
+        <div className={`col-span-1 ${hideSidebar ? '' : 'lg:col-start-2 lg:col-end-3'} row-start-2 row-end-3 min-w-0 flex flex-col w-full`}>
+          <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${hideSidebar ? 'bg-surface' : 'bg-gray-50'} p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-8 w-full`}>
+            <div className="mx-auto w-full max-w-[1600px] animate-fade-in-up [animation-fill-mode:both]">
+              <Suspense fallback={<SkeletonPagina />}>
               <Routes>
                 <Route
                   path="/"
@@ -756,7 +1433,55 @@ function App() {
                   path="/dashboard"
                   element={
                     <ProtectedRoute currentPath="/dashboard">
-                      <Dashboard />
+                      <DashboardPageContainer />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/terceros"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros">
+                      <TercerosHome />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/terceros/proveedores"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros/proveedores">
+                      <ClientesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/terceros/cuentas"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros/cuentas">
+                      <CuentasClientePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/terceros/convenios"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros/convenios">
+                      <CompraConveniosPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/terceros/liquidaciones"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros/liquidaciones">
+                      <LiquidacionesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/terceros/anexos"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros/anexos">
+                      <CompraAnexosPage />
                     </ProtectedRoute>
                   }
                 />
@@ -769,10 +1494,10 @@ function App() {
                   }
                 />
                 <Route
-                  path="/movimientos/pendientes"
+                  path="/compra/proveedores"
                   element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/movimientos/pendientes">
-                      <MovimientosPendientesPage />
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra/proveedores">
+                      <ClientesPage />
                     </ProtectedRoute>
                   }
                 />
@@ -810,14 +1535,6 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/movimientos/ajuste"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/movimientos">
-                      <MovimientoAjusteForm />
-                    </ProtectedRoute>
-                  }
-                />
                 {/* Rutas de Ventas - protegidas */}
                 <Route
                   path="/venta"
@@ -836,6 +1553,14 @@ function App() {
                   }
                 />
                 <Route
+                  path="/venta/clientes"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/venta/clientes">
+                      <ClientesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
                   path="/clientes/:id"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/clientes">
@@ -848,6 +1573,14 @@ function App() {
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/ventas/operaciones">
                       <VentaHome />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/terceros/contratos"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros/contratos">
+                      <ContratosPage />
                     </ProtectedRoute>
                   }
                 />
@@ -876,6 +1609,22 @@ function App() {
                   }
                 />
                 <Route
+                  path="/ventas/ofertas"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/ventas/ofertas">
+                      <OfertasTiendaPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/ventas/pre-facturas"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/ventas/pre-facturas">
+                      <PreFacturasTiendaPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
                   path="/ventas/efectivo"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/ventas/efectivo">
@@ -895,7 +1644,7 @@ function App() {
                   path="/ventas/registro-clientes"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/ventas">
-                      <ReporteClientes />
+                      <ReportesHome />
                     </ProtectedRoute>
                   }
                 />
@@ -1009,7 +1758,15 @@ function App() {
                   path="/proyectos/registro-proyectos"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/proyectos">
-                      <ReporteProyectos />
+                      <ReportesHome />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/proyectos/registro-realizadores"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/proyectos">
+                      <ReportesHome />
                     </ProtectedRoute>
                   }
                 />
@@ -1040,10 +1797,18 @@ function App() {
                   }
                 />
                 <Route
-                  path="/configuracion"
+                  path="/configuracion/:pagina?"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion">
                       <ConfiguracionPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/configuracion/rrhh/:catalogo"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
+                      <CatalogoRrhhConfiguracion />
                     </ProtectedRoute>
                   }
                 />
@@ -1052,6 +1817,172 @@ function App() {
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/dj08">
                       <DJ08Page />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh">
+                      <RrhhHome />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/departamentos"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/departamentos">
+                      {/* Unificación: la sección vive como pestaña de Catálogos. */}
+                      <Navigate to="/rrhh/catalogos?tab=departamentos" replace />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/puestos"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/puestos">
+                      <Navigate to="/rrhh/catalogos?tab=puestos" replace />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/catalogos"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/catalogos">
+                      <CatalogosPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/empleados"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/empleados">
+                      <EmpleadosPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/asistencia"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/asistencia">
+                      <AsistenciaPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/movimientos"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/movimientos">
+                      <RrhhMovimientosPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/nomina"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/nomina">
+                      <NominaPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/nomina/:id"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/nomina">
+                      <NominaDetallePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/nomina/:id/pagos"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/nomina">
+                      <NominaPagosPage />
+                    </ProtectedRoute>
+                  }
+                />
+                {/* Alias del plural para no dejar la página en blanco. */}
+                <Route
+                  path="/rrhh/pagos-resultados"
+                  element={<Navigate to="/rrhh/pagos-resultado" replace />}
+                />
+                <Route
+                  path="/rrhh/pagos-resultados/nuevo"
+                  element={<Navigate to="/rrhh/pagos-resultado/nuevo" replace />}
+                />
+                <Route
+                  path="/rrhh/pagos-resultados/:id"
+                  element={<RedirectPagoResultadoDetalle />}
+                />
+                <Route
+                  path="/rrhh/pagos-resultado"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/nomina">
+                      <PagosResultadoPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/pagos-resultado/nuevo"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/nomina">
+                      <PagoResultadoNuevoPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/pagos-resultado/:id"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/nomina">
+                      <PagoResultadoDetallePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/solicitudes"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/solicitudes">
+                      <RrhhSolicitudesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/evaluaciones"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/evaluaciones">
+                      <EvaluacionesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/evaluaciones/:id"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/evaluaciones">
+                      <EvaluacionDetallePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/objetivos"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/objetivos">
+                      <ObjetivosPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/reportes"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/reportes">
+                      <ReportesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/auditoria"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/auditoria">
+                      <AuditoriaPage />
                     </ProtectedRoute>
                   }
                 />
@@ -1096,6 +2027,14 @@ function App() {
                   }
                 />
                 <Route
+                  path="/respaldos"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/respaldos">
+                      <RespaldosPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
                   path="/cuentas"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/cuentas">
@@ -1108,14 +2047,6 @@ function App() {
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/movimientos">
                       <MovimientosPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/movimientos/pendientes"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/movimientos/pendientes">
-                      <MovimientosPendientesPage />
                     </ProtectedRoute>
                   }
                 />
@@ -1153,14 +2084,6 @@ function App() {
                   }
                 />
                 <Route
-                  path="/compra/liquidaciones/crear"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra/liquidaciones">
-                      <CrearLiquidacionPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
                   path="/compra/productos-liquidacion"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra/productos-liquidacion">
@@ -1182,7 +2105,7 @@ function App() {
                   path="/inventario/existencias"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/inventario">
-                      <ReporteExistencias />
+                      <ReportesHome />
                     </ProtectedRoute>
                   }
                 />
@@ -1190,7 +2113,7 @@ function App() {
                   path="/inventario/movimientos-dependencia"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/inventario">
-                      <ReporteMovimientosDependencia />
+                      <ReportesHome />
                     </ProtectedRoute>
                   }
                 />
@@ -1203,13 +2126,64 @@ function App() {
                   }
                 />
                 <Route
-                  path="/compra/proveedores"
+                  path="/compra/reporte-proveedores"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra">
-                      <ReporteProveedores />
+                      <ReportesHome />
                     </ProtectedRoute>
                   }
                 />
+                <Route
+                  path="/compra/resumen-liquidaciones"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra">
+                      <ReportesHome />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* Reportes reutilizados desde el módulo Terceros */}
+                <Route
+                  path="/terceros/registro-clientes"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros">
+                      <ReportesHome />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/terceros/registro-proveedores"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros">
+                      <ReportesHome />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/terceros/registro-realizadores"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros">
+                      <ReportesHome />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/terceros/informe-desempeno"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros">
+                      <ReportesHome />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/proyectos/informe-desempeno"
+                  element={<Navigate to="/terceros/informe-desempeno?report=desempeno" replace />}
+                />
+                <Route
+                  path="/reportes/informe-desempeno"
+                  element={<Navigate to="/terceros/informe-desempeno?report=desempeno" replace />}
+                />
+
                 <Route
                   path="/reportes"
                   element={
@@ -1262,7 +2236,7 @@ function App() {
                   path="/reportes/onat"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/reportes">
-                      <ReporteOnat />
+                      <Navigate to="/reportes?report=onat" replace />
                     </ProtectedRoute>
                   }
                 />
@@ -1271,14 +2245,6 @@ function App() {
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/reportes">
                       <ReporteCreadores />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/reportes/informe-desempeno"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/reportes">
-                      <ReporteDesempeno />
                     </ProtectedRoute>
                   }
                 />
@@ -1310,84 +2276,68 @@ function App() {
                   }
                 />
               </Routes>
+              </Suspense>
             </div>
           </main>
         </div>
       </div>
-      {showAccountModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
-          onClick={() => { setShowLogoutConfirm(false); setShowAccountModal(false); }}
-        >
-          <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-sm p-6 transform transition-all animate-fade-in-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3">
-              <img src="/default.jpg" alt="avatar" className="w-12 h-12 rounded-full object-cover" />
-              <div>
-                <div className="text-sm font-semibold">{user ? `${user.nombre} ${user.primer_apellido}` : 'Usuario'}</div>
-                <div className="text-xs text-slate-400">{user?.alias || 'Cuenta de usuario'}</div>
-              </div>
-            </div>
-
-            <div className="mt-4 border-t border-gray-100 pt-4 space-y-2">
-              <button
-                className="w-full text-left px-4 py-2 rounded-md bg-blue-600 text-white hover:bg-blue-700 transition-colors"
-                onClick={() => {
-                  setShowAccountModal(false);
-                  setModuloActivo('administracion');
-                  navigate('/perfil');
-                }}
-              >
-                Ver perfil
-              </button>
-
-              {/* TODO: Implementar la acción de 'Salir del sistema' aquí (por ejemplo llamar a la API y limpiar estado). */}
-              <button
-                className="w-full text-left px-4 py-2 rounded-md border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 transition-colors"
-                onClick={async () => {
-                  setShowAccountModal(false);
-                  await logout();
-                  navigate('/login', { replace: true });
-                }}
-              >
-                Salir del sistema
-              </button>
+      <Modal
+        isOpen={showAccountModal}
+        onClose={() => {
+          setShowLogoutConfirm(false);
+          setShowAccountModal(false);
+        }}
+        ariaLabel="Cuenta de usuario"
+        className="!max-w-sm"
+      >
+        <div className="p-6">
+          <div className="flex items-center gap-3">
+            <img
+              src="/default.jpg"
+              alt="avatar"
+              className="w-12 h-12 rounded-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+            <div>
+              <div className="text-sm font-semibold">{user ? `${user.nombre} ${user.primer_apellido}` : 'Usuario'}</div>
+              <div className="text-xs text-gray-400">{user?.alias || 'Cuenta de usuario'}</div>
             </div>
           </div>
-        </div>
-      )}
 
-      {showLogoutConfirm && (
-        <div
-          className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 px-4"
-          onClick={() => setShowLogoutConfirm(false)}
-        >
-          <div
-            className="bg-white rounded-lg shadow-xl w-full max-w-xs p-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h4 className="text-lg font-semibold">Confirmar cierre de sesión</h4>
-            <p className="text-sm text-slate-500 mt-2">¿Estás seguro que quieres cerrar la sesión?</p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                className="px-3 py-1.5 rounded-md bg-gray-100 hover:bg-gray-200"
-                onClick={() => setShowLogoutConfirm(false)}
-              >
-                Cancelar
-              </button>
-              <button
-                className="px-3 py-1.5 rounded-md bg-red-600 text-white hover:bg-red-700"
-                onClick={handleLogout}
-              >
-                Cerrar sesión
-              </button>
-            </div>
+          <div className="mt-4 border-t border-gray-100 pt-4 space-y-2">
+            <button
+              className="w-full text-left px-4 py-2 rounded-md bg-brand-600 text-white hover:bg-brand-700 transition-colors"
+              onClick={() => {
+                setShowAccountModal(false);
+                navigate('/perfil');
+              }}
+            >
+              Ver perfil
+            </button>
+
+            <button
+              className="w-full text-left px-4 py-2 rounded-md border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 transition-colors"
+              onClick={() => {
+                setShowAccountModal(false);
+                setShowLogoutConfirm(true);
+              }}
+            >
+              Salir del sistema
+            </button>
           </div>
         </div>
-      )}
-    </QueryClientProvider>
+      </Modal>
+
+      <ConfirmModal
+        isOpen={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        onConfirm={handleLogout}
+        title="Confirmar cierre de sesión"
+        message="¿Estás seguro que quieres cerrar la sesión?"
+        confirmText="Cerrar sesión"
+      />
+    </>
   );
 }
 
@@ -1395,14 +2345,34 @@ function AppWrapper() {
   return (
     <QueryClientProvider client={queryClient}>
       <Router>
-        <Toaster position="top-right" />
+        <Toaster
+          position="top-right"
+          containerStyle={{ maxWidth: 'calc(100vw - 2rem)' }}
+        />
         <AuthProvider>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/logger" element={<LoggerPage />} />
-            <Route path="/*" element={<App />} />
-          </Routes>
+          <ErrorBoundary>
+            <Suspense
+              fallback={
+                <div className="min-h-screen flex items-center justify-center bg-gray-50">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-600" />
+                </div>
+              }
+            >
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route
+                path="/logger"
+                element={
+                  <ProtectedRoute currentPath="/logger">
+                    <LoggerPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/*" element={<App />} />
+            </Routes>
+            </Suspense>
+          </ErrorBoundary>
         </AuthProvider>
       </Router>
     </QueryClientProvider>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DEBUG: HTTP en claro permitido: los servidores de desarrollo son LAN
+     con IP DHCP que cambia. RELEASE (res/main) sigue HTTPS-only. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

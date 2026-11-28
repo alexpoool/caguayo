@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from .item_factura import ItemFactura
     from .item_venta_efectivo import ItemVentaEfectivo
     from .pago import Pago
+    from .oferta_tienda import OfertaTienda
 
 
 class TipoContrato(SQLModel, table=True):
@@ -50,8 +51,12 @@ class Contrato(SQLModel, table=True):
             ForeignKey("clientes.id_cliente", ondelete="CASCADE"), nullable=False
         )
     )
-    nombre: str = Field(max_length=200)
+    nombre: str = Field(max_length=300)
     proforma: Optional[str] = Field(default=None, max_length=100)
+    #: El TEXTO del contrato, migrated del legacy. `proforma` de arriba NO es
+    #: esto: en la aplicación es el número de proforma, y meterle encima 50 KB de
+    #: HTML del legacy lo rompería.
+    texto_contrato: Optional[str] = Field(default=None)
     id_estado: int = Field(foreign_key="estado_contrato.id_estado_contrato")
     fecha: date = Field(default=date.today())
     vigencia: date
@@ -67,6 +72,7 @@ class Contrato(SQLModel, table=True):
     moneda: "Moneda" = Relationship()
     suplementos: List["Suplemento"] = Relationship(back_populates="contrato")
     facturas: List["Factura"] = Relationship(back_populates="contrato")
+    ofertas_tienda: List["OfertaTienda"] = Relationship(back_populates="contrato")
 
 
 class Suplemento(SQLModel, table=True):
@@ -80,7 +86,7 @@ class Suplemento(SQLModel, table=True):
         default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
     )
     id_contrato: int = Field(foreign_key="contrato.id_contrato")
-    nombre: str = Field(max_length=200)
+    nombre: str = Field(max_length=300)
     id_estado: int = Field(foreign_key="estado_contrato.id_estado_contrato")
     fecha: date = Field(default=date.today())
     fecha_vigencia: date = Field()
@@ -109,6 +115,11 @@ class Factura(SQLModel, table=True):
     fecha: date = Field(default=date.today())
     monto: Decimal = Field(default=Decimal("0.00"))
     pago_actual: Decimal = Field(default=Decimal("0.00"))
+    # Borrado lógico: una factura con pagos/movimientos no se borra, se anula.
+    estado: str = Field(default="ACTIVA", max_length=20)
+    # FACTURA | PREFACTURA. La pre-factura es una factura que aún no toca
+    # stock; al aprobarse cambia a FACTURA en la misma fila.
+    tipo: str = Field(default="FACTURA", max_length=20)
 
     contrato: "Contrato" = Relationship(back_populates="facturas")
     items_factura: List["ItemFactura"] = Relationship(back_populates="factura")

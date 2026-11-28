@@ -80,6 +80,7 @@ export interface Movimiento {
   cliente?: {
     id_cliente: number;
     nombre: string;
+    nombre_completo?: string | null;
   };
 }
 
@@ -164,20 +165,14 @@ export interface EspecialidadUpdate {
   activo?: boolean;
 }
 
-/** Un fichero del legacy pendiente de subir. */
-export interface FicheroLegacy {
-  rol: "comercial" | "principal";
-  etiqueta: string;
-  descripcion: string;
-  subido: boolean;
-  bytes: number;
-  ruta?: string | null;
-}
-
 export interface IdentidadBase {
   base_etl: string;
   base_app: string;
   coherente: boolean;
+  /** false cuando no se pudo determinar la base del ETL. No bloquea: avisa. */
+  verificado: boolean;
+  fuente_etl?: string | null;
+  fuente_app?: string | null;
   detalle: string[];
 }
 
@@ -187,7 +182,10 @@ export interface EstadoMigracion {
   revision?: string | null;
   identidad: IdentidadBase;
   operacion_en_curso: boolean;
-  ficheros: Record<string, FicheroLegacy>;
+  /** El volcado se fabrica antes con `--generar-dumps`/`--adoptar`. */
+  dump_disponible: boolean;
+  dump_ruta?: string | null;
+  dump_motivo?: string | null;
 }
 
 export interface FaseInforme {
@@ -211,6 +209,7 @@ export interface ClienteSimple {
   id_cliente: number;
   codigo: string;
   nombre: string;
+  nombre_completo?: string;
 }
 
 export interface Convenio {
@@ -349,7 +348,7 @@ export interface ProductosUpdate {
 export interface OrigenRecepcion {
   codigo: string;
   anio?: number;
-  cliente?: {
+  proveedor?: {
     id_cliente: number;
     nombre: string;
   };

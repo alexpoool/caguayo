@@ -59,6 +59,12 @@ class SolicitudServicioBase(SQLModel):
     id_usuario: Optional[int] = None
     aprobado: bool = False
     codigo_proyecto: Optional[str] = None
+    # Escritos por la migración, no por la aplicación. Van en el Base para que el
+    # `read` los devuelva y la pantalla pueda avisar de que el estado es
+    # provisional. `estado_por_revisar` no se manda en el `create` a propósito:
+    # sólo la migración los pone en True.
+    estado_por_revisar: bool = False
+    motivo_revision: Optional[str] = None
 
 
 class SolicitudServicioCreate(SolicitudServicioBase):
@@ -73,7 +79,6 @@ class SolicitudServicioUpdate(SQLModel):
     id_cliente: Optional[int] = None
     id_contrato: Optional[int] = None
     id_suplemento: Optional[int] = None
-    codigo_solicitud: Optional[str] = None
     nombres_rep: Optional[str] = None
     apellido1_rep: Optional[str] = None
     apellido2_rep: Optional[str] = None
@@ -88,7 +93,6 @@ class SolicitudServicioUpdate(SQLModel):
     material_asumido_x: Optional[bool] = None
     id_usuario: Optional[int] = None
     aprobado: Optional[bool] = None
-    codigo_proyecto: Optional[str] = None
 
 
 # ==========================================
@@ -169,6 +173,11 @@ class PersonaEtapaBase(SQLModel):
     id_moneda: Optional[int] = None
     liquidada: bool = False
     por_cobrar: Decimal = Decimal("0.00")
+    # Los escribe la migración, no la aplicación: sirven para que la pantalla
+    # avise de que la etapa de esta persona es una suposición. Van en el Base
+    # para que también los devuelva el `read`.
+    asignada_por_migracion: bool = False
+    motivo_asignacion: Optional[str] = None
 
 
 class PersonaEtapaCreate(PersonaEtapaBase):
@@ -182,6 +191,7 @@ class PersonaEtapaRead(PersonaEtapaBase):
 
 
 class PersonaEtapaUpdate(SQLModel):
+    id_persona: Optional[int] = None
     cobro: Optional[Decimal] = None
     id_moneda: Optional[int] = None
     liquidada: Optional[bool] = None
@@ -376,18 +386,19 @@ class PersonaLiquidacionBase(SQLModel):
     id_moneda: Optional[int] = None
     tipo_pago: str = "TRANSFERENCIA"
     importe: Decimal = Decimal("0.00")
-    porcentaje_caguayo: Decimal = Decimal("10.00")
-    importe_caguayo: Decimal = Decimal("0.00")
+    porcentaje_agencia: Decimal = Decimal("10.00")
+    importe_agencia: Decimal = Decimal("0.00")
     porciento_gestion: Decimal = Decimal("0.00")
     porciento_empresa: Decimal = Decimal("0.00")
     devengado: Decimal = Decimal("0.00")
     tributario: Decimal = Decimal("5.00")
     tributario_monto: Decimal = Decimal("0.00")
     comision_bancaria: Decimal = Decimal("0.00")
-    comision_admin_obra: Decimal = Decimal("0.00")
     neto_pagar: Decimal = Decimal("0.00")
     id_tipo_concepto: Optional[int] = None
     doc_pago_liquidacion: Optional[str] = None
+    referencia_bancaria: Optional[str] = None
+    factura: Optional[str] = None
     gasto_empresa: Decimal = Decimal("0.00")
     observacion: Optional[str] = None
     confirmado: bool = False
@@ -405,12 +416,13 @@ class PersonaLiquidacionCreateInput(SQLModel):
     descripcion: Optional[str] = Field(default=None, max_length=500)
     id_moneda: Optional[int] = None
     tipo_pago: str = "TRANSFERENCIA"
-    porcentaje_caguayo: float = 10.0
+    porcentaje_agencia: float = 10.0
     tributario: float = 5.0
     gasto_empresa: float = 0.0
     comision_bancaria: float = 0.0
-    comision_admin_obra: float = 0.0
     doc_pago_liquidacion: Optional[str] = Field(default=None, max_length=100)
+    referencia_bancaria: Optional[str] = Field(default=None, max_length=150)
+    factura: Optional[str] = Field(default=None, max_length=100)
     observacion: Optional[str] = Field(default=None, max_length=500)
 
     @field_validator("tipo_pago")
@@ -420,11 +432,11 @@ class PersonaLiquidacionCreateInput(SQLModel):
             raise ValueError(f"tipo_pago debe ser uno de {TIPOS_PAGO_VALIDOS}")
         return v
 
-    @field_validator("porcentaje_caguayo")
+    @field_validator("porcentaje_agencia")
     @classmethod
-    def validar_porcentaje_caguayo(cls, v: float) -> float:
+    def validar_porcentaje_agencia(cls, v: float) -> float:
         if v < 0 or v > 100:
-            raise ValueError("porcentaje_caguayo debe estar entre 0 y 100")
+            raise ValueError("porcentaje_agencia debe estar entre 0 y 100")
         return v
 
     @field_validator("tributario")
@@ -434,7 +446,7 @@ class PersonaLiquidacionCreateInput(SQLModel):
             raise ValueError("tributario debe estar entre 0 y 100")
         return v
 
-    @field_validator("gasto_empresa", "comision_bancaria", "comision_admin_obra")
+    @field_validator("gasto_empresa", "comision_bancaria")
     @classmethod
     def validar_monto_no_negativo(cls, v: float) -> float:
         if v < 0:
@@ -457,12 +469,13 @@ class PersonaLiquidacionUpdateInput(SQLModel):
     descripcion: Optional[str] = None
     id_moneda: Optional[int] = None
     tipo_pago: Optional[str] = None
-    porcentaje_caguayo: Optional[float] = None
+    porcentaje_agencia: Optional[float] = None
     tributario: Optional[float] = None
     gasto_empresa: Optional[float] = None
     comision_bancaria: Optional[float] = None
-    comision_admin_obra: Optional[float] = None
     doc_pago_liquidacion: Optional[str] = None
+    referencia_bancaria: Optional[str] = None
+    factura: Optional[str] = None
     observacion: Optional[str] = None
 
 
@@ -481,31 +494,33 @@ class PersonaLiquidacionUpdate(SQLModel):
     id_moneda: Optional[int] = None
     tipo_pago: Optional[str] = None
     importe: Optional[Decimal] = None
-    porcentaje_caguayo: Optional[Decimal] = None
-    importe_caguayo: Optional[Decimal] = None
+    porcentaje_agencia: Optional[Decimal] = None
+    importe_agencia: Optional[Decimal] = None
     porciento_gestion: Optional[Decimal] = None
     porciento_empresa: Optional[Decimal] = None
     devengado: Optional[Decimal] = None
     tributario: Optional[Decimal] = None
     tributario_monto: Optional[Decimal] = None
     comision_bancaria: Optional[Decimal] = None
-    comision_admin_obra: Optional[Decimal] = None
     neto_pagar: Optional[Decimal] = None
     id_tipo_concepto: Optional[int] = None
     doc_pago_liquidacion: Optional[str] = None
+    referencia_bancaria: Optional[str] = None
+    factura: Optional[str] = None
     gasto_empresa: Optional[Decimal] = None
     observacion: Optional[str] = None
 
 
 class PersonaLiquidacionConfirmar(SQLModel):
     devengado: Optional[float] = Field(default=None, ge=0)
-    porcentaje_caguayo: Optional[float] = Field(default=None, ge=0, le=100)
+    porcentaje_agencia: Optional[float] = Field(default=None, ge=0, le=100)
     tributario: Optional[float] = Field(default=None, ge=0, le=100)
     comision_bancaria: Optional[float] = Field(default=None, ge=0)
-    comision_admin_obra: Optional[float] = Field(default=None, ge=0)
     gasto_empresa: Optional[float] = Field(default=None, ge=0)
     observaciones: Optional[str] = Field(default=None, max_length=500)
     doc_pago_liquidacion: Optional[str] = Field(default=None, max_length=100)
+    referencia_bancaria: Optional[str] = Field(default=None, max_length=150)
+    factura: Optional[str] = Field(default=None, max_length=100)
 
 
 # ==========================================
@@ -518,6 +533,7 @@ class PagoDetalleRead(SQLModel):
     id_moneda: Optional[int] = None
     fecha: Optional[date] = None
     doc_traza: Optional[str] = None
+    codigo_factura: Optional[str] = None
 
 
 class FacturaPagoValidacion(SQLModel):
@@ -579,7 +595,7 @@ class CertificacionUpdate(SQLModel):
     observaciones: Optional[str] = None
     fecha: Optional[date] = None
     precio_servicio: Optional[Decimal] = None
-    gasto_caguayo: Optional[int] = None
+    gasto_gestion: Optional[int] = None
     a_cobrar: Optional[Decimal] = None
     ajuste_porciento: Optional[Decimal] = None
     ajuste_valor: Optional[Decimal] = None

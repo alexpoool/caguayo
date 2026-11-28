@@ -1,19 +1,31 @@
 from datetime import datetime, date
 from decimal import Decimal
 from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlmodel import select
+from sqlmodel import select, func
+from sqlalchemy import or_
+from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from src.core.exceptions import BusinessLogicError
 from src.utils.codigos_entidad import (
     generar_codigo,
     generar_codigo_correlativo,
-    siguiente_secuencia,
+    generar_numero_liquidacion_persona,
+    siguiente_secuencia_anio,
 )
+from src.models.cliente import Cliente
+from src.models.cliente_natural import ClienteNatural
+from src.models.cliente_tcp import ClienteTCP
 from src.models.servicio import (
-    Etapa,
     PersonaEtapa,
     Certificacion,
+    FacturaServicio,
+    Oferta,
+    PersonaLiquidacion,
+    ItemFacturaServicio,
+    ItemOferta,
+    PagoFacturaServicio,
 )
+from src.dto.clientes_dto import ClienteRead
 from src.dto.servicio_dto import (
     ServicioCreate,
     ServicioRead,
@@ -29,6 +41,7 @@ from src.dto.servicio_dto import (
     TareaEtapaUpdate,
     PersonaEtapaCreate,
     PersonaEtapaRead,
+    PersonaEtapaUpdate,
     FacturaServicioCreate,
     FacturaServicioRead,
     FacturaServicioUpdate,
@@ -114,15 +127,21 @@ class SolicitudServicioService:
     async def create(
         db: AsyncSession, data: SolicitudServicioCreate, denominacion: Optional[str] = None
     ) -> SolicitudServicioRead:
-        sec = await siguiente_secuencia(db, "solicitud_servicio", "codigo_solicitud")
         s = await solicitud_servicio_repo.create(db, obj_in=data)
         año = (data.fecha_solicitud or date.today()).year
+        sec = await siguiente_secuencia_anio(
+            db, "solicitud_servicio", "codigo_solicitud", año
+        )
         s.codigo_solicitud = generar_codigo_correlativo(denominacion or "", año, sec)
 
         # Generar codigo_proyecto si viene aprobado con contrato
         if data.aprobado and data.id_contrato:
-            sec_proy = await siguiente_secuencia(db, "solicitud_servicio", "codigo_proyecto")
+            sec_proy = await siguiente_secuencia_anio(
+                db, "solicitud_servicio", "codigo_proyecto", año
+            )
             s.codigo_proyecto = generar_codigo_correlativo(denominacion or "", año, sec_proy)
+        else:
+            s.codigo_proyecto = None
 
         await db.commit()
         await db.refresh(s)
@@ -130,10 +149,26 @@ class SolicitudServicioService:
 
     @staticmethod
     async def get_all(
-        db: AsyncSession, skip: int = 0, limit: int = 100
+        db: AsyncSession,
+        skip: int = 0,
+        limit: int = 100,
+        estado: Optional[str] = None,
+        search: Optional[str] = None,
+        no_confirmadas: bool = False,
+        aprobado: Optional[bool] = None,
     ) -> List[SolicitudServicioRead]:
-        items = await solicitud_servicio_repo.get_all_with_details(db, skip, limit)
+        items = await solicitud_servicio_repo.get_all_with_details(
+            db, skip, limit, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado
+        )
         return [SolicitudServicioRead(**i.model_dump()) for i in items]
+
+    @staticmethod
+    async def count_all(
+        db: AsyncSession, estado: Optional[str] = None, search: Optional[str] = None,
+        no_confirmadas: bool = False,
+        aprobado: Optional[bool] = None,
+    ) -> int:
+        return await solicitud_servicio_repo.count_all(db, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado)
 
     @staticmethod
     async def get(db: AsyncSession, id: int) -> SolicitudServicioRead:
@@ -185,9 +220,11 @@ class SolicitudServicioService:
         aprobado = getattr(data, "aprobado", None)
         id_contrato = getattr(data, "id_contrato", None)
         if aprobado and id_contrato and not s.codigo_proyecto:
-            sec = await siguiente_secuencia(db, "solicitud_servicio", "codigo_proyecto")
-            año = datetime.now().year
-            data.codigo_proyecto = generar_codigo_correlativo(denominacion or "", año, sec)
+            año = (s.fecha_solicitud or date.today()).year
+            sec = await siguiente_secuencia_anio(
+                db, "solicitud_servicio", "codigo_proyecto", año
+            )
+            s.codigo_proyecto = generar_codigo_correlativo(denominacion or "", año, sec)
 
         updated = await solicitud_servicio_repo.update(db, db_obj=s, obj_in=data)
         return SolicitudServicioRead(**updated.model_dump())
@@ -233,8 +270,17 @@ class EtapaService:
 
     @staticmethod
     async def get_by_solicitud(db: AsyncSession, id_solicitud: int) -> List[EtapaRead]:
-        items = await etapa_repo.get_by_solicitud(db, id_solicitud)
+        items = await etapa_repo.get_by_solicitud(db, id_solicitud, skip=0, limit=10000)
         return [EtapaRead(**i.model_dump()) for i in items]
+
+    @staticmethod
+    async def get_by_solicitud_paginado(db: AsyncSession, id_solicitud: int, skip: int = 0, limit: int = 100, search: Optional[str] = None) -> List[EtapaRead]:
+        items = await etapa_repo.get_by_solicitud(db, id_solicitud, skip=skip, limit=limit, search=search)
+        return [EtapaRead(**i.model_dump()) for i in items]
+
+    @staticmethod
+    async def count_by_solicitud(db: AsyncSession, id_solicitud: int, search: Optional[str] = None) -> int:
+        return await etapa_repo.count_by_solicitud(db, id_solicitud, search=search)
 
     @staticmethod
     async def get(db: AsyncSession, id: int) -> EtapaRead:
@@ -251,6 +297,42 @@ class EtapaService:
 
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
+        etapa = await etapa_repo.get(db, id)
+        if not etapa:
+            return False
+
+        # Facturas u ofertas activas de la etapa: con ellas la etapa no se
+        # puede borrar físicamente (arraría la FK y bloquearía el borrado de
+        # la solicitud).
+        for factura in await factura_servicio_repo.get_by_etapa(db, id):
+            if factura.estado != "CANCELADA":
+                raise BusinessLogicError(
+                    "No se puede eliminar: la etapa tiene facturas activas. "
+                    "Cancele las facturas primero."
+                )
+        ofertas = (
+            await db.exec(
+                select(func.count()).select_from(Oferta).where(Oferta.id_etapa == id)
+            )
+        ).one() or 0
+        if ofertas:
+            raise BusinessLogicError(
+                f"No se puede eliminar: la etapa tiene {ofertas} oferta(s) "
+                "asociada(s). Elimine primero las ofertas."
+            )
+        liquidaciones_persona = (
+            await db.exec(
+                select(func.count())
+                .select_from(PersonaLiquidacion)
+                .where(PersonaLiquidacion.id_etapa == id)
+            )
+        ).one() or 0
+        if liquidaciones_persona:
+            raise BusinessLogicError(
+                f"No se puede eliminar: la etapa tiene {liquidaciones_persona} "
+                "liquidación(es) de persona asociada(s). Elimínelas primero."
+            )
+
         obj = await etapa_repo.remove(db, id=id)
         return obj is not None
 
@@ -283,21 +365,116 @@ class TareaEtapaService:
 
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
+        tarea = await tarea_etapa_repo.get(db, id)
+        if not tarea:
+            return False
+
+        # Si la tarea está en una factura u oferta, borrarla en cascada
+        # borraria silenciosamente las líneas del documento emitido.
+        en_facturas = (
+            await db.exec(
+                select(func.count())
+                .select_from(ItemFacturaServicio)
+                .where(ItemFacturaServicio.id_tarea_etapa == id)
+            )
+        ).one() or 0
+        en_ofertas = (
+            await db.exec(
+                select(func.count())
+                .select_from(ItemOferta)
+                .where(ItemOferta.id_tarea_etapa == id)
+            )
+        ).one() or 0
+        if en_facturas or en_ofertas:
+            raise BusinessLogicError(
+                "No se puede eliminar: la tarea está incluida en "
+                f"{en_facturas} factura(s) y {en_ofertas} oferta(s) del proyecto."
+            )
+        if tarea.facturada:
+            raise BusinessLogicError(
+                "No se puede eliminar: la tarea está marcada como facturada. "
+                "Cancele la factura de servicio que la incluye."
+            )
+
         obj = await tarea_etapa_repo.remove(db, id=id)
         return obj is not None
 
 
 class PersonaEtapaService:
     @staticmethod
+    async def get_clientes_by_etapa(db: AsyncSession, id_etapa: int, skip: int = 0, limit: int = 100, search: Optional[str] = None) -> List[ClienteRead]:
+        statement = (
+            select(Cliente)
+            .join(PersonaEtapa, PersonaEtapa.id_persona == Cliente.id_cliente)
+            .where(PersonaEtapa.id_etapa == id_etapa)
+            .options(
+                selectinload(Cliente.provincia), selectinload(Cliente.municipio),
+                selectinload(Cliente.cuentas), selectinload(Cliente.cliente_natural),
+                selectinload(Cliente.cliente_juridica), selectinload(Cliente.cliente_tcp),
+            )
+            .distinct()
+        )
+        if search:
+            pattern = f"%{search}%"
+            statement = statement.where(or_(
+                Cliente.nombre.ilike(pattern), Cliente.codigo.ilike(pattern),
+                Cliente.nit.ilike(pattern), Cliente.telefono.ilike(pattern),
+                Cliente.email.ilike(pattern),
+                Cliente.cliente_natural.has(or_(
+                    ClienteNatural.nombre.ilike(pattern),
+                    ClienteNatural.primer_apellido.ilike(pattern),
+                    ClienteNatural.segundo_apellido.ilike(pattern),
+                )),
+                Cliente.cliente_tcp.has(or_(
+                    ClienteTCP.nombre.ilike(pattern),
+                    ClienteTCP.primer_apellido.ilike(pattern),
+                    ClienteTCP.segundo_apellido.ilike(pattern),
+                )),
+            ))
+        statement = statement.order_by(Cliente.nombre).offset(skip).limit(limit)
+        result = await db.exec(statement)
+        return [ClienteRead.model_validate(item) for item in result.all()]
+
+    @staticmethod
+    async def count_clientes_by_etapa(db: AsyncSession, id_etapa: int, search: Optional[str] = None) -> int:
+        statement = (
+            select(func.count(func.distinct(Cliente.id_cliente)))
+            .select_from(Cliente)
+            .join(PersonaEtapa, PersonaEtapa.id_persona == Cliente.id_cliente)
+            .where(PersonaEtapa.id_etapa == id_etapa)
+        )
+        if search:
+            pattern = f"%{search}%"
+            statement = statement.where(or_(
+                Cliente.nombre.ilike(pattern), Cliente.codigo.ilike(pattern),
+                Cliente.nit.ilike(pattern), Cliente.telefono.ilike(pattern),
+                Cliente.email.ilike(pattern),
+                Cliente.cliente_natural.has(or_(
+                    ClienteNatural.nombre.ilike(pattern),
+                    ClienteNatural.primer_apellido.ilike(pattern),
+                    ClienteNatural.segundo_apellido.ilike(pattern),
+                )),
+                Cliente.cliente_tcp.has(or_(
+                    ClienteTCP.nombre.ilike(pattern),
+                    ClienteTCP.primer_apellido.ilike(pattern),
+                    ClienteTCP.segundo_apellido.ilike(pattern),
+                )),
+            ))
+        result = await db.exec(statement)
+        return result.one()
+
+    @staticmethod
     async def create(db: AsyncSession, data: PersonaEtapaCreate) -> PersonaEtapaRead:
         if data.por_cobrar is None or data.por_cobrar == Decimal("0"):
             data.por_cobrar = data.cobro
 
-        # Verificar si ya existe la combinación (id_etapa, id_persona)
+        # Verificar si ya existe la combinación (id_etapa, id_persona, id_moneda):
+        # un mismo artista puede cobrar la etapa en CUC y en CUP a la vez.
         from sqlmodel import select as sel
         statement = sel(PersonaEtapa).where(
             PersonaEtapa.id_etapa == data.id_etapa,
             PersonaEtapa.id_persona == data.id_persona,
+            PersonaEtapa.id_moneda == data.id_moneda,
         )
         result = await db.exec(statement)
         existing = result.first()
@@ -319,7 +496,99 @@ class PersonaEtapaService:
         return [PersonaEtapaRead(**i.model_dump()) for i in items]
 
     @staticmethod
+    async def update(
+        db: AsyncSession,
+        id_etapa: int,
+        id_persona: int,
+        id_moneda: int,
+        data: PersonaEtapaUpdate,
+    ) -> Optional[PersonaEtapaRead]:
+        statement = select(PersonaEtapa).where(
+            PersonaEtapa.id_etapa == id_etapa,
+            PersonaEtapa.id_persona == id_persona,
+            PersonaEtapa.id_moneda == id_moneda,
+        )
+        result = await db.exec(statement)
+        obj = result.first()
+        if not obj:
+            return None
+
+        pagado_result = await db.exec(
+            select(func.coalesce(func.sum(PersonaLiquidacion.importe), 0)).where(
+                PersonaLiquidacion.id_etapa == id_etapa,
+                PersonaLiquidacion.id_persona == id_persona,
+                PersonaLiquidacion.id_moneda == id_moneda,
+                PersonaLiquidacion.confirmado == True,
+            )
+        )
+        pagado = Decimal(str(pagado_result.one() or 0))
+        nuevos_datos = data.model_dump(exclude_unset=True)
+        nuevo_cobro = nuevos_datos.get("cobro", obj.cobro)
+        if nuevo_cobro is not None and Decimal(str(nuevo_cobro)) < pagado:
+            raise BusinessLogicError(
+                "El cobro no puede ser inferior al importe de las liquidaciones confirmadas."
+            )
+
+        nuevo_id_persona = nuevos_datos.pop("id_persona", id_persona)
+        if nuevo_id_persona != id_persona:
+            existente = await db.exec(
+                select(PersonaEtapa).where(
+                    PersonaEtapa.id_etapa == id_etapa,
+                    PersonaEtapa.id_persona == nuevo_id_persona,
+                    PersonaEtapa.id_moneda == id_moneda,
+                )
+            )
+            if existente.first():
+                raise BusinessLogicError(
+                    "El realizador seleccionado ya está asignado a esta etapa con esa moneda."
+                )
+
+            # Conservar el historial: las liquidaciones permanecen intactas
+            # y pasan a quedar asociadas al nuevo realizador asignado.
+            liquidaciones_persona = await db.exec(
+                select(PersonaLiquidacion).where(
+                    PersonaLiquidacion.id_etapa == id_etapa,
+                    PersonaLiquidacion.id_persona == id_persona,
+                    PersonaLiquidacion.id_moneda == id_moneda,
+                )
+            )
+            for liquidacion in liquidaciones_persona.all():
+                liquidacion.id_persona = nuevo_id_persona
+            obj.id_persona = nuevo_id_persona
+
+        for field, value in nuevos_datos.items():
+            setattr(obj, field, value)
+        await db.commit()
+        await db.refresh(obj)
+        return PersonaEtapaRead(**obj.model_dump())
+
+    @staticmethod
     async def delete(db: AsyncSession, id_etapa: int, id_persona: int) -> bool:
+        registro = await persona_etapa_repo.get(db, id=(id_etapa, id_persona))
+        if not registro:
+            return False
+
+        liquidaciones = (
+            await db.exec(
+                select(PersonaLiquidacion).where(
+                    PersonaLiquidacion.id_etapa == id_etapa,
+                    PersonaLiquidacion.id_persona == id_persona,
+                )
+            )
+        ).all()
+        confirmadas = [liq for liq in liquidaciones if liq.confirmado]
+        if confirmadas:
+            raise BusinessLogicError(
+                "No se puede eliminar: la realización tiene "
+                f"{len(confirmadas)} liquidación(es) confirmada(s). "
+                "Una liquidación confirmada no se puede deshacer."
+            )
+
+        # Sin confirmaciones: se borran sus liquidaciones en cascada.
+        for liq in liquidaciones:
+            await db.delete(liq)
+        await db.flush()
+
         obj = await persona_etapa_repo.remove(db, id=(id_etapa, id_persona))
         return obj is not None
 
@@ -611,6 +880,44 @@ class FacturaServicioService:
 
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
+        """Anular una factura de servicio (borrado lógico).
+
+        La factura queda en estado CANCELADA conservando items y pagos.
+        Las tareas dejan de estar marcadas como facturadas para poder volver
+        a facturarse. Prefacturas sin pagos sí se borran físicamente.
+        """
+        factura = await factura_servicio_repo.get(db, id)
+        if not factura:
+            return False
+
+        pagos = (
+            await db.exec(
+                select(func.count())
+                .select_from(PagoFacturaServicio)
+                .where(PagoFacturaServicio.id_factura_servicio == id)
+            )
+        ).one() or 0
+
+        async def _desmarcar_tareas():
+            items = await item_factura_servicio_repo.get_by_factura(db, id)
+            for item in items:
+                other_refs = await item_factura_servicio_repo.count_other_references_by_tarea(
+                    db, item.id_tarea_etapa, exclude_factura_id=id
+                )
+                if other_refs == 0:
+                    tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa)
+                    if tarea:
+                        tarea.facturada = False
+                        await db.commit()
+                        await db.refresh(tarea)
+
+        if pagos or factura.estado == "CANCELADA":
+            # Con pagos no se borra físicamente: se anula y queda el historial.
+            factura.estado = "CANCELADA"
+            await _desmarcar_tareas()
+            await db.commit()
+            return True
+
         existing_items = await item_factura_servicio_repo.get_by_factura(db, id)
         for item in existing_items:
             other_refs = await item_factura_servicio_repo.count_other_references_by_tarea(
@@ -715,6 +1022,7 @@ class FacturaServicioService:
                 id_moneda=p.id_moneda,
                 fecha=p.fecha,
                 doc_traza=p.doc_traza,
+                codigo_factura=p.factura.codigo_factura if p.factura else None,
             )
             for p in factura.pagos
         ]
@@ -785,7 +1093,28 @@ class PagoFacturaServicioService:
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
         pago = await pago_factura_servicio_repo.get(db, id)
-        if pago and pago.id_factura_servicio:
+        if not pago:
+            return False
+
+        # Si el pago ya generó liquidaciones de persona, las eliminamos en
+        # cascada (recalculando por_cobrar y el monto disponible del pago).
+        # Una liquidación confirmada bloquea el borrado con mensaje claro.
+        liquidaciones = (
+            await db.exec(
+                select(PersonaLiquidacion).where(PersonaLiquidacion.id_pago == id)
+            )
+        ).all()
+        for liq in liquidaciones:
+            if liq.confirmado:
+                raise BusinessLogicError(
+                    "No se puede eliminar: el pago tiene "
+                    f"{len(liquidaciones)} liquidación(es) de persona confirmada(s)."
+                )
+        for liq in liquidaciones:
+            await PersonaLiquidacionService.delete(db, liq.id_liquidacion)
+        await db.flush()
+
+        if pago.id_factura_servicio:
             await factura_servicio_repo.actualizar_pagado(
                 db, pago.id_factura_servicio, -(pago.monto or Decimal("0"))
             )
@@ -796,6 +1125,23 @@ class PagoFacturaServicioService:
 
 
 class PersonaLiquidacionService:
+    @staticmethod
+    async def _resolver_factura_pago(
+        db: AsyncSession, id_pago: Optional[int], factura_manual: Optional[str]
+    ) -> Optional[str]:
+        if not id_pago:
+            return factura_manual
+        result = await db.exec(
+            select(FacturaServicio.codigo_factura)
+            .join(
+                PagoFacturaServicio,
+                PagoFacturaServicio.id_factura_servicio == FacturaServicio.id_factura_servicio,
+            )
+            .where(PagoFacturaServicio.id_pago_factura_servicio == id_pago)
+        )
+        codigo = result.first()
+        return codigo or factura_manual
+
     @staticmethod
     async def create(
         db: AsyncSession, data: PersonaLiquidacionCreateInput, denominacion: Optional[str] = None
@@ -831,9 +1177,9 @@ class PersonaLiquidacionService:
             if persona_etapa and persona_etapa.cobro:
                 importe = Decimal(str(persona_etapa.cobro))
 
-        porcentaje_caguayo = Decimal(str(data.porcentaje_caguayo or 10))
-        importe_caguayo = importe * (porcentaje_caguayo / 100)
-        devengado = importe - importe_caguayo
+        porcentaje_agencia = Decimal(str(data.porcentaje_agencia or 10))
+        importe_agencia = importe * (porcentaje_agencia / 100)
+        devengado = importe - importe_agencia
 
         tributario = Decimal(str(data.tributario or 5))
         tributario_monto = devengado * (tributario / 100)
@@ -841,39 +1187,44 @@ class PersonaLiquidacionService:
 
         gasto_empresa = Decimal(str(data.gasto_empresa or 0))
         comision = Decimal(str(data.comision_bancaria or 0))
-        comision_admin = Decimal(str(data.comision_admin_obra or 0))
-        neto_pagar = subtotal - gasto_empresa - comision - comision_admin
+        neto_pagar = subtotal - gasto_empresa - comision
+
+        fecha_emision = data.fecha_emision or date.today()
 
         liquidacion_data = PersonaLiquidacionCreate(
             numero=data.numero,
             id_etapa=data.id_etapa,
             id_persona=data.id_persona,
             id_pago=data.id_pago,
-            fecha_emision=data.fecha_emision,
+            fecha_emision=fecha_emision,
             fecha_liquidacion=data.fecha_liquidacion,
             descripcion=data.descripcion,
             id_moneda=data.id_moneda,
             tipo_pago=data.tipo_pago,
             importe=importe,
-            porcentaje_caguayo=porcentaje_caguayo,
-            importe_caguayo=importe_caguayo,
+            porcentaje_agencia=porcentaje_agencia,
+            importe_agencia=importe_agencia,
             devengado=devengado,
             tributario=tributario,
             tributario_monto=tributario_monto,
             comision_bancaria=Decimal(str(data.comision_bancaria or 0)),
-            comision_admin_obra=Decimal(str(data.comision_admin_obra or 0)),
             gasto_empresa=Decimal(str(data.gasto_empresa or 0)),
             neto_pagar=neto_pagar,
             doc_pago_liquidacion=data.doc_pago_liquidacion,
+            referencia_bancaria=data.referencia_bancaria,
+            factura=await PersonaLiquidacionService._resolver_factura_pago(
+                db, data.id_pago, data.factura
+            ),
             observacion=data.observacion,
         )
 
-        liquidacion_data.numero = None
+        anio = fecha_emision.year
+        secuencia = await persona_liquidacion_repo.siguiente_secuencia(db, anio)
+        liquidacion_data.numero = generar_numero_liquidacion_persona(
+            denominacion, anio, secuencia
+        )
 
         liquidacion = await persona_liquidacion_repo.create(db, obj_in=liquidacion_data)
-        await db.flush()
-        liquidacion.numero = generar_codigo(denominacion or "", datetime.now().year, liquidacion.id_liquidacion)
-        db.add(liquidacion)
 
         if data.id_pago and importe > 0:
             pago = await pago_factura_servicio_repo.get(db, data.id_pago)
@@ -921,13 +1272,13 @@ class PersonaLiquidacionService:
             else (liq.importe or Decimal("0"))
         )
 
-        porcentaje_caguayo = (
-            Decimal(str(data.porcentaje_caguayo))
-            if data.porcentaje_caguayo is not None
-            else (liq.porcentaje_caguayo or Decimal("10"))
+        porcentaje_agencia = (
+            Decimal(str(data.porcentaje_agencia))
+            if data.porcentaje_agencia is not None
+            else (liq.porcentaje_agencia or Decimal("10"))
         )
-        importe_caguayo = importe * (porcentaje_caguayo / 100)
-        devengado = importe - importe_caguayo
+        importe_agencia = importe * (porcentaje_agencia / 100)
+        devengado = importe - importe_agencia
 
         tributario = (
             Decimal(str(data.tributario))
@@ -947,12 +1298,24 @@ class PersonaLiquidacionService:
             if data.comision_bancaria is not None
             else (liq.comision_bancaria or Decimal("0"))
         )
-        comision_admin = (
-            Decimal(str(data.comision_admin_obra))
-            if data.comision_admin_obra is not None
-            else (liq.comision_admin_obra or Decimal("0"))
+        neto_pagar = subtotal - gasto_empresa - comision
+
+        id_pago_actualizado = (
+            data.id_pago
+            if "id_pago" in data.model_fields_set
+            else liq.id_pago
         )
-        neto_pagar = subtotal - gasto_empresa - comision - comision_admin
+        factura_input = (
+            data.factura if "factura" in data.model_fields_set else liq.factura
+        )
+        factura_valor = await PersonaLiquidacionService._resolver_factura_pago(
+            db, id_pago_actualizado, factura_input
+        )
+        referencia_bancaria_valor = (
+            data.referencia_bancaria
+            if "referencia_bancaria" in data.model_fields_set
+            else liq.referencia_bancaria
+        )
 
         update_data = PersonaLiquidacionUpdate(
             numero=data.numero,
@@ -964,16 +1327,18 @@ class PersonaLiquidacionService:
             descripcion=data.descripcion,
             id_moneda=data.id_moneda,
             tipo_pago=data.tipo_pago,
-            porcentaje_caguayo=porcentaje_caguayo,
-            importe_caguayo=importe_caguayo,
+            porcentaje_agencia=porcentaje_agencia,
+            importe_agencia=importe_agencia,
             devengado=devengado,
             tributario=tributario,
             tributario_monto=tributario_monto,
             comision_bancaria=data.comision_bancaria,
-            comision_admin_obra=data.comision_admin_obra,
             gasto_empresa=data.gasto_empresa,
             neto_pagar=neto_pagar,
             doc_pago_liquidacion=data.doc_pago_liquidacion,
+            referencia_bancaria=referencia_bancaria_valor,
+            factura=factura_valor,
+            id_pago=id_pago_actualizado,
             observacion=data.observacion,
         )
 
@@ -1001,12 +1366,13 @@ class PersonaLiquidacionService:
                 statement = select(PersonaEtapa).where(
                     PersonaEtapa.id_etapa == updated.id_etapa,
                     PersonaEtapa.id_persona == updated.id_persona,
+                    PersonaEtapa.id_moneda == updated.id_moneda,
                 )
                 result = await db.exec(statement)
                 persona_etapa = result.first()
                 if persona_etapa:
                     total_liquidado = await persona_liquidacion_repo.get_total_liquidado_by_persona_etapa(
-                        db, updated.id_etapa, updated.id_persona
+                        db, updated.id_etapa, updated.id_persona, updated.id_moneda
                     )
                     persona_etapa.por_cobrar = max(
                         Decimal("0"),
@@ -1032,7 +1398,8 @@ class PersonaLiquidacionService:
             raise ValueError("La liquidación ya está confirmada")
 
         validacion = await PersonaLiquidacionService.validar_liquidar(
-            db, liquidacion_obj.id_etapa, liquidacion_obj.id_persona
+            db, liquidacion_obj.id_etapa, liquidacion_obj.id_persona,
+            liquidacion_obj.id_moneda,
         )
 
         if not validacion.puede_liquidar:
@@ -1044,13 +1411,15 @@ class PersonaLiquidacionService:
 
         total_liquidado = (
             await persona_liquidacion_repo.get_total_liquidado_by_persona_etapa(
-                db, liquidacion_obj.id_etapa, liquidacion_obj.id_persona
+                db, liquidacion_obj.id_etapa, liquidacion_obj.id_persona,
+                liquidacion_obj.id_moneda,
             )
         )
 
         statement = select(PersonaEtapa).where(
             PersonaEtapa.id_etapa == liquidacion_obj.id_etapa,
             PersonaEtapa.id_persona == liquidacion_obj.id_persona,
+            PersonaEtapa.id_moneda == liquidacion_obj.id_moneda,
         )
         result = await db.exec(statement)
         persona_etapa = result.first()
@@ -1068,20 +1437,18 @@ class PersonaLiquidacionService:
                     f"El importe de la liquidación ({importe:.2f}) excede el saldo disponible ({disponible:.2f})"
                 )
 
-        if data.porcentaje_caguayo is not None:
-            liquidacion_obj.porcentaje_caguayo = Decimal(str(data.porcentaje_caguayo))
+        if data.porcentaje_agencia is not None:
+            liquidacion_obj.porcentaje_agencia = Decimal(str(data.porcentaje_agencia))
         if data.tributario is not None:
             liquidacion_obj.tributario = Decimal(str(data.tributario))
         if data.gasto_empresa is not None:
             liquidacion_obj.gasto_empresa = Decimal(str(data.gasto_empresa))
         if data.comision_bancaria is not None:
             liquidacion_obj.comision_bancaria = Decimal(str(data.comision_bancaria))
-        if data.comision_admin_obra is not None:
-            liquidacion_obj.comision_admin_obra = Decimal(str(data.comision_admin_obra))
 
-        porcentaje_caguayo = liquidacion_obj.porcentaje_caguayo or Decimal("10")
-        liquidacion_obj.importe_caguayo = importe * (porcentaje_caguayo / 100)
-        liquidacion_obj.devengado = importe - liquidacion_obj.importe_caguayo
+        porcentaje_agencia = liquidacion_obj.porcentaje_agencia or Decimal("10")
+        liquidacion_obj.importe_agencia = importe * (porcentaje_agencia / 100)
+        liquidacion_obj.devengado = importe - liquidacion_obj.importe_agencia
 
         tributario = liquidacion_obj.tributario or Decimal("5")
         liquidacion_obj.tributario_monto = liquidacion_obj.devengado * (
@@ -1091,8 +1458,7 @@ class PersonaLiquidacionService:
 
         gasto_empresa = liquidacion_obj.gasto_empresa or Decimal("0")
         comision = liquidacion_obj.comision_bancaria or Decimal("0")
-        comision_admin = liquidacion_obj.comision_admin_obra or Decimal("0")
-        liquidacion_obj.neto_pagar = subtotal - gasto_empresa - comision - comision_admin
+        liquidacion_obj.neto_pagar = subtotal - gasto_empresa - comision
 
         liquidacion_obj.fecha_liquidacion = date.today()
         liquidacion_obj.confirmado = True
@@ -1120,7 +1486,10 @@ class PersonaLiquidacionService:
 
     @staticmethod
     async def validar_liquidar(
-        db: AsyncSession, id_etapa: int, id_persona: int
+        db: AsyncSession,
+        id_etapa: int,
+        id_persona: int,
+        id_moneda: Optional[int] = None,
     ) -> PersonaLiquidacionValidacion:
 
         validacion_factura = await FacturaServicioService.validar_pago_etapa(
@@ -1130,24 +1499,21 @@ class PersonaLiquidacionService:
         mensaje = None
         puede_liquidar = True
 
-        if not validacion_factura.id_factura_servicio:
+        # La liquidación puede realizarse aunque la etapa no tenga factura
+        # ni pagos asociados. Solo se bloquea si el realizador ya no tiene
+        # importe pendiente por cobrar.
+        from src.models import PersonaEtapa
+        stmt = select(PersonaEtapa).where(
+            PersonaEtapa.id_etapa == id_etapa,
+            PersonaEtapa.id_persona == id_persona
+        )
+        if id_moneda is not None:
+            stmt = stmt.where(PersonaEtapa.id_moneda == id_moneda)
+        result = await db.exec(stmt)
+        pe = result.first()
+        if pe and pe.por_cobrar is not None and pe.por_cobrar <= 0:
             puede_liquidar = False
-            mensaje = "No existe factura para esta etapa"
-        elif not validacion_factura.pagado or validacion_factura.pagado <= 0:
-            puede_liquidar = False
-            mensaje = "No hay pagos registrados para esta etapa"
-        else:
-            # Verificar si el realizador ya tiene todo liquidado
-            from src.models import PersonaEtapa
-            stmt = select(PersonaEtapa).where(
-                PersonaEtapa.id_etapa == id_etapa,
-                PersonaEtapa.id_persona == id_persona
-            )
-            result = await db.exec(stmt)
-            pe = result.first()
-            if pe and pe.por_cobrar is not None and pe.por_cobrar <= 0:
-                puede_liquidar = False
-                mensaje = "Este realizador ya tiene todo liquidado (por cobrar = 0)"
+            mensaje = "Este realizador ya tiene todo liquidado (por cobrar = 0)"
 
         return PersonaLiquidacionValidacion(
             puede_liquidar=puede_liquidar,
@@ -1165,6 +1531,12 @@ class PersonaLiquidacionService:
         if not liquidacion:
             return False
 
+        if liquidacion.confirmado:
+            raise BusinessLogicError(
+                "No se puede eliminar: la liquidación está confirmada "
+                "y un pago confirmado no se puede deshacer."
+            )
+
         id_etapa = liquidacion.id_etapa
         id_persona = liquidacion.id_persona
 
@@ -1173,13 +1545,14 @@ class PersonaLiquidacionService:
         if id_etapa and id_persona:
             total_liquidado = (
                 await persona_liquidacion_repo.get_total_liquidado_by_persona_etapa(
-                    db, id_etapa, id_persona
+                    db, id_etapa, id_persona, liquidacion.id_moneda
                 )
             )
 
             statement = select(PersonaEtapa).where(
                 PersonaEtapa.id_etapa == id_etapa,
                 PersonaEtapa.id_persona == id_persona,
+                PersonaEtapa.id_moneda == liquidacion.id_moneda,
             )
             result = await db.exec(statement)
             persona_etapa = result.first()
@@ -1244,12 +1617,17 @@ class PersonaLiquidacionService:
 
     @staticmethod
     async def get_disponible_liquidar(
-        db: AsyncSession, id_etapa: int, id_persona: int
+        db: AsyncSession,
+        id_etapa: int,
+        id_persona: int,
+        id_moneda: Optional[int] = None,
     ) -> Decimal:
         statement = select(PersonaEtapa).where(
             PersonaEtapa.id_etapa == id_etapa,
             PersonaEtapa.id_persona == id_persona,
         )
+        if id_moneda is not None:
+            statement = statement.where(PersonaEtapa.id_moneda == id_moneda)
         result = await db.exec(statement)
         persona_etapa = result.first()
 
@@ -1259,7 +1637,7 @@ class PersonaLiquidacionService:
         cobro = Decimal(str(persona_etapa.cobro))
         total_liquidado = (
             await persona_liquidacion_repo.get_total_liquidado_by_persona_etapa(
-                db, id_etapa, id_persona
+                db, id_etapa, id_persona, id_moneda
             )
         )
 
@@ -1298,6 +1676,11 @@ class CertificacionService:
         )
         result = await db.exec(statement)
         return [CertificacionRead.model_validate(c) for c in result.all()]
+
+    async def count_all(self, db: AsyncSession) -> int:
+        """Total de certificaciones para el header X-Total-Count."""
+        result = await db.exec(select(func.count()).select_from(Certificacion))
+        return result.one()
 
     async def get_by_etapa(
         self, db: AsyncSession, id_etapa: int
@@ -1339,6 +1722,31 @@ class CertificacionService:
 
         if not certificacion:
             return False
+
+        if certificacion.facturado:
+            raise BusinessLogicError(
+                "No se puede eliminar: la certificación está facturada. "
+                "Cancele la factura de servicio primero."
+            )
+        facturas = (
+            await db.exec(
+                select(func.count())
+                .select_from(FacturaServicio)
+                .where(FacturaServicio.id_certificacion == id_certificacion)
+            )
+        ).one() or 0
+        ofertas = (
+            await db.exec(
+                select(func.count())
+                .select_from(Oferta)
+                .where(Oferta.id_certificacion == id_certificacion)
+            )
+        ).one() or 0
+        if facturas or ofertas:
+            raise BusinessLogicError(
+                "No se puede eliminar: la certificación está en "
+                f"{facturas} factura(s) u {ofertas} oferta(s) del proyecto."
+            )
 
         await db.delete(certificacion)
         await db.commit()
@@ -1502,6 +1910,10 @@ class OfertaServicioService:
     ) -> List[OfertaRead]:
         items = await oferta_repo.get_all_with_details(db, skip, limit, estado=estado)
         return [OfertaRead(**i.model_dump()) for i in items]
+
+    @staticmethod
+    async def count_all(db: AsyncSession, estado: Optional[str] = None) -> int:
+        return await oferta_repo.count_all(db, estado=estado)
 
     @staticmethod
     async def get(db: AsyncSession, id: int) -> OfertaRead:

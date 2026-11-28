@@ -4,6 +4,7 @@ from typing import Any, Dict, List
 from reportlab.platypus import Paragraph
 
 from src.utils.pdf_template import PDFTemplate, format_quantity
+from src.core.config import settings
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -21,7 +22,7 @@ def generar_pdf_proveedores_dependencia(
 ) -> BytesIO:
     """Genera PDF con listado de todos los proveedores (sin filtro de tipo)."""
     template = PDFTemplate(title="REPORTE DE PROVEEDORES", landscape_mode=True)
-    template.set_company_header(name="Caguayo")
+    template.set_company_header(name=settings.EMPRESA_RAZON_SOCIAL)
     filters: Dict[str, str] = {}
     if dependencia_info.get("nombre"):
         filters["Dependencia"] = dependencia_info["nombre"]
@@ -52,7 +53,7 @@ def generar_pdf_proveedores_dependencia(
         data.append([
             p.get("codigo", ""),
             tipo,
-            p.get("nombre", ""),
+            p.get("nombre_completo") or p.get("nombre", ""),
             id_val,
             p.get("direccion", ""),
             p.get("provincia", ""),
@@ -96,7 +97,7 @@ def generar_pdf_existencias(
     fila indica la dependencia a la que pertenece.
     """
     template = PDFTemplate(title="EXISTENCIAS EN INVENTARIO", landscape_mode=True)
-    template.set_company_header(name="Caguayo")
+    template.set_company_header(name=settings.EMPRESA_RAZON_SOCIAL)
 
     filtros = {"Dependencia": dependencia_info.get("nombre", "")}
     alcance = dependencia_info.get("alcance")
@@ -151,7 +152,7 @@ def generar_pdf_movimientos_dependencia(
 ) -> BytesIO:
     """Genera PDF con movimientos de inventario agrupados por dependencia."""
     template = PDFTemplate(title="MOVIMIENTOS DE INVENTARIO", landscape_mode=True)
-    template.set_company_header(name="Caguayo")
+    template.set_company_header(name=settings.EMPRESA_RAZON_SOCIAL)
     template.set_filters(
         {
             "Dependencia": dependencia_info.get("nombre", ""),
@@ -159,11 +160,17 @@ def generar_pdf_movimientos_dependencia(
         }
     )
 
-    headers = ["CÓDIGO", "NOMBRE", "S. INICIAL", "RECEP.", "COMPRA", "VENTA", "MERMA", "DONAC.", "DEVOL.", "S. FINAL"]
+    headers = [
+        "CÓDIGO", "NOMBRE", "EXIST. INICIAL",
+        "VALOR INICIAL", "RECEP.", "COMPRA", "VENTA",
+        "MERMA", "DONAC.", "DEVOL.", "AJUSTES",
+        "EXIST. FINAL", "VALOR FINAL",
+    ]
     data = [
         [
             str(m.get("codigo", "")),
             str(m.get("nombre", "")),
+            format_quantity(m.get("saldo_inicial_unidades", 0)),
             format_quantity(m.get("saldo_inicial", 0)),
             format_quantity(m.get("recepcion", 0)),
             format_quantity(m.get("compra", 0)),
@@ -171,6 +178,8 @@ def generar_pdf_movimientos_dependencia(
             format_quantity(m.get("merma", 0)),
             format_quantity(m.get("donacion", 0)),
             format_quantity(m.get("devolucion", 0)),
+            format_quantity(m.get("ajustes", 0)),
+            format_quantity(m.get("saldo_final_unidades", 0)),
             format_quantity(m.get("saldo_final", 0)),
         ]
         for m in movimientos
@@ -178,8 +187,9 @@ def generar_pdf_movimientos_dependencia(
 
     template.add_table(
         headers,
-        data,        code_columns=[0],
-        numeric_columns=[2, 3, 4, 5, 6, 7, 8, 9],
+        data,
+        code_columns=[0],
+        numeric_columns=list(range(2, 13)),
     )
 
     if notas:
@@ -211,46 +221,62 @@ def generar_pdf_movimientos_producto(
     aprobado_por_nombre: str = "",
     aprobado_por_cargo: str = "",
     notas: str = "",
+    resumen_por_tipo: List[Dict[str, Any]] = None,
 ) -> BytesIO:
-    """Genera PDF con movimientos de un producto específico."""
+    """Genera PDF con saldos monetarios históricos y resumen de cantidades."""
     template = PDFTemplate(title="MOVIMIENTOS DE PRODUCTO", landscape_mode=True)
-    template.set_company_header(name="Caguayo")
-    template.set_filters(
-        {
-            "Dependencia": dependencia_info.get("nombre", ""),
-            "Producto": f"{producto_info.get('nombre', '')} ({producto_info.get('codigo', '')})",
-            "Periodo": f"{fecha_inicio} al {fecha_fin}",
-        }
-    )
+    template.set_company_header(name=settings.EMPRESA_RAZON_SOCIAL)
+    simbolo = producto_info.get("moneda_simbolo") or producto_info.get("moneda") or ""
+    moneda_label = f" ({simbolo})" if simbolo else ""
+    template.set_filters({
+        "Dependencia": dependencia_info.get("nombre", ""),
+        "Producto": f"{producto_info.get('nombre', '')} ({producto_info.get('codigo', '')})",
+        "Moneda de valoración": producto_info.get("moneda", simbolo),
+        "Periodo": f"{fecha_inicio} al {fecha_fin}",
+    })
 
-    headers = ["FECHA", "OPERACIÓN", "TIPO", "CANTIDAD"]
+    def formato_monetario(valor):
+        importe = format_quantity(valor)
+        return f"{simbolo} {importe}".strip()
+
+    headers = [
+        "FECHA",
+        f"SALDO INICIAL{moneda_label}",
+        "TIPO DE MOVIMIENTO",
+        "CANTIDAD",
+        f"SALDO FINAL{moneda_label}",
+    ]
     data = [
         [
             str(m.get("fecha", "")),
-            str(m.get("operacion", "")),
-            str(m.get("tipo", "")),
+            formato_monetario(m.get("saldo_inicial", 0)),
+            str(m.get("tipo_movimiento", m.get("operacion", ""))),
             format_quantity(m.get("cantidad", 0)),
+            formato_monetario(m.get("saldo_final", 0)),
         ]
         for m in movimientos
     ]
+    template.add_table(headers, data, numeric_columns=[1, 3, 4])
 
-    template.add_table(
-        headers,
-        data,
-        numeric_columns=[3],
-    )
+    if resumen_por_tipo:
+        template.elements.append(
+            Paragraph("RESUMEN POR TIPO DE MOVIMIENTO (CANTIDADES)", template.styles["NoteHeader"])
+        )
+        template.add_table(
+            ["TIPO DE MOVIMIENTO", "CANTIDAD TOTAL"],
+            [[str(item.get("tipo", "")), format_quantity(item.get("cantidad_total", 0))]
+             for item in resumen_por_tipo],
+            numeric_columns=[1],
+        )
 
     if notas:
         template.add_notes_section(notas)
-
     template.add_signature_section(
         created_by=usuario_actual,
         approved_by=aprobado_por_nombre,
         approved_role=aprobado_por_cargo,
     )
-
     return template.build()
-
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  REPORTE 1: REGISTRO DE CLIENTES
@@ -267,7 +293,7 @@ def generar_pdf_clientes(
 ) -> BytesIO:
     """Genera PDF con el registro de clientes."""
     template = PDFTemplate(title="REGISTRO DE CLIENTES", landscape_mode=False)
-    template.set_company_header(name="Caguayo")
+    template.set_company_header(name=settings.EMPRESA_RAZON_SOCIAL)
     template.set_filters({})
 
     headers = ["No.", "NOMBRE", "REEUP", "NIT", "DIRECCIÓN"]
@@ -276,7 +302,7 @@ def generar_pdf_clientes(
         data.append(
             [
                 str(idx),
-                str(c.get("nombre", "")),
+                str(c.get("nombre_completo") or c.get("nombre", "")),
                 str(c.get("reeup", "")),
                 str(c.get("nit", "")),
                 str(c.get("direccion", "")),
@@ -319,7 +345,7 @@ def generar_pdf_proyectos(
     template = PDFTemplate(
         title="REGISTRO DE PROYECTOS / CONTRATOS", landscape_mode=False
     )
-    template.set_company_header(name="Caguayo")
+    template.set_company_header(name=settings.EMPRESA_RAZON_SOCIAL)
 
     filters: Dict[str, str] = {}
     if meta.get("fecha_inicio"):
@@ -386,7 +412,7 @@ def generar_pdf_creadores(
 ) -> BytesIO:
     """Genera PDF con el registro de creadores, agrupado por municipio."""
     template = PDFTemplate(title="REGISTRO DE CREADORES", landscape_mode=False)
-    template.set_company_header(name="Caguayo")
+    template.set_company_header(name=settings.EMPRESA_RAZON_SOCIAL)
     template.set_filters({})
 
     headers = [
@@ -457,114 +483,70 @@ def generar_pdf_desempeno(
     aprobado_por_cargo: str = "",
     notas: str = "",
 ) -> BytesIO:
-    """Genera PDF con informe de desempeño, agrupado por creador."""
+    """Genera el informe de liquidaciones de proveedores y realizadores."""
     template = PDFTemplate(
-        title="INFORME DE DESEMPEÑO - PROYECTOS POR CREADOR",
+        title="INFORME DE DESEMPEÑO - LIQUIDACIONES DE TERCEROS",
         landscape_mode=True,
     )
-    template.set_company_header(name="Caguayo")
+    template.set_company_header(name=settings.EMPRESA_RAZON_SOCIAL)
 
     filters: Dict[str, str] = {}
     if meta.get("fecha_inicio"):
-        filters["Fecha inicio"] = str(meta["fecha_inicio"])
+        filters["Emisión desde"] = str(meta["fecha_inicio"])
     if meta.get("fecha_fin"):
-        filters["Fecha fin"] = str(meta["fecha_fin"])
+        filters["Emisión hasta"] = str(meta["fecha_fin"])
+    filters["Tipo de tercero"] = str(meta.get("tipo_tercero", "ambos")).capitalize()
     if filters:
         template.set_filters(filters)
 
     headers = [
-        "No.",
-        "CREADOR",
-        "PROYECTO",
-        "ETAPA",
-        "VALOR ETAPA",
-        "COBRO",
-        "POR COBRAR",
-        "FECHA PAGO",
-        "ESTADO",
+        "No.", "TIPO", "TERCERO", "EMISIÓN", "LIQUIDACIÓN", "MONEDA",
+        "IMPORTE", "DEVENGADO", "TRIBUTARIO", "COM. BANC.", "GASTO EMP.",
+        "NETO A PAGAR",
     ]
-    all_data: List[List[str]] = []
+    rows: List[List[str]] = []
+    for idx, item in enumerate(items, start=1):
+        rows.append([
+            str(idx),
+            str(item.get("tipo_tercero", "")),
+            str(item.get("tercero_nombre", "")),
+            str(item.get("fecha_emision", "") or ""),
+            str(item.get("fecha_liquidacion", "") or ""),
+            str(item.get("moneda", "") or ""),
+            format_quantity(item.get("importe", 0)),
+            format_quantity(item.get("devengado", 0)),
+            format_quantity(item.get("tributario_monto", 0)),
+            format_quantity(item.get("comision_bancaria", 0)),
+            format_quantity(item.get("gasto_empresa", 0)),
+            format_quantity(item.get("neto_pagar", 0)),
+        ])
 
-    totales_persona = meta.get("totales_por_persona", {})
-    gran_cobro = meta.get("gran_total_cobro", 0)
-    gran_valor = meta.get("gran_total_valor", 0)
-
-    # Agrupar por persona
-    persona_groups: Dict[str, List[Dict]] = {}
-    for it in items:
-        key = it.get("persona_nombre", "Sin nombre")
-        if key not in persona_groups:
-            persona_groups[key] = []
-        persona_groups[key].append(it)
-
-    consecutivo = 1
-    for persona_nombre in sorted(persona_groups.keys()):
-        persona_items = persona_groups[persona_nombre]
-        for it in persona_items:
-            all_data.append(
-                [
-                    str(consecutivo),
-                    str(persona_nombre),
-                    str(it.get("codigo_proyecto", "")),
-                    str(
-                        it.get("nombre_etapa", "")
-                        or f"Etapa {it.get('numero_etapa', '')}"
-                    ),
-                    format_quantity(it.get("etapa_valor", 0)),
-                    format_quantity(it.get("cobro", 0)),
-                    format_quantity(it.get("por_cobrar", 0)),
-                    str(it.get("fecha_pago", "") or ""),
-                    "Pagada" if it.get("pagada") else "Pendiente",
-                ]
-            )
-            consecutivo += 1
-
-        # Subtotales por persona
-        tp = totales_persona.get(persona_nombre, {})
-        all_data.append(
-            [
-                "",
-                f"** SUBTOTAL {persona_nombre} **",
-                "",
-                "",
-                format_quantity(tp.get("total_valor", 0)),
-                format_quantity(tp.get("total_cobro", 0)),
-                "",
-                "",
-                "",
-            ]
-        )
-
-    # Gran total
-    all_data.append(
-        [
-            "",
-            "** GRAN TOTAL **",
-            "",
-            "",
-            format_quantity(gran_valor),
-            format_quantity(gran_cobro),
-            "",
-            "",
-            "",
-        ]
-    )
+    # No existe un gran total entre monedas distintas: se agrega una fila de
+    # subtotal por cada moneda que realmente aparece en el resultado.
+    for total in meta.get("totales_por_moneda", []):
+        rows.append([
+            "", "", f"TOTAL {total.get('moneda', '')}", "", "", "",
+            format_quantity(total.get("total_importe", 0)),
+            format_quantity(total.get("total_devengado", 0)),
+            format_quantity(total.get("total_tributario_monto", 0)),
+            format_quantity(total.get("total_comision_bancaria", 0)),
+            format_quantity(total.get("total_gasto_empresa", 0)),
+            format_quantity(total.get("total_neto_pagar", 0)),
+        ])
 
     template.add_table(
         headers,
-        all_data,
-        numeric_columns=[4, 5, 6],
+        rows,
+        code_columns=[0],
+        numeric_columns=[6, 7, 8, 9, 10, 11],
     )
-
     if notas:
         template.add_notes_section(notas)
-
     template.add_signature_section(
         created_by=usuario_actual,
         approved_by=aprobado_por_nombre,
         approved_role=aprobado_por_cargo,
     )
-
     return template.build()
 
 
@@ -581,97 +563,80 @@ def generar_pdf_onat(
     aprobado_por_cargo: str = "",
     notas: str = "",
 ) -> BytesIO:
-    """Genera PDF con ingresos y retenciones de artistas (ONAT)."""
+    """Genera ONAT consolidado por proveedor/realizador y moneda."""
     template = PDFTemplate(
-        title="INGRESOS Y RETENCIONES DE ARTISTAS (ONAT)",
+        title="ONAT — VALORACIÓN ECONÓMICA DE TERCEROS",
         landscape_mode=True,
     )
-    template.set_company_header(name="Caguayo")
+    template.set_company_header(name=settings.EMPRESA_RAZON_SOCIAL)
 
-    filters: Dict[str, str] = {}
+    filters: Dict[str, str] = {"Tipo de tercero": str(meta.get("tipo_tercero", "ambos")).capitalize()}
     if meta.get("fecha_inicio"):
-        filters["Fecha inicio"] = str(meta["fecha_inicio"])
+        filters["Emisión desde"] = str(meta["fecha_inicio"])
     if meta.get("fecha_fin"):
-        filters["Fecha fin"] = str(meta["fecha_fin"])
-    if filters:
-        template.set_filters(filters)
+        filters["Emisión hasta"] = str(meta["fecha_fin"])
+    template.set_filters(filters)
 
     headers = [
-        "No.",
-        "CREADOR",
-        "CI / NIT",
-        "REGISTRO",
-        "FECHA",
-        "MONEDA",
-        "IMPORTE",
-        "DEVENGADO",
-        "% CAGUAYO",
-        "CAGUAYO",
-        "TRIBUTARIO",
-        "TRIB. MT",
-        "COM. BANC.",
-        "GTO EMP.",
-        "NETO",
+        "No.", "TIPO", "PROVEEDOR / REALIZADOR", "CI / NIT", "REGISTRO",
+        "MONEDA", "LIQUIDACIONES", "VALOR TOTAL", "DEVENGADO",
+        "% AGENCIA", "AGENCIA", "% TRIBUTARIO", "TRIBUTARIO",
+        "COM. BANC.", "GASTO EMP.", "NETO A PAGAR",
     ]
-    data: List[List[str]] = []
-    for idx, it in enumerate(items, start=1):
-        data.append(
-            [
-                str(idx),
-                str(it.get("persona_nombre", "")),
-                str(it.get("carnet_identidad", "") or it.get("nit", "")),
-                str(it.get("numero_registro", "")),
-                str(it.get("fecha_emision", "")),
-                str(it.get("moneda", "")),
-                format_quantity(it.get("importe", 0)),
-                format_quantity(it.get("devengado", 0)),
-                f"{it.get('porcentaje_caguayo', 0):.0f}%",
-                format_quantity(it.get("importe_caguayo", 0)),
-                f"{it.get('tributario', 0):.0f}%",
-                format_quantity(it.get("tributario_monto", 0)),
-                format_quantity(it.get("comision_bancaria", 0)),
-                format_quantity(it.get("gasto_empresa", 0)),
-                format_quantity(it.get("neto_pagar", 0)),
-            ]
-        )
+    rows: List[List[str]] = []
+    for idx, item in enumerate(items, start=1):
+        rows.append([
+            str(idx),
+            str(item.get("tipo_tercero", "")),
+            str(item.get("persona_nombre", "")),
+            str(item.get("carnet_identidad", "") or item.get("nit", "")),
+            str(item.get("numero_registro", "")),
+            str(item.get("moneda", "")),
+            str(item.get("total_liquidaciones", 0)),
+            format_quantity(item.get("valor_total", item.get("importe", 0))),
+            format_quantity(item.get("devengado", 0)),
+            f"{float(item.get('porcentaje_agencia', 0) or 0):.2f}%",
+            format_quantity(item.get("importe_agencia", 0)),
+            f"{float(item.get('tributario', 0) or 0):.2f}%",
+            format_quantity(item.get("tributario_monto", 0)),
+            format_quantity(item.get("comision_bancaria", 0)),
+            format_quantity(item.get("gasto_empresa", 0)),
+            format_quantity(item.get("neto_pagar", 0)),
+        ])
 
-    # Fila de totales
-    totales = meta.get("totales", {})
-    totals_row = [
-        "",
-        "TOTALES",
-        "",
-        "",
-        "",
-        "",
-        format_quantity(totales.get("total_importe", 0)),
-        format_quantity(totales.get("total_devengado", 0)),
-        "",
-        format_quantity(totales.get("total_importe_caguayo", 0)),
-        "",
-        format_quantity(totales.get("total_tributario_monto", 0)),
-        format_quantity(totales.get("total_comision_bancaria", 0)),
-        format_quantity(totales.get("total_gasto_empresa", 0)),
-        format_quantity(totales.get("total_neto_pagar", 0)),
-    ]
+    for total in meta.get("totales_por_moneda", []):
+        importe = float(total.get("total_importe", 0) or 0)
+        devengado = float(total.get("total_devengado", 0) or 0)
+        agencia = float(total.get("total_importe_agencia", 0) or 0)
+        tributario_monto = float(total.get("total_tributario_monto", 0) or 0)
+        rows.append([
+            "", "", f"TOTAL {total.get('moneda', '')}", "", "",
+            str(total.get("moneda", "")),
+            str(total.get("total_liquidaciones", 0)),
+            format_quantity(total.get("valor_total", importe)),
+            format_quantity(devengado),
+            f"{(agencia * 100 / importe) if importe else 0:.2f}%",
+            format_quantity(agencia),
+            f"{(tributario_monto * 100 / devengado) if devengado else 0:.2f}%",
+            format_quantity(tributario_monto),
+            format_quantity(total.get("total_comision_bancaria", 0)),
+            format_quantity(total.get("total_gasto_empresa", 0)),
+            format_quantity(total.get("total_neto_pagar", 0)),
+        ])
 
     template.add_table(
         headers,
-        data,
-        code_columns=[0, 2, 3],
-        numeric_columns=[6, 7, 9, 11, 12, 13, 14],
-        totals_row=totals_row,
+        rows,
+        code_columns=[0, 3, 4],
+        numeric_columns=[6, 7, 8, 10, 12, 13, 14, 15],
     )
-
     if notas:
         template.add_notes_section(notas)
-
     template.add_signature_section(
         created_by=usuario_actual,
         approved_by=aprobado_por_nombre,
         approved_role=aprobado_por_cargo,
     )
-
     return template.build()
 
 
@@ -693,7 +658,7 @@ def generar_pdf_mincult(
         title="RETRIBUCIÓN POR ESCALA DE INGRESOS (MINCULT)",
         landscape_mode=False,
     )
-    template.set_company_header(name="Caguayo")
+    template.set_company_header(name=settings.EMPRESA_RAZON_SOCIAL)
 
     filters: Dict[str, str] = {}
     if meta.get("fecha_inicio"):
@@ -767,7 +732,7 @@ def generar_pdf_liquidaciones(
         title="RESUMEN DE LIQUIDACIONES",
         landscape_mode=True,
     )
-    template.set_company_header(name="Caguayo")
+    template.set_company_header(name=settings.EMPRESA_RAZON_SOCIAL)
 
     filters: Dict[str, str] = {}
     if meta.get("fecha_inicio"):
@@ -780,8 +745,9 @@ def generar_pdf_liquidaciones(
     # ── Primera tabla: Cabecera de liquidaciones ──────────────────────────
     headers = [
         "No.",
+        "TIPO",
         "CÓDIGO",
-        "CLIENTE",
+        "TERCERO",
         "FECHA",
         "MONEDA",
         "DEVENGADO",
@@ -795,6 +761,7 @@ def generar_pdf_liquidaciones(
         data.append(
             [
                 str(idx),
+                str(it.get("tipo_tercero", "Proveedor")),
                 str(it.get("codigo", "")),
                 str(it.get("cliente_nombre", "")),
                 str(it.get("fecha_emision", "")),
@@ -807,25 +774,56 @@ def generar_pdf_liquidaciones(
             ]
         )
 
+    totales_por_moneda = meta.get("totales_por_moneda") or []
     totales = meta.get("totales", {})
-    totals_row = [
-        "",
-        "TOTALES",
-        "",
-        "",
-        "",
-        format_quantity(totales.get("total_devengado", 0)),
-        format_quantity(totales.get("total_tributario_monto", 0)),
-        format_quantity(totales.get("total_comision_bancaria", 0)),
-        format_quantity(totales.get("total_gasto_empresa", 0)),
-        format_quantity(totales.get("total_neto_pagar", 0)),
-    ]
+    totals_row = None
+
+    if len(totales_por_moneda) == 1:
+        total = totales_por_moneda[0]
+        totals_row = [
+            "",
+            "",
+            "TOTALES",
+            "",
+            "",
+            str(total.get("moneda", "")),
+            format_quantity(total.get("total_devengado", 0)),
+            format_quantity(total.get("total_tributario_monto", 0)),
+            format_quantity(total.get("total_comision_bancaria", 0)),
+            format_quantity(total.get("total_gasto_empresa", 0)),
+            format_quantity(total.get("total_neto_pagar", 0)),
+        ]
+    elif len(totales_por_moneda) > 1:
+        # Nunca sumar monedas distintas en una única fila de totales.
+        for total in totales_por_moneda:
+            data.append([
+                "",
+                "",
+                f"TOTALES {total.get('moneda', '')}",
+                "",
+                "",
+                str(total.get("moneda", "")),
+                format_quantity(total.get("total_devengado", 0)),
+                format_quantity(total.get("total_tributario_monto", 0)),
+                format_quantity(total.get("total_comision_bancaria", 0)),
+                format_quantity(total.get("total_gasto_empresa", 0)),
+                format_quantity(total.get("total_neto_pagar", 0)),
+            ])
+    elif totales:
+        totals_row = [
+            "", "", "TOTALES", "", "", "",
+            format_quantity(totales.get("total_devengado", 0)),
+            format_quantity(totales.get("total_tributario_monto", 0)),
+            format_quantity(totales.get("total_comision_bancaria", 0)),
+            format_quantity(totales.get("total_gasto_empresa", 0)),
+            format_quantity(totales.get("total_neto_pagar", 0)),
+        ]
 
     template.add_table(
         headers,
         data,
-        code_columns=[0, 1],
-        numeric_columns=[5, 6, 7, 8, 9],
+        code_columns=[0, 2],
+        numeric_columns=[6, 7, 8, 9, 10],
         totals_row=totals_row,
     )
 

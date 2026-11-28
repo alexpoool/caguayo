@@ -44,9 +44,11 @@ async def calcular_cantidad_producto(db: AsyncSession, producto_id: int) -> int:
 class DashboardService:
     @staticmethod
     async def get_stats(db: AsyncSession) -> DashboardStats:
-        """Obtener todas las estadísticas del dashboard."""
+        """Obtener estadísticas del dashboard usando agregaciones SQL."""
+        from src.dto import ProductoSimpleRead
+        from src.models import Categorias, Moneda
+        from sqlalchemy import case
 
-        # Fechas de referencia
         hoy = datetime.now().date()
         ayer = hoy - timedelta(days=1)
         inicio_hoy = datetime.combine(hoy, datetime.min.time())
@@ -54,145 +56,105 @@ class DashboardService:
         inicio_ayer = datetime.combine(ayer, datetime.min.time())
         fin_ayer = datetime.combine(ayer, datetime.max.time())
 
-        # Conteos principales
-        productos = await productos_repo.get_all(db)
-        total_productos = len(productos)
+        # Conteos y métricas generales sin cargar todas las filas.
+        result = await db.exec(select(
+            func.count(Ventas.id_venta).label("total"),
+            func.count(case((Ventas.estado == EstadoVenta.PENDIENTE, 1))).label("pendientes"),
+            func.count(case((Ventas.estado == EstadoVenta.COMPLETADA, 1))).label("completadas"),
+            func.count(case((Ventas.estado == EstadoVenta.ANULADA, 1))).label("anuladas"),
+            func.coalesce(func.avg(Ventas.total), 0).label("ticket"),
+        ))
+        ventas_stats = result.one()
+        total_productos = (await db.exec(select(func.count()).select_from(Productos))).one()
+        total_clientes = (await db.exec(select(func.count()).select_from(Cliente))).one()
+        total_categorias = (await db.exec(select(func.count()).select_from(Categorias))).one()
+        total_monedas = (await db.exec(select(func.count()).select_from(Moneda))).one()
 
-        ventas = await ventas_repo.get_all(db)
-        total_ventas = len(ventas)
+        periodo_result = await db.exec(select(
+            func.coalesce(func.sum(case((
+                (Ventas.fecha >= inicio_hoy) & (Ventas.fecha <= fin_hoy), Ventas.total
+            ), else_=0)), 0).label("hoy"),
+            func.count(case((
+                (Ventas.fecha >= inicio_hoy) & (Ventas.fecha <= fin_hoy), 1
+            ))).label("cantidad_hoy"),
+            func.coalesce(func.sum(case((
+                (Ventas.fecha >= inicio_ayer) & (Ventas.fecha <= fin_ayer), Ventas.total
+            ), else_=0)), 0).label("ayer"),
+        ).where(Ventas.fecha >= inicio_ayer, Ventas.fecha <= fin_hoy))
+        periodo = periodo_result.one()
+        ventas_hoy = Decimal(str(periodo.hoy or 0))
+        ventas_ayer = Decimal(str(periodo.ayer or 0))
+        ventas_hoy_cantidad = int(periodo.cantidad_hoy or 0)
+        crecimiento = float(((ventas_hoy - ventas_ayer) / ventas_ayer) * 100) if ventas_ayer > 0 else (100.0 if ventas_hoy > 0 else 0.0)
 
-        clientes = await ventas_cliente_repo.get_all(db)
-        total_clientes = len(clientes)
-
-        categorias = await categorias_repo.get_all(db)
-        total_categorias = len(categorias)
-
-        monedas = await moneda_repo.get_all(db)
-        total_monedas = len(monedas)
-
-        # Ventas de hoy (prioridad según usuario)
-        ventas_hoy_list = await ventas_repo.get_by_fecha_range(db, inicio_hoy, fin_hoy)
-        ventas_hoy = Decimal(str(sum(v.total for v in ventas_hoy_list)))
-        ventas_hoy_cantidad = len(ventas_hoy_list)
-
-        # Ventas de ayer para comparativa
-        ventas_ayer_list = await ventas_repo.get_by_fecha_range(
-            db, inicio_ayer, fin_ayer
-        )
-        ventas_ayer = Decimal(str(sum(v.total for v in ventas_ayer_list)))
-
-        # Cálculo de crecimiento porcentaje
-        if ventas_ayer > 0:
-            ventas_crecimiento_porcentaje = float(
-                ((ventas_hoy - ventas_ayer) / ventas_ayer) * 100
-            )
-        else:
-            ventas_crecimiento_porcentaje = 100.0 if ventas_hoy > 0 else 0.0
-
-        # Estados de ventas
-        ventas_pendientes = len(
-            [v for v in ventas if v.estado == EstadoVenta.PENDIENTE]
-        )
-        ventas_completadas = len(
-            [v for v in ventas if v.estado == EstadoVenta.COMPLETADA]
-        )
-        ventas_anuladas = len([v for v in ventas if v.estado == EstadoVenta.ANULADA])
-
-        # Ticket promedio
-        if ventas:
-            ticket_promedio = Decimal(str(sum(v.total for v in ventas))) / Decimal(
-                len(ventas)
-            )
-        else:
-            ticket_promedio = Decimal("0")
-
-        # Inventario - Calcular cantidades basadas en movimientos
-        # Obtener productos con cantidades calculadas
-        from src.dto import ProductoSimpleRead
-
-        productos_con_cantidad = []
+        # Calcular existencias de todos los productos en una única consulta.
+        stock_statement = select(
+            Productos.id_producto, Productos.codigo, Productos.nombre,
+            Productos.descripcion, Productos.precio_venta, Productos.precio_minimo,
+            Productos.precio_compra,
+            func.coalesce(func.sum(Movimiento.cantidad * TipoMovimiento.factor), 0).label("cantidad"),
+        ).select_from(Productos).outerjoin(
+            Movimiento,
+            (Movimiento.id_producto == Productos.id_producto) & (Movimiento.estado == "confirmado"),
+        ).outerjoin(
+            TipoMovimiento,
+            Movimiento.id_tipo_movimiento == TipoMovimiento.id_tipo_movimiento,
+        ).group_by(Productos.id_producto)
+        stock_result = await db.exec(stock_statement)
         productos_agotados = 0
         valor_inventario_compra = Decimal("0")
         valor_inventario_venta = Decimal("0")
-
-        for p in productos:
-            cantidad = await calcular_cantidad_producto(db, p.id_producto)
-
-            # Crear DTO simple sin relaciones lazy
-            producto_dto = ProductoSimpleRead(
-                id_producto=p.id_producto,
-                codigo=p.codigo,
-                nombre=p.nombre,
-                descripcion=p.descripcion,
-                precio_venta=p.precio_venta,
-                precio_minimo=p.precio_minimo,
-                cantidad=cantidad,
-            )
-            productos_con_cantidad.append(producto_dto)
-
+        productos_stock_bajo_dto = []
+        for row in stock_result.all():
+            cantidad = int(row.cantidad or 0)
             if cantidad == 0:
                 productos_agotados += 1
+            valor_inventario_compra += Decimal(str(row.precio_compra or 0)) * cantidad
+            valor_inventario_venta += Decimal(str(row.precio_venta or 0)) * cantidad
+            if cantidad <= 10 and len(productos_stock_bajo_dto) < 5:
+                productos_stock_bajo_dto.append(ProductoSimpleRead(
+                    id_producto=row.id_producto, codigo=row.codigo, nombre=row.nombre,
+                    descripcion=row.descripcion, precio_venta=row.precio_venta,
+                    precio_minimo=row.precio_minimo, cantidad=cantidad,
+                ))
 
-            valor_inventario_compra += Decimal(str(p.precio_compra or 0)) * Decimal(
-                cantidad
-            )
-            valor_inventario_venta += Decimal(str(p.precio_venta or 0)) * Decimal(
-                cantidad
-            )
-
-        # Productos con stock bajo (cantidad <= 10)
-        productos_stock_bajo_dto = [
-            p for p in productos_con_cantidad if p.cantidad <= 10
-        ][:5]
-
-        # Últimas ventas (con relaciones)
         ultimas_ventas_db = await ventas_repo.get_multi(
-            db,
-            skip=0,
-            limit=5,
+            db, skip=0, limit=5,
             load_options=[
                 selectinload(Ventas.cliente).selectinload(Cliente.provincia),
                 selectinload(Ventas.cliente).selectinload(Cliente.municipio),
+                selectinload(Ventas.cliente).selectinload(Cliente.cliente_natural),
+                selectinload(Ventas.cliente).selectinload(Cliente.cliente_juridica),
+                selectinload(Ventas.cliente).selectinload(Cliente.cliente_tcp),
                 selectinload(Ventas.detalles).selectinload(DetalleVenta.producto),
             ],
         )
         ultimas_ventas = [VentaRead.model_validate(v) for v in ultimas_ventas_db]
-
-        # Clientes recientes (últimos 5 registrados)
         clientes_recientes_db = await ventas_cliente_repo.get_multi(
-            db,
-            skip=0,
-            limit=5,
+            db, skip=0, limit=5,
             load_options=[
-                selectinload(Cliente.provincia),
-                selectinload(Cliente.municipio),
-                selectinload(Cliente.cuentas),
-                selectinload(Cliente.cliente_natural),
-                selectinload(Cliente.cliente_juridica),
-                selectinload(Cliente.cliente_tcp),
+                selectinload(Cliente.provincia), selectinload(Cliente.municipio),
+                selectinload(Cliente.cuentas), selectinload(Cliente.cliente_natural),
+                selectinload(Cliente.cliente_juridica), selectinload(Cliente.cliente_tcp),
             ],
         )
-        clientes_recientes = [
-            ClienteRead.model_validate(c) for c in clientes_recientes_db
-        ]
-
-        # Top productos vendidos
+        clientes_recientes = [ClienteRead.model_validate(c) for c in clientes_recientes_db]
         top_productos = await DashboardService._get_top_productos(db)
 
         return DashboardStats(
             total_productos=total_productos,
-            total_ventas=total_ventas,
+            total_ventas=int(ventas_stats.total or 0),
             total_clientes=total_clientes,
             total_categorias=total_categorias,
             total_monedas=total_monedas,
             ventas_hoy=ventas_hoy,
             ventas_hoy_cantidad=ventas_hoy_cantidad,
             ventas_ayer=ventas_ayer,
-            ventas_crecimiento_porcentaje=ventas_crecimiento_porcentaje,
-            ventas_pendientes=ventas_pendientes,
-            ventas_completadas=ventas_completadas,
-            ventas_anuladas=ventas_anuladas,
-            ticket_promedio=ticket_promedio,
+            ventas_crecimiento_porcentaje=crecimiento,
+            ventas_pendientes=int(ventas_stats.pendientes or 0),
+            ventas_completadas=int(ventas_stats.completadas or 0),
+            ventas_anuladas=int(ventas_stats.anuladas or 0),
+            ticket_promedio=Decimal(str(ventas_stats.ticket or 0)),
             productos_stock_bajo=productos_stock_bajo_dto,
             productos_agotados=productos_agotados,
             valor_inventario_compra=valor_inventario_compra,
@@ -252,74 +214,59 @@ class DashboardService:
 
     @staticmethod
     async def get_trends(db: AsyncSession, dias: int = 7) -> VentasTrends:
-        """Obtener tendencia de ventas para gráficos."""
+        """Obtener tendencia de ventas con una sola consulta agregada."""
         hoy = datetime.now().date()
-        fechas = []
-        montos = []
-        cantidades = []
-
-        for i in range(dias - 1, -1, -1):
-            fecha = hoy - timedelta(days=i)
-            inicio = datetime.combine(fecha, datetime.min.time())
-            fin = datetime.combine(fecha, datetime.max.time())
-
-            # Obtener ventas del día
-            ventas_dia = await ventas_repo.get_by_fecha_range(db, inicio, fin)
-
-            fechas.append(fecha.isoformat())
-            montos.append(Decimal(str(sum(v.total for v in ventas_dia))))
-            cantidades.append(len(ventas_dia))
-
-        return VentasTrends(
-            fechas=fechas, montos=montos, cantidades=cantidades, periodo="semana"
+        desde = hoy - timedelta(days=max(dias - 1, 0))
+        inicio = datetime.combine(desde, datetime.min.time())
+        fin = datetime.combine(hoy, datetime.max.time())
+        statement = select(
+            func.date(Ventas.fecha).label("fecha"),
+            func.coalesce(func.sum(Ventas.total), 0).label("monto"),
+            func.count(Ventas.id_venta).label("cantidad"),
+        ).where(Ventas.fecha >= inicio, Ventas.fecha <= fin).group_by(
+            func.date(Ventas.fecha)
         )
+        result = await db.exec(statement)
+        por_fecha = {row.fecha.isoformat(): row for row in result.all()}
+        fechas, montos, cantidades = [], [], []
+        for i in range(max(dias, 0) - 1, -1, -1):
+            fecha = hoy - timedelta(days=i)
+            row = por_fecha.get(fecha.isoformat())
+            fechas.append(fecha.isoformat())
+            montos.append(Decimal(str(row.monto or 0)) if row else Decimal("0"))
+            cantidades.append(int(row.cantidad or 0) if row else 0)
+        return VentasTrends(fechas=fechas, montos=montos, cantidades=cantidades, periodo="semana")
 
     @staticmethod
     async def get_movimientos_trends(
         db: AsyncSession, dias: int = 7
     ) -> MovimientosTrends:
-        """Obtener tendencia de movimientos para gráficos."""
+        """Obtener tendencia de movimientos con una sola consulta agregada."""
         hoy = datetime.now().date()
-        fechas = []
-        recepciones = []
-        mermas = []
-        donaciones = []
-        devoluciones = []
-
-        for i in range(dias - 1, -1, -1):
-            fecha = hoy - timedelta(days=i)
-            inicio = datetime.combine(fecha, datetime.min.time())
-            fin = datetime.combine(fecha, datetime.max.time())
-
-            # Obtener movimientos del día con su tipo
-            statement = (
-                select(
-                    TipoMovimiento.tipo,
-                    func.count(Movimiento.id_movimiento).label("cantidad"),
-                )
-                .join(
-                    Movimiento,
-                    Movimiento.id_tipo_movimiento == TipoMovimiento.id_tipo_movimiento,
-                )
-                .where(Movimiento.fecha >= inicio)
-                .where(Movimiento.fecha <= fin)
-                .group_by(TipoMovimiento.tipo)
-            )
-
-            results = await db.exec(statement)
-            movimientos_dia = {row.tipo: row.cantidad for row in results.all()}
-
-            fechas.append(fecha.isoformat())
-            recepciones.append(movimientos_dia.get("RECEPCION", 0))
-            mermas.append(movimientos_dia.get("MERMA", 0))
-            donaciones.append(movimientos_dia.get("DONACION", 0))
-            devoluciones.append(movimientos_dia.get("DEVOLUCION", 0))
-
+        desde = hoy - timedelta(days=max(dias - 1, 0))
+        inicio = datetime.combine(desde, datetime.min.time())
+        fin = datetime.combine(hoy, datetime.max.time())
+        statement = select(
+            func.date(Movimiento.fecha).label("fecha"),
+            TipoMovimiento.tipo,
+            func.count(Movimiento.id_movimiento).label("cantidad"),
+        ).join(
+            TipoMovimiento,
+            Movimiento.id_tipo_movimiento == TipoMovimiento.id_tipo_movimiento,
+        ).where(
+            Movimiento.fecha >= inicio, Movimiento.fecha <= fin
+        ).group_by(func.date(Movimiento.fecha), TipoMovimiento.tipo)
+        result = await db.exec(statement)
+        por_fecha_tipo = {
+            (row.fecha.isoformat(), row.tipo): int(row.cantidad or 0)
+            for row in result.all()
+        }
+        fechas = [(hoy - timedelta(days=i)).isoformat() for i in range(max(dias, 0) - 1, -1, -1)]
         return MovimientosTrends(
             fechas=fechas,
-            recepciones=recepciones,
-            mermas=mermas,
-            donaciones=donaciones,
-            devoluciones=devoluciones,
+            recepciones=[por_fecha_tipo.get((f, "RECEPCION"), 0) for f in fechas],
+            mermas=[por_fecha_tipo.get((f, "MERMA"), 0) for f in fechas],
+            donaciones=[por_fecha_tipo.get((f, "DONACION"), 0) for f in fechas],
+            devoluciones=[por_fecha_tipo.get((f, "DEVOLUCION"), 0) for f in fechas],
             periodo="semana",
         )

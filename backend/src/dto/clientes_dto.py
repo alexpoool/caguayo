@@ -1,9 +1,22 @@
 from sqlmodel import SQLModel
+from pydantic import field_validator, model_validator
 from typing import Optional, List, Any
 from datetime import date, datetime
 from .ventas_dto import VentaRead
 from .cuentas_dto import CuentaCreate, CuentaRead
 from .especialidad_dto import EspecialidadRead
+
+TIPOS_RELACION_VALIDOS = {"CLIENTE", "PROVEEDOR", "AMBAS"}
+
+
+def _normalizar_tipo_relacion(valor: Optional[str]) -> Optional[str]:
+    """Valida y normaliza el tipo de relación de un tercero."""
+    if valor is None:
+        return None
+    normalizado = valor.strip().upper()
+    if normalizado not in TIPOS_RELACION_VALIDOS:
+        raise ValueError("tipo_relacion debe ser CLIENTE, PROVEEDOR o AMBAS")
+    return normalizado
 
 
 class ClienteNaturalRead(SQLModel):
@@ -116,6 +129,11 @@ class ClienteCreate(ClienteBase):
     cliente_tcp: Optional[ClienteTCPData] = None
     cuentas: Optional[List[CuentaCreate]] = None
 
+    @field_validator("tipo_relacion")
+    @classmethod
+    def _validar_tipo_relacion(cls, valor):
+        return _normalizar_tipo_relacion(valor)
+
 
 class ClienteRead(ClienteBase):
     model_config = {"populate_by_name": True}
@@ -127,6 +145,26 @@ class ClienteRead(ClienteBase):
     cliente_natural: Optional[ClienteNaturalRead] = None
     cliente_juridica: Optional[ClienteJuridicaRead] = None
     cliente_tcp: Optional[ClienteTCPRead] = None
+    # Nombre que debe verse en listados y selectores: nombre + apellidos en
+    # personas naturales/TCP, razón social en jurídicas.
+    nombre_completo: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _componer_nombre_completo(self):
+        if self.nombre_completo:
+            return self
+        from src.utils.nombres import componer_nombre_completo
+
+        hijo = self.cliente_natural or self.cliente_tcp
+        if hijo is not None:
+            self.nombre_completo = componer_nombre_completo(
+                hijo.nombre or self.nombre,
+                hijo.primer_apellido,
+                hijo.segundo_apellido,
+            ) or self.nombre
+        else:
+            self.nombre_completo = self.nombre
+        return self
 
 
 class ClienteReadWithVentas(ClienteRead):
@@ -159,11 +197,17 @@ class ClienteUpdate(SQLModel):
     cliente_juridica: Optional[Any] = None
     cliente_tcp: Optional[Any] = None
 
+    @field_validator("tipo_relacion")
+    @classmethod
+    def _validar_tipo_relacion(cls, valor):
+        return _normalizar_tipo_relacion(valor)
+
 
 class ClienteSimpleRead(SQLModel):
     id_cliente: int
     codigo: str
     nombre: Optional[str] = None
+    nombre_completo: Optional[str] = None
     tipo_persona: Optional[str] = None
     estado: Optional[str] = None
     nit: Optional[str] = None

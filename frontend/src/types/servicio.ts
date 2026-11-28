@@ -48,6 +48,11 @@ export interface SolicitudServicio {
   id_usuario?: number;
   aprobado: boolean;
   codigo_proyecto?: string;
+  // Los escribe la migración del legacy, no la aplicación. Todas las
+  // solicitudes van en EN PROCESO para que aparezcan en la pantalla de
+  // proyectos, y estas dos dicen cuáles de esas no lo tenían así.
+  estado_por_revisar?: boolean;
+  motivo_revision?: string;
 }
 
 export interface SolicitudServicioCreate {
@@ -73,7 +78,7 @@ export interface SolicitudServicioCreate {
   codigo_proyecto?: string;
 }
 
-export interface SolicitudServicioUpdate extends Partial<SolicitudServicioCreate> {}
+export type SolicitudServicioUpdate = Partial<SolicitudServicioCreate>;
 
 export interface Etapa {
   id_etapa: number;
@@ -158,6 +163,18 @@ export interface PersonaEtapa {
   id_moneda?: number;
   liquidada: boolean;
   por_cobrar: number;
+  // La migración del legacy no sabe en qué etapa va cada artista y los
+  // concentró en la primera. Esto lo dice, para que el triángulo de aviso
+  // aparezca en vez de un cobro que parece entregado a la etapa correcta.
+  asignada_por_migracion?: boolean;
+  motivo_asignacion?: string;
+}
+
+export interface PersonaEtapaUpdate {
+  id_persona?: number;
+  cobro?: number;
+  por_cobrar?: number;
+  liquidada?: boolean;
 }
 
 export interface PersonaEtapaCreate {
@@ -314,6 +331,7 @@ export interface PagoFacturaServicio {
   id_moneda?: number;
   fecha?: string;
   doc_traza?: string;
+  codigo_factura?: string;
 }
 
 export interface PagoFacturaServicioCreate {
@@ -335,18 +353,19 @@ export interface PersonaLiquidacion {
   id_moneda?: number;
   tipo_pago?: string;
   importe: number;
-  porcentaje_caguayo: number;
-  importe_caguayo: number;
+  porcentaje_agencia: number;
+  importe_agencia: number;
   porciento_gestion: number;
   porciento_empresa: number;
   devengado: number;
   tributario: number;
   tributario_monto: number;
   comision_bancaria: number;
-  comision_admin_obra: number;
   neto_pagar: number;
   id_tipo_concepto?: number;
   doc_pago_liquidacion?: string;
+  referencia_bancaria?: string;
+  factura?: string;
   gasto_empresa: number;
   observacion?: string;
   confirmado: boolean;
@@ -362,18 +381,19 @@ export interface PersonaLiquidacionCreate {
   descripcion?: string;
   id_moneda?: number;
   importe?: number;
-  porcentaje_caguayo?: number;
-  importe_caguayo?: number;
+  porcentaje_agencia?: number;
+  importe_agencia?: number;
   porciento_gestion?: number;
   porciento_empresa?: number;
   devengado?: number;
   tributario?: number;
   tributario_monto?: number;
   comision_bancaria?: number;
-  comision_admin_obra?: number;
   neto_pagar?: number;
   id_tipo_concepto?: number;
   doc_pago_liquidacion?: string;
+  referencia_bancaria?: string;
+  factura?: string;
   gasto_empresa?: number;
   observacion?: string;
 }
@@ -388,18 +408,19 @@ export interface PersonaLiquidacionUpdate {
   id_moneda?: number;
   tipo_pago?: string;
   importe?: number;
-  porcentaje_caguayo?: number;
-  importe_caguayo?: number;
+  porcentaje_agencia?: number;
+  importe_agencia?: number;
   porciento_gestion?: number;
   porciento_empresa?: number;
   devengado?: number;
   tributario?: number;
   tributario_monto?: number;
   comision_bancaria?: number;
-  comision_admin_obra?: number;
   neto_pagar?: number;
   id_tipo_concepto?: number;
   doc_pago_liquidacion?: string;
+  referencia_bancaria?: string;
+  factura?: string;
   gasto_empresa?: number;
   observacion?: string;
 }
@@ -415,12 +436,13 @@ export type PersonaLiquidacionInput = {
   descripcion?: string;
   id_moneda?: number;
   tipo_pago?: string;
-  porcentaje_caguayo?: number;
+  porcentaje_agencia?: number;
   tributario?: number;
   gasto_empresa?: number;
   comision_bancaria?: number;
-  comision_admin_obra?: number;
   doc_pago_liquidacion?: string;
+  referencia_bancaria?: string;
+  factura?: string;
   observacion?: string;
 };
 
@@ -435,12 +457,13 @@ export type PersonaLiquidacionInputUpdate = {
   descripcion?: string;
   id_moneda?: number;
   tipo_pago?: string;
-  porcentaje_caguayo?: number;
+  porcentaje_agencia?: number;
   tributario?: number;
   gasto_empresa?: number;
   comision_bancaria?: number;
-  comision_admin_obra?: number;
   doc_pago_liquidacion?: string;
+  referencia_bancaria?: string;
+  factura?: string;
   observacion?: string;
 };
 
@@ -450,6 +473,7 @@ export interface PagoDetalle {
   monto_disponible: number;
   fecha?: string;
   doc_traza?: string;
+  codigo_factura?: string;
 }
 
 export interface FacturaPagoValidacion {

@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import IntegrityError
 from src.routes import api_router
 from src.database.connection import set_current_db
 from src.middleware.logging import LoggingMiddleware
@@ -16,6 +17,7 @@ from src.core.exceptions import (
     ValidationError,
     BusinessLogicError,
 )
+from src.core.config import settings
 from src.models import (
     Anexo,
     Categorias,
@@ -37,6 +39,23 @@ from src.models import (
     TipoContrato,
     EstadoContrato,
     ProductosEnLiquidacion,
+    RrhhTipoContrato,
+    RrhhTipoDeduccion,
+    RrhhTipoBonificacion,
+    RrhhCalificacion,
+    RrhhTipoPago,
+    RrhhEmpleado,
+    RrhhDepartamento,
+    RrhhPuesto,
+    RrhhDeduccion,
+    RrhhBonificacion,
+    RrhhAsistencia,
+    RrhhEvaluacion,
+    RrhhObjetivo,
+    RrhhEvaluacionObjetivo,
+    RrhhSolicitud,
+    RrhhNomina,
+    RrhhNominaEmpleado,
 )
 
 logging.basicConfig(
@@ -73,11 +92,28 @@ __all_models__ = [
     TipoContrato,
     EstadoContrato,
     ProductosEnLiquidacion,
+    RrhhTipoContrato,
+    RrhhTipoDeduccion,
+    RrhhTipoBonificacion,
+    RrhhCalificacion,
+    RrhhTipoPago,
+    RrhhEmpleado,
+    RrhhDepartamento,
+    RrhhPuesto,
+    RrhhDeduccion,
+    RrhhBonificacion,
+    RrhhAsistencia,
+    RrhhEvaluacion,
+    RrhhObjetivo,
+    RrhhEvaluacionObjetivo,
+    RrhhSolicitud,
+    RrhhNomina,
+    RrhhNominaEmpleado,
 ]
 
 app = FastAPI(
-    title="Caguayo",
-    description="Documentación oficial de la API del ERP Caguayo",
+    title=settings.EMPRESA_RAZON_SOCIAL,
+    description=f"Documentación oficial de la API del ERP {settings.EMPRESA_RAZON_SOCIAL}",
     version="1.0.0",
     redirect_slashes=False,
 )
@@ -116,7 +152,7 @@ async def usuarios_lista_frontend():
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestión de Usuarios - Caguayo</title>
+    <title>Gestión de Usuarios - {EMPRESA}</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -277,7 +313,7 @@ async def usuarios_lista_frontend():
     <!-- Login Section -->
     <div id="login-section">
         <header>
-            <h1>&#127970; Caguayo - Usuarios</h1>
+            <h1>&#127970; {EMPRESA} - Usuarios</h1>
         </header>
         <div class="login-container">
             <div class="login-card">
@@ -308,7 +344,7 @@ async def usuarios_lista_frontend():
     <!-- App Section -->
     <div id="app">
         <header>
-            <h1>&#127970; Caguayo - Usuarios</h1>
+            <h1>&#127970; {EMPRESA} - Usuarios</h1>
             <div class="user-info">
                 <span class="db-badge" id="current-db"></span>
                 <span id="current-user"></span>
@@ -496,7 +532,7 @@ async def usuarios_lista_frontend():
                 allUsuarios = await res.json();
                 renderTable(allUsuarios);
             } catch (err) {
-                content.innerHTML = '<div class="empty-state"><div class="icon">\u26A0\uFE0F</div><p>Error: ' + escapeHtml(err.message) + '</p></div>';
+                content.innerHTML = '<div class="empty-state"><div class="icon">\u26a0\ufe0f</div><p>Error: ' + escapeHtml(err.message) + '</p></div>';
             }
         }
 
@@ -747,7 +783,7 @@ async def usuarios_lista_frontend():
         }
     </script>
 </body>
-</html>"""
+</html>""".replace("{EMPRESA}", settings.EMPRESA_RAZON_SOCIAL)
     return HTMLResponse(content=html)
 
 
@@ -787,12 +823,15 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
+    # Header usado por paginaciones (ej: X-Total-Count de /solicitudes-servicio).
+    # Sin esto el navegador no se lo entrega a fetch() y el total nunca llega.
+    expose_headers=["X-Total-Count"],
 )
 
 
 @app.get("/")
 async def root():
-    return {"message": "API de Caguayo funcionando"}
+    return {"message": "API del ERP funcionando"}
 
 
 @app.get("/health")
@@ -812,6 +851,24 @@ async def app_error_handler(request: Request, exc: AppError):
         f"AppError handled: type={type(exc).__name__}, status={status}, detail={exc.message}"
     )
     return JSONResponse(status_code=status, content={"detail": exc.message})
+
+
+@app.exception_handler(IntegrityError)
+async def integrity_error_handler(request: Request, exc: IntegrityError):
+    """FK violada (registro en uso) → 409 amable en toda la API.
+
+    Sustituye el 500 opaco por un mensaje claro; la transacción queda
+    abortada y get_session hace rollback al cerrar la sesión del request.
+    """
+    logging.getLogger(__name__).warning(
+        f"IntegrityError en {request.method} {request.url.path}: {str(exc.orig)[:300]}"
+    )
+    return JSONResponse(
+        status_code=409,
+        content={
+            "detail": "No se puede completar la operación: el registro está en uso por otros datos. Elimine o desactive primero los registros dependientes."
+        },
+    )
 
 
 if __name__ == "__main__":

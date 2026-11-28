@@ -3,7 +3,30 @@ const MESES = [
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ];
 
+const MESES_CORTOS = [
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+  'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+];
+
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+
+/**
+ * Fecha de hoy en la zona horaria local. Devuelve un `Date` local, no UTC.
+ * Úsala para valores de calendario que se envían al backend.
+ */
+export const hoyLocal = (): Date => new Date();
+
+/**
+ * Convierte una fecha a `YYYY-MM-DD` usando la zona horaria local.
+ * No uses `toISOString()` para fechas de calendario: en UTC-4 devuelve el día
+ * anterior durante la noche.
+ */
+export const toISODateLocal = (valor: Date = new Date()): string => {
+  const anio = valor.getFullYear();
+  const mes = dosDigitos(valor.getMonth() + 1);
+  const dia = dosDigitos(valor.getDate());
+  return `${anio}-${mes}-${dia}`;
+};
 
 /**
  * Extrae [año, mes, día] de un valor de fecha sin aplicar desplazamiento por
@@ -33,6 +56,20 @@ const partes = (valor: string | Date | null | undefined): [number, number, numbe
 };
 
 const dosDigitos = (n: number): string => String(n).padStart(2, '0');
+
+/**
+ * Suma anios a una fecha ISO `yyyy-mm-dd`. Si el dia no existe en el ano
+ * destino (29/02 -> ano no bisiesto), se ajusta al ultimo dia del mes.
+ * Devuelve cadena vacia si la fecha no es valida.
+ */
+export const addYears = (iso: string | null | undefined, years: number): string => {
+  const p = partes(iso);
+  if (!p) return '';
+  const [anio, mes, dia] = p;
+  const dt = new Date(anio + years, mes - 1, dia);
+  if (dt.getMonth() !== mes - 1) dt.setDate(0);
+  return toISODateLocal(dt);
+};
 
 /**
  * Formatea una fecha como `dd/mm/yyyy` (ej. `15/05/2024`).
@@ -77,6 +114,34 @@ export const formatFechaMesLargo = (valor: string | Date | null | undefined): st
   const p = partes(valor);
   if (!p) return '';
   return `${p[2]} de ${MESES[p[1] - 1]} de ${p[0]}`;
+};
+
+/**
+ * Formatea un rango de fechas de forma compacta: `18 oct – 22 oct 2026`.
+ * El anio se repite solo cuando las fechas caen en anios distintos
+ * (`18 dic 2026 – 5 ene 2027`). Si ambas fechas coinciden, devuelve una sola.
+ */
+export const formatRangoFechasCorto = (
+  inicio: string | Date | null | undefined,
+  fin: string | Date | null | undefined,
+): string => {
+  const desde = partes(inicio);
+  const hasta = partes(fin);
+  if (!desde || !hasta) return '';
+
+  const f = (p: [number, number, number], conAnio: boolean) =>
+    `${p[2]} ${MESES_CORTOS[p[1] - 1]}${conAnio ? ` ${p[0]}` : ''}`;
+
+  if (
+    desde[0] === hasta[0] &&
+    desde[1] === hasta[1] &&
+    desde[2] === hasta[2]
+  ) {
+    return f(desde, true);
+  }
+
+  const mismoAnio = desde[0] === hasta[0];
+  return `${f(desde, !mismoAnio)} – ${f(hasta, true)}`;
 };
 
 /**

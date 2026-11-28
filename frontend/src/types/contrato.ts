@@ -40,6 +40,7 @@ export interface ClienteSimple {
   id_cliente: number;
   codigo: string;
   nombre: string;
+  nombre_completo?: string;
   nit: string;
 }
 
@@ -217,6 +218,8 @@ export interface Factura {
   fecha: string;
   monto: number;
   pago_actual: number;
+  estado?: string;
+  tipo?: "FACTURA" | "PREFACTURA";
   id_dependencia?: number;
   id_moneda?: number;
 }
@@ -235,6 +238,7 @@ export interface FacturaCreate {
   pago_actual?: number;
   id_dependencia?: number;
   id_moneda?: number;
+  tipo?: "FACTURA" | "PREFACTURA";
   items: ItemFacturaCreate[];
 }
 
@@ -248,6 +252,64 @@ export interface FacturaUpdate {
   pago_actual?: number;
   id_dependencia?: number;
   items?: ItemFacturaCreate[];
+}
+
+export interface ItemOfertaTienda {
+  id_item_oferta_tienda: number;
+  id_oferta_tienda: number;
+  id_producto: number;
+  cantidad: number;
+  precio_compra: number;
+  precio_venta: number;
+  id_moneda: number;
+  codigo?: string | null;
+  id_anexo?: number | null;
+  producto?: ProductoSimple;
+}
+
+export interface ItemOfertaTiendaCreate {
+  id_producto: number;
+  cantidad: number;
+  precio_venta: number;
+  id_moneda: number;
+  id_anexo?: number | null;
+}
+
+export interface OfertaTienda {
+  id_oferta_tienda: number;
+  id_contrato: number;
+  codigo_oferta?: string | null;
+  descripcion?: string | null;
+  observaciones?: string | null;
+  fecha: string;
+  monto: number;
+  estado: string;
+  id_factura?: number | null;
+  /** Documento generado al convertir la oferta */
+  tipo_factura?: "FACTURA" | "PREFACTURA" | null;
+  codigo_factura?: string | null;
+}
+
+export interface OfertaTiendaWithDetails extends OfertaTienda {
+  items: ItemOfertaTienda[] | null;
+}
+
+export interface OfertaTiendaCreate {
+  id_contrato: number;
+  descripcion?: string | null;
+  observaciones?: string | null;
+  fecha: string;
+  monto?: number | null;
+  items: ItemOfertaTiendaCreate[];
+}
+
+export interface OfertaTiendaUpdate {
+  id_contrato?: number;
+  descripcion?: string | null;
+  observaciones?: string | null;
+  fecha?: string;
+  monto?: number | null;
+  items?: ItemOfertaTiendaCreate[];
 }
 
 export interface DependenciaSimple {

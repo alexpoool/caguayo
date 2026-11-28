@@ -11,6 +11,7 @@ from src.models.liquidacion import Liquidacion
 from src.models.producto import Productos
 from src.models.movimiento import Movimiento
 from src.utils.codigos_entidad import generar_codigo_liquidacion
+from src.utils.nombres import nombres_completos_por_cliente
 from src.dto import (
     LiquidacionCreate,
     LiquidacionRead,
@@ -24,6 +25,22 @@ from src.dto.convenios_dto import ConvenioSimpleRead
 
 
 class LiquidacionService:
+    @staticmethod
+    async def _enriquecer_nombres(
+        db: AsyncSession, db_liquidaciones: List[Liquidacion]
+    ) -> List[LiquidacionRead]:
+        """Agrega nombre + apellidos al cliente anidado de cada liquidación."""
+        reads = [LiquidacionRead.model_validate(liq) for liq in db_liquidaciones]
+        nombres = await nombres_completos_por_cliente(
+            db, [liq.id_cliente for liq in db_liquidaciones]
+        )
+        for read in reads:
+            if read.cliente is not None:
+                read.cliente.nombre_completo = (
+                    nombres.get(read.cliente.id_cliente) or read.cliente.nombre
+                )
+        return reads
+
     @staticmethod
     async def create_liquidacion(
         db: AsyncSession, data: LiquidacionCreate, denominacion: Optional[str] = None
@@ -153,31 +170,25 @@ class LiquidacionService:
         tributario = data.tributario or Decimal("0.00")
         comision_bancaria = data.comision_bancaria or Decimal("0.00")
         gasto_empresa = data.gasto_empresa or Decimal("0.00")
-        porcentaje_caguayo = data.porcentaje_caguayo or Decimal("10.00")
+        comision_gestion_porcentaje = (
+            data.comision_gestion_porcentaje
+            if data.comision_gestion_porcentaje is not None
+            else Decimal("10.00")
+        )
 
-        importe_caguayo = importe * (porcentaje_caguayo / 100)
-        devengado_calculado = importe - importe_caguayo
+        comision_gestion_importe = importe * (comision_gestion_porcentaje / 100)
+        devengado_calculado = importe - comision_gestion_importe
         tributario_monto = devengado_calculado * (tributario / 100)
         subtotal = devengado_calculado - tributario_monto
         neto_pagar = subtotal - gasto_empresa - comision_bancaria
 
         fecha_emision = data.fecha_emision or date.today()
 
-        # Secuencial global por cliente (MAX del secuencial del cliente + 1)
-        from sqlalchemy import text
-
-        stmt_sec = text(
-            "SELECT COALESCE(MAX(NULLIF(SPLIT_PART(codigo, '.', -1), '')::int), 0) "
-            "FROM liquidacion "
-            "WHERE id_cliente = :id_cliente AND codigo IS NOT NULL AND codigo <> ''"
+        # Secuencial global por año. Continúa la serie del legacy:
+        # LEG-115-5662 -> 116. No reinicia por cliente.
+        secuencia = await liquidacion_repo.siguiente_secuencia(
+            db, fecha_emision.year
         )
-        result_sec = await db.exec(
-            stmt_sec,
-            params={
-                "id_cliente": data.id_cliente,
-            },
-        )
-        secuencia = result_sec.one()[0] + 1
 
         db_liquidacion = Liquidacion(
             codigo=generar_codigo_liquidacion(
@@ -193,12 +204,16 @@ class LiquidacionService:
             liquidada=False,
             fecha_emision=fecha_emision,
             observaciones=data.observaciones,
+            referencia_liquidacion=data.referencia_liquidacion,
+            referencia_pago=data.referencia_pago,
+            factura=data.factura,
             devengado=devengado_calculado,
             tributario=tributario,
             comision_bancaria=comision_bancaria,
             gasto_empresa=gasto_empresa,
             importe=importe,
-            importe_caguayo=importe_caguayo,
+            comision_gestion_porcentaje=comision_gestion_porcentaje,
+            comision_gestion_importe=comision_gestion_importe,
             tributario_monto=tributario_monto,
             neto_pagar=neto_pagar,
             tipo_pago=data.tipo_pago,
@@ -265,14 +280,17 @@ class LiquidacionService:
                 fecha_emision=db_liquidacion.fecha_emision,
                 fecha_liquidacion=db_liquidacion.fecha_liquidacion,
                 observaciones=db_liquidacion.observaciones,
+                referencia_liquidacion=db_liquidacion.referencia_liquidacion,
+                referencia_pago=db_liquidacion.referencia_pago,
+                factura=db_liquidacion.factura,
                 devengado=db_liquidacion.devengado,
                 tributario=db_liquidacion.tributario,
                 comision_bancaria=db_liquidacion.comision_bancaria,
                 gasto_empresa=db_liquidacion.gasto_empresa,
                 importe=db_liquidacion.importe,
-                importe_caguayo=db_liquidacion.importe_caguayo,
+                comision_gestion_importe=db_liquidacion.comision_gestion_importe,
                 tributario_monto=db_liquidacion.tributario_monto,
-                porcentaje_caguayo=db_liquidacion.porcentaje_caguayo,
+                comision_gestion_porcentaje=db_liquidacion.comision_gestion_porcentaje,
                 neto_pagar=db_liquidacion.neto_pagar,
                 tipo_pago=db_liquidacion.tipo_pago,
                 moneda=MonedaRead.model_validate(db_liquidacion.moneda) if db_liquidacion.moneda else None,
@@ -297,46 +315,55 @@ class LiquidacionService:
         if not db_liquidacion:
             return None
 
-        return LiquidacionRead.model_validate(db_liquidacion)
+        return (await LiquidacionService._enriquecer_nombres(db, [db_liquidacion]))[0]
 
     @staticmethod
     async def get_liquidaciones(
         db: AsyncSession, skip: int = 0, limit: int = 100,
-        cliente_id: Optional[int] = None
+        cliente_id: Optional[int] = None, search: Optional[str] = None
     ) -> List[LiquidacionRead]:
         db_liquidaciones = await liquidacion_repo.get_multi_with_relations(
-            db, skip=skip, limit=limit, cliente_id=cliente_id
+            db, skip=skip, limit=limit, cliente_id=cliente_id, search=search
         )
-        return [LiquidacionRead.model_validate(liq) for liq in db_liquidaciones]
+        return await LiquidacionService._enriquecer_nombres(db, db_liquidaciones)
 
     @staticmethod
     async def get_liquidaciones_pendientes(
         db: AsyncSession, skip: int = 0, limit: int = 100,
-        cliente_id: Optional[int] = None
+        cliente_id: Optional[int] = None, search: Optional[str] = None
     ) -> List[LiquidacionRead]:
         db_liquidaciones = await liquidacion_repo.get_pendientes_with_relations(
-            db, skip=skip, limit=limit, cliente_id=cliente_id
+            db, skip=skip, limit=limit, cliente_id=cliente_id, search=search
         )
-        return [LiquidacionRead.model_validate(liq) for liq in db_liquidaciones]
+        return await LiquidacionService._enriquecer_nombres(db, db_liquidaciones)
 
     @staticmethod
     async def get_liquidaciones_liquidadas(
         db: AsyncSession, skip: int = 0, limit: int = 100,
-        cliente_id: Optional[int] = None
+        cliente_id: Optional[int] = None, search: Optional[str] = None
     ) -> List[LiquidacionRead]:
         db_liquidaciones = await liquidacion_repo.get_liquidadas_with_relations(
-            db, skip=skip, limit=limit, cliente_id=cliente_id
+            db, skip=skip, limit=limit, cliente_id=cliente_id, search=search
         )
-        return [LiquidacionRead.model_validate(liq) for liq in db_liquidaciones]
+        return await LiquidacionService._enriquecer_nombres(db, db_liquidaciones)
 
     @staticmethod
+    async def count_liquidaciones(
+        db: AsyncSession, cliente_id: Optional[int] = None,
+        variante: str = "", search: Optional[str] = None
+    ) -> int:
+        """Total para el header X-Total-Count, mismo WHERE que la lista."""
+        return await liquidacion_repo.count_liquidaciones(
+            db, cliente_id=cliente_id, variante=variante, search=search
+        )
+
     async def get_liquidaciones_by_cliente(
         db: AsyncSession, cliente_id: int, skip: int = 0, limit: int = 100
     ) -> List[LiquidacionRead]:
         db_liquidaciones = await liquidacion_repo.get_by_cliente_with_relations(
             db, cliente_id, skip=skip, limit=limit
         )
-        return [LiquidacionRead.model_validate(liq) for liq in db_liquidaciones]
+        return await LiquidacionService._enriquecer_nombres(db, db_liquidaciones)
 
     @staticmethod
     async def get_productos_pendientes_by_cliente(

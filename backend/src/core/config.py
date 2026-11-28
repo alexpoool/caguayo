@@ -5,8 +5,14 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     DEFAULT_MONEDA_ID: int = 277
     DEFAULT_DEPENDENCIA_ID: int = 4
-    DEFAULT_PORCENTAJE_CAGUAYO: float = 10.0
+    DEFAULT_PORCENTAJE_COMISION: float = 10.0
     DEFAULT_TRIBUTARIO: float = 5.0
+
+    # Branding de la instalación: nombre corto de la empresa cliente y
+    # su razón social para documentos. Cada despliegue lo configura en
+    # su .env; el default de fábrica es el cliente de origen (Caguayo).
+    EMPRESA_NOMBRE: str = "Caguayo"
+    EMPRESA_RAZON_SOCIAL: str = "CAGUAYO S.A."
 
     SECRET_KEY: str = "change-me-in-production"
 

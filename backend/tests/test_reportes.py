@@ -10,7 +10,7 @@ Cubre:
   6. PDFTemplate unit test (construcción, empty state, firmas, landscape, format_quantity)
 
 Estrategia:
-  - Usa ``app.dependency_overrides`` para reemplazar ``get_optional_user`` (en
+  - Usa ``app.dependency_overrides`` para reemplazar ``Current user required`` (en
     ambos routers: ``reportes_router`` y ``proyecto_router``) y ``get_session``
     (con async generator), evitando depender de BD real para la autenticación.
   - Usa ``unittest.mock.patch.object`` para interceptar las funciones del
@@ -74,7 +74,7 @@ def mock_db_session():
 @pytest.fixture
 def auth_success(mock_usuario, mock_db_session):
     """
-    Override ``get_optional_user`` en ambos routers (reportes y proyecto)
+    Override ``Current user required`` en ambos routers (reportes y proyecto)
     y ``get_session`` (async generator) → flujo de autenticación exitosa sin BD real.
     """
 
@@ -86,8 +86,8 @@ def auth_success(mock_usuario, mock_db_session):
 
     app.dependency_overrides.update(
         {
-            reportes_router.get_optional_user: _override_optional_user,
-            proyecto_router.get_optional_user: _override_optional_user,
+            reportes_router.get_current_user_required: _override_optional_user,
+            proyecto_router.get_current_user_required: _override_optional_user,
             get_session: _override_get_session,
         }
     )
@@ -98,7 +98,7 @@ def auth_success(mock_usuario, mock_db_session):
 @pytest.fixture
 def auth_fail(mock_db_session):
     """
-    Override ``get_optional_user`` en ambos routers → lanza ``HTTPException(401)``.
+    Override ``Current user required`` en ambos routers → lanza ``HTTPException(401)``.
     También mockea ``get_session`` para evitar dependencia de BD.
     """
 
@@ -110,8 +110,8 @@ def auth_fail(mock_db_session):
 
     app.dependency_overrides.update(
         {
-            reportes_router.get_optional_user: _override_optional_user_401,
-            proyecto_router.get_optional_user: _override_optional_user_401,
+            reportes_router.get_current_user_required: _override_optional_user_401,
+            proyecto_router.get_current_user_required: _override_optional_user_401,
             get_session: _override_get_session,
         }
     )
@@ -310,14 +310,13 @@ class TestPreviewConToken:
                     "fecha_fin": "2024-12-31",
                 },
                 "get_movimientos_producto",
-                (SAMPLE_MOVIMIENTOS, SAMPLE_DEPENDENCIA, SAMPLE_PRODUCTO),
+                (SAMPLE_MOVIMIENTOS, SAMPLE_DEPENDENCIA, SAMPLE_PRODUCTO, []),
                 [
                     "dependencia",
                     "producto",
                     "items",
                     "total_items",
-                    "total_entradas",
-                    "total_salidas",
+                    "resumen_por_tipo",
                 ],
             ),
             (
@@ -516,6 +515,7 @@ class TestPDFGeneration:
                     SAMPLE_MOVIMIENTOS,
                     SAMPLE_DEPENDENCIA,
                     SAMPLE_PRODUCTO,
+                    [],
                 )
             ),
         ):
@@ -700,34 +700,63 @@ SAMPLE_META_CREADORES: dict = {"total": 1, "grupos_municipio": {"Plaza": 1}}
 
 SAMPLE_DESEMPENO: list = [
     {
-        "id_persona": 1,
-        "persona_nombre": "Juan Perez",
-        "persona_codigo": "CRE001",
-        "codigo_proyecto": "PROJ001",
-        "proyecto_descripcion": "Proyecto Alpha",
-        "nombre_etapa": "Etapa 1",
-        "numero_etapa": 1,
-        "etapa_valor": 500.0,
-        "cobro": 250.0,
-        "por_cobrar": 250.0,
-        "fecha_pago": date(2024, 6, 1),
-        "pagada": False,
-        "fecha_solicitud": date(2024, 5, 1),
+        "tipo_tercero": "Proveedor",
+        "tercero_nombre": "Proveedor Uno",
+        "documento": "LIQ-P-001",
+        "fecha_emision": date(2024, 6, 1),
+        "fecha_liquidacion": date(2024, 6, 15),
+        "moneda": "CUP",
+        "id_moneda": 1,
+        "importe": 1000.0,
+        "devengado": 900.0,
+        "importe_agencia": 100.0,
+        "tributario_monto": 50.0,
+        "comision_bancaria": 10.0,
+        "gasto_empresa": 20.0,
+        "neto_pagar": 720.0,
+        "tipo_pago": "TRANSFERENCIA",
+        "estado": "Liquidada",
+    },
+    {
+        "tipo_tercero": "Realizador",
+        "tercero_nombre": "Realizador Dos",
+        "documento": "LIQ-R-002",
+        "fecha_emision": date(2024, 6, 2),
+        "fecha_liquidacion": None,
+        "moneda": "USD",
+        "id_moneda": 2,
+        "importe": 200.0,
+        "devengado": 180.0,
+        "importe_agencia": 20.0,
+        "tributario_monto": 5.0,
+        "comision_bancaria": 2.0,
+        "gasto_empresa": 3.0,
+        "neto_pagar": 150.0,
+        "tipo_pago": "TRANSFERENCIA",
+        "estado": "Pendiente",
     },
 ]
 
 SAMPLE_META_DESEMPENO: dict = {
-    "total_items": 1,
-    "total_personas": 1,
-    "totales_por_persona": {
-        "Juan Perez": {
-            "total_cobro": 250.0,
-            "total_valor": 500.0,
-            "id_persona": 1,
+    "total_items": 2,
+    "total_terceros": 2,
+    "tipo_tercero": "ambos",
+    "totales_por_moneda": [
+        {
+            "id_moneda": 1, "moneda": "CUP", "total_liquidaciones": 1,
+            "total_importe": 1000.0, "total_devengado": 900.0,
+            "total_importe_agencia": 100.0, "total_tributario_monto": 50.0,
+            "total_comision_bancaria": 10.0, "total_gasto_empresa": 20.0,
+            "total_neto_pagar": 720.0,
         },
-    },
-    "gran_total_cobro": 250.0,
-    "gran_total_valor": 500.0,
+        {
+            "id_moneda": 2, "moneda": "USD", "total_liquidaciones": 1,
+            "total_importe": 200.0, "total_devengado": 180.0,
+            "total_importe_agencia": 20.0, "total_tributario_monto": 5.0,
+            "total_comision_bancaria": 2.0, "total_gasto_empresa": 3.0,
+            "total_neto_pagar": 150.0,
+        },
+    ],
 }
 
 SAMPLE_ONAT: list = [
@@ -760,10 +789,30 @@ SAMPLE_ONAT: list = [
 
 SAMPLE_META_ONAT: dict = {
     "total_items": 1,
+    "total_terceros": 1,
+    "total_liquidaciones": 1,
+    "totales_por_moneda": [
+        {
+            "id_moneda": 1,
+            "moneda": "CUP",
+            "total_terceros": 1,
+            "total_liquidaciones": 1,
+            "total_importe": 1000.0,
+            "total_devengado": 800.0,
+            "total_importe_agencia": 200.0,
+            "total_tributario_monto": 120.0,
+            "total_comision_bancaria": 10.0,
+            "total_gasto_empresa": 20.0,
+            "total_neto_pagar": 650.0,
+            "valor_total": 1000.0,
+            "porcentaje_agencia": 20.0,
+            "tributario": 15.0,
+        }
+    ],
     "totales": {
         "total_importe": 1000.0,
         "total_devengado": 800.0,
-        "total_importe_caguayo": 80.0,
+        "total_importe_agencia": 200.0,
         "total_tributario_monto": 120.0,
         "total_comision_bancaria": 10.0,
         "total_gasto_empresa": 20.0,
@@ -822,6 +871,21 @@ SAMPLE_LIQUIDACIONES: list = [
 
 SAMPLE_META_LIQUIDACIONES: dict = {
     "total_items": 1,
+    "totales_por_moneda": [
+        {
+            "id_moneda": 1,
+            "moneda": "CUP (Peso Cubano)",
+            "total_liquidaciones": 1,
+            "total_devengado": 800.0,
+            "total_tributario": 15.0,
+            "total_comision_bancaria": 10.0,
+            "total_gasto_empresa": 20.0,
+            "total_importe": 1000.0,
+            "total_neto_pagar": 650.0,
+            "total_importe_agencia": 80.0,
+            "total_tributario_monto": 120.0,
+        }
+    ],
     "totales": {
         "total_devengado": 800.0,
         "total_tributario": 15.0,
@@ -938,9 +1002,8 @@ class TestPreviewConTokenNuevos:
                 [
                     "items",
                     "total_items",
-                    "totales_por_persona",
-                    "gran_total_cobro",
-                    "gran_total_valor",
+                    "total_terceros",
+                    "totales_por_moneda",
                 ],
             ),
             (
@@ -948,7 +1011,7 @@ class TestPreviewConTokenNuevos:
                 {"fecha_inicio": "2024-01-01", "fecha_fin": "2024-12-31"},
                 "get_reporte_onat",
                 (SAMPLE_ONAT, SAMPLE_META_ONAT),
-                ["items", "total_items", "totales"],
+                ["items", "total_items", "total_terceros", "total_liquidaciones", "totales_por_moneda", "totales"],
             ),
             (
                 "/api/v1/reportes/mincult/preview",
@@ -967,7 +1030,7 @@ class TestPreviewConTokenNuevos:
                 {"fecha_inicio": "2024-01-01", "fecha_fin": "2024-12-31"},
                 "get_resumen_liquidaciones",
                 (SAMPLE_LIQUIDACIONES, SAMPLE_META_LIQUIDACIONES),
-                ["items", "total_items", "totales"],
+                ["items", "total_items", "totales", "totales_por_moneda"],
             ),
         ],
     )
@@ -1211,3 +1274,23 @@ class TestPDFGenerationNuevos:
         assert response.status_code == 200
         assert response.headers.get("content-type", "").startswith("application/pdf")
         assert len(response.content) > 0
+
+
+def test_listado_terceros_disponibles_desempeno(client, auth_success):
+    """El filtro del informe lista terceros con liquidaciones de ambos orígenes."""
+    terceros = [
+        {"id_tercero": 7, "nombre": "Proveedor y artista", "tipo_tercero": "Proveedor / Realizador"},
+        {"id_tercero": 8, "nombre": "Proveedor", "tipo_tercero": "Proveedor"},
+    ]
+    with patch.object(
+        reportes_router,
+        "get_terceros_con_liquidaciones",
+        new=AsyncMock(return_value=terceros),
+    ):
+        response = client.get(
+            "/api/v1/reportes/desempeno/terceros",
+            params={"tipo_tercero": "ambos"},
+        )
+
+    assert response.status_code == 200, response.text
+    assert response.json() == terceros
