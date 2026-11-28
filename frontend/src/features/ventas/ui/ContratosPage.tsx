@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Input, Label, Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, ConfirmModal, FormModal,
   CreateButton, IconButton, MobileRecordCard, ModalOverlay,
@@ -12,7 +13,7 @@ import type {
   ContratoWithDetails,
   Moneda,
 } from '../domain/ventas';
-import { Plus, Trash2, Edit, ArrowLeft, Search, FileText, User, Tag, X, Layers, Receipt, MoreVertical } from 'lucide-react';
+import { Plus, Trash2, Edit, ArrowLeft, Search, FileText, User, Tag, X, Layers, Receipt, Menu } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { addYears, formatFecha, toISODateLocal} from '@/utils/fecha';
@@ -107,7 +108,38 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
     return () => observer.disconnect();
   }, [hasMore, isFetchingMore, loadMore]);
   const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: ContratoWithDetails | null }>({ isOpen: false, item: null });
-  const [optionsModal, setOptionsModal] = useState<ContratoWithDetails | null>(null);
+  const [menu, setMenu] = useState<{ id: number; x: number; y: number; anchor: { top: number; left: number; right: number; bottom: number } } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const MARGIN = 8;
+
+  useLayoutEffect(() => {
+    if (!menu || !menuRef.current) return;
+    const bounds = menuRef.current.getBoundingClientRect();
+    let x = menu.x;
+    let y = menu.y;
+    if (x + bounds.width > window.innerWidth - MARGIN) x = Math.max(MARGIN, menu.anchor.right - bounds.width);
+    if (y + bounds.height > window.innerHeight - MARGIN) y = Math.max(MARGIN, menu.anchor.top - bounds.height - 4);
+    if (x !== menu.x || y !== menu.y) setMenu(prev => prev ? { ...prev, x, y } : null);
+  }, [menu]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenu(null);
+    };
+    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(null); };
+    const onScrollOrResize = () => setMenu(null);
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onEsc);
+    window.addEventListener('scroll', onScrollOrResize, true);
+    window.addEventListener('resize', onScrollOrResize);
+    return () => {
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onEsc);
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('resize', onScrollOrResize);
+    };
+  }, [menu]);
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -383,15 +415,24 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
               openLabel={`Ver detalle del contrato ${item.nombre}`}
               actions={
                 <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setOptionsModal(item)}
-                    className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
+                  <button
+                    type="button"
+                    aria-label={`Abrir opciones del contrato ${item.nombre}`}
+                    title="Opciones"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setMenu(menu?.id === item.id_contrato ? null : {
+                        id: item.id_contrato,
+                        x: rect.left,
+                        y: rect.bottom + 4,
+                        anchor: { top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom },
+                      });
+                    }}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-brand-200 text-brand-600 transition-colors hover:bg-brand-50 hover:text-brand-700"
                   >
-                    <MoreVertical className="h-3.5 w-3.5" />
-                    Opciones
-                  </Button>
+                    <Menu className="h-4 w-4" />
+                  </button>
                   <IconButton
                     label="Editar"
                     icon={<Edit className="h-4 w-4" />}
@@ -481,15 +522,24 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
                       </div>
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setOptionsModal(item)}
-                        className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
+                      <button
+                        type="button"
+                        aria-label={`Abrir opciones del contrato ${item.nombre}`}
+                        title="Opciones"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setMenu(menu?.id === item.id_contrato ? null : {
+                            id: item.id_contrato,
+                            x: rect.left,
+                            y: rect.bottom + 4,
+                            anchor: { top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom },
+                          });
+                        }}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-brand-200 text-brand-600 transition-colors hover:bg-brand-50 hover:text-brand-700"
                       >
-                        <MoreVertical className="h-3.5 w-3.5" />
-                        Opciones
-                      </Button>
+                        <Menu className="h-4 w-4" />
+                      </button>
                     </TableCell>
                     <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-end gap-2">
@@ -796,56 +846,34 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
         </ModalOverlay>
       )}
 
-      {optionsModal && (
-        <ModalOverlay
-          isOpen
-          onClose={() => setOptionsModal(null)}
-          ariaLabel="Opciones del contrato"
+      {menu && createPortal(
+        <div
+          ref={menuRef}
+          className="fixed z-[100] w-48 rounded-xl border border-gray-200 bg-white py-1 shadow-xl animate-fade-in"
+          style={{ top: menu.y, left: menu.x }}
+          role="menu"
+          aria-label="Opciones del contrato"
         >
-          <div className="bg-white shadow-2xl w-full sm:max-w-md max-h-[100dvh] sm:max-h-[90dvh] overflow-auto sm:rounded-2xl animate-scale-in">
-            <div className="p-4 md:p-6 border-b border-gray-200 bg-gradient-to-r from-brand-50 to-brand-50">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white shadow-lg">
-                    <MoreVertical className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-gray-900">Opciones del contrato</h3>
-                    <p className="text-sm text-gray-500">{optionsModal.nombre}</p>
-                  </div>
-                </div>
-                <button onClick={() => setOptionsModal(null)} className="p-2 hover:bg-gray-200 rounded-full transition-colors" aria-label="Cerrar opciones">
-                  <X className="h-5 w-5 text-gray-500" />
-                </button>
-              </div>
-            </div>
-            <div className="p-4 md:p-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                onClick={() => { const id = optionsModal.id_contrato; setOptionsModal(null); navigate(`/ventas/facturas?contrato=${id}`); }}
-                className="flex items-center gap-3 rounded-xl border border-brand-200 bg-white p-4 text-left transition-colors hover:bg-brand-50"
-              >
-                <span className="rounded-lg bg-brand-100 p-3 text-brand-700"><Receipt className="h-5 w-5" /></span>
-                <span>
-                  <span className="block font-semibold text-gray-900">Facturas</span>
-                  <span className="block text-xs text-gray-500">Ver facturas del contrato</span>
-                </span>
-              </button>
-              <button
-                onClick={() => { const id = optionsModal.id_contrato; setOptionsModal(null); navigate(`/ventas/suplementos?contrato=${id}`); }}
-                className="flex items-center gap-3 rounded-xl border border-brand-200 bg-white p-4 text-left transition-colors hover:bg-brand-50"
-              >
-                <span className="rounded-lg bg-brand-100 p-3 text-brand-700"><Layers className="h-5 w-5" /></span>
-                <span>
-                  <span className="block font-semibold text-gray-900">Suplementos</span>
-                  <span className="block text-xs text-gray-500">Ver suplementos del contrato</span>
-                </span>
-              </button>
-            </div>
-            <div className="px-4 pb-4 md:px-6 md:pb-6 flex justify-end">
-              <Button variant="outline" onClick={() => setOptionsModal(null)}>Cerrar</Button>
-            </div>
-          </div>
-        </ModalOverlay>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => { const id = menu.id; setMenu(null); navigate(`/ventas/facturas?contrato=${id}`); }}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-brand-50 hover:text-brand-700"
+          >
+            <Receipt className="h-4 w-4 text-brand-600" />
+            Facturas
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => { const id = menu.id; setMenu(null); navigate(`/ventas/suplementos?contrato=${id}`); }}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-brand-50 hover:text-brand-700"
+          >
+            <Layers className="h-4 w-4 text-brand-600" />
+            Suplementos
+          </button>
+        </div>,
+        document.body
       )}
 
       {detailModal.isOpen && detailModal.item && (
