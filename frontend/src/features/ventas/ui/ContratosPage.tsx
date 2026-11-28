@@ -12,7 +12,7 @@ import type {
   ContratoWithDetails,
   Moneda,
 } from '../domain/ventas';
-import { Plus, Trash2, Edit, ArrowLeft, Search, FileText, User, Tag, X, Layers, Receipt } from 'lucide-react';
+import { Plus, Trash2, Edit, ArrowLeft, Search, FileText, User, Tag, X, Layers, Receipt, MoreVertical } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { addYears, formatFecha, toISODateLocal} from '@/utils/fecha';
@@ -107,6 +107,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
     return () => observer.disconnect();
   }, [hasMore, isFetchingMore, loadMore]);
   const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: ContratoWithDetails | null }>({ isOpen: false, item: null });
+  const [optionsModal, setOptionsModal] = useState<ContratoWithDetails | null>(null);
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -385,20 +386,11 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => navigate(`/ventas/facturas?contrato=${item.id_contrato}`)}
+                    onClick={() => setOptionsModal(item)}
                     className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
                   >
-                    <Receipt className="h-3.5 w-3.5" />
-                    Facturas
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigate(`/ventas/suplementos?contrato=${item.id_contrato}`)}
-                    className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
-                  >
-                    <Layers className="h-3.5 w-3.5" />
-                    Suplemento
+                    <MoreVertical className="h-3.5 w-3.5" />
+                    Opciones
                   </Button>
                   <IconButton
                     label="Editar"
@@ -443,20 +435,14 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
                     Cliente
                   </div>
                 </TableHead>
-                <TableHead>
-                  <div className="flex items-center gap-2">
-                    <Receipt className="h-4 w-4 text-brand-600" />
-                    Facturas
-                  </div>
-                </TableHead>
-                <TableHead>Suplementos</TableHead>
+                <TableHead>Opciones</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-gray-500">
+                  <TableCell colSpan={6} className="text-center py-12 text-gray-500">
                     <div className="flex flex-col items-center gap-2">
                       <div className="h-5 w-5 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
                       Cargando contratos...
@@ -498,22 +484,11 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => navigate(`/ventas/facturas?contrato=${item.id_contrato}`)}
+                        onClick={() => setOptionsModal(item)}
                         className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
                       >
-                        <Receipt className="h-3.5 w-3.5" />
-                        Ver
-                      </Button>
-                    </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => navigate(`/ventas/suplementos?contrato=${item.id_contrato}`)}
-                        className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
-                      >
-                        <Layers className="h-3.5 w-3.5" />
-                        Suplemento
+                        <MoreVertical className="h-3.5 w-3.5" />
+                        Opciones
                       </Button>
                     </TableCell>
                     <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
@@ -816,6 +791,58 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
                   }
                 }}
               />
+            </div>
+          </div>
+        </ModalOverlay>
+      )}
+
+      {optionsModal && (
+        <ModalOverlay
+          isOpen
+          onClose={() => setOptionsModal(null)}
+          ariaLabel="Opciones del contrato"
+        >
+          <div className="bg-white shadow-2xl w-full sm:max-w-md max-h-[100dvh] sm:max-h-[90dvh] overflow-auto sm:rounded-2xl animate-scale-in">
+            <div className="p-4 md:p-6 border-b border-gray-200 bg-gradient-to-r from-brand-50 to-brand-50">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white shadow-lg">
+                    <MoreVertical className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900">Opciones del contrato</h3>
+                    <p className="text-sm text-gray-500">{optionsModal.nombre}</p>
+                  </div>
+                </div>
+                <button onClick={() => setOptionsModal(null)} className="p-2 hover:bg-gray-200 rounded-full transition-colors" aria-label="Cerrar opciones">
+                  <X className="h-5 w-5 text-gray-500" />
+                </button>
+              </div>
+            </div>
+            <div className="p-4 md:p-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                onClick={() => { const id = optionsModal.id_contrato; setOptionsModal(null); navigate(`/ventas/facturas?contrato=${id}`); }}
+                className="flex items-center gap-3 rounded-xl border border-brand-200 bg-white p-4 text-left transition-colors hover:bg-brand-50"
+              >
+                <span className="rounded-lg bg-brand-100 p-3 text-brand-700"><Receipt className="h-5 w-5" /></span>
+                <span>
+                  <span className="block font-semibold text-gray-900">Facturas</span>
+                  <span className="block text-xs text-gray-500">Ver facturas del contrato</span>
+                </span>
+              </button>
+              <button
+                onClick={() => { const id = optionsModal.id_contrato; setOptionsModal(null); navigate(`/ventas/suplementos?contrato=${id}`); }}
+                className="flex items-center gap-3 rounded-xl border border-brand-200 bg-white p-4 text-left transition-colors hover:bg-brand-50"
+              >
+                <span className="rounded-lg bg-brand-100 p-3 text-brand-700"><Layers className="h-5 w-5" /></span>
+                <span>
+                  <span className="block font-semibold text-gray-900">Suplementos</span>
+                  <span className="block text-xs text-gray-500">Ver suplementos del contrato</span>
+                </span>
+              </button>
+            </div>
+            <div className="px-4 pb-4 md:px-6 md:pb-6 flex justify-end">
+              <Button variant="outline" onClick={() => setOptionsModal(null)}>Cerrar</Button>
             </div>
           </div>
         </ModalOverlay>
