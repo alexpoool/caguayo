@@ -195,6 +195,7 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
       onTotal?: (total: number | null) => void,
     ) => repositorio.getClientes(skip, limit, tipoRelacion, search, onTotal),
     getCliente: (id: number) => repositorio.getCliente(id),
+    getClientesByIds: (ids: number[]) => repositorio.getClientesByIds(ids),
     createCliente: (
       data: Parameters<ProyectosRepositorio['createCliente']>[0],
     ) => repositorio.createCliente(data),
