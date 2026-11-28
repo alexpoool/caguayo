@@ -207,9 +207,17 @@ export const clientesService = {
 
   async getClientesByIds(ids: number[]): Promise<Cliente[]> {
     if (ids.length === 0) return [];
-    const params = new URLSearchParams();
-    ids.forEach((id) => params.append('ids', String(id)));
-    return apiClient.get<Cliente[]>(`/clientes/por-ids?${params.toString()}`);
+    const uniqueIds = [...new Set(ids)];
+    const chunks: number[][] = [];
+    for (let index = 0; index < uniqueIds.length; index += 100) {
+      chunks.push(uniqueIds.slice(index, index + 100));
+    }
+    const pages = await Promise.all(chunks.map((chunk) => {
+      const params = new URLSearchParams();
+      chunk.forEach((id) => params.append('ids', String(id)));
+      return apiClient.get<Cliente[]>(`/clientes/por-ids?${params.toString()}`);
+    }));
+    return pages.flat();
   },
 
   async getCliente(id: number): Promise<Cliente> {
