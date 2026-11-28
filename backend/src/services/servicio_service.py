@@ -148,17 +148,19 @@ class SolicitudServicioService:
         limit: int = 100,
         estado: Optional[str] = None,
         search: Optional[str] = None,
+        aprobado: Optional[bool] = None,
     ) -> List[SolicitudServicioRead]:
         items = await solicitud_servicio_repo.get_all_with_details(
-            db, skip, limit, estado=estado, search=search
+            db, skip, limit, estado=estado, search=search, aprobado=aprobado
         )
         return [SolicitudServicioRead(**i.model_dump()) for i in items]
 
     @staticmethod
     async def count_all(
-        db: AsyncSession, estado: Optional[str] = None, search: Optional[str] = None
+        db: AsyncSession, estado: Optional[str] = None, search: Optional[str] = None,
+        aprobado: Optional[bool] = None,
     ) -> int:
-        return await solicitud_servicio_repo.count_all(db, estado=estado, search=search)
+        return await solicitud_servicio_repo.count_all(db, estado=estado, search=search, aprobado=aprobado)
 
     @staticmethod
     async def get(db: AsyncSession, id: int) -> SolicitudServicioRead:
