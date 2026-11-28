@@ -734,11 +734,11 @@ export const solicitudesService = {
     skip = 0,
     limit = 100,
     onTotal?: (total: number | null) => void,
-    filtros?: { estado?: string; search?: string; aprobado?: boolean }
+    filtros?: { estado?: string; search?: string; no_confirmadas?: boolean }
   ): Promise<SolicitudServicio[]> {
     const qs = new URLSearchParams({ skip: String(skip), limit: String(limit) });
     if (filtros?.estado) qs.set('estado', filtros.estado);
-    if (filtros?.aprobado !== undefined) qs.set('aprobado', String(filtros.aprobado));
+    if (filtros?.no_confirmadas !== undefined) qs.set('no_confirmadas', String(filtros.no_confirmadas));
     if (filtros?.search) qs.set('search', filtros.search);
     return apiClient.get<SolicitudServicio[]>(
       `/solicitudes-servicio?${qs.toString()}`,
