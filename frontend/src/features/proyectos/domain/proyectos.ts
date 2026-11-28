@@ -280,6 +280,7 @@ export interface ProyectosRepositorio {
     onTotal?: (total: number | null) => void,
   ): Promise<Cliente[]>;
   getCliente(id: number): Promise<Cliente>;
+  getClientesByIds(ids: number[]): Promise<Cliente[]>;
   createCliente(data: ClienteCreate): Promise<Cliente>;
   getPersonasNaturales(): Promise<ClienteNatural[]>;
   getTiposEntidad(): Promise<TipoEntidad[]>;
