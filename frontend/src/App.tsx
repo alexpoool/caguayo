@@ -38,7 +38,8 @@ import {
   ChevronUp,
   ScrollText,
   Library,
-  ShoppingBag
+  ShoppingBag,
+  DatabaseBackup
 } from 'lucide-react';
 
 import { LoginPage } from './features/auth/ui/LoginPage';
@@ -411,6 +412,7 @@ const ADMIN_SECCIONES: { id: string; label: string; items: AdminSeccionItem[] }[
       { to: '/grupos', label: 'Grupos', icon: Shield, func: 'grupos' },
       { to: '/usuarios', label: 'Usuarios', icon: Users, func: 'usuarios' },
       { to: '/monedas', label: 'Monedas', icon: Coins, func: 'monedas' },
+      { to: '/respaldos', label: 'Respaldos', icon: DatabaseBackup, func: 'configuracion' },
     ],
   },
   {
