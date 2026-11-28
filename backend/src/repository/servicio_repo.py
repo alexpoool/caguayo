@@ -61,7 +61,7 @@ class SolicitudServicioRepository(
         limit: int = 100,
         estado: Optional[str] = None,
         search: Optional[str] = None,
-        aprobado: Optional[bool] = None,
+        no_confirmadas: bool = False,
     ) -> List[SolicitudServicio]:
         # Filtros opcionales para que el conteo del header X-Total-Count (y la
         # lista) reflejen lo que ve el usuario. Los campos son los mismos que
@@ -69,8 +69,8 @@ class SolicitudServicioRepository(
         statement = select(SolicitudServicio)
         if estado:
             statement = statement.where(SolicitudServicio.estado == estado)
-        if aprobado is not None:
-            statement = statement.where(SolicitudServicio.aprobado == aprobado)
+        if no_confirmadas:
+            statement = statement.where(SolicitudServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
         if search:
             pattern = f"%{search}%"
             statement = statement.where(
@@ -89,15 +89,15 @@ class SolicitudServicioRepository(
 
     async def count_all(
         self, db: AsyncSession, estado: Optional[str] = None, search: Optional[str] = None,
-        aprobado: Optional[bool] = None
+        no_confirmadas: bool = False
     ) -> int:
         """Total de solicitudes, con el mismo WHERE que get_all_with_details.
         Sin filtros: total de la tabla completa."""
         statement = select(func.count()).select_from(SolicitudServicio)
         if estado:
             statement = statement.where(SolicitudServicio.estado == estado)
-        if aprobado is not None:
-            statement = statement.where(SolicitudServicio.aprobado == aprobado)
+        if no_confirmadas:
+            statement = statement.where(SolicitudServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
         if search:
             pattern = f"%{search}%"
             statement = statement.where(
