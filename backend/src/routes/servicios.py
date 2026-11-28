@@ -168,7 +168,7 @@ async def get_solicitudes(
         await SolicitudServicioService.count_all(db, estado=estado, search=search, aprobado=aprobado)
     )
     return await SolicitudServicioService.get_all(
-        db, skip, limit, estado=estado, search=search
+        db, skip, limit, estado=estado, search=search, aprobado=aprobado
     )
 
 
