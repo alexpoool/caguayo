@@ -315,7 +315,10 @@ export function ClientesList({
                   <IconButton
                     label="Editar"
                     icon={<Edit className="h-4 w-4" />}
-                    onClick={() => handleEdit(cliente)}
+                    onClick={() => {
+                      setDetailModal({ isOpen: false, cliente: null });
+                      handleEdit(cliente);
+                    }}
                     className="text-green-600 hover:bg-green-50 hover:text-green-800"
                   />
                   <IconButton
@@ -498,7 +501,10 @@ export function ClientesList({
                         <IconButton
                           label="Editar"
                           icon={<Edit className="h-4 w-4" />}
-                          onClick={() => handleEdit(cliente)}
+                          onClick={() => {
+                            setDetailModal({ isOpen: false, cliente: null });
+                            handleEdit(cliente);
+                          }}
                           className="text-green-600 hover:bg-green-50 hover:text-green-800"
                         />
                         <IconButton
