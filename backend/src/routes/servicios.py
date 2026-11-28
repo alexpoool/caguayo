@@ -158,14 +158,14 @@ async def get_solicitudes(
     limit: int = 100,
     estado: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
-    aprobado: Optional[bool] = Query(default=None),
+    no_confirmadas: bool = Query(default=False),
     db: AsyncSession = Depends(get_session),
     response: Response = None,
 ):
     # Total con el mismo WHERE que la lista, para el contador de la página de
     # Proyectos. Va en header para no cambiar el shape del body (lista pelada).
     response.headers["X-Total-Count"] = str(
-        await SolicitudServicioService.count_all(db, estado=estado, search=search, aprobado=aprobado)
+        await SolicitudServicioService.count_all(db, estado=estado, search=search, no_confirmadas=no_confirmadas)
     )
     return await SolicitudServicioService.get_all(
         db, skip, limit, estado=estado, search=search, aprobado=aprobado
