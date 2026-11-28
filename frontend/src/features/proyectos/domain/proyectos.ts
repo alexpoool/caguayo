@@ -125,6 +125,7 @@ export interface FiltrosSolicitudes {
   estado?: string;
   search?: string;
   no_confirmadas?: boolean;
+  aprobado?: boolean;
 }
 
 export interface ProyectosRepositorio {
