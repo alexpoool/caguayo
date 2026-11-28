@@ -124,7 +124,7 @@ export interface ConfirmarLiquidacionInput {
 export interface FiltrosSolicitudes {
   estado?: string;
   search?: string;
-  aprobado?: boolean;
+  no_confirmadas?: boolean;
 }
 
 export interface ProyectosRepositorio {
