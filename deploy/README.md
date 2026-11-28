@@ -10,6 +10,10 @@ Esta configuración instala Caguayo como servicios nativos de Debian:
 - HTTPS utiliza una autoridad certificadora local. Los equipos cliente deben confiar en esa CA.
 - dnsmasq es opcional para resolver el nombre en toda la LAN. No se configura DHCP.
 
+## Guía independiente de Nginx
+
+La descarga offline de los paquetes de Nginx, su instalación en Debian sin Internet y la configuración del virtual host están detalladas en [README_NGINX.md](README_NGINX.md).
+
 ## 1. Requisitos del servidor
 
 Recomendado: Debian 13 (Trixie) x86_64, con:
