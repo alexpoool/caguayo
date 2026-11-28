@@ -205,6 +205,13 @@ export const clientesService = {
     return apiClient.get<Cliente[]>(`/clientes?${params.toString()}`, undefined, captureTotal(onTotal));
   },
 
+  async getClientesByIds(ids: number[]): Promise<Cliente[]> {
+    if (ids.length === 0) return [];
+    const params = new URLSearchParams();
+    ids.forEach((id) => params.append('ids', String(id)));
+    return apiClient.get<Cliente[]>(`/clientes/por-ids?${params.toString()}`);
+  },
+
   async getCliente(id: number): Promise<Cliente> {
     return apiClient.get<Cliente>(`/clientes/${id}`);
   },
