@@ -1712,6 +1712,7 @@ const {
                           icon={<Edit className="h-4 w-4" />}
                           className="text-brand-600"
                           onClick={() => {
+                            setDetailModal({ isOpen: false, item: null });
                             setEditingItem(item);
                             setFormData(item);
                             setModalType(activeConfigSubTab);
@@ -1862,7 +1863,9 @@ const {
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => {
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setDetailModal({ isOpen: false, item: null });
                                 setEditingItem(item);
                                 setFormData(item);
                                 setModalType(activeConfigSubTab);
