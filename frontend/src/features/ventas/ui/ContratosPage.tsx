@@ -451,13 +451,13 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
                 </TableRow>
               ) : isError ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-red-500">
+                  <TableCell colSpan={6} className="text-center py-12 text-red-500">
                     Error al cargar contratos: {(error as Error)?.message || 'Error desconocido'}
                   </TableCell>
                 </TableRow>
               ) : contratos.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-gray-500">
+                  <TableCell colSpan={6} className="text-center py-12 text-gray-500">
                     {searchTerm ? 'No se encontraron contratos que coincidan con la búsqueda' : 'No hay contratos'}
                   </TableCell>
                 </TableRow>
