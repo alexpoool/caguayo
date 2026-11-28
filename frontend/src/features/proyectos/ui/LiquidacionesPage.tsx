@@ -575,6 +575,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         observacion: item.observacion || ''
       });
       if (item.id_etapa && item.id_persona) {
+        setSelectedSolicitud(null); setSelectedSolicitudItem(null);
         setSelectedEtapa(item.id_etapa); setSelectedEtapaItem(null);
         setSelectedPersona(item.id_persona); setSelectedPersonaItem(null);
         setSelectedPago(item.id_pago ?? null);
