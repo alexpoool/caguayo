@@ -205,6 +205,25 @@ class ClienteService:
         return ClienteRead.model_validate(db_cliente) if db_cliente else None
 
     @staticmethod
+    async def get_clientes_by_ids(db: AsyncSession, ids: List[int]) -> List[ClienteRead]:
+        if not ids:
+            return []
+        statement = (
+            select(Cliente)
+            .where(Cliente.id_cliente.in_(set(ids)))
+            .options(
+                selectinload(Cliente.provincia),
+                selectinload(Cliente.municipio),
+                selectinload(Cliente.cuentas),
+                selectinload(Cliente.cliente_natural),
+                selectinload(Cliente.cliente_juridica),
+                selectinload(Cliente.cliente_tcp),
+            )
+        )
+        result = await db.exec(statement)
+        return [ClienteRead.model_validate(cliente) for cliente in result.all()]
+
+    @staticmethod
     async def get_clientes(
         db: AsyncSession,
         skip: int = 0,

@@ -54,6 +54,7 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
     getAllEtapas: (skip = 0, limit = 100) => repositorio.getAllEtapas(skip, limit),
     getEtapasBySolicitud: (solicitudId: number) =>
       repositorio.getEtapasBySolicitud(solicitudId),
+    getEtapasBySolicitudPaginado: (solicitudId: number, skip = 0, limit = 100, search?: string, onTotal?: (total: number | null) => void) => repositorio.getEtapasBySolicitudPaginado(solicitudId, skip, limit, search, onTotal),
     getEtapa: (id: number) => repositorio.getEtapa(id),
     createEtapa: (data: EtapaCreate) => repositorio.createEtapa(data),
     updateEtapa: (id: number, data: EtapaUpdate) =>
@@ -70,6 +71,7 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
 
     getPersonasByEtapa: (etapaId: number) =>
       repositorio.getPersonasByEtapa(etapaId),
+    getClientesByEtapa: (etapaId: number, skip = 0, limit = 100, search?: string, onTotal?: (total: number | null) => void) => repositorio.getClientesByEtapa(etapaId, skip, limit, search, onTotal),
     createPersonaEtapa: (data: PersonaEtapaCreate) =>
       repositorio.createPersonaEtapa(data),
     updatePersonaEtapa: (etapaId: number, personaId: number, monedaId: number, data: PersonaEtapaUpdate) =>
@@ -193,6 +195,7 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
       onTotal?: (total: number | null) => void,
     ) => repositorio.getClientes(skip, limit, tipoRelacion, search, onTotal),
     getCliente: (id: number) => repositorio.getCliente(id),
+    getClientesByIds: (ids: number[]) => repositorio.getClientesByIds(ids),
     createCliente: (
       data: Parameters<ProyectosRepositorio['createCliente']>[0],
     ) => repositorio.createCliente(data),
