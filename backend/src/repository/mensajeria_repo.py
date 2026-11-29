@@ -1,0 +1,182 @@
+"""Repositorio del módulo de mensajería.
+
+No usa `CRUDBase` porque las claves son UUID y las consultas necesitan
+`join` con participantes y paginación por cursor de fecha.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Optional, Sequence
+from uuid import UUID
+
+from sqlmodel import func, select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from src.models.mensajeria import Conversacion, ConversacionParticipante, Mensaje
+
+
+class MensajeriaRepository:
+    # ---------- conversaciones ----------
+
+    async def crear_conversacion(
+        self, db: AsyncSession, *, conversacion: Conversacion
+    ) -> Conversacion:
+        db.add(conversacion)
+        await db.commit()
+        await db.refresh(conversacion)
+        return conversacion
+
+    async def obtener_conversacion(
+        self, db: AsyncSession, id_conversacion: UUID
+    ) -> Optional[Conversacion]:
+        return await db.get(Conversacion, id_conversacion)
+
+    async def listar_conversaciones(
+        self,
+        db: AsyncSession,
+        *,
+        id_usuario: int,
+        skip: int = 0,
+        limit: int = 50,
+        incluir_archivadas: bool = False,
+    ) -> Sequence[Conversacion]:
+        statement = (
+            select(Conversacion)
+            .join(
+                ConversacionParticipante,
+                ConversacionParticipante.id_conversacion == Conversacion.id,
+            )
+            .where(ConversacionParticipante.id_usuario == id_usuario)
+            .order_by(Conversacion.ultimo_mensaje_en.desc().nullslast(), Conversacion.creada_en.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        if not incluir_archivadas:
+            statement = statement.where(Conversacion.archivada == False)  # noqa: E712
+        resultado = await db.exec(statement)
+        return resultado.all()
+
+    async def contar_conversaciones(
+        self, db: AsyncSession, *, id_usuario: int, incluir_archivadas: bool = False
+    ) -> int:
+        statement = (
+            select(func.count())
+            .select_from(Conversacion)
+            .join(
+                ConversacionParticipante,
+                ConversacionParticipante.id_conversacion == Conversacion.id,
+            )
+            .where(ConversacionParticipante.id_usuario == id_usuario)
+        )
+        if not incluir_archivadas:
+            statement = statement.where(Conversacion.archivada == False)  # noqa: E712
+        resultado = await db.exec(statement)
+        return resultado.one()
+
+    async def guardar_conversacion(
+        self, db: AsyncSession, *, conversacion: Conversacion
+    ) -> Conversacion:
+        db.add(conversacion)
+        await db.commit()
+        await db.refresh(conversacion)
+        return conversacion
+
+    # ---------- participantes ----------
+
+    async def agregar_participante(
+        self, db: AsyncSession, *, participante: ConversacionParticipante
+    ) -> ConversacionParticipante:
+        db.add(participante)
+        await db.commit()
+        await db.refresh(participante)
+        return participante
+
+    async def obtener_participante(
+        self, db: AsyncSession, *, id_conversacion: UUID, id_usuario: int
+    ) -> Optional[ConversacionParticipante]:
+        statement = select(ConversacionParticipante).where(
+            ConversacionParticipante.id_conversacion == id_conversacion,
+            ConversacionParticipante.id_usuario == id_usuario,
+        )
+        resultado = await db.exec(statement)
+        return resultado.first()
+
+    async def listar_participantes(
+        self, db: AsyncSession, *, id_conversacion: UUID
+    ) -> Sequence[ConversacionParticipante]:
+        statement = (
+            select(ConversacionParticipante)
+            .where(ConversacionParticipante.id_conversacion == id_conversacion)
+            .order_by(ConversacionParticipante.unido_en)
+        )
+        resultado = await db.exec(statement)
+        return resultado.all()
+
+    async def guardar_participante(
+        self, db: AsyncSession, *, participante: ConversacionParticipante
+    ) -> ConversacionParticipante:
+        db.add(participante)
+        await db.commit()
+        await db.refresh(participante)
+        return participante
+
+    # ---------- mensajes ----------
+
+    async def crear_mensaje(self, db: AsyncSession, *, mensaje: Mensaje) -> Mensaje:
+        db.add(mensaje)
+        await db.commit()
+        await db.refresh(mensaje)
+        return mensaje
+
+    async def obtener_mensaje(self, db: AsyncSession, id_mensaje: UUID) -> Optional[Mensaje]:
+        return await db.get(Mensaje, id_mensaje)
+
+    async def listar_mensajes(
+        self,
+        db: AsyncSession,
+        *,
+        id_conversacion: UUID,
+        skip: int = 0,
+        limit: int = 50,
+        antes_de: Optional[datetime] = None,
+    ) -> Sequence[Mensaje]:
+        statement = select(Mensaje).where(Mensaje.id_conversacion == id_conversacion)
+        if antes_de is not None:
+            statement = statement.where(Mensaje.creado_en < antes_de)
+        statement = statement.order_by(Mensaje.creado_en.desc()).offset(skip).limit(limit)
+        resultado = await db.exec(statement)
+        return resultado.all()
+
+    async def contar_mensajes(self, db: AsyncSession, *, id_conversacion: UUID) -> int:
+        statement = (
+            select(func.count())
+            .select_from(Mensaje)
+            .where(Mensaje.id_conversacion == id_conversacion)
+        )
+        resultado = await db.exec(statement)
+        return resultado.one()
+
+    async def guardar_mensaje(self, db: AsyncSession, *, mensaje: Mensaje) -> Mensaje:
+        db.add(mensaje)
+        await db.commit()
+        await db.refresh(mensaje)
+        return mensaje
+
+    async def contar_no_leidos(
+        self, db: AsyncSession, *, id_conversacion: UUID, id_usuario: int
+    ) -> int:
+        statement = (
+            select(func.count())
+            .select_from(Mensaje)
+            .where(
+                Mensaje.id_conversacion == id_conversacion,
+                Mensaje.leido_en.is_(None),
+                (Mensaje.id_remitente != id_usuario) | (Mensaje.id_remitente.is_(None)),
+            )
+        )
+        resultado = await db.exec(statement)
+        return resultado.one()
+
+
+mensajeria_repo = MensajeriaRepository()

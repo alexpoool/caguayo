@@ -1,0 +1,308 @@
+"""Servicio de mensajería: reglas de negocio y permisos.
+
+Toda operación pasa por aquí: las rutas no hablan con el repositorio y el
+repositorio no conoce eventos. La publicación en Kafka es *best-effort*: si el
+broker no está disponible, el mensaje queda persistido igual.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timezone
+from typing import Any, Optional, Sequence
+from uuid import UUID
+
+from fastapi import HTTPException
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from src.dto.mensajeria_dto import ConversacionCreate, ConversacionUpdate, MensajeCreate
+from src.messaging.contracts import (
+    MessageChannel,
+    MessageEvent,
+    MessageEventType,
+    MessagePayload,
+)
+from src.messaging.event_bus import get_event_publisher
+from src.models.mensajeria import Conversacion, ConversacionParticipante, Mensaje
+from src.repository.mensajeria_repo import mensajeria_repo
+
+logger = logging.getLogger(__name__)
+
+CANAL_PERSONA_A_PERSONA = MessageChannel.PERSON_TO_PERSON.value
+CANAL_PERSONA_A_AGENTE = MessageChannel.PERSON_TO_AGENT.value
+CANALES_VALIDOS = {CANAL_PERSONA_A_PERSONA, CANAL_PERSONA_A_AGENTE}
+
+
+def _ahora() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class MensajeriaService:
+    def __init__(self, repo=mensajeria_repo):
+        self.repo = repo
+
+    # ---------- conversaciones ----------
+
+    async def crear_conversacion(
+        self,
+        db: AsyncSession,
+        *,
+        datos: ConversacionCreate,
+        id_usuario: int,
+        tenant_id: str,
+    ) -> Conversacion:
+        canal = datos.canal or CANAL_PERSONA_A_PERSONA
+        if canal not in CANALES_VALIDOS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"canal inválido: use {sorted(CANALES_VALIDOS)}",
+            )
+
+        participantes = list(dict.fromkeys([id_usuario, *datos.participantes]))
+        if canal == CANAL_PERSONA_A_PERSONA and len(participantes) < 2:
+            raise HTTPException(
+                status_code=422,
+                detail="una conversación persona-persona necesita al menos dos participantes",
+            )
+
+        conversacion = Conversacion(
+            titulo=datos.titulo, canal=canal, creada_por=id_usuario
+        )
+        conversacion = await self.repo.crear_conversacion(db, conversacion=conversacion)
+
+        for indice, id_participante in enumerate(participantes):
+            await self.repo.agregar_participante(
+                db,
+                participante=ConversacionParticipante(
+                    id_conversacion=conversacion.id,
+                    id_usuario=id_participante,
+                    rol="propietario" if indice == 0 else "miembro",
+                    ultima_lectura_en=_ahora() if indice == 0 else None,
+                ),
+            )
+
+        logger.info(
+            "conversación creada id=%s canal=%s tenant=%s por=%s",
+            conversacion.id,
+            canal,
+            tenant_id,
+            id_usuario,
+        )
+        return conversacion
+
+    async def listar_conversaciones(
+        self,
+        db: AsyncSession,
+        *,
+        id_usuario: int,
+        skip: int = 0,
+        limit: int = 50,
+        incluir_archivadas: bool = False,
+    ) -> tuple[Sequence[Conversacion], int]:
+        items = await self.repo.listar_conversaciones(
+            db,
+            id_usuario=id_usuario,
+            skip=skip,
+            limit=limit,
+            incluir_archivadas=incluir_archivadas,
+        )
+        total = await self.repo.contar_conversaciones(
+            db, id_usuario=id_usuario, incluir_archivadas=incluir_archivadas
+        )
+        return items, total
+
+    async def obtener_conversacion(
+        self, db: AsyncSession, *, id_conversacion: UUID, id_usuario: int
+    ) -> Conversacion:
+        conversacion = await self.repo.obtener_conversacion(db, id_conversacion)
+        if conversacion is None:
+            raise HTTPException(status_code=404, detail="Conversación no encontrada")
+        await self._exigir_participante(db, id_conversacion, id_usuario)
+        return conversacion
+
+    async def actualizar_conversacion(
+        self,
+        db: AsyncSession,
+        *,
+        id_conversacion: UUID,
+        datos: ConversacionUpdate,
+        id_usuario: int,
+    ) -> Conversacion:
+        conversacion = await self.obtener_conversacion(
+            db, id_conversacion=id_conversacion, id_usuario=id_usuario
+        )
+        if datos.titulo is not None:
+            conversacion.titulo = datos.titulo
+        if datos.archivada is not None:
+            conversacion.archivada = datos.archivada
+        conversacion.actualizada_en = _ahora()
+        return await self.repo.guardar_conversacion(db, conversacion=conversacion)
+
+    async def listar_participantes(
+        self, db: AsyncSession, *, id_conversacion: UUID, id_usuario: int
+    ) -> Sequence[ConversacionParticipante]:
+        await self.obtener_conversacion(
+            db, id_conversacion=id_conversacion, id_usuario=id_usuario
+        )
+        return await self.repo.listar_participantes(db, id_conversacion=id_conversacion)
+
+    # ---------- mensajes ----------
+
+    async def enviar_mensaje(
+        self,
+        db: AsyncSession,
+        *,
+        id_conversacion: UUID,
+        datos: MensajeCreate,
+        id_usuario: int,
+        tenant_id: str,
+    ) -> Mensaje:
+        conversacion = await self.obtener_conversacion(
+            db, id_conversacion=id_conversacion, id_usuario=id_usuario
+        )
+
+        contenido = (datos.contenido or "").strip()
+        if not contenido:
+            raise HTTPException(status_code=422, detail="el mensaje no puede estar vacío")
+
+        mensaje = Mensaje(
+            id_conversacion=conversacion.id,
+            id_remitente=id_usuario,
+            tipo=datos.tipo or "usuario",
+            contenido=contenido,
+            datos_extra=datos.datos_extra or {},
+        )
+        mensaje = await self.repo.crear_mensaje(db, mensaje=mensaje)
+
+        conversacion.ultimo_mensaje_en = mensaje.creado_en
+        conversacion.actualizada_en = _ahora()
+        await self.repo.guardar_conversacion(db, conversacion=conversacion)
+
+        await self._publicar(
+            tenant_id=tenant_id,
+            conversacion=conversacion,
+            mensaje=mensaje,
+            tipo_evento=(
+                MessageEventType.AGENT_REQUESTED
+                if conversacion.canal == CANAL_PERSONA_A_AGENTE
+                else MessageEventType.CREATED
+            ),
+        )
+        return mensaje
+
+    async def listar_mensajes(
+        self,
+        db: AsyncSession,
+        *,
+        id_conversacion: UUID,
+        id_usuario: int,
+        skip: int = 0,
+        limit: int = 50,
+        antes_de: Optional[datetime] = None,
+    ) -> tuple[Sequence[Mensaje], int]:
+        await self.obtener_conversacion(
+            db, id_conversacion=id_conversacion, id_usuario=id_usuario
+        )
+        items = await self.repo.listar_mensajes(
+            db,
+            id_conversacion=id_conversacion,
+            skip=skip,
+            limit=limit,
+            antes_de=antes_de,
+        )
+        total = await self.repo.contar_mensajes(db, id_conversacion=id_conversacion)
+        return items, total
+
+    async def marcar_leido(
+        self,
+        db: AsyncSession,
+        *,
+        id_mensaje: UUID,
+        id_usuario: int,
+        tenant_id: str,
+    ) -> Mensaje:
+        mensaje = await self.repo.obtener_mensaje(db, id_mensaje)
+        if mensaje is None:
+            raise HTTPException(status_code=404, detail="Mensaje no encontrado")
+
+        participante = await self._exigir_participante(
+            db, mensaje.id_conversacion, id_usuario
+        )
+
+        momento = _ahora()
+        if mensaje.entregado_en is None:
+            mensaje.entregado_en = momento
+        if mensaje.leido_en is None:
+            mensaje.leido_en = momento
+        participante.ultima_lectura_en = momento
+
+        mensaje = await self.repo.guardar_mensaje(db, mensaje=mensaje)
+        await self.repo.guardar_participante(db, participante=participante)
+
+        conversacion = await self.repo.obtener_conversacion(db, mensaje.id_conversacion)
+        if conversacion is not None:
+            await self._publicar(
+                tenant_id=tenant_id,
+                conversacion=conversacion,
+                mensaje=mensaje,
+                tipo_evento=MessageEventType.READ,
+            )
+        return mensaje
+
+    async def contar_no_leidos(
+        self, db: AsyncSession, *, id_conversacion: UUID, id_usuario: int
+    ) -> int:
+        await self.obtener_conversacion(
+            db, id_conversacion=id_conversacion, id_usuario=id_usuario
+        )
+        return await self.repo.contar_no_leidos(
+            db, id_conversacion=id_conversacion, id_usuario=id_usuario
+        )
+
+    # ---------- apoyo ----------
+
+    async def _exigir_participante(
+        self, db: AsyncSession, id_conversacion: UUID, id_usuario: int
+    ) -> ConversacionParticipante:
+        participante = await self.repo.obtener_participante(
+            db, id_conversacion=id_conversacion, id_usuario=id_usuario
+        )
+        if participante is None:
+            raise HTTPException(
+                status_code=403, detail="No participa en esta conversación"
+            )
+        return participante
+
+    async def _publicar(
+        self,
+        *,
+        tenant_id: str,
+        conversacion: Conversacion,
+        mensaje: Mensaje,
+        tipo_evento: MessageEventType,
+    ) -> None:
+        evento = MessageEvent(
+            event_type=tipo_evento,
+            tenant_id=tenant_id,
+            conversation_id=conversacion.id,
+            message_id=mensaje.id,
+            channel=MessageChannel(conversacion.canal),
+            sender_id=mensaje.id_remitente or 0,
+            recipient_id=None,
+            payload=MessagePayload(
+                text=mensaje.contenido,
+                metadata={"tipo": mensaje.tipo, **mensaje.datos_extra},
+            ),
+        )
+        try:
+            await get_event_publisher().publish(evento)
+        except Exception:  # noqa: BLE001 - la persistencia ya ocurrió
+            logger.warning(
+                "no se pudo publicar el evento %s del mensaje %s",
+                tipo_evento,
+                mensaje.id,
+                exc_info=True,
+            )
+
+
+mensajeria_service = MensajeriaService()

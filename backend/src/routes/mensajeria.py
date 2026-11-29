@@ -1,10 +1,38 @@
-import os
+"""Rutas del módulo de mensajería.
 
-from fastapi import APIRouter, Header, HTTPException
+Dos grupos:
+
+- Conversaciones y mensajes persistidos en PostgreSQL (fuente de verdad).
+- `/messages` legado: publica un evento sin persistir. Se conserva por
+  compatibilidad con el cliente que ya lo consumía.
+
+La autenticación se resuelve aquí con el mismo esquema del resto de la API:
+JWT HS256 firmado con `SECRET_KEY`, con `sub` (id de usuario) y `base_datos`
+(tenant) en el payload.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime
+from typing import Annotated, Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from jose import jwt
 from pydantic import BaseModel, Field
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.core.config import settings
+from src.database.connection import get_session
+from src.dto.mensajeria_dto import (
+    ConversacionCreate,
+    ConversacionRead,
+    ConversacionUpdate,
+    MensajeCreate,
+    MensajeRead,
+    ParticipanteRead,
+)
 from src.messaging.contracts import (
     MessageChannel,
     MessageEvent,
@@ -12,30 +40,64 @@ from src.messaging.contracts import (
     MessagePayload,
 )
 from src.messaging.event_bus import get_event_publisher
+from src.services.mensajeria_service import mensajeria_service
 
-router = APIRouter(prefix="/mensajeria", tags=["mensajeria"])
+router = APIRouter(prefix="/mensajeria", tags=["mensajeria"], redirect_slashes=False)
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY environment variable is required")
 
-
-class MessageCreateRequest(BaseModel):
-    channel: MessageChannel
-    recipient_id: int | None = None
-    text: str = Field(min_length=1, max_length=20_000)
+SesionDB = Annotated[AsyncSession, Depends(get_session)]
 
 
-def _token_payload(authorization: str | None) -> dict:
+# ---------- autenticación ----------
+
+class ContextoUsuario(BaseModel):
+    id_usuario: int
+    tenant_id: str
+
+
+def _decodificar_token(authorization: Optional[str]) -> dict:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="No autorizado")
 
     token = authorization.removeprefix("Bearer ").strip()
     try:
         return jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=401, detail="Token inválido o expirado") from exc
 
+
+def contexto_usuario(
+    authorization: Annotated[Optional[str], Header()] = None,
+) -> ContextoUsuario:
+    payload = _decodificar_token(authorization)
+    sub = payload.get("sub")
+    tenant_id = payload.get("base_datos")
+
+    if sub is None:
+        raise HTTPException(
+            status_code=422, detail="El token no contiene el identificador del usuario"
+        )
+    if not tenant_id:
+        raise HTTPException(
+            status_code=422, detail="El token no contiene la base de datos del tenant"
+        )
+    try:
+        id_usuario = int(sub)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=422, detail="Identificador de usuario inválido"
+        ) from exc
+
+    return ContextoUsuario(id_usuario=id_usuario, tenant_id=str(tenant_id))
+
+
+Contexto = Annotated[ContextoUsuario, Depends(contexto_usuario)]
+
+
+# ---------- estado del módulo ----------
 
 @router.get("/capabilities")
 async def messaging_capabilities():
@@ -45,23 +107,170 @@ async def messaging_capabilities():
         "kafka_topic": settings.KAFKA_MESSAGE_TOPIC,
         "llm_provider": settings.LLM_PROVIDER,
         "llm_base_url": settings.LLM_BASE_URL,
+        "persistencia": True,
     }
 
 
-@router.post("/messages", response_model=MessageEvent, status_code=202)
-async def create_message(
-    data: MessageCreateRequest,
-    authorization: str = Header(None),
+# ---------- conversaciones ----------
+
+@router.post("/conversations", response_model=ConversacionRead, status_code=201)
+async def crear_conversacion(
+    datos: ConversacionCreate,
+    ctx: Contexto,
+    db: SesionDB,
 ):
-    payload = _token_payload(authorization)
-    sender_id = payload.get("sub")
-    tenant_id = payload.get("base_datos")
+    return await mensajeria_service.crear_conversacion(
+        db, datos=datos, id_usuario=ctx.id_usuario, tenant_id=ctx.tenant_id
+    )
 
-    if sender_id is None:
-        raise HTTPException(status_code=422, detail="El token no contiene el identificador del usuario")
-    if not tenant_id:
-        raise HTTPException(status_code=422, detail="El token no contiene la base de datos del tenant")
 
+@router.get("/conversations", response_model=list[ConversacionRead])
+async def listar_conversaciones(
+    ctx: Contexto,
+    db: SesionDB,
+    response: Response,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    incluir_archivadas: bool = Query(False),
+):
+    items, total = await mensajeria_service.listar_conversaciones(
+        db,
+        id_usuario=ctx.id_usuario,
+        skip=skip,
+        limit=limit,
+        incluir_archivadas=incluir_archivadas,
+    )
+    response.headers["X-Total-Count"] = str(total)
+    return items
+
+
+@router.get("/conversations/{id_conversacion}", response_model=ConversacionRead)
+async def obtener_conversacion(
+    id_conversacion: UUID,
+    ctx: Contexto,
+    db: SesionDB,
+):
+    return await mensajeria_service.obtener_conversacion(
+        db, id_conversacion=id_conversacion, id_usuario=ctx.id_usuario
+    )
+
+
+@router.patch("/conversations/{id_conversacion}", response_model=ConversacionRead)
+async def actualizar_conversacion(
+    id_conversacion: UUID,
+    datos: ConversacionUpdate,
+    ctx: Contexto,
+    db: SesionDB,
+):
+    return await mensajeria_service.actualizar_conversacion(
+        db,
+        id_conversacion=id_conversacion,
+        datos=datos,
+        id_usuario=ctx.id_usuario,
+    )
+
+
+@router.get(
+    "/conversations/{id_conversacion}/participants",
+    response_model=list[ParticipanteRead],
+)
+async def listar_participantes(
+    id_conversacion: UUID,
+    ctx: Contexto,
+    db: SesionDB,
+):
+    return await mensajeria_service.listar_participantes(
+        db, id_conversacion=id_conversacion, id_usuario=ctx.id_usuario
+    )
+
+
+@router.get("/conversations/{id_conversacion}/unread")
+async def contar_no_leidos(
+    id_conversacion: UUID,
+    ctx: Contexto,
+    db: SesionDB,
+):
+    no_leidos = await mensajeria_service.contar_no_leidos(
+        db, id_conversacion=id_conversacion, id_usuario=ctx.id_usuario
+    )
+    return {"id_conversacion": str(id_conversacion), "no_leidos": no_leidos}
+
+
+# ---------- mensajes ----------
+
+@router.post(
+    "/conversations/{id_conversacion}/messages",
+    response_model=MensajeRead,
+    status_code=201,
+)
+async def enviar_mensaje(
+    id_conversacion: UUID,
+    datos: MensajeCreate,
+    ctx: Contexto,
+    db: SesionDB,
+):
+    return await mensajeria_service.enviar_mensaje(
+        db,
+        id_conversacion=id_conversacion,
+        datos=datos,
+        id_usuario=ctx.id_usuario,
+        tenant_id=ctx.tenant_id,
+    )
+
+
+@router.get(
+    "/conversations/{id_conversacion}/messages",
+    response_model=list[MensajeRead],
+)
+async def listar_mensajes(
+    id_conversacion: UUID,
+    ctx: Contexto,
+    db: SesionDB,
+    response: Response,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    antes_de: Optional[datetime] = Query(None),
+):
+    items, total = await mensajeria_service.listar_mensajes(
+        db,
+        id_conversacion=id_conversacion,
+        id_usuario=ctx.id_usuario,
+        skip=skip,
+        limit=limit,
+        antes_de=antes_de,
+    )
+    response.headers["X-Total-Count"] = str(total)
+    return items
+
+
+@router.patch("/messages/{id_mensaje}/read", response_model=MensajeRead)
+async def marcar_mensaje_leido(
+    id_mensaje: UUID,
+    ctx: Contexto,
+    db: SesionDB,
+):
+    return await mensajeria_service.marcar_leido(
+        db,
+        id_mensaje=id_mensaje,
+        id_usuario=ctx.id_usuario,
+        tenant_id=ctx.tenant_id,
+    )
+
+
+# ---------- compatibilidad: evento sin persistencia ----------
+
+class MessageCreateRequest(BaseModel):
+    channel: MessageChannel
+    recipient_id: int | None = None
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+@router.post("/messages", response_model=MessageEvent, status_code=202)
+async def publicar_evento_legado(
+    data: MessageCreateRequest,
+    ctx: Contexto,
+):
+    """Publica un evento sin guardarlo. Se mantiene por compatibilidad."""
     if data.channel == MessageChannel.PERSON_TO_PERSON and data.recipient_id is None:
         raise HTTPException(
             status_code=422,
@@ -74,15 +283,14 @@ async def create_message(
         else MessageEventType.CREATED
     )
 
-    event = MessageEvent(
+    evento = MessageEvent(
         event_type=event_type,
-        tenant_id=tenant_id,
+        tenant_id=ctx.tenant_id,
         channel=data.channel,
-        sender_id=int(sender_id),
+        sender_id=ctx.id_usuario,
         recipient_id=data.recipient_id,
         payload=MessagePayload(text=data.text),
     )
 
-    publisher = get_event_publisher()
-    await publisher.publish(event)
-    return event
+    await get_event_publisher().publish(evento)
+    return evento
