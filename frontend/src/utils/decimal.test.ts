@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
-import { add, div, formatCifra, mul, percentToMultiplier, sub, toFixed, toNumber } from './decimal';
+import { add, div, formatCifra, mul, percentToMultiplier, roundToTwoDecimals, sub, toFixed, toNumber } from './decimal';
 
 describe('decimal', () => {
   it('suma y resta sin perder precisión', () => {
@@ -25,11 +25,12 @@ describe('decimal', () => {
     expect(toNumber(new Decimal('42.5'))).toBe(42.5);
   });
 
-  it('recorta ceros finales con formatCifra', () => {
-    expect(formatCifra('100.50')).toBe('100.5');
-    expect(formatCifra(0)).toBe('0');
-    expect(formatCifra(null)).toBe('0');
-    expect(formatCifra('')).toBe('0');
+  it('formatea cantidades con dos decimales y redondeo HALF_UP', () => {
+    expect(formatCifra('100.50')).toBe('100.50');
+    expect(formatCifra(0)).toBe('0.00');
+    expect(formatCifra(null)).toBe('0.00');
+    expect(formatCifra('')).toBe('0.00');
+    expect(roundToTwoDecimals('4.055').toFixed(2)).toBe('4.06');
     expect(formatCifra('123.456789', 3)).toBe('123.457');
   });
 });

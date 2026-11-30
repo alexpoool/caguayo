@@ -31,16 +31,16 @@ class FichaCosto(SQLModel, table=True):
     pct_otros_gastos_directos: Decimal = Field(default=Decimal("17"), **_COEF)
     pct_vacaciones: Decimal = Field(default=Decimal("9.09"), **_COEF)
     coef_gastos_asociados: Decimal = Field(
-        default=Decimal("0.2587298394047821"), **_COEF
+        default=Decimal("0.26"), **_COEF
     )
     coef_gastos_generales: Decimal = Field(
-        default=Decimal("0.4195769613893774"), **_COEF
+        default=Decimal("0.42"), **_COEF
     )
     coef_gastos_distribucion: Decimal = Field(
-        default=Decimal("0.3216931992058406"), **_COEF
+        default=Decimal("0.32"), **_COEF
     )
     coef_gastos_financieros: Decimal = Field(
-        default=Decimal("1.4939751466265447"), **_COEF
+        default=Decimal("1.49"), **_COEF
     )
     pct_seguridad_social: Decimal = Field(default=Decimal("12.5"), **_COEF)
     pct_fuerza_trabajo: Decimal = Field(default=Decimal("5"), **_COEF)

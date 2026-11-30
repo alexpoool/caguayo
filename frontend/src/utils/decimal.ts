@@ -41,19 +41,22 @@ export const percentToMultiplier = (percent: number): Decimal => {
 /**
  * Format a Decimal to a fixed number of decimal places string
  */
+export const roundToTwoDecimals = (value: number | string | Decimal): Decimal => {
+  return new Decimal(value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+};
+
 export const toFixed = (d: Decimal, places: number = 2): string => {
   return d.toFixed(places);
 };
 
 /**
- * Format a cifra (amount/quantity) with up to `maxDecimals` decimal places,
- * trimming trailing zeros (e.g. 100.50 -> '100.5', 0 -> '0').
+ * Format a business amount or quantity with two decimal places by default.
  */
-export const formatCifra = (value: number | string | Decimal | null | undefined, maxDecimals: number = 15): string => {
-  if (value === null || value === undefined || value === '') return '0';
+export const formatCifra = (value: number | string | Decimal | null | undefined, maxDecimals: number = 2): string => {
+  if (value === null || value === undefined || value === '') return '0.00';
   const d = new Decimal(value);
-  if (d.isNaN()) return '0';
-  return d.toFixed(maxDecimals).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+  if (d.isNaN()) return '0.00';
+  return d.toFixed(maxDecimals);
 };
 
 /**

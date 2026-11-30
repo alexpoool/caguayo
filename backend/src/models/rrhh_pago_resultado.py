@@ -97,10 +97,10 @@ class RrhhPagoResultado(SQLModel, table=True):
         default=Decimal("0.00"), decimal_places=2, max_digits=5
     )
     promedio_general: Decimal = Field(
-        default=Decimal("0.0000"), decimal_places=4, max_digits=8
+        default=Decimal("0.00"), decimal_places=2, max_digits=8
     )
     suma_coeficientes_empleados: Decimal = Field(
-        default=Decimal("0.0000"), decimal_places=4, max_digits=14
+        default=Decimal("0.00"), decimal_places=2, max_digits=14
     )
     created_at: datetime = Field(
         default_factory=_now, sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")}
@@ -165,8 +165,8 @@ class RrhhPagoResultadoEmpleado(SQLModel, table=True):
             nullable=False,
         )
     )
-    puntuacion: Decimal = Field(decimal_places=4, max_digits=8)
-    coeficiente: Decimal = Field(decimal_places=4, max_digits=12)
+    puntuacion: Decimal = Field(decimal_places=2, max_digits=8)
+    coeficiente: Decimal = Field(decimal_places=2, max_digits=12)
     devengado: Decimal = Field(decimal_places=2, max_digits=12)
     impuesto: Decimal = Field(decimal_places=2, max_digits=12)
     neto_a_cobrar: Decimal = Field(decimal_places=2, max_digits=12)

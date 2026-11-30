@@ -19,6 +19,7 @@ from decimal import Decimal
 from typing import Optional
 
 from pydantic import field_validator
+from src.utils.decimal import round_to_two_decimals
 from sqlmodel import Field, SQLModel
 
 from src.domain.rrhh_evaluacion_calc import (
@@ -118,6 +119,12 @@ class RrhhEvaluacionListado(RrhhEvaluacionRead):
 
 
 class RrhhEvaluacionObjetivoRead(SQLModel):
+    @field_validator("resultado", mode="before")
+    @classmethod
+    def redondear_resultado(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
+
     """Un objetivo del empleado con su fila de evaluación si está seleccionado.
 
     El detalle lista los objetivos **en alcance** del periodo de la
@@ -137,7 +144,7 @@ class RrhhEvaluacionObjetivoRead(SQLModel):
     # Peso efectivo de la fila (si está seleccionado); si no, el del objetivo.
     peso: Decimal
     # Estrellas 0–5 (None = sin puntuar); solo con `seleccionado`.
-    resultado: Optional[int] = None
+    resultado: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=4, ge=0, le=5)
     valoracion: Optional[str] = None
     recomendaciones: Optional[str] = None
 
@@ -153,6 +160,12 @@ class RrhhEvaluacionObjetivoSeleccion(SQLModel):
 
 
 class RrhhEvaluacionObjetivoCalificar(SQLModel):
+    @field_validator("resultado", mode="before")
+    @classmethod
+    def redondear_resultado(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
+
     """Puntuación/edición de una fila seleccionada (solo `borrador`).
 
     Todos los campos son opcionales (edición parcial); `resultado` son las
@@ -161,7 +174,7 @@ class RrhhEvaluacionObjetivoCalificar(SQLModel):
 
     # Número natural 1–100 (peso del objetivo: decisión de usuario).
     peso: Optional[int] = Field(default=None, ge=1, le=100)
-    resultado: Optional[int] = Field(default=None, ge=0, le=5)
+    resultado: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=4, ge=0, le=5)
     valoracion: Optional[str] = None
     recomendaciones: Optional[str] = None
 

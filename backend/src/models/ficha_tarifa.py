@@ -4,7 +4,7 @@ from decimal import Decimal
 from sqlalchemy import Index
 
 # Precisión monetaria
-_AMT = dict(max_digits=20, decimal_places=6)
+_AMT = dict(max_digits=20, decimal_places=2)
 
 
 class FichaTarifa(SQLModel, table=True):

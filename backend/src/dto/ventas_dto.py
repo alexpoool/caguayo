@@ -2,6 +2,7 @@ from sqlmodel import SQLModel, Field
 from typing import Optional, List, TYPE_CHECKING
 from datetime import datetime
 from decimal import Decimal
+from src.utils.decimal import round_to_two_decimals
 from pydantic import field_validator
 from .productos_dto import ProductoSimpleRead
 
@@ -13,15 +14,27 @@ ESTADOS_VALIDOS = {"PENDIENTE", "COMPLETADA", "ANULADA"}
 
 # DTOs para Detalle de Venta
 class DetalleVentaBase(SQLModel):
+    @field_validator("cantidad", "precio_unitario", "subtotal", mode="before")
+    @classmethod
+    def redondear_dos_decimales(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
+
     id_producto: int
-    cantidad: int = Field(gt=0)
+    cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
     precio_unitario: Decimal = Field(ge=0)
     subtotal: Decimal = Field(ge=0)
 
 
 class DetalleVentaCreate(SQLModel):
+    @field_validator("cantidad", "precio_unitario", "subtotal", mode="before")
+    @classmethod
+    def redondear_dos_decimales(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
+
     id_producto: int
-    cantidad: int = Field(gt=0)
+    cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
     precio_unitario: Decimal = Field(ge=0)
     subtotal: Optional[Decimal] = Field(default=None, ge=0)
 
