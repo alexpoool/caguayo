@@ -590,8 +590,6 @@ class RrhhEvaluacionService:
         evaluacion = await self._buscar_o_404(db, id)
         self._exigir_activa(evaluacion)
         datos = obj_in.model_dump(exclude_unset=True)
-        periodo_anterior = evaluacion.periodo_evaluacion_id
-
         # Los campos de periodo y unicidad se revalidan si cambian.
         if "evaluador_id" in datos:
             await self._validar_empleados_del_evaluador(db, datos["evaluador_id"])
@@ -637,18 +635,6 @@ class RrhhEvaluacionService:
         db.add(evaluacion)
         await db.commit()
         await db.refresh(evaluacion)
-
-        # Si cambió de periodo, los lotes de ambos periodos deben recalcularse.
-        if periodo_anterior != evaluacion.periodo_evaluacion_id:
-            from src.services.rrhh_pago_resultado_service import (
-                recalcular_lotes_periodo,
-            )
-
-            if periodo_anterior:
-                await recalcular_lotes_periodo(db, periodo_anterior)
-            if evaluacion.periodo_evaluacion_id:
-                await recalcular_lotes_periodo(db, evaluacion.periodo_evaluacion_id)
-            await db.commit()
 
         resolucion = await self._resolucion_listado(db, [evaluacion])
         return self._construir_listado(evaluacion, resolucion)
