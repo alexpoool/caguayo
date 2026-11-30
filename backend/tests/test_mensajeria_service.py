@@ -1,7 +1,7 @@
 """Tests de la Fase 1 de mensajería sobre SQLite en memoria.
 
-Se crean solo las tres tablas del módulo: las claves foráneas apuntan a
-`usuarios`, que aquí no existe, y SQLite no las valida por defecto.
+Se crean las tablas del módulo y usuarios con datos de prueba.
+SQLite no sustituye la validación de migraciones y claves foráneas en PostgreSQL.
 """
 
 import pytest
@@ -15,8 +15,10 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.dto.mensajeria_dto import ConversacionCreate, MensajeCreate
 from src.models.mensajeria import Conversacion, ConversacionParticipante, Mensaje
 from src.services.mensajeria_service import MensajeriaService
+from src.models.usuarios import Usuario
 
 TABLAS = [
+    Usuario.__table__,
     Conversacion.__table__,
     ConversacionParticipante.__table__,
     Mensaje.__table__,
@@ -28,6 +30,14 @@ async def sesion() -> AsyncSession:
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
         await conn.run_sync(lambda c: SQLModel.metadata.create_all(c, tables=TABLAS))
+        await conn.execute(
+            Usuario.__table__.insert(),
+            [
+                dict(id_usuario=i, ci=str(i), nombre="Prueba", primer_apellido="Usuario",
+                     cargo="Prueba", alias=f"usuario{i}", contrasenia="no-real", id_grupo=1)
+                for i in (1, 2, 3, 7)
+            ],
+        )
     maker = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     async with maker() as session:
         yield session
@@ -174,3 +184,63 @@ async def test_canal_invalido_y_conversacion_sin_pares(sesion, servicio):
             tenant_id="caguayo_test",
         )
     assert error.value.status_code == 422
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("canal,participantes", [
+    ("person_to_person", [2, 3]),
+    ("person_to_agent", [2]),
+])
+async def test_rechaza_cardinalidad_invalida(sesion, servicio, canal, participantes):
+    with pytest.raises(HTTPException) as error:
+        await servicio.crear_conversacion(
+            sesion, datos=ConversacionCreate(canal=canal, participantes=participantes),
+            id_usuario=1, tenant_id="caguayo_test",
+        )
+    assert error.value.status_code == 422
+    assert await servicio.repo.contar_conversaciones(sesion, id_usuario=1) == 0
+
+
+@pytest.mark.asyncio
+async def test_rechaza_participante_inexistente_sin_persistir(sesion, servicio):
+    with pytest.raises(HTTPException) as error:
+        await servicio.crear_conversacion(
+            sesion, datos=ConversacionCreate(participantes=[999]),
+            id_usuario=1, tenant_id="caguayo_test",
+        )
+    assert error.value.status_code == 404
+    assert await servicio.repo.contar_conversaciones(sesion, id_usuario=1) == 0
+
+
+@pytest.mark.asyncio
+async def test_agente_es_implicito_y_no_un_usuario_ficticio(sesion, servicio):
+    conversacion = await servicio.crear_conversacion(
+        sesion, datos=ConversacionCreate(canal="person_to_agent", participantes=[1, 1]),
+        id_usuario=1, tenant_id="caguayo_test",
+    )
+    participantes = await servicio.listar_participantes(
+        sesion, id_conversacion=conversacion.id, id_usuario=1,
+    )
+    assert [p.id_usuario for p in participantes] == [1]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("contenido,tipo", [
+    ("   ", "usuario"),
+    ("hola", "agente"),
+    ("hola", "sistema"),
+    ("x" * 20001, "usuario"),
+])
+async def test_rechaza_mensaje_invalido(sesion, servicio, contenido, tipo):
+    conversacion = await servicio.crear_conversacion(
+        sesion, datos=ConversacionCreate(participantes=[2]),
+        id_usuario=1, tenant_id="caguayo_test",
+    )
+    with pytest.raises(HTTPException) as error:
+        await servicio.enviar_mensaje(
+            sesion, id_conversacion=conversacion.id,
+            datos=MensajeCreate(contenido=contenido, tipo=tipo),
+            id_usuario=1, tenant_id="caguayo_test",
+        )
+    assert error.value.status_code == 422
+    assert await servicio.repo.contar_mensajes(sesion, id_conversacion=conversacion.id) == 0

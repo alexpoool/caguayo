@@ -18,8 +18,9 @@ class EventPublisher(Protocol):
 class LoggingEventPublisher:
     async def publish(self, event: MessageEvent) -> None:
         logger.info(
-            "messaging_event=%s",
-            json.dumps(event.model_dump(mode="json"), ensure_ascii=False),
+            "messaging_event type=%s event_id=%s",
+            event.event_type.value,
+            event.event_id,
         )
 
 

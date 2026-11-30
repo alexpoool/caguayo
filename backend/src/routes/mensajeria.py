@@ -228,6 +228,7 @@ async def enviar_mensaje(
         tenant_id=ctx.tenant_id,
     )
     await websocket_manager.broadcast(
+        ctx.tenant_id,
         id_conversacion,
         {"type": "message", "message": serializar_mensaje(mensaje)},
     )

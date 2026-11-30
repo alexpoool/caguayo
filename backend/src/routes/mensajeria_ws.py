@@ -125,13 +125,13 @@ async def conversacion_websocket(websocket: WebSocket, id_conversacion: UUID):
                 )
                 return
 
-            websocket_manager.add(id_conversacion, contexto.id_usuario, websocket)
+            websocket_manager.add(contexto.tenant_id, id_conversacion, contexto.id_usuario, websocket)
             await websocket.send_json(
                 {
                     "type": "connected",
                     "conversation_id": str(id_conversacion),
                     "user_id": contexto.id_usuario,
-                    "online_users": websocket_manager.online_users(id_conversacion),
+                    "online_users": websocket_manager.online_users(contexto.tenant_id, id_conversacion),
                 }
             )
 
@@ -200,6 +200,7 @@ async def conversacion_websocket(websocket: WebSocket, id_conversacion: UUID):
                     continue
 
                 await websocket_manager.broadcast(
+                    contexto.tenant_id,
                     id_conversacion,
                     {"type": "message", "message": serializar_mensaje(mensaje)},
                 )
@@ -214,4 +215,4 @@ async def conversacion_websocket(websocket: WebSocket, id_conversacion: UUID):
             pass
     finally:
         if id_usuario is not None:
-            websocket_manager.remove(id_conversacion, id_usuario, websocket)
+            websocket_manager.remove(contexto.tenant_id, id_conversacion, id_usuario, websocket)

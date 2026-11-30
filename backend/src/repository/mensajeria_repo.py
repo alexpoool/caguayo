@@ -14,17 +14,25 @@ from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.models.mensajeria import Conversacion, ConversacionParticipante, Mensaje
+from src.models.usuarios import Usuario
 
 
 class MensajeriaRepository:
+    async def obtener_ids_usuarios(
+        self, db: AsyncSession, ids: list[int]
+    ) -> set[int]:
+        resultado = await db.exec(
+            select(Usuario.id_usuario).where(Usuario.id_usuario.in_(ids))
+        )
+        return set(resultado.all())
+
     # ---------- conversaciones ----------
 
     async def crear_conversacion(
         self, db: AsyncSession, *, conversacion: Conversacion
     ) -> Conversacion:
         db.add(conversacion)
-        await db.commit()
-        await db.refresh(conversacion)
+        await db.flush()
         return conversacion
 
     async def obtener_conversacion(
@@ -88,8 +96,7 @@ class MensajeriaRepository:
         self, db: AsyncSession, *, participante: ConversacionParticipante
     ) -> ConversacionParticipante:
         db.add(participante)
-        await db.commit()
-        await db.refresh(participante)
+        await db.flush()
         return participante
 
     async def obtener_participante(

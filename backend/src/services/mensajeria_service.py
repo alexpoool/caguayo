@@ -59,10 +59,21 @@ class MensajeriaService:
             )
 
         participantes = list(dict.fromkeys([id_usuario, *datos.participantes]))
-        if canal == CANAL_PERSONA_A_PERSONA and len(participantes) < 2:
+        if canal == CANAL_PERSONA_A_PERSONA and len(participantes) != 2:
             raise HTTPException(
                 status_code=422,
-                detail="una conversación persona-persona necesita al menos dos participantes",
+                detail="una conversación persona-persona necesita exactamente dos participantes humanos",
+            )
+        if canal == CANAL_PERSONA_A_AGENTE and len(participantes) != 1:
+            raise HTTPException(
+                status_code=422,
+                detail="una conversación persona-agente necesita un único participante humano",
+            )
+
+        existentes = await self.repo.obtener_ids_usuarios(db, participantes)
+        if existentes != set(participantes):
+            raise HTTPException(
+                status_code=404, detail="Uno o más participantes no existen"
             )
 
         conversacion = Conversacion(
@@ -80,6 +91,9 @@ class MensajeriaService:
                     ultima_lectura_en=_ahora() if indice == 0 else None,
                 ),
             )
+
+        await db.commit()
+        await db.refresh(conversacion)
 
         logger.info(
             "conversación creada id=%s canal=%s tenant=%s por=%s",
@@ -165,10 +179,17 @@ class MensajeriaService:
         if not contenido:
             raise HTTPException(status_code=422, detail="el mensaje no puede estar vacío")
 
+        if datos.tipo != "usuario":
+            raise HTTPException(
+                status_code=422, detail="Solo se admiten mensajes de usuario"
+            )
+        if len(contenido) > 20_000:
+            raise HTTPException(status_code=422, detail="El mensaje excede 20000 caracteres")
+
         mensaje = Mensaje(
             id_conversacion=conversacion.id,
             id_remitente=id_usuario,
-            tipo=datos.tipo or "usuario",
+            tipo="usuario",
             contenido=contenido,
             datos_extra=datos.datos_extra or {},
         )
@@ -291,7 +312,7 @@ class MensajeriaService:
             recipient_id=None,
             payload=MessagePayload(
                 text=mensaje.contenido,
-                metadata={"tipo": mensaje.tipo, **mensaje.datos_extra},
+                metadata={**mensaje.datos_extra, "tipo": mensaje.tipo},
             ),
         )
         try:
@@ -301,7 +322,6 @@ class MensajeriaService:
                 "no se pudo publicar el evento %s del mensaje %s",
                 tipo_evento,
                 mensaje.id,
-                exc_info=True,
             )
 
 

@@ -24,16 +24,16 @@ class SocketLike(Protocol):
 
 class ConnectionManager:
     def __init__(self) -> None:
-        # conversación -> usuario -> sockets (varias pestañas por usuario)
-        self._rooms: dict[UUID, dict[int, set[SocketLike]]] = defaultdict(
+        # (tenant, conversación) -> usuario -> sockets
+        self._rooms: dict[tuple[str, UUID], dict[int, set[SocketLike]]] = defaultdict(
             lambda: defaultdict(set)
         )
 
-    def add(self, id_conversacion: UUID, id_usuario: int, websocket: SocketLike) -> None:
-        self._rooms[id_conversacion][id_usuario].add(websocket)
+    def add(self, tenant_id: str, id_conversacion: UUID, id_usuario: int, websocket: SocketLike) -> None:
+        self._rooms[(tenant_id, id_conversacion)][id_usuario].add(websocket)
 
-    def remove(self, id_conversacion: UUID, id_usuario: int, websocket: SocketLike) -> None:
-        usuarios = self._rooms.get(id_conversacion)
+    def remove(self, tenant_id: str, id_conversacion: UUID, id_usuario: int, websocket: SocketLike) -> None:
+        usuarios = self._rooms.get((tenant_id, id_conversacion))
         if not usuarios:
             return
         sockets = usuarios.get(id_usuario)
@@ -42,13 +42,14 @@ class ConnectionManager:
             if not sockets:
                 usuarios.pop(id_usuario, None)
         if not usuarios:
-            self._rooms.pop(id_conversacion, None)
+            self._rooms.pop((tenant_id, id_conversacion), None)
 
-    def online_users(self, id_conversacion: UUID) -> list[int]:
-        return sorted(self._rooms.get(id_conversacion, {}).keys())
+    def online_users(self, tenant_id: str, id_conversacion: UUID) -> list[int]:
+        return sorted(self._rooms.get((tenant_id, id_conversacion), {}).keys())
 
     async def broadcast(
         self,
+        tenant_id: str,
         id_conversacion: UUID,
         payload: dict,
         *,
@@ -60,7 +61,7 @@ class ConnectionManager:
         no interrumpe al resto.
         """
         enviados = 0
-        usuarios = self._rooms.get(id_conversacion, {})
+        usuarios = self._rooms.get((tenant_id, id_conversacion), {})
         for id_usuario, sockets in list(usuarios.items()):
             for websocket in list(sockets):
                 if websocket is exclude:
@@ -74,7 +75,7 @@ class ConnectionManager:
                         id_conversacion,
                         id_usuario,
                     )
-                    self.remove(id_conversacion, id_usuario, websocket)
+                    self.remove(tenant_id, id_conversacion, id_usuario, websocket)
         return enviados
 
 
