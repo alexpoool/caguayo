@@ -6,7 +6,7 @@ import { Button, Input, Label, DateInput, Card, Table, TableHeader, TableBody, T
 } from '@/shared/ui/components';
 import { ClienteFormContainer as ClienteForm } from '@/app/container/terceros-cliente-form';
 
-import type { SolicitudServicio, SolicitudServicioCreate, SolicitudServicioUpdate } from '../domain/proyectos';
+import type { Etapa, Oferta, SolicitudServicio, SolicitudServicioCreate, SolicitudServicioUpdate } from '../domain/proyectos';
 import type { ContratoWithDetails, ContratoCreate, SuplementoWithDetails, SuplementoCreate } from '../domain/proyectos';
 import type { Cliente } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';

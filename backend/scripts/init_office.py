@@ -50,14 +50,14 @@ def _table_count(conn, table: str) -> int:
     return n
 
 
-def init_office(db_name: str, admin_password_hash: str | None = None) -> list[str]:
+def init_office(db_name: str, admin_password_hash: str | None = None) -> tuple[list[str], list[str]]:
     """Inserta datos de oficina principal si las tablas están vacías."""
     password_hash = admin_password_hash or ADMIN_DEFAULT_PASSWORD_HASH
     errors: list[str] = []
     inserted: list[str] = []
 
     conn = _connect(db_name)
-    conn.autocommit = True
+    conn.autocommit = False
     cur = conn.cursor()
     try:
 
@@ -81,7 +81,7 @@ def init_office(db_name: str, admin_password_hash: str | None = None) -> list[st
                 """, (db_name,))
                 inserted.append("dependencia")
             except Exception as e:
-                errors.append(f"dependencia: {e}")
+                raise RuntimeError("dependencia: " + type(e).__name__) from e
 
         # 2. Usuario superadministrador (solo si tabla vacía)
         if _table_count(conn, "usuarios") == 0:
@@ -92,7 +92,7 @@ def init_office(db_name: str, admin_password_hash: str | None = None) -> list[st
                         alias, contrasenia, contrasenia_plana, id_grupo, id_dependencia, cargo
                     ) VALUES (
                         '00000000000', 'Administrador', 'Principal', 'Sistema',
-                        'admin', %s, 'admin123',
+                        'admin', %s, NULL,
                         (SELECT id_grupo FROM grupo WHERE nombre = 'ADMINISTRADOR'),
                         (SELECT id_dependencia FROM dependencia WHERE nombre = 'Caguayo S.A' LIMIT 1),
                         'Superadministrador'
@@ -100,7 +100,7 @@ def init_office(db_name: str, admin_password_hash: str | None = None) -> list[st
                 """, (password_hash,))
                 inserted.append("usuarios")
             except Exception as e:
-                errors.append(f"usuarios: {e}")
+                raise RuntimeError("usuarios: " + type(e).__name__) from e
 
         # 3. Cliente Caguayo SA (proveedor interno)
         if _table_count(conn, "clientes") == 0:
@@ -119,7 +119,7 @@ def init_office(db_name: str, admin_password_hash: str | None = None) -> list[st
                 """)
                 inserted.append("clientes")
             except Exception as e:
-                errors.append(f"clientes: {e}")
+                raise RuntimeError("clientes: " + type(e).__name__) from e
 
         # 4. Convenio base recepción
         if _table_count(conn, "convenio") == 0:
@@ -140,7 +140,7 @@ def init_office(db_name: str, admin_password_hash: str | None = None) -> list[st
                 """)
                 inserted.append("convenio")
             except Exception as e:
-                errors.append(f"convenio: {e}")
+                raise RuntimeError("convenio: " + type(e).__name__) from e
 
         # 5. Anexo base recepción
         if _table_count(conn, "anexo") == 0:
@@ -160,10 +160,15 @@ def init_office(db_name: str, admin_password_hash: str | None = None) -> list[st
                 """)
                 inserted.append("anexo")
             except Exception as e:
-                errors.append(f"anexo: {e}")
+                raise RuntimeError("anexo: " + type(e).__name__) from e
 
-        cur.close()
+        conn.commit()
+    except Exception as exc:
+        conn.rollback()
+        inserted.clear()
+        errors.append(str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__)
     finally:
+        cur.close()
         conn.close()
 
     return inserted, errors
@@ -193,7 +198,7 @@ def main(argv=None) -> int:
     for err in errors:
         print(f"  [ERROR] {err}")
     print("Done.")
-    return 0
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":

@@ -76,3 +76,11 @@ etl/dumps/*
 # Documentación del frontend (presupuesto, responsive, acciones)
 !frontend/docs/
 !frontend/docs/**
+
+# Local development logs, process state and database backups
+.dev/
+
+# Legacy reset state and logs (may contain confidential data)
+scripts/.estado_reset/
+scripts/reset_y_migrar.log
+scripts/watchdog_reset.log

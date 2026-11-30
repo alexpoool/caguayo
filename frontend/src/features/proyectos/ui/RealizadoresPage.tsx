@@ -412,8 +412,8 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
 
   const getPersonaCI = (id: number) => {
     const cliente = personasPorId.get(id);
-    return cliente?.cliente_natural?.carnet_identidad ||
-      cliente?.cliente_tcp?.carnet_identidad || "N/A";
+    // El contrato ClienteTCP no contiene carnet_identidad.
+    return cliente?.cliente_natural?.carnet_identidad || "N/A";
   };
 
   const getMonedaSymbol = (id?: number) => {

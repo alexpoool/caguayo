@@ -558,3 +558,47 @@ To create a new migration:
 ## License
 
 This project is licensed under the MIT License.
+
+
+### Desarrollo local: comandos de dev.sh
+
+El lanzador conserva el menú interactivo y permite automatizar comandos:
+
+```bash
+./scripts/dev.sh doctor
+./scripts/dev.sh start
+./scripts/dev.sh status
+./scripts/dev.sh logs backend -f
+./scripts/dev.sh restart
+./scripts/dev.sh stop
+```
+
+`doctor` verifica autenticación PostgreSQL y las revisiones/tablas de mensajería
+en AUTH_DATABASE y CENTRAL_DATABASE. El arranque normal no aplica migraciones
+automáticamente. Para trabajar en otros módulos sin migrar, usar
+`start --allow-unmigrated`. Con el backend y demás escritores detenidos,
+`./scripts/dev.sh migrate caguayo` (o la base central configurada) crea un
+respaldo privado, verifica que su catálogo sea legible y solicita confirmación
+antes de actualizar. La lectura del catálogo no reemplaza una restauración de
+prueba. No usar este comando sobre esquemas legacy sin revisar.
+
+Los logs, PIDs y respaldos se guardan en `.dev/` (ignorado por Git).
+Start y stop gestionan solo procesos de este checkout. Los servicios escuchan
+en localhost, y salir del menú no los detiene. Si el script anterior dejó
+procesos activos, detenerlos en su terminal original antes del primer start.
+
+Kafka es opcional e independiente: `./scripts/dev.sh kafka start`,
+`kafka status`, `kafka logs` y `kafka stop` usan podman-compose y el proyecto
+local deploy existente. No eliminan volúmenes ni arrancan workers de outbox.
+El worker sigue siendo una operación explícita por tenant según la documentación
+de tesis. El script requiere Linux, Python del entorno backend (uv sync),
+pnpm y PostgreSQL; para migrar también pg_dump/pg_restore.
+
+
+### Mantenimiento local seguro
+
+`./scripts/setup.sh` conserva los .env, instala dependencias con lockfiles y ejecuta doctor. Configura credenciales locales antes de la comprobación. `./scripts/setup.sh --bootstrap` solicita confirmación, crea las bases configuradas que falten e inicializa exclusivamente las vacías; las existentes no se modifican. Las credenciales iniciales generadas quedan en `.dev/`, no se imprimen. Para bases existentes usa `./scripts/dev.sh migrate BASE`.
+
+El antiguo `reset_y_migrar.sh` ya no ejecuta una cadena automática ni elimina datos: `./scripts/reset_y_migrar.sh migrate BASE` exige confirmación y respaldo; `./scripts/reset_y_migrar.sh etl BASE` simula el ETL y `--commit` exige confirmación, respaldo y destino CENTRAL_DATABASE. No hay reanudación automática de una importación parcialmente escrita. Revisa la simulación y detén escritores antes de aplicar cambios.
+
+`./scripts/watchdog_reset.sh --timeout 60` sólo espera una conexión local; no elimina archivos PID ni reinicia PostgreSQL. En Termux inicia tu cluster expresamente con pg_ctl y usa `./scripts/dev-termux.sh start` o `run`; se comparte el launcher sin --reload. Se retiraron el watchdog de reinicio y el comando try (usa curl explícitamente). La configuración anterior de credenciales en Git debe considerarse expuesta y rotarse; no basta con borrar el archivo actual.

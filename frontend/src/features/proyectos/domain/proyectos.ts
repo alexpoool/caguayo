@@ -109,6 +109,7 @@ export interface PagoDisponible {
   id_moneda?: number;
   fecha: string;
   doc_traza?: string;
+  codigo_factura?: string;
 }
 
 export interface ConfirmarLiquidacionInput {

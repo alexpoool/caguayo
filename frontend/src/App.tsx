@@ -39,7 +39,8 @@ import {
   ScrollText,
   Library,
   ShoppingBag,
-  DatabaseBackup
+  DatabaseBackup,
+  MessageCircle
 } from 'lucide-react';
 
 import { LoginPage } from './features/auth/ui/LoginPage';
@@ -61,6 +62,7 @@ import {
   cargarAdministracionHome,
   cargarCompra,
   cargarDashboard,
+  cargarMensajeria,
   cargarDj08,
   cargarInventario,
   cargarProyectosCertificaciones,
@@ -111,6 +113,7 @@ const LoggerPage = lazy(() =>
 );
 
 const DashboardPageContainer = lazy(() => cargarDashboard().then(m => ({ default: m.DashboardPageContainer })));
+const MensajeriaPageContainer = lazy(() => cargarMensajeria().then(m => ({ default: m.MensajeriaPageContainer })));
 const ProductosPage = lazy(() => cargarInventario().then(m => ({ default: m.ProductosPageContainer })));
 const ClientesPage = lazy(() => cargarTerceros().then(m => ({ default: m.ClientesPageContainer })));
 const PerfilClientePage = lazy(() => cargarTerceros().then(m => ({ default: m.PerfilClientePageContainer })));
@@ -401,6 +404,7 @@ const TITULOS_MODULO: Partial<Record<Modulo, string>> = {
   administracion: 'Administración y Configuración',
   reportes: 'Reportes',
   rrhh: 'Gestión RRHH',
+  mensajeria: 'Mensajería',
 };
 
 /** Grupos desplegables del sidebar de Administración. */
@@ -1355,6 +1359,17 @@ function App() {
             >
               <Home className="w-6 h-6 text-gray-200 group-hover:text-white transition-colors" />
             </Link>
+            <Link
+              to="/mensajeria"
+              onClick={() => setModuloActivo('mensajeria')}
+              className={`p-2.5 rounded-lg hover:bg-gray-100 transition-all duration-300 ease-out hover:scale-110 active:scale-95 group ${
+                moduloActivo === 'mensajeria' ? 'bg-white/15' : ''
+              }`}
+              title="Mensajería"
+              aria-label="Mensajería"
+            >
+              <MessageCircle className="w-6 h-6 text-gray-200 group-hover:text-white transition-colors" />
+            </Link>
           </div>
 
           <nav className="hide-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto md:gap-4" aria-label="Módulos">
@@ -1420,9 +1435,9 @@ function App() {
             </button>
           </div>
         </header>
-        <div className={`col-span-1 ${hideSidebar ? '' : 'lg:col-start-2 lg:col-end-3'} row-start-2 row-end-3 min-w-0 flex flex-col w-full`}>
-          <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${hideSidebar ? 'bg-surface' : 'bg-gray-50'} p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-8 w-full`}>
-            <div className="mx-auto w-full max-w-[1600px] animate-fade-in-up [animation-fill-mode:both]">
+        <div className={`col-span-1 ${hideSidebar ? '' : 'lg:col-start-2 lg:col-end-3'} row-start-2 row-end-3 min-h-0 min-w-0 flex flex-col w-full`}>
+          <main className={`min-h-0 min-w-0 flex-1 ${hideSidebar ? 'bg-surface' : 'bg-gray-50'} w-full ${/^\/mensajeria\/?$/.test(location.pathname) ? 'overflow-hidden p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:p-4' : 'overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-8'}`}>
+            <div className={`mx-auto w-full ${/^\/mensajeria\/?$/.test(location.pathname) ? 'h-full min-h-0' : 'max-w-[1600px] animate-fade-in-up [animation-fill-mode:both]'}`}>
               <Suspense fallback={<SkeletonPagina />}>
               <Routes>
                 <Route
@@ -1434,6 +1449,14 @@ function App() {
                   element={
                     <ProtectedRoute currentPath="/dashboard">
                       <DashboardPageContainer />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/mensajeria"
+                  element={
+                    <ProtectedRoute currentPath="/mensajeria">
+                      <MensajeriaPageContainer />
                     </ProtectedRoute>
                   }
                 />
