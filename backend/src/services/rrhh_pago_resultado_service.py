@@ -14,7 +14,7 @@ puntuación de una evaluación, el servicio de evaluaciones llama a
 """
 
 from datetime import datetime
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP, ROUND_DOWN
 from typing import Dict, List, Optional
 
 from fastapi import HTTPException
@@ -440,10 +440,27 @@ class RrhhPagoResultadoService:
             )
 
         porcentaje = Decimal(porcentaje_impuesto or 0)
-        for fila in filas:
-            devengado = _q2(
-                (fila["coeficiente"] * Decimal(monto)) / suma_coeficientes
-            )
+        monto_total = Decimal(monto).quantize(DOS_DECIMALES)
+        # Método de mayores residuos: primero se asignan centavos hacia abajo
+        # y los centavos restantes se distribuyen por mayor fracción decimal.
+        importes_base = []
+        residuos = []
+        for indice, fila in enumerate(filas):
+            importe_bruto = (
+                Decimal(fila["coeficiente"]) * monto_total
+            ) / suma_coeficientes
+            importe_base = importe_bruto.quantize(DOS_DECIMALES, rounding=ROUND_DOWN)
+            importes_base.append(importe_base)
+            residuos.append((importe_bruto - importe_base, indice))
+
+        centavos_restantes = int(
+            ((monto_total - sum(importes_base, CERO)) / DOS_DECIMALES)
+            .to_integral_value(rounding=ROUND_HALF_UP)
+        )
+        for _, indice in sorted(residuos, key=lambda item: (-item[0], item[1]))[:centavos_restantes]:
+            importes_base[indice] += DOS_DECIMALES
+
+        for fila, devengado in zip(filas, importes_base):
             impuesto = _q2(devengado * porcentaje / Decimal("100"))
             fila["devengado"] = devengado
             fila["impuesto"] = impuesto
