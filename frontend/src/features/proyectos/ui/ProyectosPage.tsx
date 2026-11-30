@@ -184,7 +184,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         toast.error('Debe seleccionar un cliente');
         return;
       }
-      const fechaSolicitud = formData.fecha_proyecto || hoy;
+      const fechaSolicitud = formData.fecha_solicitud || hoy;
       const fechaEntrega = formData.fecha_entrega || addYears(fechaSolicitud, 1);
       if (!fechaSolicitud || !fechaEntrega || fechaEntrega < fechaSolicitud) {
         toast.error('La fecha de entrega no puede ser anterior a la fecha de proyecto');
@@ -194,7 +194,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         const data: ProyectoServicioUpdate = {
           id_cliente: Number(formData.id_cliente) || undefined,
           descripcion: formData.descripcion,
-          fecha_proyecto: fechaSolicitud,
+          fecha_solicitud: fechaSolicitud,
           fecha_entrega: fechaEntrega,
           estado: formData.estado,
           observaciones: formData.observaciones,
@@ -211,7 +211,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         const data: ProyectoServicioCreate = {
           id_cliente: pendingClientData ? undefined : (Number(formData.id_cliente) || undefined),
           descripcion: formData.descripcion,
-          fecha_proyecto: fechaSolicitud,
+          fecha_solicitud: fechaSolicitud,
           fecha_entrega: fechaEntrega,
           estado: formData.estado || 'PENDIENTE',
           observaciones: formData.observaciones,
@@ -229,7 +229,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     setConfirmModal({
       isOpen: true,
       title: '¿Eliminar proyecto?',
-      message: `¿Está seguro de eliminar la proyecto "${codigo}"?`,
+      message: `¿Está seguro de eliminar el proyecto "${codigo}"?`,
       onConfirm: async () => {
         try {
           await casosUso.deleteProyectoServicio(id);
@@ -246,7 +246,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     setConfirmModal({
       isOpen: true,
       title: '¿Cancelar proyecto?',
-      message: `¿Está seguro de cancelar la proyecto "${item.codigo_proyecto}"?`,
+      message: `¿Está seguro de cancelar el proyecto "${item.codigo_proyecto}"?`,
       onConfirm: async () => {
         try {
           await casosUso.updateProyectoServicio(item.id_proyecto_servicio, {
@@ -265,7 +265,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     setConfirmModal({
       isOpen: true,
       title: '¿Terminar proyecto?',
-      message: `¿Está seguro de marcar como terminada la proyecto "${item.codigo_proyecto}"?`,
+      message: `¿Está seguro de marcar como terminada el proyecto "${item.codigo_proyecto}"?`,
       onConfirm: async () => {
         try {
           await casosUso.updateProyectoServicio(item.id_proyecto_servicio, {
@@ -329,7 +329,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       id_proyecto_servicio: 0,
       id_cliente: data.id_cliente,
       descripcion: data.descripcion,
-      fecha_proyecto: data.fecha_proyecto,
+      fecha_solicitud: data.fecha_solicitud,
       fecha_entrega: data.fecha_entrega,
       estado: data.estado,
       observaciones: data.observaciones,
@@ -377,7 +377,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         }
         const contratoClientId = pendingClientData ? resolvedClientId! : Number(formContrato.id_cliente);
         if (aprobarModal.proyecto.id_cliente && !pendingClientData && contratoClientId !== aprobarModal.proyecto.id_cliente) {
-          toast.error('El cliente del contrato debe ser el mismo que el de la proyecto');
+          toast.error('El cliente del contrato debe ser el mismo que el de el proyecto');
           return;
         }
         const data: ContratoCreate = {
@@ -416,7 +416,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         const nuevoSuplemento = await casosUso.createSuplemento(data);
         const contratoDelSuplemento = aprobarModal.contratos.find(c => c.id_contrato === Number(formContrato.id_contrato_suplemento));
         if (aprobarModal.proyecto.id_cliente && contratoDelSuplemento?.id_cliente !== aprobarModal.proyecto.id_cliente) {
-          toast.error('El contrato seleccionado pertenece a un cliente distinto al de la proyecto');
+          toast.error('El contrato seleccionado pertenece a un cliente distinto al de el proyecto');
           return;
         }
         await persistirAprobacion({
@@ -442,7 +442,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         }
         const contratoDelSuplemento = aprobarModal.contratos.find(c => c.id_contrato === contratoId);
         if (aprobarModal.proyecto.id_cliente && contratoDelSuplemento?.id_cliente !== aprobarModal.proyecto.id_cliente) {
-          toast.error('El contrato seleccionado pertenece a un cliente distinto al de la proyecto');
+          toast.error('El contrato seleccionado pertenece a un cliente distinto al de el proyecto');
           return;
         }
         await persistirAprobacion({
@@ -460,7 +460,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           return;
         }
         if (aprobarModal.proyecto.id_cliente && contratoSeleccionado.id_cliente !== aprobarModal.proyecto.id_cliente) {
-          toast.error('El contrato seleccionado pertenece a un cliente distinto al de la proyecto');
+          toast.error('El contrato seleccionado pertenece a un cliente distinto al de el proyecto');
           return;
         }
         await persistirAprobacion({
@@ -506,7 +506,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     }
   };
 
-  const resetForm = () => { setFormData({ fecha_proyecto: hoy, fecha_entrega: addYears(hoy, 1) }); setEditingId(null); setClienteSearch(''); setPendingClientData(null); };
+  const resetForm = () => { setFormData({ fecha_solicitud: hoy, fecha_entrega: addYears(hoy, 1) }); setEditingId(null); setClienteSearch(''); setPendingClientData(null); };
 
   const openForm = (item?: ProyectoServicio) => {
     if (item) {
@@ -514,7 +514,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       setFormData({
         id_cliente: item.id_cliente,
         descripcion: item.descripcion,
-        fecha_proyecto: item.fecha_proyecto,
+        fecha_solicitud: item.fecha_solicitud,
         fecha_entrega: item.fecha_entrega,
         estado: item.estado,
         observaciones: item.observaciones,
@@ -610,7 +610,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             <MobileRecordCard
               key={item.id_proyecto_servicio}
               title={(item.aprobado && item.codigo_proyecto) ? item.codigo_proyecto : 'SOLICITUD'}
-              subtitle={formatFecha(item.fecha_proyecto) || 'N/A'}
+              subtitle={formatFecha(item.fecha_solicitud) || 'N/A'}
               icon={<ClipboardList className="h-4 w-4" />}
               tone={item.estado_por_revisar ? 'warning' : 'default'}
               badges={
@@ -648,7 +648,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               fields={[
                 {
                   label: 'Fecha',
-                  value: formatFecha(item.fecha_proyecto) || 'N/A',
+                  value: formatFecha(item.fecha_solicitud) || 'N/A',
                 },
                 {
                   label: 'Solicitud',
@@ -656,7 +656,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 },
               ]}
               onOpen={() => setDetailModal({ isOpen: true, item })}
-              openLabel={`Ver detalle de ${item.codigo_proyecto || 'la proyecto'}`}
+              openLabel={`Ver detalle de ${item.codigo_proyecto || 'el proyecto'}`}
               actions={
                 <>
                   {item.id_contrato &&
@@ -772,7 +772,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     <TableCell>
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-brand-50 text-brand-700 rounded text-sm font-mono font-medium">
                         <Tag className="h-3 w-3" />
-                        {item.codigo_proyecto || 'N/A'}
+                        {(item.aprobado && item.codigo_proyecto) ? item.codigo_proyecto : 'SOLICITUD'}
                       </span>
                       {item.estado_por_revisar && (
                         <span
@@ -783,7 +783,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                         </span>
                       )}
                     </TableCell>
-<TableCell>{formatFecha(item.fecha_proyecto) || 'N/A'}</TableCell>
+<TableCell>{formatFecha(item.fecha_solicitud) || 'N/A'}</TableCell>
                     <TableCell>
 {item.estado ? (
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
@@ -922,15 +922,15 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               <Label className="text-sm font-medium">Fecha Solicitud</Label>
               <DateInput
                 className="mt-1 focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
-                value={formData.fecha_proyecto || ''}
-                onChange={(fecha_proyecto) => handleFechaSolicitudChange(fecha_proyecto)}
+                value={formData.fecha_solicitud || ''}
+                onChange={(fecha_solicitud) => handleFechaSolicitudChange(fecha_solicitud)}
               />
             </div>
             <div>
               <Label className="text-sm font-medium">Fecha Entrega</Label>
               <DateInput
                 className="mt-1 focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
-                value={formData.fecha_entrega || addYears(formData.fecha_proyecto || hoy, 1)}
+                value={formData.fecha_entrega || addYears(formData.fecha_solicitud || hoy, 1)}
                 onChange={(fecha_entrega) => setFormData({...formData, fecha_entrega})}
               />
             </div>
@@ -1005,7 +1005,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             </div>
             <div className="md:col-span-2">
               <Label className="text-sm font-medium">Descripción</Label>
-              <Input value={formData.descripcion || ''} onChange={(e: any) => setFormData({...formData, descripcion: e.target.value})} className="mt-1" placeholder="Descripción de la proyecto" />
+              <Input value={formData.descripcion || ''} onChange={(e: any) => setFormData({...formData, descripcion: e.target.value})} className="mt-1" placeholder="Descripción de el proyecto" />
             </div>
             <div className="md:col-span-2">
               <Label className="text-sm font-medium">Observaciones</Label>
@@ -1023,7 +1023,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         isOpen={view === 'form'}
         onClose={() => { setView('list'); resetForm(); }}
         title={editingId ? 'Editar Proyecto' : 'Nuevo Proyecto'}
-        subtitle="Complete los datos de la proyecto"
+        subtitle="Complete los datos de el proyecto"
         icon={<ClipboardList className="h-6 w-6" />}
         size="lg"
         footer={
@@ -1102,7 +1102,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </div>
                 <div className="bg-gray-50 p-4 rounded-xl">
                   <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Fecha Solicitud</p>
-                  <p className="font-bold text-gray-900">{formatFecha(detailModal.item.fecha_proyecto) || 'N/A'}</p>
+                  <p className="font-bold text-gray-900">{formatFecha(detailModal.item.fecha_solicitud) || 'N/A'}</p>
                 </div>
                 <div className="bg-gray-50 p-4 rounded-xl">
                   <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Fecha Entrega</p>
