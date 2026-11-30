@@ -125,7 +125,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const hoy = toISODateLocal();
 
-  const handleFechaSolicitudChange = (fecha: string) => {
+  const handleFechaProyectoChange = (fecha: string) => {
     setFormData(prev => {
       let nuevaEntrega = prev.fecha_entrega;
       if (fecha) {
@@ -251,7 +251,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     });
   };
 
-  const handleCancelarSolicitud = async (item: ProyectoServicio) => {
+  const handleCancelarProyecto = async (item: ProyectoServicio) => {
     setConfirmModal({
       isOpen: true,
       title: '¿Cancelar proyecto?',
@@ -261,7 +261,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           await casosUso.updateProyectoServicio(item.id_proyecto_servicio, {
             estado: 'CANCELADA'
           });
-          toast.success('Solicitud cancelada');
+          toast.success('Proyecto cancelado');
           refresh();
           queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
         } catch (error: any) { toast.error(error.message || 'Error'); }
@@ -270,7 +270,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     });
   };
 
-  const handleTerminarSolicitud = async (item: ProyectoServicio) => {
+  const handleTerminarProyecto = async (item: ProyectoServicio) => {
     setConfirmModal({
       isOpen: true,
       title: '¿Terminar proyecto?',
@@ -280,7 +280,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           await casosUso.updateProyectoServicio(item.id_proyecto_servicio, {
             estado: 'TERMINADA'
           });
-          toast.success('Solicitud terminada');
+          toast.success('Proyecto terminado');
           refresh();
           queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
         } catch (error: any) { toast.error(error.message || 'Error'); }
@@ -622,7 +622,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   value: formatFecha(item.fecha_solicitud) || 'N/A',
                 },
                 {
-                  label: 'Solicitud',
+                  label: 'Proyecto',
                   value: `#${item.id_proyecto_servicio}`,
                 },
               ]}
@@ -688,13 +688,13 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       <IconButton
                         label="Cancelar"
                         icon={<X className="h-4 w-4" />}
-                        onClick={() => handleCancelarSolicitud(item)}
+                        onClick={() => handleCancelarProyecto(item)}
                         className="text-red-600 hover:bg-red-50 hover:text-red-800"
                       />
                       <IconButton
                         label="Terminar"
                         icon={<CheckSquare className="h-4 w-4" />}
-                        onClick={() => handleTerminarSolicitud(item)}
+                        onClick={() => handleTerminarProyecto(item)}
                         className="text-green-600 hover:bg-green-50 hover:text-green-800"
                       />
                     </>
@@ -834,7 +834,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           <IconButton
                             label="Cancelar"
                             icon={<X className="h-4 w-4" />}
-                            onClick={() => handleCancelarSolicitud(item)}
+                            onClick={() => handleCancelarProyecto(item)}
                             className="text-red-600 hover:bg-red-50 hover:text-red-800"
                           />
                         )}
@@ -842,7 +842,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           <IconButton
                             label="Terminar"
                             icon={<CheckSquare className="h-4 w-4" />}
-                            onClick={() => handleTerminarSolicitud(item)}
+                            onClick={() => handleTerminarProyecto(item)}
                             className="text-green-600 hover:bg-green-50 hover:text-green-800"
                           />
                         )}
@@ -890,11 +890,11 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <Label className="text-sm font-medium">Fecha Solicitud</Label>
+              <Label className="text-sm font-medium">Fecha del proyecto</Label>
               <DateInput
                 className="mt-1 focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
                 value={formData.fecha_solicitud || ''}
-                onChange={(fecha_solicitud) => handleFechaSolicitudChange(fecha_solicitud)}
+                onChange={(fecha_solicitud) => handleFechaProyectoChange(fecha_solicitud)}
               />
             </div>
             <div>
