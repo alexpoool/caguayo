@@ -280,7 +280,7 @@ class MensajeriaService:
             )
         await db.refresh(mensaje)
         if lectura and mensaje.leido_en is None:
-            await db.rollback()
+            await db.commit()
             raise HTTPException(status_code=409, detail="Confirme la entrega antes de leer")
         if cambio:
             conversacion = await self.repo.obtener_conversacion(db, mensaje.id_conversacion)

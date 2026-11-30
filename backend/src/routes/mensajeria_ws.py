@@ -2,10 +2,9 @@
 
 Ruta: ``/api/v1/mensajeria/ws/conversations/{id}?token=<JWT>``
 
-El navegador no permite mandar ``Authorization`` en el handshake de WebSocket,
-por eso el token viaja en el query string. Es una concesión consciente: el
-token queda en logs de acceso; para producción conviene un ticket efímero o
-un subprotocolo. Aquí se documenta como limitación de la tesis.
+Los clientes nuevos envían el JWT en el primer frame de autenticación.
+Se mantiene temporalmente el query string para clientes anteriores; debe
+evitarse en producción y los proxies deben omitir query strings de sus logs.
 
 El mensaje que llega por el socket pasa por el mismo servicio que el REST, así
 que permisos, persistencia y eventos no se duplican. La difusión es en memoria
@@ -14,7 +13,9 @@ del proceso; con varios workers habría que usar Redis o consumir Kafka.
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
 from uuid import UUID
@@ -87,6 +88,17 @@ async def conversacion_websocket(websocket: WebSocket, id_conversacion: UUID):
 
     token = _token_de_websocket(websocket)
     if not token:
+        try:
+            auth = await asyncio.wait_for(websocket.receive_json(), timeout=5)
+            if isinstance(auth, dict) and auth.get("type") == "auth":
+                candidato = auth.get("token")
+                if isinstance(candidato, str):
+                    token = candidato.strip()
+        except WebSocketDisconnect:
+            return
+        except (TimeoutError, ValueError):
+            pass
+    if not token:
         await _error_y_cerrar(
             websocket,
             status_code=401,
@@ -98,12 +110,15 @@ async def conversacion_websocket(websocket: WebSocket, id_conversacion: UUID):
     try:
         payload = _decodificar_token(f"Bearer {token}")
         contexto: ContextoUsuario = contexto_desde_payload(payload)
+        expiracion = float(payload.get("exp", 0))
+        if expiracion <= time.time():
+            raise HTTPException(status_code=401, detail="Token expirado")
         id_usuario = contexto.id_usuario
-    except HTTPException as exc:
+    except (HTTPException, ValueError, TypeError) as exc:
         await _error_y_cerrar(
             websocket,
-            status_code=exc.status_code,
-            detail=str(exc.detail),
+            status_code=401,
+            detail="Token inválido o expirado",
             close_code=4401,
         )
         return
@@ -125,6 +140,9 @@ async def conversacion_websocket(websocket: WebSocket, id_conversacion: UUID):
                 )
                 return
 
+            # No conservar una transacción de lectura abierta mientras el socket está ocioso.
+            if isinstance(db, AsyncSession):
+                await db.rollback()
             websocket_manager.add(contexto.tenant_id, id_conversacion, contexto.id_usuario, websocket)
             await websocket.send_json(
                 {
@@ -137,7 +155,14 @@ async def conversacion_websocket(websocket: WebSocket, id_conversacion: UUID):
 
             while True:
                 try:
-                    data = await websocket.receive_json()
+                    restante = expiracion - time.time()
+                    if restante <= 0:
+                        raise TimeoutError
+                    data = await asyncio.wait_for(websocket.receive_json(), timeout=restante)
+                except TimeoutError:
+                    await _error_y_cerrar(websocket, status_code=401,
+                                         detail="Token expirado", close_code=4401)
+                    return
                 except ValueError:
                     await websocket.send_json(
                         {
@@ -190,6 +215,8 @@ async def conversacion_websocket(websocket: WebSocket, id_conversacion: UUID):
                         tenant_id=contexto.tenant_id,
                     )
                 except HTTPException as exc:
+                    if isinstance(db, AsyncSession):
+                        await db.rollback()
                     await websocket.send_json(
                         {
                             "type": "error",
@@ -208,7 +235,7 @@ async def conversacion_websocket(websocket: WebSocket, id_conversacion: UUID):
     except WebSocketDisconnect:
         pass
     except Exception:  # noqa: BLE001 - no tumbar el servidor por un socket
-        logger.exception("error inesperado en websocket conversacion=%s", id_conversacion)
+        logger.warning("error inesperado en websocket conversacion=%s", id_conversacion)
         try:
             await websocket.close(code=1011)
         except Exception:  # noqa: BLE001

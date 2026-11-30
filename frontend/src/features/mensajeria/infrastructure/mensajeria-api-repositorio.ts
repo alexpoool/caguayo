@@ -16,7 +16,6 @@ function construirUrlWebSocket(idConversacion: string): string | null {
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.pathname = `${url.pathname.replace(/\/+$/, '')}/mensajeria/ws/conversations/${encodeURIComponent(idConversacion)}`;
   url.search = '';
-  url.searchParams.set('token', token);
   return url.toString();
 }
 
@@ -33,6 +32,7 @@ export function abrirCanal(idConversacion: string, callbacks: CallbacksCanal): C
   let cerrado = false;
   let intentos = 0;
   const urlCanal = url;
+  let autorizado = false;
 
   function programarReconexion() {
     if (cerrado) return;
@@ -44,6 +44,7 @@ export function abrirCanal(idConversacion: string, callbacks: CallbacksCanal): C
   function conectar() {
     if (cerrado) return;
     callbacks.onEstado('conectando');
+    autorizado = false;
 
     try {
       socket = new WebSocket(urlCanal);
@@ -55,7 +56,12 @@ export function abrirCanal(idConversacion: string, callbacks: CallbacksCanal): C
     }
 
     socket.onopen = () => {
-      // El handshake de transporte no implica que el servidor autorizó la sala.
+      const token = authHelpers.getToken();
+      if (!token) {
+        socket?.close(4401, 'sin sesión');
+        return;
+      }
+      socket?.send(JSON.stringify({ type: 'auth', token }));
     };
 
     socket.onmessage = (event) => {
@@ -67,6 +73,7 @@ export function abrirCanal(idConversacion: string, callbacks: CallbacksCanal): C
         };
         if (data.type === 'connected') {
           intentos = 0;
+          autorizado = true;
           callbacks.onEstado('conectado');
         } else if (['message', 'message.created', 'message.delivered', 'message.read'].includes(data.type ?? '') && data.message) {
           callbacks.onMensaje(data.message);
@@ -84,6 +91,7 @@ export function abrirCanal(idConversacion: string, callbacks: CallbacksCanal): C
     };
 
     socket.onclose = (event) => {
+      autorizado = false;
       callbacks.onEstado('desconectado');
       if (cerrado) return;
       // 4401/4403/4404 son errores de auth/permisos: reintentar no ayuda.
@@ -99,7 +107,7 @@ export function abrirCanal(idConversacion: string, callbacks: CallbacksCanal): C
 
   return {
     enviar: (contenido: string) => {
-      if (socket?.readyState !== WebSocket.OPEN) return false;
+      if (!autorizado || socket?.readyState !== WebSocket.OPEN) return false;
       socket.send(JSON.stringify({ contenido }));
       return true;
     },

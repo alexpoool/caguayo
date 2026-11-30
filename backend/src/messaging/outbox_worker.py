@@ -61,15 +61,18 @@ async def ejecutar(tenant_id: str) -> None:
     if not settings.KAFKA_ENABLED:
         raise SystemExit("KAFKA_ENABLED=false: los eventos permanecen pendientes")
     publisher = KafkaEventPublisher()
-    while True:
-        try:
-            async for db in get_auth_session(tenant_id):
-                trabajo = await publicar_uno(db, publisher, tenant_id)
-            if not trabajo:
-                await asyncio.sleep(1)
-        except Exception:
-            logger.warning("outbox: error de sesión; reintento")
-            await asyncio.sleep(5)
+    try:
+        while True:
+            try:
+                async for db in get_auth_session(tenant_id):
+                    trabajo = await publicar_uno(db, publisher, tenant_id)
+                if not trabajo:
+                    await asyncio.sleep(1)
+            except Exception:
+                logger.warning("outbox: error de sesión; reintento")
+                await asyncio.sleep(5)
+    finally:
+        await publisher.close()
 
 
 if __name__ == "__main__":

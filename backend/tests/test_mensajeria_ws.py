@@ -137,3 +137,13 @@ def test_ajeno_cierra_con_4403(ws_client, fake_service):
     assert error["type"] == "error"
     assert error["code"] == 403
     assert cierre.value.code == 4403
+
+
+def test_autenticacion_en_primer_frame_sin_token_en_url(ws_client, fake_service):
+    with ws_client.websocket_connect(
+        f"/api/v1/mensajeria/ws/conversations/{CONV}"
+    ) as ws:
+        ws.send_json({"type": "auth", "token": _token(1)})
+        assert ws.receive_json()["type"] == "connected"
+        ws.send_json({"type": "ping"})
+        assert ws.receive_json()["type"] == "pong"
