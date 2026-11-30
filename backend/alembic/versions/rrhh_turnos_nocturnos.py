@@ -15,6 +15,7 @@ revision: str = "rrhh_turnos_nocturnos"
 down_revision: Union[str, Sequence[str], None] = (
     "add_liquidacion_referencias",
     "rename_comision_gestion",
+    "seed_generic_data",
 )
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
