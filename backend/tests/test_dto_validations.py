@@ -478,3 +478,37 @@ class TestCompraCreate:
         c = CompraCreate(id_cliente=1, detalles=[])
         assert c.id_cliente == 1
         assert len(c.detalles) == 0
+
+
+class TestProductosRedondeo:
+    def test_redondea_precios_al_validar_el_dto(self):
+        from src.dto import ProductosCreate
+
+        producto = ProductosCreate(
+            id_subcategoria=1,
+            nombre="Producto decimal",
+            moneda_compra=1,
+            precio_compra="10.125",
+            moneda_venta=1,
+            precio_venta="15.555",
+            precio_minimo="12.345",
+        )
+        assert producto.precio_compra == Decimal("10.13")
+        assert producto.precio_venta == Decimal("15.56")
+        assert producto.precio_minimo == Decimal("12.35")
+
+    def test_redondea_stock_y_cantidad_de_respuesta(self):
+        from src.dto.productos_dto import ProductoSimpleRead
+
+        producto = ProductoSimpleRead(
+            id_producto=1,
+            nombre="Producto",
+            precio_venta="4.555",
+            precio_minimo="3.333",
+            cantidad="2.345",
+            stock="8.999",
+        )
+        assert producto.precio_venta == Decimal("4.56")
+        assert producto.precio_minimo == Decimal("3.33")
+        assert producto.cantidad == Decimal("2.35")
+        assert producto.stock == Decimal("9.00")

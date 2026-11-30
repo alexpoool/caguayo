@@ -1,17 +1,19 @@
-"""Normaliza los campos numéricos de negocio a dos decimales.
+"""Normaliza exclusivamente columnas numéricas de negocio a dos decimales.
 
-La migración inspecciona el esquema real para cubrir las tablas existentes
-sin depender de nombres históricos. Excluye PK, FK y campos técnicos
-explícitos. El redondeo de datos usa ROUND_HALF_UP de PostgreSQL.
-La operación es irreversible respecto a la precisión anterior: conservar
-un respaldo de la base de datos antes de ejecutarla.
+No convierte enteros indiscriminadamente: solo transforma columnas INTEGER
+identificadas como cantidades de negocio. Los demás enteros son códigos,
+contadores o datos discretos y permanecen enteros.
+
+Todas las tablas cuyo nombre comienza por ficha_ quedan fuera, incluidas
+ficha_costo, ficha_insumo, ficha_mano_obra, ficha_tarifa y futuras tablas del
+módulo. Se requiere respaldo verificado antes de ejecutar esta migración.
 """
-
 from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
 
+from src.core.numeric_policy import should_normalize_business_numeric
 
 revision: str = "round_business_numeric_2dp"
 down_revision: Union[str, Sequence[str], None] = (
@@ -22,19 +24,6 @@ down_revision: Union[str, Sequence[str], None] = (
 branch_labels = None
 depends_on = None
 
-_TECHNICAL_INTEGER_COLUMNS = {
-    "puerto",
-    "status_code",
-    "ano_fiscal",
-    "orden",
-    "numero_etapa",
-    "sucursal",
-}
-_TECHNICAL_TABLE_COLUMNS = {
-    ("calificaciones", "valor"),  # Catálogo discreto: 5, 10 o 100.
-}
-_TARGET_TYPE = sa.Numeric(38, 2)
-
 
 def _business_numeric_columns(bind):
     inspector = sa.inspect(bind)
@@ -42,6 +31,7 @@ def _business_numeric_columns(bind):
     for table_name in inspector.get_table_names(schema="public"):
         if table_name == "alembic_version":
             continue
+
         primary_keys = set(
             inspector.get_pk_constraint(table_name, schema="public").get(
                 "constrained_columns", []
@@ -49,9 +39,7 @@ def _business_numeric_columns(bind):
             or []
         )
         foreign_keys = set()
-        for foreign_key in inspector.get_foreign_keys(
-            table_name, schema="public"
-        ):
+        for foreign_key in inspector.get_foreign_keys(table_name, schema="public"):
             foreign_keys.update(foreign_key.get("constrained_columns") or [])
 
         for column in inspector.get_columns(table_name, schema="public"):
@@ -59,31 +47,29 @@ def _business_numeric_columns(bind):
             if (
                 name in primary_keys
                 or name in foreign_keys
-                or name in _TECHNICAL_INTEGER_COLUMNS
-                or (table_name, name) in _TECHNICAL_TABLE_COLUMNS
                 or name == "id"
                 or name.startswith("id_")
                 or name.endswith("_id")
             ):
                 continue
-            if isinstance(
-                column["type"], (sa.Integer, sa.Numeric, sa.Float)
-            ):
-                table_sql = (
-                    f"{preparer.quote_schema('public')}."
-                    f"{preparer.quote(table_name)}"
-                )
-                column_sql = preparer.quote(name)
-                yield table_name, column, table_sql, column_sql
+            if not should_normalize_business_numeric(table_name, name, column["type"]):
+                continue
+
+            table_sql = (
+                f"{preparer.quote_schema('public')}."
+                f"{preparer.quote(table_name)}"
+            )
+            column_sql = preparer.quote(name)
+            yield table_name, column, table_sql, column_sql
 
 
 def upgrade() -> None:
     bind = op.get_bind()
-    for table_name, column, table_sql, column_sql in _business_numeric_columns(bind):
+    for _table_name, _column, table_sql, column_sql in _business_numeric_columns(bind):
         op.execute(
             sa.text(
                 f"ALTER TABLE {table_sql} ALTER COLUMN {column_sql} "
-                f"TYPE NUMERIC(38, 2) "
+                "TYPE NUMERIC(38, 2) "
                 f"USING ROUND({column_sql}::numeric, 2)"
             )
         )
@@ -91,7 +77,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     raise RuntimeError(
-        "La conversión a dos decimales puede haber descartado precisión y "
-        "haber convertido cantidades enteras en fraccionarias. No existe un "
-        "downgrade seguro automático; restaura el respaldo previo a la migración."
+        "La conversión puede haber descartado precisión anterior. No existe un "
+        "downgrade automático seguro; restaura el respaldo previo a la migración."
     )

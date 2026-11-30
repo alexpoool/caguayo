@@ -14,7 +14,7 @@ class Servicio(SQLModel, table=True):
     codigo_servicio: Optional[str] = Field(default=None, max_length=50, unique=True)
     concepto: Optional[str] = None
     unidad_medida: Optional[str] = Field(default=None, max_length=20)
-    precio: Decimal = Field(default=Decimal("0.00"))
+    precio: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     observaciones: Optional[str] = None
 
@@ -77,7 +77,7 @@ class Etapa(SQLModel, table=True):
     fecha_entrega: Optional[date] = None
     fecha_pago: Optional[date] = None
     descripcion: Optional[str] = None
-    valor: Decimal = Field(default=Decimal("0.00"))
+    valor: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     pagada: bool = Field(default=False)
     tipo_etapa: Optional[str] = Field(default="TAREAS", max_length=20)
@@ -120,8 +120,8 @@ class TareaEtapa(SQLModel, table=True):
     codigo_extendido: Optional[str] = Field(default=None, max_length=100)
     concepto_modificado: Optional[str] = None
     unidad_medida: Optional[str] = Field(default=None, max_length=20)
-    cantidad: Decimal = Field(default=Decimal("0.00"))
-    precio_ajustado: Decimal = Field(default=Decimal("0.00"))
+    cantidad: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    precio_ajustado: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     observaciones_ajustadas: Optional[str] = None
     facturada: bool = Field(default=False)
@@ -146,7 +146,7 @@ class PersonaEtapa(SQLModel, table=True):
             primary_key=True,
         )
     )
-    cobro: Decimal = Field(default=Decimal("0.00"))
+    cobro: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     id_moneda: int = Field(
         sa_column=Column(
             ForeignKey("moneda.id_moneda"),
@@ -155,7 +155,7 @@ class PersonaEtapa(SQLModel, table=True):
         )
     )
     liquidada: bool = Field(default=False)
-    por_cobrar: Decimal = Field(default=Decimal("0.00"))
+    por_cobrar: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
 
     #: La migración del legacy no sabe en qué etapa va cada artista: `artista_
     #: contrato` dice el contrato y el cobro, no la etapa. La Fase O los concentra
@@ -184,8 +184,8 @@ class FacturaServicio(SQLModel, table=True):
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     fecha: Optional[date] = None
     descripcion: Optional[str] = None
-    importe: Decimal = Field(default=Decimal("0.00"))
-    pagado: Decimal = Field(default=Decimal("0.00"))
+    importe: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    pagado: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     observaciones: Optional[str] = None
     cuenta_factura: Optional[str] = Field(default=None, max_length=50)
     id_usuario: Optional[int] = Field(default=None, foreign_key="usuarios.id_usuario")
@@ -217,7 +217,7 @@ class Oferta(SQLModel, table=True):
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     fecha: Optional[date] = None
     descripcion: Optional[str] = None
-    importe: Decimal = Field(default=Decimal("0.00"))
+    importe: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     observaciones: Optional[str] = None
     cuenta_factura: Optional[str] = Field(default=None, max_length=50)
     id_usuario: Optional[int] = Field(default=None, foreign_key="usuarios.id_usuario")
@@ -239,8 +239,8 @@ class PagoFacturaServicio(SQLModel, table=True):
     id_factura_servicio: Optional[int] = Field(
         default=None, foreign_key="factura_servicio.id_factura_servicio"
     )
-    monto: Decimal = Field(default=Decimal("0.00"))
-    monto_disponible: Decimal = Field(default=Decimal("0.00"))
+    monto: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    monto_disponible: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     fecha: Optional[date] = None
     doc_traza: Optional[str] = Field(default=None, max_length=100)
@@ -265,21 +265,21 @@ class PersonaLiquidacion(SQLModel, table=True):
     descripcion: Optional[str] = None
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     tipo_pago: str = Field(default="TRANSFERENCIA", max_length=50)
-    importe: Decimal = Field(default=Decimal("0.00"))
-    porcentaje_agencia: Decimal = Field(default=Decimal("10.00"))
-    importe_agencia: Decimal = Field(default=Decimal("0.00"))
-    porciento_gestion: Decimal = Field(default=Decimal("0.00"))
-    porciento_empresa: Decimal = Field(default=Decimal("0.00"))
-    devengado: Decimal = Field(default=Decimal("0.00"))
-    tributario: Decimal = Field(default=Decimal("0.00"))
-    tributario_monto: Decimal = Field(default=Decimal("0.00"))
-    comision_bancaria: Decimal = Field(default=Decimal("0.00"))
-    neto_pagar: Decimal = Field(default=Decimal("0.00"))
+    importe: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    porcentaje_agencia: Decimal = Field(default=Decimal("10.00"), decimal_places=2, max_digits=38)
+    importe_agencia: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    porciento_gestion: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    porciento_empresa: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    devengado: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    tributario: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    tributario_monto: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    comision_bancaria: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    neto_pagar: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     id_tipo_concepto: Optional[int] = None
     doc_pago_liquidacion: Optional[str] = Field(default=None, max_length=100)
     referencia_bancaria: Optional[str] = Field(default=None, max_length=150)
     factura: Optional[str] = Field(default=None, max_length=100)
-    gasto_empresa: Decimal = Field(default=Decimal("0.00"))
+    gasto_empresa: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     observacion: Optional[str] = None
     confirmado: bool = Field(default=False)
     id_pago: Optional[int] = Field(
@@ -312,10 +312,10 @@ class Certificacion(SQLModel, table=True):
     descripcion: Optional[str] = None
     observaciones: Optional[str] = None
     fecha: Optional[date] = None
-    a_cobrar: Decimal = Field(default=Decimal("0.00"))
-    impuesto_venta_onat: Decimal = Field(default=Decimal("0.00"))
-    ajuste_porciento: Decimal = Field(default=Decimal("0.00"))
-    ajuste_valor: Decimal = Field(default=Decimal("0.00"))
+    a_cobrar: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    impuesto_venta_onat: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    ajuste_porciento: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    ajuste_valor: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     facturado: bool = Field(default=False)
 
     etapa: "Etapa" = Relationship(back_populates="certificaciones")
@@ -356,10 +356,10 @@ class ItemFacturaServicio(SQLModel, table=True):
     codigo_extendido: Optional[str] = Field(default=None, max_length=100)
     concepto: Optional[str] = None
     unidad_medida: Optional[str] = Field(default=None, max_length=20)
-    cantidad: Decimal = Field(default=Decimal("0.00"))
-    precio: Decimal = Field(default=Decimal("0.00"))
-    ajuste_porciento: Decimal = Field(default=Decimal("0.00"))
-    ajuste_valor: Decimal = Field(default=Decimal("0.00"))
+    cantidad: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    precio: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    ajuste_porciento: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    ajuste_valor: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
 
     factura: "FacturaServicio" = Relationship(
         back_populates="items",
@@ -389,10 +389,10 @@ class ItemOferta(SQLModel, table=True):
     codigo_extendido: Optional[str] = Field(default=None, max_length=100)
     concepto: Optional[str] = None
     unidad_medida: Optional[str] = Field(default=None, max_length=20)
-    cantidad: Decimal = Field(default=Decimal("0.00"))
-    precio: Decimal = Field(default=Decimal("0.00"))
-    ajuste_porciento: Decimal = Field(default=Decimal("0.00"))
-    ajuste_valor: Decimal = Field(default=Decimal("0.00"))
+    cantidad: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    precio: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    ajuste_porciento: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    ajuste_valor: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
 
     oferta: "Oferta" = Relationship(
         back_populates="items",

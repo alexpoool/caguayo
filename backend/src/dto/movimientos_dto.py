@@ -13,12 +13,7 @@ from src.core.rounding import round_to_two_decimals
 
 class TipoMovimientoBase(SQLModel):
     tipo: str
-    factor: Decimal = Field(decimal_places=2, max_digits=8)
-
-    @field_validator("factor", mode="before")
-    @classmethod
-    def redondear_factor(cls, value):
-        return round_to_two_decimals(value) if value is not None else None
+    factor: int = 1
 
 
 class TipoMovimientoCreate(TipoMovimientoBase):
@@ -31,16 +26,11 @@ class TipoMovimientoRead(TipoMovimientoBase):
 
 class TipoMovimientoUpdate(SQLModel):
     tipo: Optional[str] = None
-    factor: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=8)
-
-    @field_validator("factor", mode="before")
-    @classmethod
-    def redondear_factor(cls, value):
-        return round_to_two_decimals(value) if value is not None else None
+    factor: Optional[int] = None
 
 
 class MovimientoBase(SQLModel):
-    @field_validator("cantidad", mode="before")
+    @field_validator("cantidad", "precio_compra", "precio_venta", mode="before")
     @classmethod
     def redondear_cantidad(cls, value):
         return round_to_two_decimals(value) if value is not None else None
@@ -89,7 +79,7 @@ class MovimientoRead(MovimientoBase):
 
 
 class MovimientoUpdate(SQLModel):
-    @field_validator("cantidad", mode="before")
+    @field_validator("cantidad", "precio_compra", "precio_venta", mode="before")
     @classmethod
     def redondear_cantidad(cls, value):
         return round_to_two_decimals(value) if value is not None else None

@@ -18,7 +18,7 @@ class TipoMovimiento(SQLModel, table=True):
         default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
     )
     tipo: str = Field(max_length=20, unique=True)
-    factor: Decimal = Field(decimal_places=2, max_digits=8)
+    factor: int = Field(default=1)
 
     movimientos: List["Movimiento"] = Relationship(back_populates="tipo_movimiento")
 

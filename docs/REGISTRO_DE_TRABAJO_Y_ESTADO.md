@@ -6,7 +6,7 @@
 - Los campos numéricos de negocio se almacenan y presentan con dos decimales.
 - Se conservan enteros técnicos, identificadores y claves foráneas.
 - El redondeo acordado es `ROUND_HALF_UP`.
-- Las cantidades de negocio pueden admitir fracciones (por ejemplo, 2.40).
+- Las cantidades de inventario, compras y ventas también se redondean obligatoriamente a dos decimales.
 
 ### Cambios incluidos en esta revisión
 - Añadida utilidad backend para cuantizar valores con `Decimal` a dos decimales.
@@ -16,10 +16,10 @@
 - Actualizados DTO de compras, ventas y RRHH para cantidades/horas decimales.
 - Actualizadas utilidades frontend para redondear y presentar dos decimales por defecto.
 - Actualizadas pruebas de formato decimal.
-- Los coeficientes de ficha de costo pasan a dos decimales según la política acordada.
+- Ficha de Costo queda completamente fuera de la política; conserva sus coeficientes y precisiones originales.
 
 ### Excepciones técnicas preservadas
-`puerto`, `status_code`, `ano_fiscal`, `orden`, `numero_etapa`, `sucursal`, claves primarias, claves foráneas y `calificaciones.valor` (catálogo discreto 5/10/100).
+`puerto`, `status_code`, `ano_fiscal`, `orden`, `numero_etapa`, `sucursal`, claves primarias, claves foráneas, `tipo_movimiento.factor`, `calificaciones.valor` (catálogo discreto 5/10/100) y todas las tablas `ficha_*`.
 
 ### Riesgos y pasos pendientes de validación
 - La migración debe ejecutarse solo después de un respaldo verificado de PostgreSQL.
@@ -42,6 +42,29 @@ Cambios preparados en la rama `dev`. No se debe considerar validado el despliegu
 Resultado local: 123 pruebas unitarias en verde (incluye `test_dto_validations` y `test_dj08_dto`). Las pruebas de integración no se ejecutaron: PostgreSQL no estaba levantado en la máquina. Las pruebas frontend pasan salvo `useInfiniteList.test.tsx`, que falla también en aislamiento y no está relacionada con este cambio.
 
 ### Pendiente de decisión
-- `models/ficha_costo.py` sigue declarando `NUMERIC(22,16)` para coeficientes y `NUMERIC(20,6)` para importes, mientras la migración deja esas columnas en `NUMERIC(38,2)`. Una base nueva creada con `create_all` queda con un esquema distinto de una base migrada. Hay que elegir: bajar el modelo a dos decimales o excluir `ficha_costo` de la conversión.
+- La decisión pendiente se resolvió: se excluye todo el módulo de Ficha de Costo, incluidas `ficha_costo`, `ficha_insumo`, `ficha_mano_obra`, `ficha_tarifa` y futuras tablas con prefijo `ficha_`.
 - `downgrade` sigue siendo intencionalmente manual (restaurar respaldo).
-- Validar la migración y las cantidades fraccionarias contra una copia de la base real antes de desplegar.
+- Validar la migración contra una copia de PostgreSQL antes de desplegar; la sesión no tiene acceso a la base de datos real.
+
+
+## Segunda revisión — política numérica definitiva (2026-11-30)
+
+### Decisiones confirmadas
+- Los importes, precios, salarios, pagos, saldos y cantidades de inventario/compras/ventas se almacenan con dos decimales.
+- El redondeo de entradas es decimal `ROUND_HALF_UP`; no se usa `FLOAT` binario para importes.
+- Las cantidades fraccionarias también se limitan a dos decimales (opción A confirmada).
+- Ficha de Costo se excluye completamente. Se restauraron los valores originales de sus coeficientes y la precisión original de sus modelos.
+- También se excluye `ficha_tarifa`, porque sus tarifas horarias pertenecen al cálculo de Ficha de Costo.
+
+### Correcciones incorporadas
+- La migración ya no convierte todos los enteros no identificadores. Solo permite columnas INTEGER de cantidad enumeradas explícitamente; otros enteros técnicos/discretos permanecen enteros.
+- Se excluyen explícitamente todas las tablas cuyo nombre comienza por `ficha_`, cubriendo las cuatro tablas conocidas y futuras tablas auxiliares del módulo.
+- `calificaciones.valor` y `tipo_movimiento.factor` quedan protegidos como valores discretos.
+- Se añadió una política reutilizable y pruebas unitarias para la selección de columnas de la migración.
+- Se actualizó el esquema SQL para representar las columnas de negocio conocidas a dos decimales y conservar las precisiones de las tablas `ficha_*`.
+
+### Validación pendiente
+- Las pruebas nuevas de política numérica y la suite completa deben ejecutarse en el entorno del proyecto.
+- La migración no se ha ejecutado contra PostgreSQL en esta sesión. Antes de aplicarla se requiere respaldo verificado y ensayo sobre una copia real.
+- `backend/schema.sql` es un snapshot; para garantizar paridad total con el estado de todos los modelos debe regenerarse desde SQLModel en el entorno de desarrollo y compararse con las migraciones.
+- No se afirma que las pruebas previas (123 unitarias y frontend con una excepción ajena) validen estos cambios nuevos.
