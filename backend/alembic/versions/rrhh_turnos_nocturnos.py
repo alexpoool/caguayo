@@ -24,8 +24,10 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     # La salida menor que la entrada representa el día siguiente. La igualdad
     # sigue prohibida por validación de aplicación.
-    op.drop_constraint("chk_horas_asistencia", "asistencia", type_="check")
-    op.drop_constraint("chk_horario", "empleados", type_="check")
+    op.execute("ALTER TABLE asistencia DROP CONSTRAINT IF EXISTS chk_horas_asistencia")
+    op.execute("ALTER TABLE asistencia DROP CONSTRAINT IF EXISTS chk_asistencia_horas")
+    op.execute("ALTER TABLE empleados DROP CONSTRAINT IF EXISTS chk_horario")
+    op.execute("ALTER TABLE empleados DROP CONSTRAINT IF EXISTS chk_empleados_horario")
 
 
 def downgrade() -> None:
