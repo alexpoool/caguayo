@@ -13,8 +13,8 @@ import sqlalchemy as sa
 
 revision: str = "rrhh_turnos_nocturnos"
 down_revision: Union[str, Sequence[str], None] = (
-    "drop_pel_codigo_unique",
-    "add_estado_anulado",
+    "add_liquidacion_referencias",
+    "rename_comision_gestion",
 )
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
