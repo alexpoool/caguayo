@@ -22,9 +22,9 @@ class ItemVentaEfectivo(SQLModel, table=True):
     )
     id_venta_efectivo: int = Field(foreign_key="venta_efectivo.id_venta_efectivo")
     id_producto: int = Field(foreign_key="productos.id_producto")
-    cantidad: int = Field(default=1)
-    precio_compra: Decimal = Field(decimal_places=4, max_digits=15)
-    precio_venta: Decimal = Field(decimal_places=4, max_digits=15)
+    cantidad: Decimal = Field(default=Decimal("1.00"), decimal_places=2, max_digits=15)
+    precio_compra: Decimal = Field(decimal_places=2, max_digits=15)
+    precio_venta: Decimal = Field(decimal_places=2, max_digits=15)
     id_moneda: int = Field(foreign_key="moneda.id_moneda")
     codigo: Optional[str] = Field(default=None, max_length=100)
     id_anexo: Optional[int] = Field(

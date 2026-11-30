@@ -210,7 +210,7 @@ class RrhhEvaluacionObjetivo(SQLModel, table=True):
         sa_column=Column(Numeric(6, 2), nullable=False),
     )
     # Estrellas del objetivo en esta evaluación (0–5; NULL = sin puntuar).
-    resultado: Optional[int] = None
+    resultado: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=4)
     # Texto libre: apreciación cualitativa sobre este objetivo.
     valoracion: Optional[str] = None
     # Texto libre: qué debería hacer el empleado respecto a este objetivo.

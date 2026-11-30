@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
-import { add, div, formatCifra, mul, percentToMultiplier, sub, toFixed, toNumber } from './decimal';
+import { add, div, formatCifra, mul, normalizeBusinessPayload, percentToMultiplier, roundToTwoDecimals, sub, toFixed, toNumber } from './decimal';
 
 describe('decimal', () => {
   it('suma y resta sin perder precisión', () => {
@@ -25,11 +25,37 @@ describe('decimal', () => {
     expect(toNumber(new Decimal('42.5'))).toBe(42.5);
   });
 
-  it('recorta ceros finales con formatCifra', () => {
-    expect(formatCifra('100.50')).toBe('100.5');
-    expect(formatCifra(0)).toBe('0');
-    expect(formatCifra(null)).toBe('0');
-    expect(formatCifra('')).toBe('0');
+  it('formatea cantidades con dos decimales y redondeo HALF_UP', () => {
+    expect(formatCifra('100.50')).toBe('100.50');
+    expect(formatCifra(0)).toBe('0.00');
+    expect(formatCifra(null)).toBe('0.00');
+    expect(formatCifra('')).toBe('0.00');
+    expect(roundToTwoDecimals('4.055').toFixed(2)).toBe('4.06');
     expect(formatCifra('123.456789', 3)).toBe('123.457');
+  });
+});
+
+
+describe('normalizeBusinessPayload', () => {
+  it('redondea cantidades e importes y preserva enteros técnicos', () => {
+    expect(normalizeBusinessPayload({
+      cantidad: 1.235,
+      precio_venta: '2.345',
+      id_producto: 17,
+      factor: -1,
+      cantidad_empleados: 4,
+    })).toEqual({
+      cantidad: '1.24',
+      precio_venta: '2.35',
+      id_producto: 17,
+      factor: -1,
+      cantidad_empleados: 4,
+    });
+  });
+
+  it('no modifica peticiones del módulo Ficha de Costo ni sus tarifas', () => {
+    const payload = { coef_gastos: '0.2587298394047821', tarifa_horaria: '3.123456' };
+    expect(normalizeBusinessPayload(payload, '/fichas-costo')).toEqual(payload);
+    expect(normalizeBusinessPayload(payload, '/ficha-tarifas')).toEqual(payload);
   });
 });

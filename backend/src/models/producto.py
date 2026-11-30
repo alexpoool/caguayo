@@ -30,10 +30,10 @@ class Productos(SQLModel, table=True):
     nombre: str = Field(max_length=150)
     descripcion: Optional[str] = None
     moneda_compra: int = Field(foreign_key="moneda.id_moneda")
-    precio_compra: Decimal
+    precio_compra: Decimal = Field(decimal_places=2, max_digits=38)
     moneda_venta: int = Field(foreign_key="moneda.id_moneda")
-    precio_venta: Decimal
-    precio_minimo: Decimal
+    precio_venta: Decimal = Field(decimal_places=2, max_digits=38)
+    precio_minimo: Decimal = Field(decimal_places=2, max_digits=38)
 
     # Relaciones
     subcategoria: "Subcategorias" = Relationship(back_populates="productos")
