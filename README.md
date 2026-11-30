@@ -558,3 +558,38 @@ To create a new migration:
 ## License
 
 This project is licensed under the MIT License.
+
+
+### Desarrollo local: comandos de dev.sh
+
+El lanzador conserva el menú interactivo y permite automatizar comandos:
+
+```bash
+./scripts/dev.sh doctor
+./scripts/dev.sh start
+./scripts/dev.sh status
+./scripts/dev.sh logs backend -f
+./scripts/dev.sh restart
+./scripts/dev.sh stop
+```
+
+`doctor` verifica autenticación PostgreSQL y las revisiones/tablas de mensajería
+en AUTH_DATABASE y CENTRAL_DATABASE. El arranque normal no aplica migraciones
+automáticamente. Para trabajar en otros módulos sin migrar, usar
+`start --allow-unmigrated`. Con el backend y demás escritores detenidos,
+`./scripts/dev.sh migrate caguayo` (o la base central configurada) crea un
+respaldo privado, verifica que su catálogo sea legible y solicita confirmación
+antes de actualizar. La lectura del catálogo no reemplaza una restauración de
+prueba. No usar este comando sobre esquemas legacy sin revisar.
+
+Los logs, PIDs y respaldos se guardan en `.dev/` (ignorado por Git).
+Start y stop gestionan solo procesos de este checkout. Los servicios escuchan
+en localhost, y salir del menú no los detiene. Si el script anterior dejó
+procesos activos, detenerlos en su terminal original antes del primer start.
+
+Kafka es opcional e independiente: `./scripts/dev.sh kafka start`,
+`kafka status`, `kafka logs` y `kafka stop` usan podman-compose y el proyecto
+local deploy existente. No eliminan volúmenes ni arrancan workers de outbox.
+El worker sigue siendo una operación explícita por tenant según la documentación
+de tesis. El script requiere Linux, Python del entorno backend (uv sync),
+pnpm y PostgreSQL; para migrar también pg_dump/pg_restore.
