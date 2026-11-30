@@ -269,8 +269,8 @@ class ContratoService:
     async def delete(db: AsyncSession, id: int) -> bool:
         """Eliminar un contrato.
 
-        Si tiene facturas, solicitudes de servicio, movimientos, ofertas de
-        tienda o suplementos con solicitudes asociadas, se anula (borrado
+        Si tiene facturas, proyectos de servicio, movimientos, ofertas de
+        tienda o suplementos con proyectos asociados, se anula (borrado
         lógico) dejando la trazabilidad. Si está limpio, se borra físicamente
         junto con sus suplementos.
         """
@@ -522,7 +522,7 @@ class SuplementoService:
             raise BusinessLogicError(
                 f"No se puede eliminar el suplemento: tiene "
                 f"{solicitudes} solicitud(es) de servicio asociada(s). "
-                "Elimine primero esas solicitudes."
+                "Elimine primero esos proyectos."
             )
 
         await suplemento_repo.remove(db, id=id)
