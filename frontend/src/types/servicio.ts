@@ -68,7 +68,7 @@ export interface ProyectoServicioCreate {
   telefono_rep?: string;
   cargo?: string;
   descripcion?: string;
-  fecha_proyecto: string;
+  fecha_solicitud: string;
   fecha_entrega?: string;
   estado?: string;
   observaciones?: string;
