@@ -25,7 +25,7 @@ export function CertificacionesPage({ casosUso }: { casosUso: CasosUsoProyectos 
   
   const [view, setView] = useState<View>('list');
   const [etapas, setEtapas] = useState<Etapa[]>([]);
-  const [proyectosServicioMap, setSolicitudesMap] = useState<Record<number, { codigo_proyecto?: string; id_proyectos_servicio: number }>>({});
+  const [proyectosServicioMap, setSolicitudesMap] = useState<Record<number, { codigo_proyecto?: string; id_proyecto_servicio: number }>>({});
 
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
@@ -104,8 +104,8 @@ export function CertificacionesPage({ casosUso }: { casosUso: CasosUsoProyectos 
         fetchCatalogInBatches(queryClient, ['proyectos', 'proyectosServicio'], (skip, limit) => casosUso.getProyectosServicio(skip, limit))
       ]);
       setEtapas(etapasRes);
-      const map: Record<number, { codigo_proyecto?: string; id_proyectos_servicio: number }> = {};
-      proyectosRes.forEach((s: any) => { map[s.id_proyectos_servicio] = s; });
+      const map: Record<number, { codigo_proyecto?: string; id_proyecto_servicio: number }> = {};
+      proyectosRes.forEach((s: any) => { map[s.id_proyecto_servicio] = s; });
       setSolicitudesMap(map);
     } catch (error) {
       console.error('Error loading data:', error);
@@ -211,7 +211,7 @@ export function CertificacionesPage({ casosUso }: { casosUso: CasosUsoProyectos 
   const getEtapaNombre = (idEtapa: number) => {
     const etapa = etapas.find(e => e.id_etapa === idEtapa);
     if (!etapa) return `Etapa ${idEtapa}`;
-    const solic = proyectosServicioMap[etapa.id_proyectos_servicio];
+    const solic = proyectosServicioMap[etapa.id_proyecto_servicio];
     return `${solic?.codigo_proyecto || 'Proyecto'} - ${etapa.nombre_etapa || `Etapa ${etapa.numero_etapa}`}`;
   };
 
@@ -334,7 +334,7 @@ export function CertificacionesPage({ casosUso }: { casosUso: CasosUsoProyectos 
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-4">
           {etapaIdParam && (
-            <button onClick={() => navigate(`/proyectos/etapas?proyecto=${etapas.find(e => e.id_etapa === Number(etapaIdParam))?.id_proyectos_servicio}`)} className="p-2 hover:bg-gray-100 rounded-lg">
+            <button onClick={() => navigate(`/proyectos/etapas?proyecto=${etapas.find(e => e.id_etapa === Number(etapaIdParam))?.id_proyecto_servicio}`)} className="p-2 hover:bg-gray-100 rounded-lg">
               <ArrowLeft className="w-5 h-5" />
             </button>
           )}
