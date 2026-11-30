@@ -273,7 +273,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
         const nuevoContrato = await casosUso.crearContrato(data);
         if (solicitudParam) {
           try {
-            await casosUso.actualizarSolicitud(Number(solicitudParam), {
+            await casosUso.actualizarProyectoServicio(Number(solicitudParam), {
               id_contrato: nuevoContrato.id_contrato,
               id_cliente: Number(formData.id_cliente) || 0
             });
