@@ -57,10 +57,7 @@ export interface ProyectoServicio {
 
 export interface ProyectoServicioCreate {
   id_cliente?: number;
-  id_contrato?: number;
-  id_suplemento?: number;
   codigo_solicitud?: string;
-  numero?: string;
   nombres_rep?: string;
   apellido1_rep?: string;
   apellido2_rep?: string;
@@ -74,8 +71,6 @@ export interface ProyectoServicioCreate {
   observaciones?: string;
   material_asumido_x?: boolean;
   id_usuario?: number;
-  aprobado?: boolean;
-  codigo_proyecto?: string;
 }
 
 export type ProyectoServicioUpdate = Partial<ProyectoServicioCreate>;
