@@ -235,7 +235,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           await casosUso.deleteProyectoServicio(id);
           toast.success('Eliminado');
           refresh();
-          queryClient.invalidateQueries({ queryKey: ['proyectosServicio-servicio'] });
+          queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
       type: 'danger'
@@ -254,7 +254,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           });
           toast.success('Solicitud cancelada');
           refresh();
-          queryClient.invalidateQueries({ queryKey: ['proyectosServicio-servicio'] });
+          queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
       type: 'warning'
@@ -273,7 +273,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           });
           toast.success('Solicitud terminada');
           refresh();
-          queryClient.invalidateQueries({ queryKey: ['proyectosServicio-servicio'] });
+          queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
       type: 'info'
@@ -285,7 +285,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       await casosUso.confirmarProyectoServicio(item.id_proyecto_servicio);
       toast.success('Proyecto confirmado y enviado a negociación');
       refresh();
-      queryClient.invalidateQueries({ queryKey: ['proyectosServicio-servicio'] });
+      queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
     } catch (error: any) { toast.error(error.message || 'Error'); }
   };
 
@@ -464,7 +464,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       setPendingClientData(null);
       setView('list');
       refresh();
-      queryClient.invalidateQueries({ queryKey: ['proyectosServicio-servicio'] });
+      queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
     } catch (error: any) {
       toast.error(error.message || 'Error al aprobar');
     }
@@ -872,7 +872,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           label="Eliminar"
                           icon={<Trash2 className="h-4 w-4" />}
                           variant="danger"
-                          onClick={() => handleDelete(item.id_proyecto_servicio, item.codigo_proyecto || 'N/A')}
+                          onClick={() => handleDelete(item.id_proyecto_servicio, (item.aprobado && item.codigo_proyecto) ? item.codigo_proyecto : 'SOLICITUD')}
                         />
                       </div>
                     </TableCell>
@@ -1056,7 +1056,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     <ClipboardList className="h-7 w-7" />
                   </div>
                   <div>
-                    <h3 className="text-2xl font-bold text-gray-900">{detailModal.item.codigo_proyecto || 'Sin código'}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{(detailModal.item.aprobado && detailModal.item.codigo_proyecto) ? detailModal.item.codigo_proyecto : 'SOLICITUD'}</h3>
                     <p className="text-sm text-gray-500 font-mono">{detailModal.item.codigo_proyecto || 'Sin código'}</p>
                   </div>
                 </div>
