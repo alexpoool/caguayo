@@ -116,10 +116,10 @@ class RrhhEmpleadoService:
             )
 
     def _validar_horario(self, inicio, final) -> None:
-        if inicio is not None and final is not None and final <= inicio:
+        if inicio is not None and final is not None and final == inicio:
             raise HTTPException(
                 status_code=400,
-                detail="El horario final debe ser posterior al horario de inicio",
+                detail="El horario de inicio y fin no puede ser el mismo",
             )
 
     async def _verificar_codigo_unico(
@@ -348,6 +348,8 @@ class RrhhEmpleadoService:
 
         if data.get("fecha_contratacion") is None:
             data["fecha_contratacion"] = date.today()
+        if data.get("estado") == "terminado":
+            data["activo"] = False
 
         db_obj = RrhhEmpleado(**data)
         db.add(db_obj)
@@ -383,6 +385,16 @@ class RrhhEmpleadoService:
         inicio = data.get("horario_inicio", db_obj.horario_inicio)
         final = data.get("horario_final", db_obj.horario_final)
         self._validar_horario(inicio, final)
+
+        estado_final = data.get("estado", db_obj.estado)
+        activo_final = data.get("activo", db_obj.activo)
+        if estado_final == "terminado":
+            data["activo"] = False
+        elif activo_final and estado_final == "terminado":
+            raise HTTPException(
+                status_code=400,
+                detail="Un empleado terminado no puede reactivarse sin cambiar su estado laboral",
+            )
 
         for field, value in data.items():
             setattr(db_obj, field, value)
