@@ -34,7 +34,7 @@ from src.models import (
     ItemAnexo,
     Convenio,
     ItemVentaEfectivo,
-    SolicitudServicio,
+    ProyectoServicio,
     OfertaTienda,
 )
 from src.dto import (
@@ -282,8 +282,8 @@ class ContratoService:
             select(func.count()).select_from(Factura).where(Factura.id_contrato == id)
         )).one() or 0
         solicitudes = (await db.exec(
-            select(func.count()).select_from(SolicitudServicio).where(
-                SolicitudServicio.id_contrato == id
+            select(func.count()).select_from(ProyectoServicio).where(
+                ProyectoServicio.id_contrato == id
             )
         )).one() or 0
         movimientos = (await db.exec(
@@ -514,8 +514,8 @@ class SuplementoService:
         # miraba todas las facturas del contrato y bloqueaba de más. Las
         # facturas van al contrato, no al suplemento, así que no bloquean aquí.
         solicitudes = (await db.exec(
-            select(func.count()).select_from(SolicitudServicio).where(
-                SolicitudServicio.id_suplemento == id
+            select(func.count()).select_from(ProyectoServicio).where(
+                ProyectoServicio.id_suplemento == id
             )
         )).one() or 0
         if solicitudes:
