@@ -261,7 +261,7 @@ class EtapaService:
     async def create(db: AsyncSession, data: EtapaCreate) -> EtapaRead:
         if not data.numero_etapa:
             existentes = await etapa_repo.get_by_proyecto(
-                db, data.id_proyectos_servicio
+                db, data.id_proyecto_servicio
             )
             data.numero_etapa = len(existentes) + 1
 
