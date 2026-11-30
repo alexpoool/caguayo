@@ -26,12 +26,12 @@ export interface ServicioUpdate {
   observaciones?: string;
 }
 
-export interface SolicitudServicio {
-  id_solicitud_servicio: number;
+export interface ProyectoServicio {
+  id_proyectos_servicio: number;
   id_cliente?: number;
   id_contrato?: number;
   id_suplemento?: number;
-  codigo_solicitud?: string;
+  codigo_proyecto?: string;
   numero?: string;
   nombres_rep?: string;
   apellido1_rep?: string;
@@ -40,7 +40,7 @@ export interface SolicitudServicio {
   telefono_rep?: string;
   cargo?: string;
   descripcion?: string;
-  fecha_solicitud: string;
+  fecha_proyecto: string;
   fecha_entrega?: string;
   estado?: string;
   observaciones?: string;
@@ -49,17 +49,17 @@ export interface SolicitudServicio {
   aprobado: boolean;
   codigo_proyecto?: string;
   // Los escribe la migración del legacy, no la aplicación. Todas las
-  // solicitudes van en EN PROCESO para que aparezcan en la pantalla de
+  // proyectosServicio van en EN PROCESO para que aparezcan en la pantalla de
   // proyectos, y estas dos dicen cuáles de esas no lo tenían así.
   estado_por_revisar?: boolean;
   motivo_revision?: string;
 }
 
-export interface SolicitudServicioCreate {
+export interface ProyectoServicioCreate {
   id_cliente?: number;
   id_contrato?: number;
   id_suplemento?: number;
-  codigo_solicitud?: string;
+  codigo_proyecto?: string;
   numero?: string;
   nombres_rep?: string;
   apellido1_rep?: string;
@@ -68,7 +68,7 @@ export interface SolicitudServicioCreate {
   telefono_rep?: string;
   cargo?: string;
   descripcion?: string;
-  fecha_solicitud: string;
+  fecha_proyecto: string;
   fecha_entrega?: string;
   estado?: string;
   observaciones?: string;
@@ -78,11 +78,11 @@ export interface SolicitudServicioCreate {
   codigo_proyecto?: string;
 }
 
-export type SolicitudServicioUpdate = Partial<SolicitudServicioCreate>;
+export type ProyectoServicioUpdate = Partial<ProyectoServicioCreate>;
 
 export interface Etapa {
   id_etapa: number;
-  id_solicitud_servicio: number;
+  id_proyectos_servicio: number;
   numero_etapa?: number;
   nombre_etapa?: string;
   fecha_entrega?: string;
@@ -95,7 +95,7 @@ export interface Etapa {
 }
 
 export interface EtapaCreate {
-  id_solicitud_servicio: number;
+  id_proyectos_servicio: number;
   numero_etapa?: number;
   nombre_etapa?: string;
   fecha_entrega?: string;
