@@ -222,8 +222,7 @@ class ProyectoServicioService:
         s.id_suplemento = None
         s.aprobado = False
         s.codigo_proyecto = None
-        if not s.estado:
-            s.estado = "PENDIENTE"
+        s.estado = "PENDIENTE"
         await db.commit()
         await db.refresh(s)
         return ProyectoServicioRead(**s.model_dump())
@@ -285,8 +284,8 @@ class ProyectoServicioService:
         if new_estado and s.estado != new_estado:
             TRANSICIONES_VALIDAS = {
                 None: ["PENDIENTE"],
-                "PENDIENTE": ["EN NEGOCIACION", "CANCELADA"],
-                "EN NEGOCIACION": ["EN PROCESO", "CANCELADA"],
+                "PENDIENTE": ["CANCELADA"],
+                "EN NEGOCIACION": ["CANCELADA"],
                 "EN PROCESO": ["TERMINADA", "CANCELADA"],
                 "TERMINADA": [],
                 "CANCELADA": [],
