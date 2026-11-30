@@ -11,7 +11,7 @@ from config import (
     TABLA_LOG,
     TABLA_NATURAL,
     TABLA_PERSONA_ETAPA,
-    TABLA_SOLICITUD,
+    TABLA_PROYECTO_SERVICIO,
     TABLA_SUPLEMENTO,
     TABLA_TAREA_ETAPA,
     TABLA_TCP,
@@ -58,8 +58,8 @@ def _consultas(conn):
              _uno(cur, "SELECT count(*) FROM %s" % TABLA_CONTRATO)),
             ("suplemento: filas",
              _uno(cur, "SELECT count(*) FROM %s" % TABLA_SUPLEMENTO)),
-            ("solicitud_servicio: filas",
-             _uno(cur, "SELECT count(*) FROM %s" % TABLA_SOLICITUD)),
+            ("proyectos_servicio: filas",
+             _uno(cur, "SELECT count(*) FROM %s" % TABLA_PROYECTO_SERVICIO)),
             ("etapas: filas",
              _uno(cur, "SELECT count(*) FROM %s" % TABLA_ETAPA)),
             ("tareas_etapa: filas",
@@ -110,20 +110,20 @@ def _consultas(conn):
             ("suplemento: huérfanos",
              _uno(cur, "SELECT count(*) FROM %s s LEFT JOIN %s k USING (id_contrato)"
                        " WHERE k.id_contrato IS NULL" % (TABLA_SUPLEMENTO, TABLA_CONTRATO))),
-            ("solicitud_servicio: huérfanos",
+            ("proyectos_servicio: huérfanos",
              _uno(cur, "SELECT count(*) FROM %s s LEFT JOIN %s c USING (id_cliente)"
-                       " WHERE c.id_cliente IS NULL" % (TABLA_SOLICITUD, TABLA_CLIENTES))),
-            ("solicitud_servicio: contratos que no existen",
+                       " WHERE c.id_cliente IS NULL" % (TABLA_PROYECTO_SERVICIO, TABLA_CLIENTES))),
+            ("proyectos_servicio: contratos que no existen",
              _uno(cur, "SELECT count(*) FROM %s WHERE id_contrato IS NOT NULL"
                        " AND id_contrato NOT IN (SELECT id_contrato FROM %s)"
-                       % (TABLA_SOLICITUD, TABLA_CONTRATO))),
+                       % (TABLA_PROYECTO_SERVICIO, TABLA_CONTRATO))),
              # Sólo en esta dirección: la inversa no es un invariante, porque
              # después de que alguien enlace un contrato desde la aplicación más
              # filas cumplirán la regla y tendrán el código en NULL legítimamente.
-             ("solicitud_servicio: codigo_proyecto inconsistente",
+             ("proyectos_servicio: codigo_proyecto inconsistente",
               _uno(cur, "SELECT count(*) FROM %s WHERE codigo_proyecto IS NOT NULL"
                         " AND NOT (aprobado AND id_contrato IS NOT NULL)"
-                        % TABLA_SOLICITUD)),
+                        % TABLA_PROYECTO_SERVICIO)),
              # |n-1|: cero cuando hay exactamente una fila GEN, que es lo
              # correcto. Cero GEN significa que no se creó; más de una, que se
              # duplicó entre dos pasadas.
@@ -142,9 +142,9 @@ def _consultas(conn):
                         % TABLA_TAREA_ETAPA)),
             ("etapas: huérfanos",
              _uno(cur, "SELECT count(*) FROM %s e LEFT JOIN %s s"
-                       " USING (id_solicitud_servicio)"
-                       " WHERE s.id_solicitud_servicio IS NULL"
-                       % (TABLA_ETAPA, TABLA_SOLICITUD))),
+                       " USING (id_proyecto_servicio)"
+                       " WHERE s.id_proyecto_servicio IS NULL"
+                       % (TABLA_ETAPA, TABLA_PROYECTO_SERVICIO))),
             ("tareas_etapa: huérfanos",
              _uno(cur, "SELECT count(*) FROM %s t LEFT JOIN %s e USING (id_etapa)"
                        " WHERE e.id_etapa IS NULL" % (TABLA_TAREA_ETAPA, TABLA_ETAPA))),
@@ -194,8 +194,8 @@ def _consultas(conn):
                   "               AND pl.confirmado), 0)) AS esperado"
                   "    FROM %s pe"
                   "    JOIN etapas e ON e.id_etapa = pe.id_etapa"
-                  "    JOIN solicitud_servicio s"
-                  "      ON s.id_solicitud_servicio = e.id_solicitud_servicio"
+                  "    JOIN proyectos_servicio s"
+                  "      ON s.id_proyecto_servicio = e.id_proyecto_servicio"
                   "   WHERE s.id_contrato IS NOT NULL"
                   ") d WHERE abs(d.por_cobrar - d.esperado) > 0.01"
                   % (TABLA_LIQUIDACION_PERSONA, TABLA_PERSONA_ETAPA))),
