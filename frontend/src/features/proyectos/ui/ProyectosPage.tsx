@@ -1211,7 +1211,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           </div>
       </ModalOverlay>
 
-      <ModalOverlay isOpen={aprobarModal.isOpen} onClose={() => { setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({}); setCreacionPendiente(null); setPendingClientData(null); setView('list'); }} ariaLabel="Aprobar Proyecto">
+      <ModalOverlay isOpen={aprobarModal.isOpen} onClose={() => { setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({});  setPendingClientData(null); setView('list'); }} ariaLabel="Aprobar Proyecto">
           <div className="bg-white shadow-2xl max-w-3xl w-full max-h-[100dvh] overflow-auto animate-scale-in sm:max-h-[90dvh] sm:rounded-2xl">
             <div className="p-4 md:p-6 border-b border-gray-200 bg-gradient-to-r from-brand-50 to-brand-50">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1224,7 +1224,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     <p className="text-sm text-gray-500">{aprobarModal.proyecto?.codigo_proyecto || 'Sin código'}</p>
                   </div>
                 </div>
-                <button onClick={() => { setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({}); setCreacionPendiente(null); setPendingClientData(null); setView('list'); }} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
+                <button onClick={() => { setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({});  setPendingClientData(null); setView('list'); }} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
                   <X className="h-6 w-6 text-gray-500" />
                 </button>
               </div>
@@ -1561,7 +1561,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               ) : null}
             </div>
             <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-3">
-              <button onClick={() => { setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({}); setCreacionPendiente(null); setPendingClientData(null); setView('list'); }} className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium">Cancelar</button>
+              <button onClick={() => { setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({});  setPendingClientData(null); setView('list'); }} className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium">Cancelar</button>
               <button onClick={confirmarAprobacion} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 shadow-lg hover:shadow-xl transition-all font-medium">Asignar contrato</button>
             </div>
           </div>
