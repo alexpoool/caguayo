@@ -188,7 +188,7 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         await casosUso.updateEtapa(editingId, data);
       } else {
         const data: EtapaCreate = {
-          id_proyectos_servicio: Number(proyectoId),
+          id_proyecto_servicio: Number(proyectoId),
           nombre_etapa: formData.nombre_etapa,
           fecha_entrega: fechaEntrega,
           fecha_pago: fechaPago,
