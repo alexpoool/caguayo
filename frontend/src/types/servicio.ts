@@ -27,7 +27,7 @@ export interface ServicioUpdate {
 }
 
 export interface ProyectoServicio {
-  id_proyectos_servicio: number;
+  id_proyecto_servicio: number;
   id_cliente?: number;
   id_contrato?: number;
   id_suplemento?: number;
@@ -82,7 +82,7 @@ export type ProyectoServicioUpdate = Partial<ProyectoServicioCreate>;
 
 export interface Etapa {
   id_etapa: number;
-  id_proyectos_servicio: number;
+  id_proyecto_servicio: number;
   numero_etapa?: number;
   nombre_etapa?: string;
   fecha_entrega?: string;
@@ -95,7 +95,7 @@ export interface Etapa {
 }
 
 export interface EtapaCreate {
-  id_proyectos_servicio: number;
+  id_proyecto_servicio: number;
   numero_etapa?: number;
   nombre_etapa?: string;
   fecha_entrega?: string;
