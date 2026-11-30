@@ -16,11 +16,10 @@ Reglas de negocio de esta fase:
   (o sobrescribe) la marcación de cada día del rango como `permiso` o
   `vacaciones`, sin horas, en la misma transacción. Así la fase 4 muestra la
   ausencia sin que haya que corregirla a mano.
-- **Sin autenticación en backend** (decisión del módulo; deuda Fase 10): las
-  acciones llevan el `empleado_id` de quien las ejecuta en el payload. Se
-  impide la **autaprobación** (quien solicita no aprueba su propia solicitud),
-  y lo demás (que solo el supervisor o RRHH aprueben) se controla en el
-  frontend con RBAC.
+- **Autorización**: las rutas validan el usuario autenticado. Su CI se vincula
+  con el empleado; solo el propio empleado o RRHH puede crear/cancelar una
+  solicitud, y solo su supervisor o RRHH puede aprobar/rechazarla. El permiso
+  de RRHH se verifica en el backend mediante la funcionalidad `rrhh_solicitudes`.
 - El **hook `notificar()`** escribe en la tabla `log`; hoy el canal es log y
   queda listo para sustituirse por email/in-app (fuera de alcance).
 """
@@ -108,18 +107,15 @@ class RrhhSolicitudService:
 
     async def _empleado_del_usuario(
         self, db: AsyncSession, usuario_id: int
-    ) -> RrhhEmpleado:
+    ) -> Optional[RrhhEmpleado]:
         """Resuelve el empleado asociado al usuario autenticado mediante su CI."""
         usuario = await db.get(Usuario, usuario_id)
         if not usuario or not usuario.ci:
-            raise HTTPException(status_code=403, detail="El usuario no está vinculado a un empleado")
+            return None
         result = await db.exec(
             select(RrhhEmpleado).where(RrhhEmpleado.carnet_identidad == usuario.ci)
         )
-        empleado = result.first()
-        if not empleado:
-            raise HTTPException(status_code=403, detail="El usuario no está vinculado a un empleado")
-        return empleado
+        return result.first()
 
     def _validar_rango(self, fecha_inicio: date, fecha_fin: date) -> None:
         error = validar_fechas(fecha_inicio, fecha_fin)
@@ -392,7 +388,7 @@ class RrhhSolicitudService:
         """Crea una solicitud `pendiente` tras validar fechas, identidad y solapamiento."""
         if usuario_id is not None:
             actor = await self._empleado_del_usuario(db, usuario_id)
-            if not es_rrhh and actor.id != obj_in.empleado_id:
+            if not es_rrhh and (actor is None or actor.id != obj_in.empleado_id):
                 raise HTTPException(status_code=403, detail="Solo puedes crear solicitudes para ti")
         empleado = await self._verificar_empleado(db, obj_in.empleado_id)
         self._validar_rango(obj_in.fecha_inicio, obj_in.fecha_fin)
@@ -445,12 +441,11 @@ class RrhhSolicitudService:
                     "aprobar una solicitud pendiente"
                 ),
             )
-        decisor = (
-            await self._empleado_del_usuario(db, usuario_id)
-            if usuario_id is not None
-            else await self._verificar_empleado(db, accion.empleado_id)
-        )
-        if decisor.id != accion.empleado_id:
+        actor = await self._empleado_del_usuario(db, usuario_id) if usuario_id is not None else None
+        if usuario_id is not None and actor is None and not es_rrhh:
+            raise HTTPException(status_code=403, detail="El usuario no está vinculado a un empleado")
+        decisor = actor or await self._verificar_empleado(db, accion.empleado_id)
+        if actor is not None and decisor.id != accion.empleado_id:
             raise HTTPException(status_code=403, detail="El decisor no coincide con el usuario autenticado")
         solicitante_para_permiso = await self._verificar_empleado(
             db, solicitud.empleado_id, solo_activo=False
@@ -514,12 +509,11 @@ class RrhhSolicitudService:
                     "rechazar una solicitud pendiente"
                 ),
             )
-        decisor = (
-            await self._empleado_del_usuario(db, usuario_id)
-            if usuario_id is not None
-            else await self._verificar_empleado(db, accion.empleado_id)
-        )
-        if decisor.id != accion.empleado_id:
+        actor = await self._empleado_del_usuario(db, usuario_id) if usuario_id is not None else None
+        if usuario_id is not None and actor is None and not es_rrhh:
+            raise HTTPException(status_code=403, detail="El usuario no está vinculado a un empleado")
+        decisor = actor or await self._verificar_empleado(db, accion.empleado_id)
+        if actor is not None and decisor.id != accion.empleado_id:
             raise HTTPException(status_code=403, detail="El decisor no coincide con el usuario autenticado")
         solicitante_para_permiso = await self._verificar_empleado(
             db, solicitud.empleado_id, solo_activo=False
@@ -569,12 +563,13 @@ class RrhhSolicitudService:
                     "cancelar una solicitud pendiente"
                 ),
             )
-        cancelador = (
-            await self._empleado_del_usuario(db, usuario_id)
-            if usuario_id is not None
-            else await self._verificar_empleado(db, accion.empleado_id, solo_activo=False)
+        actor = await self._empleado_del_usuario(db, usuario_id) if usuario_id is not None else None
+        if usuario_id is not None and actor is None and not es_rrhh:
+            raise HTTPException(status_code=403, detail="El usuario no está vinculado a un empleado")
+        cancelador = actor or await self._verificar_empleado(
+            db, accion.empleado_id, solo_activo=False
         )
-        if cancelador.id != accion.empleado_id:
+        if actor is not None and cancelador.id != accion.empleado_id:
             raise HTTPException(status_code=403, detail="El cancelador no coincide con el usuario autenticado")
         if usuario_id is not None and not es_rrhh and cancelador.id != solicitud.empleado_id:
             raise HTTPException(status_code=403, detail="Solo puedes cancelar tu propia solicitud")
