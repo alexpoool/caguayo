@@ -602,3 +602,8 @@ pnpm y PostgreSQL; para migrar también pg_dump/pg_restore.
 El antiguo `reset_y_migrar.sh` ya no ejecuta una cadena automática ni elimina datos: `./scripts/reset_y_migrar.sh migrate BASE` exige confirmación y respaldo; `./scripts/reset_y_migrar.sh etl BASE` simula el ETL y `--commit` exige confirmación, respaldo y destino CENTRAL_DATABASE. No hay reanudación automática de una importación parcialmente escrita. Revisa la simulación y detén escritores antes de aplicar cambios.
 
 `./scripts/watchdog_reset.sh --timeout 60` sólo espera una conexión local; no elimina archivos PID ni reinicia PostgreSQL. En Termux inicia tu cluster expresamente con pg_ctl y usa `./scripts/dev-termux.sh start` o `run`; se comparte el launcher sin --reload. Se retiraron el watchdog de reinicio y el comando try (usa curl explícitamente). La configuración anterior de credenciales en Git debe considerarse expuesta y rotarse; no basta con borrar el archivo actual.
+
+
+### Inferencia local (tesis, Fase 2.2)
+
+Consulta [la guía de inferencia local](docs/tesis/FASE_2_2_INFERENCIA_LOCAL.md) para iniciar llama.cpp con un GGUF externo y medir el proveedor en CPU. `scripts/llm.sh` no descarga modelos ni arranca el ERP. El benchmark usa exclusivamente preguntas ficticias y guarda sus informes en `.dev/llm/`.
