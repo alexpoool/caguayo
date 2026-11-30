@@ -50,6 +50,11 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
     updateProyectoServicio: (id: number, data: ProyectoServicioUpdate) =>
       repositorio.updateProyectoServicio(id, data),
     deleteProyectoServicio: (id: number) => repositorio.deleteProyectoServicio(id),
+    confirmarProyectoServicio: (id: number) => repositorio.confirmarProyectoServicio(id),
+    asignarContratoProyectoServicio: (
+      id: number,
+      data: { id_contrato: number; id_suplemento?: number },
+    ) => repositorio.asignarContratoProyectoServicio(id, data),
 
     getAllEtapas: (skip = 0, limit = 100) => repositorio.getAllEtapas(skip, limit),
     getEtapasByProyecto: (proyectoId: number) =>
