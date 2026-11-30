@@ -86,7 +86,7 @@ class ProyectoServicioRepository(
         statement = (
             statement.offset(skip)
             .limit(limit)
-            .order_by(ProyectoServicio.id_proyectos_servicio.desc())
+            .order_by(ProyectoServicio.id_proyecto_servicio.desc())
         )
         results = await db.exec(statement)
         return results.all()
@@ -123,7 +123,7 @@ class ProyectoServicioRepository(
         statement = (
             select(ProyectoServicio)
             .where(ProyectoServicio.id_cliente == id_cliente)
-            .order_by(ProyectoServicio.id_proyectos_servicio.desc())
+            .order_by(ProyectoServicio.id_proyecto_servicio.desc())
         )
         results = await db.exec(statement)
         return results.all()
@@ -134,7 +134,7 @@ class ProyectoServicioRepository(
         statement = (
             select(ProyectoServicio)
             .where(ProyectoServicio.id_contrato == id_contrato)
-            .order_by(ProyectoServicio.id_proyectos_servicio.desc())
+            .order_by(ProyectoServicio.id_proyecto_servicio.desc())
         )
         results = await db.exec(statement)
         return results.all()
@@ -142,7 +142,7 @@ class ProyectoServicioRepository(
     async def count_etapas(self, db: AsyncSession, id_proyecto: int) -> int:
         """Cuenta las etapas de una proyecto."""
         stmt = select(func.count()).select_from(Etapa).where(
-            Etapa.id_proyectos_servicio == id_proyecto
+            Etapa.id_proyecto_servicio == id_proyecto
         )
         result = await db.exec(stmt)
         return result.one() or 0
@@ -168,7 +168,7 @@ class EtapaRepository(CRUDBase[Etapa, EtapaCreate, EtapaUpdate]):
         self, db: AsyncSession, id_proyecto: int, skip: int = 0,
         limit: int = 10000, search: Optional[str] = None,
     ) -> List[Etapa]:
-        statement = select(Etapa).where(Etapa.id_proyectos_servicio == id_proyecto)
+        statement = select(Etapa).where(Etapa.id_proyecto_servicio == id_proyecto)
         if search:
             pattern = f"%{search}%"
             statement = statement.where(or_(Etapa.nombre_etapa.ilike(pattern), Etapa.descripcion.ilike(pattern), cast(Etapa.numero_etapa, String).ilike(pattern)))
@@ -177,7 +177,7 @@ class EtapaRepository(CRUDBase[Etapa, EtapaCreate, EtapaUpdate]):
         return results.all()
 
     async def count_by_proyecto(self, db: AsyncSession, id_proyecto: int, search: Optional[str] = None) -> int:
-        statement = select(func.count()).select_from(Etapa).where(Etapa.id_proyectos_servicio == id_proyecto)
+        statement = select(func.count()).select_from(Etapa).where(Etapa.id_proyecto_servicio == id_proyecto)
         if search:
             pattern = f"%{search}%"
             statement = statement.where(or_(Etapa.nombre_etapa.ilike(pattern), Etapa.descripcion.ilike(pattern), cast(Etapa.numero_etapa, String).ilike(pattern)))
