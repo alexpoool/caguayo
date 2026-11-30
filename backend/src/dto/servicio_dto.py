@@ -77,11 +77,11 @@ class ServicioUpdate(BusinessDecimalDTO):
 # ==========================================
 # SOLICITUD SERVICIO
 # ==========================================
-class SolicitudServicioBase(BusinessDecimalDTO):
+class ProyectoServicioBase(BusinessDecimalDTO):
     id_cliente: Optional[int] = None
     id_contrato: Optional[int] = None
     id_suplemento: Optional[int] = None
-    codigo_solicitud: Optional[str] = None
+    codigo_proyecto: Optional[str] = None
     nombres_rep: Optional[str] = None
     apellido1_rep: Optional[str] = None
     apellido2_rep: Optional[str] = None
@@ -89,7 +89,7 @@ class SolicitudServicioBase(BusinessDecimalDTO):
     telefono_rep: Optional[str] = None
     cargo: Optional[str] = None
     descripcion: Optional[str] = None
-    fecha_solicitud: date
+    fecha_proyecto: date
     fecha_entrega: Optional[date] = None
     estado: Optional[str] = None
     observaciones: Optional[str] = None
@@ -105,15 +105,15 @@ class SolicitudServicioBase(BusinessDecimalDTO):
     motivo_revision: Optional[str] = None
 
 
-class SolicitudServicioCreate(SolicitudServicioBase):
+class ProyectoServicioCreate(ProyectoServicioBase):
     pass
 
 
-class SolicitudServicioRead(SolicitudServicioBase):
-    id_solicitud_servicio: int
+class ProyectoServicioRead(ProyectoServicioBase):
+    id_proyectos_servicio: int
 
 
-class SolicitudServicioUpdate(BusinessDecimalDTO):
+class ProyectoServicioUpdate(BusinessDecimalDTO):
     id_cliente: Optional[int] = None
     id_contrato: Optional[int] = None
     id_suplemento: Optional[int] = None
@@ -124,7 +124,7 @@ class SolicitudServicioUpdate(BusinessDecimalDTO):
     telefono_rep: Optional[str] = None
     cargo: Optional[str] = None
     descripcion: Optional[str] = None
-    fecha_solicitud: Optional[date] = None
+    fecha_proyecto: Optional[date] = None
     fecha_entrega: Optional[date] = None
     estado: Optional[str] = None
     observaciones: Optional[str] = None
@@ -149,12 +149,12 @@ class EtapaBase(BusinessDecimalDTO):
 
 
 class EtapaCreate(EtapaBase):
-    id_solicitud_servicio: int
+    id_proyectos_servicio: int
 
 
 class EtapaRead(EtapaBase):
     id_etapa: int
-    id_solicitud_servicio: int
+    id_proyectos_servicio: int
 
 
 class EtapaUpdate(BusinessDecimalDTO):
