@@ -37,8 +37,8 @@ export function useMonedaContratoDeEtapa(
     enabled: !!etapaId,
     queryFn: async () => {
       const etapa = await casosUso.getEtapa(etapaId!);
-      if (!etapa?.id_proyectos_servicio) return null;
-      return monedaDeProyecto(casosUso, etapa.id_proyectos_servicio);
+      if (!etapa?.id_proyecto_servicio) return null;
+      return monedaDeProyecto(casosUso, etapa.id_proyecto_servicio);
     },
   });
 }
