@@ -159,10 +159,13 @@ class TestValidarMarcacion:
     def test_ausente_no_requiere_entrada(self):
         assert validar_marcacion("ausente", None, None) is None
 
-    def test_salida_anterior_a_entrada(self):
-        error = validar_marcacion("presente", time(16, 0), time(8, 0))
+    def test_salida_anterior_a_entrada_es_turno_nocturno_valido(self):
+        assert validar_marcacion("presente", time(16, 0), time(8, 0)) is None
+
+    def test_salida_igual_a_entrada_no_es_valida(self):
+        error = validar_marcacion("presente", time(8, 0), time(8, 0))
         assert error is not None
-        assert "salida debe ser posterior" in error
+        assert "no puede coincidir" in error
 
     def test_permiso_sin_horas(self):
         assert validar_marcacion("permiso", None, None) is None
