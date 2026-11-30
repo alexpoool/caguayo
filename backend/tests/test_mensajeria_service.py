@@ -343,3 +343,17 @@ async def test_outbox_falla_revierte_mensaje(sesion, servicio, monkeypatch):
     await sesion.rollback()
     assert await servicio.repo.contar_mensajes(sesion, id_conversacion=id_conv) == 0
     assert not (await sesion.exec(select(MensajeriaOutbox))).all()
+
+
+@pytest.mark.asyncio
+async def test_buscar_contactos_no_expone_datos_privados(sesion, servicio):
+    contactos = await servicio.buscar_contactos(sesion, id_usuario=1, consulta="Prueba Usuario")
+    assert {c.id_usuario for c in contactos} == {2, 3, 7}
+    assert set(contactos[0].model_dump()) == {"id_usuario", "nombre", "alias"}
+    resultado = await servicio.buscar_contactos(sesion, id_usuario=1, consulta="USUARIO2")
+    assert [c.id_usuario for c in resultado] == [2]
+    assert await servicio.buscar_contactos(sesion, id_usuario=1, consulta="%_") == []
+    assert await servicio.buscar_contactos(sesion, id_usuario=1, consulta="p") == []
+    with pytest.raises(HTTPException) as exc:
+        await servicio.buscar_contactos(sesion, id_usuario=99, consulta="Prueba")
+    assert exc.value.status_code == 401

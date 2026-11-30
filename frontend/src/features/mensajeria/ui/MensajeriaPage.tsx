@@ -1,6 +1,9 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
+  CheckCheck,
+  Search,
   RefreshCw,
   Loader2,
   MessageCircle,
@@ -137,10 +140,10 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 md:text-2xl">
+          <h1 className="text-xl font-bold text-gray-900 md:text-2xl">
             Mensajería
           </h1>
-          <p className="text-sm text-gray-600 dark:text-gray-300">
+          <p className="text-sm text-gray-600">
             Conversaciones internas y canal en vivo.
           </p>
         </div>
@@ -150,9 +153,12 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
               ? 'bg-green-100 text-green-800'
               : 'bg-gray-100 text-gray-700'
           }`}
+          role="status"
           title={estadoTexto}
         >
-          {conectado ? (
+          {!seleccionada ? (
+            <MessageCircle className="h-3.5 w-3.5" />
+          ) : conectado ? (
             <Wifi className="h-3.5 w-3.5" />
           ) : (
             <WifiOff className="h-3.5 w-3.5" />
@@ -167,10 +173,10 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
         </div>
       )}
 
-      <div className="grid h-[70vh] min-h-[360px] grid-cols-1 gap-4 md:grid-cols-[320px_minmax(0,1fr)]">
-        <section className={`${seleccionada ? 'hidden md:flex' : 'flex'} min-h-0 flex-col rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm`}>
-          <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-4 py-3">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-gray-100">
+      <div className="grid h-[calc(100dvh-13rem)] min-h-[360px] grid-cols-1 gap-4 md:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+        <section className={`${seleccionada ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm`}>
+          <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-gray-900">
               <MessageCircle className="h-4 w-4" />
               Conversaciones
             </h2>
@@ -184,11 +190,14 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
             </button>
           </div>
 
-          <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700 px-4 py-2">
-            <input aria-label="Buscar conversaciones" placeholder="Buscar conversaciones…" value={filtro}
-              onChange={(e) => setFiltro(e.target.value)} className="dark:bg-gray-800 dark:text-gray-100 min-w-0 flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm" />
+          <div className="flex gap-2 border-b border-gray-200 px-4 py-2">
+            <div className="relative min-w-0 flex-1">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input aria-label="Buscar conversaciones" placeholder="Buscar conversaciones…" value={filtro}
+              onChange={(e) => setFiltro(e.target.value)} className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-brand-500 focus:outline-none" />
+            </div>
             <button type="button" aria-label="Actualizar conversaciones" title="Actualizar conversaciones"
-              onClick={() => void cargarConversaciones()} className="rounded-lg border border-gray-300 dark:border-gray-600 p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">
+              onClick={() => void cargarConversaciones()} className="rounded-lg border border-gray-300 p-2 text-gray-600 hover:bg-gray-50">
               <RefreshCw className={`h-4 w-4 ${cargandoConversaciones ? 'animate-spin' : ''}`} />
             </button>
           </div>
@@ -196,7 +205,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
           {mostrarNueva && (
             <form
               onSubmit={crear}
-              className="space-y-2 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-4 py-3"
+              className="max-h-[65%] shrink-0 space-y-2 overflow-y-auto border-b border-gray-200 bg-gray-50 px-4 py-3"
             >
               <input
                 value={tituloNueva}
@@ -204,9 +213,9 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
                 placeholder="Título (opcional)"
                 aria-label="Título de conversación"
                 maxLength={200}
-                className="dark:bg-gray-800 dark:text-gray-100 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
               />
-              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300" htmlFor="contacto-mensajeria">Destinatario</label>
+              <label className="block text-xs font-semibold text-gray-600" htmlFor="contacto-mensajeria">Destinatario</label>
               <input
                 id="contacto-mensajeria"
                 value={contacto ? contacto.nombre : consulta}
@@ -214,26 +223,26 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
                 placeholder="Buscar por nombre o alias"
                 maxLength={100}
                 disabled={creando}
-                className="dark:bg-gray-800 dark:text-gray-100 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
               />
               {contacto ? (
-                <p className="text-xs text-gray-600 dark:text-gray-300">@{contacto.alias} · seleccionado</p>
+                <p className="text-xs text-gray-600">@{contacto.alias} · seleccionado</p>
               ) : (
                 <div aria-live="polite" className="max-h-40 overflow-y-auto">
-                  {buscando ? <p className="text-xs text-gray-500 dark:text-gray-400">Buscando…</p> :
+                  {buscando ? <p className="text-xs text-gray-500">Buscando…</p> :
                     errorBusqueda ? <p role="alert" className="text-xs text-red-600">{errorBusqueda}</p> :
-                    consulta.trim().length < 2 ? <p className="text-xs text-gray-500 dark:text-gray-400">Escribe al menos dos caracteres.</p> :
-                    contactos.length === 0 ? <p className="text-xs text-gray-500 dark:text-gray-400">Sin resultados.</p> :
+                    consulta.trim().length < 2 ? <p className="text-xs text-gray-500">Escribe al menos dos caracteres.</p> :
+                    contactos.length === 0 ? <p className="text-xs text-gray-500">Sin resultados.</p> :
                     contactos.map((c) => (
                       <button key={c.id_usuario} type="button" onClick={() => setContacto(c)}
-                        className="block w-full rounded-md px-2 py-2 text-left text-sm hover:bg-brand-50 dark:hover:bg-brand-900">
+                        className="block w-full rounded-md px-2 py-2 text-left text-sm hover:bg-brand-50">
                         <span className="block font-medium">{c.nombre}</span>
-                        <span className="text-xs text-gray-500 dark:text-gray-400">@{c.alias}</span>
+                        <span className="text-xs text-gray-500">@{c.alias}</span>
                       </button>
                     ))}
                 </div>
               )}
-              <p className="text-xs text-gray-500 dark:text-gray-400">Asistente inteligente: disponible en la Fase 2.</p>
+              <p className="text-xs text-gray-500">Asistente inteligente: disponible en la Fase 2.</p>
               {errorNueva && (
                 <p className="text-xs text-red-600">{errorNueva}</p>
               )}
@@ -254,11 +263,11 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             {cargandoConversaciones ? (
-              <div className="flex items-center justify-center py-10 text-gray-500 dark:text-gray-400">
+              <div className="flex items-center justify-center py-10 text-gray-500">
                 <Loader2 className="h-5 w-5 animate-spin" />
               </div>
             ) : visibles.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              <p className="px-4 py-8 text-center text-sm text-gray-500">
                 {filtro.trim() ? 'No hay coincidencias.' : 'No hay conversaciones todavía.'}
               </p>
             ) : (
@@ -269,21 +278,27 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
                     <li key={conversacion.id}>
                       <button
                         type="button"
+                        aria-current={activa ? 'true' : undefined}
                         onClick={() => void abrirConversacion(conversacion)}
-                        className={`w-full px-4 py-3 text-left transition-colors ${
-                          activa ? 'bg-brand-50 dark:bg-brand-900' : 'hover:bg-gray-50 dark:hover:bg-gray-800'
+                        className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${
+                          activa ? 'bg-brand-50' : 'hover:bg-gray-50'
                         }`}
                       >
-                        <span className="block truncate text-sm font-semibold text-gray-900 dark:text-gray-100">
+                        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700">
+                          {tituloConversacion(conversacion).slice(0, 2).toUpperCase()}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-gray-900">
                           {tituloConversacion(conversacion)}
                         </span>
-                        <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
+                        <span className="mt-0.5 block text-xs text-gray-500">
                           {conversacion.canal === 'person_to_agent'
                             ? 'Con agente'
                             : 'Persona a persona'}
                           {conversacion.ultimo_mensaje_en
                             ? ` · ${fechaCorta(conversacion.ultimo_mensaje_en)}`
                             : ''}
+                        </span>
                         </span>
                       </button>
                     </li>
@@ -294,37 +309,44 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
           </div>
         </section>
 
-        <section className={`${seleccionada ? 'flex' : 'hidden md:flex'} min-h-0 min-w-0 flex-col rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm`}>
+        <section className={`${seleccionada ? 'flex' : 'hidden md:flex'} min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm`}>
           {!seleccionada ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-gray-500 dark:text-gray-400">
-              <MessageCircle className="h-10 w-10 text-gray-300" />
-              <p className="text-sm">
-                Elige una conversación o crea una nueva.
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-gray-500">
+              <div className="rounded-full bg-brand-50 p-5 text-brand-600">
+                <MessageCircle className="h-10 w-10" />
+              </div>
+              <h2 className="text-base font-semibold text-gray-900">Tu espacio de comunicación</h2>
+              <p className="max-w-xs text-sm text-gray-500">
+                Elige una conversación o crea una nueva para comunicarte con tu equipo.
               </p>
+              <button type="button" onClick={() => setMostrarNueva(true)}
+                className="rounded-lg border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+                Iniciar chat
+              </button>
             </div>
           ) : (
             <>
-              <header className="border-b border-gray-200 dark:border-gray-700 px-4 py-3">
+              <header className="border-b border-gray-200 px-4 py-3">
                 <button type="button" onClick={cerrarConversacion} className="mb-2 inline-flex items-center gap-1 text-sm text-brand-600 md:hidden">
                   <ArrowLeft className="h-4 w-4" /> Conversaciones
                 </button>
-                <h2 className="truncate text-sm font-bold text-gray-900 dark:text-gray-100">
+                <h2 className="truncate text-sm font-bold text-gray-900">
                   {tituloConversacion(seleccionada)}
                 </h2>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-gray-500">
                   {seleccionada.canal === 'person_to_agent'
                     ? 'Canal persona-agente · disponible en Fase 2'
                     : 'Canal persona-persona'}
                 </p>
               </header>
 
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-gray-50 dark:bg-gray-950 p-4">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-gray-50 p-4">
                 {cargandoMensajes ? (
-                  <div className="flex justify-center py-6 text-gray-500 dark:text-gray-400">
+                  <div className="flex justify-center py-6 text-gray-500">
                     <Loader2 className="h-5 w-5 animate-spin" />
                   </div>
                 ) : mensajes.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                  <p className="py-8 text-center text-sm text-gray-500">
                     Todavía no hay mensajes.
                   </p>
                 ) : (
@@ -341,16 +363,23 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
 
               <form
                 onSubmit={enviarMensaje}
-                className="flex items-center gap-2 border-t border-gray-200 dark:border-gray-700 p-3"
+                className="flex items-center gap-2 border-t border-gray-200 p-3"
               >
-                <input
+                <textarea
+                  rows={1}
                   value={texto}
                   onChange={(e) => setBorradores((prev) => ({ ...prev, [seleccionada.id]: e.target.value }))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                   maxLength={20000}
                   disabled={enviando || seleccionada.canal === 'person_to_agent'}
                   placeholder="Escribe un mensaje…"
                   aria-label="Mensaje"
-                  className="dark:bg-gray-800 dark:text-gray-100 min-w-0 flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+                  className="min-w-0 flex-1 resize-y rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -380,11 +409,11 @@ function Burbuja({ mensaje, propio }: { mensaje: Mensaje; propio: boolean }) {
         className={`max-w-[85%] rounded-2xl px-4 py-2 text-sm shadow-sm ${
           propio
             ? 'rounded-br-md bg-brand-600 text-white'
-            : 'rounded-bl-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100'
+            : 'rounded-bl-md border border-gray-200 bg-white text-gray-900'
         }`}
       >
         {!propio && (
-          <p className="mb-0.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+          <p className="mb-0.5 text-[11px] font-semibold text-gray-500">
             Usuario {mensaje.id_remitente ?? '—'}
           </p>
         )}
@@ -395,7 +424,12 @@ function Burbuja({ mensaje, propio }: { mensaje: Mensaje; propio: boolean }) {
           }`}
         >
           {fechaCorta(mensaje.creado_en)}
-          {propio && ` · ${mensaje.leido_en ? 'Leído' : mensaje.entregado_en ? 'Entregado' : 'Enviado'}`}
+          {propio && (
+            <span className="ml-1 inline-flex items-center gap-1 align-middle">
+              {mensaje.leido_en || mensaje.entregado_en ? <CheckCheck aria-hidden="true" className="h-3.5 w-3.5" /> : <Check aria-hidden="true" className="h-3.5 w-3.5" />}
+              {mensaje.leido_en ? 'Leído' : mensaje.entregado_en ? 'Entregado' : 'Enviado'}
+            </span>
+          )}
         </p>
       </div>
     </div>

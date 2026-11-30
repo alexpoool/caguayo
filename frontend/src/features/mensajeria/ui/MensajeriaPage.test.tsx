@@ -51,6 +51,14 @@ beforeAll(() => {
 });
 
 describe('MensajeriaPage', () => {
+  it('abre el formulario desde el estado vacío', async () => {
+    render(<MensajeriaPage casosUso={crearCasosUsoMensajeria(repositorio)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar chat' }));
+    expect(screen.getByPlaceholderText('Buscar por nombre o alias')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /crear conversación/i })).toBeDisabled();
+    await screen.findByText('Equipo');
+  });
+
   it('crea una conversación seleccionando un contacto por nombre', async () => {
     render(<MensajeriaPage casosUso={crearCasosUsoMensajeria(repositorio)} />);
     fireEvent.click(await screen.findByRole('button', { name: /nueva/i }));
