@@ -51,7 +51,7 @@ segunda pasada reconozca lo que escribió la primera.
 ## Lo que no tiene destino, dicho aquí para que no se busque después
 
   · **El contrato de la liquidación.** `importe` no lo tiene ni `persona_liquidacion`
-    ni `liquidacion`: va por `id_etapa` -> `id_solicitud_servicio`. Como la etapa
+    ni `liquidacion`: va por `id_etapa` -> `id_proyecto_servicio`. Como la etapa
     se elige por las reglas de arriba, no hay forma de volver al contrato
     exacto que el legacy anotó, y por eso hay 19 liquidaciones descartadas.
   · **`porcientoempresa`**: no es un porcentaje sino un importe —llega a 387,44—,
@@ -172,7 +172,7 @@ def _dinero(valor, defecto="0.00"):
 def _etapas_por_contrato(conn):
     """id_contrato del destino -> [id_etapa] en el orden en que las puso la O.
 
-    `etapas` cuelga de `solicitud_servicio`, y el contrato cuelga de la
+    `etapas` cuelga de `proyectos_servicio`, y el contrato cuelga de la
     solicitud, así que el camino es ese y no hay columna directa. El orden es el
     de la Fase O —entrega más antigua primero, con los NULL al final— para que
     "la primera etapa" signifique lo mismo aquí y allí.
@@ -181,8 +181,8 @@ def _etapas_por_contrato(conn):
         cur.execute(
             "SELECT s.id_contrato, e.id_etapa"
             "  FROM etapas e"
-            "  JOIN solicitud_servicio s"
-            "    ON s.id_solicitud_servicio = e.id_solicitud_servicio"
+            "  JOIN proyectos_servicio s"
+            "    ON s.id_proyecto_servicio = e.id_proyecto_servicio"
             " WHERE s.id_contrato IS NOT NULL"
             " ORDER BY s.id_contrato, (e.fecha_entrega IS NULL), e.fecha_entrega,"
             "          (e.numero_etapa IS NULL), e.numero_etapa, e.id_etapa"
