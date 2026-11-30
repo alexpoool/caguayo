@@ -110,7 +110,7 @@ class ProyectoServicioCreate(ProyectoServicioBase):
 
 
 class ProyectoServicioRead(ProyectoServicioBase):
-    id_proyectos_servicio: int
+    id_proyecto_servicio: int
 
 
 class ProyectoServicioUpdate(BusinessDecimalDTO):
@@ -149,12 +149,12 @@ class EtapaBase(BusinessDecimalDTO):
 
 
 class EtapaCreate(EtapaBase):
-    id_proyectos_servicio: int
+    id_proyecto_servicio: int
 
 
 class EtapaRead(EtapaBase):
     id_etapa: int
-    id_proyectos_servicio: int
+    id_proyecto_servicio: int
 
 
 class EtapaUpdate(BusinessDecimalDTO):
