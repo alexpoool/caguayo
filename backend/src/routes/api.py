@@ -33,7 +33,7 @@ from .proyecto_router import router as proyecto_router
 from .reportes_router import router as reportes_router
 from .servicios import (
     servicios_router,
-    solicitudes_router,
+    proyectos_servicio_router,
     etapas_router,
     tareas_etapa_router,
     persona_etapa_router,
@@ -75,7 +75,7 @@ from .rrhh_movimientos import (
     rrhh_movimientos_router,
 )
 from .rrhh_nomina import rrhh_nomina_router
-from .rrhh_solicitudes import rrhh_solicitudes_router
+from .rrhh_proyectos_servicio import rrhh_proyectos_servicio_router
 from .rrhh_evaluaciones import rrhh_evaluaciones_router
 from .rrhh_objetivos import rrhh_objetivos_router
 from .rrhh_auditoria import rrhh_auditoria_router
@@ -114,7 +114,7 @@ api_router.include_router(pagos_router)
 api_router.include_router(proyecto_router)
 api_router.include_router(reportes_router)
 api_router.include_router(servicios_router)
-api_router.include_router(solicitudes_router)
+api_router.include_router(proyectos_servicio_router)
 api_router.include_router(etapas_router)
 api_router.include_router(tareas_etapa_router)
 api_router.include_router(persona_etapa_router)
@@ -151,7 +151,7 @@ api_router.include_router(rrhh_deducciones_router)
 api_router.include_router(rrhh_bonificaciones_router)
 api_router.include_router(rrhh_movimientos_router)
 api_router.include_router(rrhh_nomina_router)
-api_router.include_router(rrhh_solicitudes_router)
+api_router.include_router(rrhh_proyectos_servicio_router)
 api_router.include_router(rrhh_evaluaciones_router)
 api_router.include_router(rrhh_objetivos_router)
 api_router.include_router(rrhh_auditoria_router)
@@ -181,7 +181,7 @@ async def api_info():
             "productos_en_liquidacion": "/api/v1/productos-en-liquidacion",
             "pagos": "/api/v1/pagos",
             "servicios": "/api/v1/servicios",
-            "solicitudes_servicio": "/api/v1/solicitudes-servicio",
+            "solicitudes_servicio": "/api/v1/proyectos-servicio",
             "etapas": "/api/v1/etapas",
             "tareas_etapa": "/api/v1/tareas-etapa",
             "persona_etapa": "/api/v1/persona-etapa",
