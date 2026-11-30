@@ -49,7 +49,7 @@ servicio_repo = CRUDBase[Servicio, ServicioCreate, ServicioUpdate](Servicio)
 
 
 # ==========================================
-# SOLICITUD SERVICIO
+# PROYECTO DE SERVICIO
 # ==========================================
 class ProyectoServicioRepository(
     CRUDBase[ProyectoServicio, ProyectoServicioCreate, ProyectoServicioUpdate]
