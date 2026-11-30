@@ -94,3 +94,13 @@ Pendiente: probar upgrade sobre copias locales de ambas bases existentes, sin
 tocar originales; repetir la suite de mensajería incluida la prueba adaptada,
 compilar frontend y comprobar la interfaz con usuarios reales de prueba.
 No se ha validado el despliegue productivo, ni se ha realizado el PR todavía.
+
+### Corrección del grafo de migraciones
+
+El upgrade sobre la primera copia local detectó un KeyError de Alembic en
+pago_resultado_impuesto: el merge declaraba 15 padres, incluidos antecesores
+transitivos (por ejemplo, merge_nomina_proyectos ya reúne pago_resultado_impuesto
+y persona_etapa_pk_moneda). Se reduce el merge sin DDL a las tres cabezas
+observadas, conservando los IDs y el DDL de las migraciones de mensajería.
+Comprobar un único head y el test de grafo antes de repetir el upgrade sobre
+las copias. La corrección todavía requiere validación local.
