@@ -42,6 +42,9 @@ export function useMensajeria(
   const [cargandoMensajes, setCargandoMensajes] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorBandeja, setErrorBandeja] = useState<string | null>(null);
+  const [bandejaBloqueada, setBandejaBloqueada] = useState(false);
+  const bloqueoRef = useRef(false);
   const canalRef = useRef<CanalEnVivo | null>(null);
   const solicitudRef = useRef(0);
   const listaSolicitud = useRef(0);
@@ -55,15 +58,25 @@ export function useMensajeria(
   }
 
   const cargarConversaciones = useCallback(async (silencioso = false) => {
+    if (silencioso && bloqueoRef.current) return;
     const solicitud = ++listaSolicitud.current;
     if (!silencioso) setCargandoConversaciones(true);
     try {
       const data = await casosUso.listarConversaciones();
       if (solicitud !== listaSolicitud.current) return;
       setConversaciones(data);
+      bloqueoRef.current = false;
+      setBandejaBloqueada(false);
+      setErrorBandeja(null);
       if (!silencioso) setError(null);
     } catch (e) {
-      if (!silencioso && solicitud === listaSolicitud.current) setError(mensajeDeError(e));
+      if (solicitud !== listaSolicitud.current) return;
+      const noDisponible = e instanceof Error && 'status' in e && e.status === 503;
+      if (noDisponible) {
+        bloqueoRef.current = true;
+        setBandejaBloqueada(true);
+      }
+      setErrorBandeja(mensajeDeError(e));
     } finally {
       if (solicitud === listaSolicitud.current) setCargandoConversaciones(false);
     }
@@ -281,7 +294,8 @@ export function useMensajeria(
     cargandoConversaciones,
     cargandoMensajes,
     enviando,
-    error,
+    error: errorBandeja ?? error,
+    bandejaBloqueada,
     cargarConversaciones,
     abrirConversacion,
     cerrarConversacion,

@@ -134,6 +134,23 @@ describe('useMensajeria', () => {
     expect(repositorio.abrirCanal).not.toHaveBeenCalled();
   });
 
+  it('pausa los refrescos automáticos si faltan tablas y permite reintentar', async () => {
+    const error = Object.assign(new Error('Faltan migraciones'), { status: 503 });
+    const listar = vi.fn().mockRejectedValue(error);
+    const { repositorio } = crearRepositorio({ listarConversaciones: listar });
+    const casos = crearCasosUsoMensajeria(repositorio);
+    const { result } = renderHook(() => useMensajeria(casos, 1));
+    await waitFor(() => expect(result.current.bandejaBloqueada).toBe(true));
+    const llamadas = listar.mock.calls.length;
+    act(() => window.dispatchEvent(new Event('focus')));
+    expect(listar).toHaveBeenCalledTimes(llamadas);
+    listar.mockResolvedValue([conversacion]);
+    await act(async () => { await result.current.cargarConversaciones(); });
+    expect(result.current.bandejaBloqueada).toBe(false);
+    expect(result.current.error).toBeNull();
+    expect(result.current.conversaciones).toHaveLength(1);
+  });
+
   it('expone el error cuando falla la carga', async () => {
     const { repositorio } = crearRepositorio({
       listarConversaciones: vi.fn().mockRejectedValue(new Error('sin red')),

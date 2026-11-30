@@ -19,6 +19,8 @@ from typing import Annotated, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
+from fastapi.routing import APIRoute
+from sqlalchemy.exc import ProgrammingError
 from jose import jwt
 from pydantic import BaseModel, Field
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -46,7 +48,34 @@ from sqlmodel import select
 from src.messaging.websocket_manager import websocket_manager
 from src.services.mensajeria_service import mensajeria_service
 
-router = APIRouter(prefix="/mensajeria", tags=["mensajeria"], redirect_slashes=False)
+class MensajeriaRoute(APIRoute):
+    """Devuelve un error accionable si el tenant aún no tiene el esquema.
+
+    No ejecuta DDL ni oculta otros fallos de programación o conexión.
+    """
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def con_error_de_esquema(request):
+            try:
+                return await handler(request)
+            except ProgrammingError as exc:
+                sqlstate = getattr(exc.orig, "sqlstate", None) or getattr(exc.orig, "pgcode", None)
+                if sqlstate == "42P01":
+                    raise HTTPException(
+                        status_code=503,
+                        detail="Mensajería no disponible: faltan tablas en la base seleccionada. "
+                               "Un administrador debe aplicar las migraciones de Alembic.",
+                    ) from None
+                raise
+
+        return con_error_de_esquema
+
+
+router = APIRouter(
+    prefix="/mensajeria", tags=["mensajeria"], redirect_slashes=False,
+    route_class=MensajeriaRoute,
+)
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:

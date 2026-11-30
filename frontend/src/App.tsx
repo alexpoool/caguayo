@@ -1435,9 +1435,9 @@ function App() {
             </button>
           </div>
         </header>
-        <div className={`col-span-1 ${hideSidebar ? '' : 'lg:col-start-2 lg:col-end-3'} row-start-2 row-end-3 min-w-0 flex flex-col w-full`}>
-          <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${hideSidebar ? 'bg-surface' : 'bg-gray-50'} p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-8 w-full`}>
-            <div className="mx-auto w-full max-w-[1600px] animate-fade-in-up [animation-fill-mode:both]">
+        <div className={`col-span-1 ${hideSidebar ? '' : 'lg:col-start-2 lg:col-end-3'} row-start-2 row-end-3 min-h-0 min-w-0 flex flex-col w-full`}>
+          <main className={`min-h-0 min-w-0 flex-1 ${hideSidebar ? 'bg-surface' : 'bg-gray-50'} w-full ${/^\/mensajeria\/?$/.test(location.pathname) ? 'overflow-hidden p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:p-4' : 'overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-8'}`}>
+            <div className={`mx-auto w-full ${/^\/mensajeria\/?$/.test(location.pathname) ? 'h-full min-h-0' : 'max-w-[1600px] animate-fade-in-up [animation-fill-mode:both]'}`}>
               <Suspense fallback={<SkeletonPagina />}>
               <Routes>
                 <Route

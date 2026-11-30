@@ -119,3 +119,15 @@ de los participantes. El asistente queda identificado, sin inferencia en Fase 1.
 No hay nuevas migraciones. Pendiente validar cambios en navegador, pruebas
 locales y compilación antes del PR. No se implementan notificaciones del SO,
 modo oscuro global ni paginación de historial anterior a los últimos 200.
+
+### Ajuste de layout y bases sin migrar
+
+El traceback local confirma SQLSTATE 42P01 (tabla conversaciones inexistente).
+Las rutas REST de mensajería responden 503 con instrucciones de migración ante
+ese SQLSTATE; no crean tablas en peticiones ni silencian otros errores SQL.
+La bandeja pausa la actualización automática ante 503 hasta un reintento manual.
+El layout de /mensajeria ocupa la altura del contenedor principal; se elimina
+el cálculo por viewport y el desplazamiento externo, dejando scroll interior.
+El resto de los módulos conserva su comportamiento de scroll.
+La migración debe realizarse explícitamente sobre el tenant correcto, después
+de respaldarlo. Las pruebas previas se hicieron sobre copias, no los originales.

@@ -54,6 +54,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
     cargandoMensajes,
     enviando,
     error,
+    bandejaBloqueada,
     abrirConversacion,
     cerrarConversacion,
     cargarConversaciones,
@@ -73,10 +74,11 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
   const [errorBusqueda, setErrorBusqueda] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
   const [errorNueva, setErrorNueva] = useState<string | null>(null);
-  const finMensajesRef = useRef<HTMLDivElement>(null);
+  const historialRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    finMensajesRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const historial = historialRef.current;
+    if (historial) historial.scrollTop = historial.scrollHeight;
   }, [mensajes.length, seleccionada?.id]);
 
   useEffect(() => {
@@ -148,8 +150,8 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-hidden">
+      <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-gray-900 md:text-2xl">
             Mensajería
@@ -179,12 +181,13 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+        <div role="alert" className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <span className="min-w-0 break-words">{error}</span>
+          {bandejaBloqueada && <button type="button" onClick={() => void cargarConversaciones()} className="rounded-md border border-red-300 bg-white px-3 py-1 font-semibold">Reintentar</button>}
         </div>
       )}
 
-      <div className="grid h-[calc(100dvh-13rem)] min-h-[360px] grid-cols-1 gap-4 md:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] gap-3 md:grid-cols-[minmax(250px,320px)_minmax(0,1fr)]">
         <section className={`${seleccionada ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm`}>
           <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
             <h2 className="flex items-center gap-2 text-sm font-bold text-gray-900">
@@ -194,6 +197,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
             </h2>
             <button
               type="button"
+              disabled={bandejaBloqueada}
               onClick={() => setMostrarNueva((v) => !v)}
               className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
             >
@@ -214,7 +218,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
             </button>
           </div>
 
-          {mostrarNueva && (
+          {mostrarNueva && !bandejaBloqueada && (
             <form
               onSubmit={crear}
               className="max-h-[65%] shrink-0 space-y-2 overflow-y-auto border-b border-gray-200 bg-gray-50 px-4 py-3"
@@ -278,6 +282,8 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
               <div className="flex items-center justify-center py-10 text-gray-500">
                 <Loader2 className="h-5 w-5 animate-spin" />
               </div>
+            ) : bandejaBloqueada ? (
+              <p className="px-4 py-6 text-center text-sm text-gray-600">Mensajería no disponible para esta base de datos.</p>
             ) : visibles.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-gray-500">
                 {filtro.trim() ? 'No hay coincidencias.' : 'No hay conversaciones todavía.'}
@@ -328,7 +334,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
 
         <section className={`${seleccionada ? 'flex' : 'hidden md:flex'} min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm`}>
           {!seleccionada ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-gray-500">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-4 text-center text-gray-500">
               <div className="rounded-full bg-brand-50 p-5 text-brand-600">
                 <MessageCircle className="h-10 w-10" />
               </div>
@@ -336,14 +342,14 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
               <p className="max-w-xs text-sm text-gray-500">
                 Elige una conversación o crea una nueva para comunicarte con tu equipo.
               </p>
-              <button type="button" onClick={() => setMostrarNueva(true)}
+              <button type="button" disabled={bandejaBloqueada} onClick={() => setMostrarNueva(true)}
                 className="rounded-lg border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
                 Iniciar chat
               </button>
             </div>
           ) : (
             <>
-              <header className="border-b border-gray-200 px-4 py-3">
+              <header className="shrink-0 border-b border-gray-200 px-4 py-3">
                 <button type="button" onClick={cerrarConversacion} className="mb-2 inline-flex items-center gap-1 text-sm text-brand-600 md:hidden">
                   <ArrowLeft className="h-4 w-4" /> Conversaciones
                 </button>
@@ -357,7 +363,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
                 </p>
               </header>
 
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-gray-50 p-4">
+              <div ref={historialRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-gray-50 p-3">
                 {cargandoMensajes ? (
                   <div className="flex justify-center py-6 text-gray-500">
                     <Loader2 className="h-5 w-5 animate-spin" />
@@ -376,12 +382,11 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
                     />
                   ))
                 )}
-                <div ref={finMensajesRef} />
               </div>
 
               <form
                 onSubmit={enviarMensaje}
-                className="flex items-center gap-2 border-t border-gray-200 p-3"
+                className="flex shrink-0 items-center gap-2 border-t border-gray-200 p-3"
               >
                 <textarea
                   rows={1}
@@ -397,7 +402,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
                   disabled={enviando || seleccionada.canal === 'person_to_agent'}
                   placeholder="Escribe un mensaje…"
                   aria-label="Mensaje"
-                  className="min-w-0 flex-1 resize-y rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+                  className="min-w-0 max-h-24 flex-1 resize-y rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
                 />
                 <button
                   type="submit"
