@@ -202,7 +202,7 @@ async def conversacion_websocket(websocket: WebSocket, id_conversacion: UUID):
                 await websocket_manager.broadcast(
                     contexto.tenant_id,
                     id_conversacion,
-                    {"type": "message", "message": serializar_mensaje(mensaje)},
+                    {"type": "message.created", "message": serializar_mensaje(mensaje)},
                 )
 
     except WebSocketDisconnect:

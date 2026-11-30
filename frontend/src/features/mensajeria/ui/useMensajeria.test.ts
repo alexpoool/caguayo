@@ -40,7 +40,8 @@ function crearRepositorio(overrides: Partial<MensajeriaRepositorio> = {}) {
     listarConversaciones: vi.fn().mockResolvedValue([conversacion]),
     listarMensajes: vi.fn().mockResolvedValue([mensaje]),
     enviarMensaje: vi.fn().mockResolvedValue({ ...mensaje, id: 'msg-2', id_remitente: 1 }),
-    marcarLeido: vi.fn().mockResolvedValue({ ...mensaje, leido_en: '2026-11-29T10:02:00Z' }),
+    marcarEntregado: vi.fn().mockResolvedValue({ ...mensaje, entregado_en: '2026-11-29T10:01:30Z' }),
+    marcarLeido: vi.fn().mockResolvedValue({ ...mensaje, entregado_en: '2026-11-29T10:01:30Z', leido_en: '2026-11-29T10:02:00Z' }),
     crearConversacion: vi.fn().mockResolvedValue(conversacion),
     abrirCanal: vi.fn((_id: string, cb: CallbacksCanal) => {
       callbacks = cb;
@@ -69,9 +70,13 @@ describe('useMensajeria', () => {
     });
 
     expect(result.current.seleccionada?.id).toBe('conv-1');
-    expect(result.current.mensajes).toEqual([mensaje]);
+    expect(result.current.mensajes.map((m) => m.id)).toEqual([mensaje.id]);
     expect(repositorio.abrirCanal).toHaveBeenCalledWith('conv-1', expect.any(Object));
-    expect(repositorio.marcarLeido).toHaveBeenCalledWith('msg-1');
+    await waitFor(() => expect(repositorio.marcarLeido).toHaveBeenCalledWith('msg-1'));
+    expect(repositorio.marcarEntregado).toHaveBeenCalledWith('msg-1');
+    expect(vi.mocked(repositorio.marcarEntregado).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(repositorio.marcarLeido).mock.invocationCallOrder[0],
+    );
   });
 
   it('fusiona mensajes del socket sin duplicar por id', async () => {

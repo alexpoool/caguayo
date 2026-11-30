@@ -230,7 +230,7 @@ async def enviar_mensaje(
     await websocket_manager.broadcast(
         ctx.tenant_id,
         id_conversacion,
-        {"type": "message", "message": serializar_mensaje(mensaje)},
+        {"type": "message.created", "message": serializar_mensaje(mensaje)},
     )
     return mensaje
 
@@ -260,18 +260,36 @@ async def listar_mensajes(
     return items
 
 
+@router.patch("/messages/{id_mensaje}/delivered", response_model=MensajeRead)
+async def marcar_mensaje_entregado(
+    id_mensaje: UUID, ctx: Contexto, db: SesionDB,
+):
+    mensaje, cambio = await mensajeria_service.marcar_entregado(
+        db, id_mensaje=id_mensaje, id_usuario=ctx.id_usuario, tenant_id=ctx.tenant_id,
+    )
+    if cambio:
+        await websocket_manager.broadcast(
+            ctx.tenant_id, mensaje.id_conversacion,
+            {"type": "message.delivered", "message": serializar_mensaje(mensaje)},
+        )
+    return mensaje
+
+
 @router.patch("/messages/{id_mensaje}/read", response_model=MensajeRead)
 async def marcar_mensaje_leido(
     id_mensaje: UUID,
     ctx: Contexto,
     db: SesionDB,
 ):
-    return await mensajeria_service.marcar_leido(
-        db,
-        id_mensaje=id_mensaje,
-        id_usuario=ctx.id_usuario,
-        tenant_id=ctx.tenant_id,
+    mensaje, cambio = await mensajeria_service.confirmar_lectura(
+        db, id_mensaje=id_mensaje, id_usuario=ctx.id_usuario, tenant_id=ctx.tenant_id,
     )
+    if cambio:
+        await websocket_manager.broadcast(
+            ctx.tenant_id, mensaje.id_conversacion,
+            {"type": "message.read", "message": serializar_mensaje(mensaje)},
+        )
+    return mensaje
 
 
 # ---------- compatibilidad: evento sin persistencia ----------

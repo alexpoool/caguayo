@@ -92,8 +92,8 @@ def test_dos_clientes_reciben_el_mensaje(ws_client, fake_service):
             recibido_1 = ws1.receive_json()
             recibido_2 = ws2.receive_json()
 
-    assert recibido_1["type"] == "message"
-    assert recibido_2["type"] == "message"
+    assert recibido_1["type"] == "message.created"
+    assert recibido_2["type"] == "message.created"
     assert recibido_1["message"]["contenido"] == "hola desde el socket"
     assert recibido_2["message"]["contenido"] == "hola desde el socket"
 

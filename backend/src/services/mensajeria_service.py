@@ -234,41 +234,63 @@ class MensajeriaService:
         total = await self.repo.contar_mensajes(db, id_conversacion=id_conversacion)
         return items, total
 
+    async def marcar_entregado(
+        self, db: AsyncSession, *, id_mensaje: UUID, id_usuario: int, tenant_id: str,
+    ) -> tuple[Mensaje, bool]:
+        return await self._confirmar_estado(
+            db, id_mensaje=id_mensaje, id_usuario=id_usuario,
+            tenant_id=tenant_id, lectura=False,
+        )
+
     async def marcar_leido(
-        self,
-        db: AsyncSession,
-        *,
-        id_mensaje: UUID,
-        id_usuario: int,
-        tenant_id: str,
+        self, db: AsyncSession, *, id_mensaje: UUID, id_usuario: int, tenant_id: str,
     ) -> Mensaje:
+        mensaje, _ = await self.confirmar_lectura(
+            db, id_mensaje=id_mensaje, id_usuario=id_usuario, tenant_id=tenant_id,
+        )
+        return mensaje
+
+    async def confirmar_lectura(
+        self, db: AsyncSession, *, id_mensaje: UUID, id_usuario: int, tenant_id: str,
+    ) -> tuple[Mensaje, bool]:
+        return await self._confirmar_estado(
+            db, id_mensaje=id_mensaje, id_usuario=id_usuario,
+            tenant_id=tenant_id, lectura=True,
+        )
+
+    async def _confirmar_estado(
+        self, db: AsyncSession, *, id_mensaje: UUID, id_usuario: int,
+        tenant_id: str, lectura: bool,
+    ) -> tuple[Mensaje, bool]:
         mensaje = await self.repo.obtener_mensaje(db, id_mensaje)
         if mensaje is None:
             raise HTTPException(status_code=404, detail="Mensaje no encontrado")
-
         participante = await self._exigir_participante(
             db, mensaje.id_conversacion, id_usuario
         )
+        if mensaje.id_remitente == id_usuario:
+            raise HTTPException(status_code=422, detail="No puede confirmar su propio mensaje")
 
         momento = _ahora()
-        if mensaje.entregado_en is None:
-            mensaje.entregado_en = momento
-        if mensaje.leido_en is None:
-            mensaje.leido_en = momento
-        participante.ultima_lectura_en = momento
-
-        mensaje = await self.repo.guardar_mensaje(db, mensaje=mensaje)
-        await self.repo.guardar_participante(db, participante=participante)
-
-        conversacion = await self.repo.obtener_conversacion(db, mensaje.id_conversacion)
-        if conversacion is not None:
-            await self._publicar(
-                tenant_id=tenant_id,
-                conversacion=conversacion,
-                mensaje=mensaje,
-                tipo_evento=MessageEventType.READ,
+        cambio = await self.repo.transicionar_mensaje(
+            db, id_mensaje=id_mensaje, momento=momento, lectura=lectura,
+        )
+        if cambio and lectura:
+            await self.repo.avanzar_ultima_lectura(
+                db, id_participante=participante.id, momento=momento,
             )
-        return mensaje
+        await db.commit()
+        await db.refresh(mensaje)
+        if lectura and mensaje.leido_en is None:
+            raise HTTPException(status_code=409, detail="Confirme la entrega antes de leer")
+        if cambio:
+            conversacion = await self.repo.obtener_conversacion(db, mensaje.id_conversacion)
+            if conversacion is not None:
+                await self._publicar(
+                    tenant_id=tenant_id, conversacion=conversacion, mensaje=mensaje,
+                    tipo_evento=MessageEventType.READ if lectura else MessageEventType.DELIVERED,
+                )
+        return mensaje, cambio
 
     async def contar_no_leidos(
         self, db: AsyncSession, *, id_conversacion: UUID, id_usuario: int

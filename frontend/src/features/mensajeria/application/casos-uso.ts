@@ -11,6 +11,8 @@ export function crearCasosUsoMensajeria(repositorio: MensajeriaRepositorio) {
     enviarMensaje: (idConversacion: string, contenido: string) =>
       repositorio.enviarMensaje(idConversacion, contenido.trim()),
 
+    marcarEntregado: (idMensaje: string) => repositorio.marcarEntregado(idMensaje),
+
     marcarLeido: (idMensaje: string) => repositorio.marcarLeido(idMensaje),
 
     crearConversacion: (titulo: string, participantes: number[]) =>

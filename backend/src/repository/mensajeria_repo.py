@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Optional, Sequence
 from uuid import UUID
 
+from sqlalchemy import update
 from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -138,6 +139,35 @@ class MensajeriaRepository:
 
     async def obtener_mensaje(self, db: AsyncSession, id_mensaje: UUID) -> Optional[Mensaje]:
         return await db.get(Mensaje, id_mensaje)
+
+    async def transicionar_mensaje(
+        self, db: AsyncSession, *, id_mensaje: UUID,
+        momento: datetime, lectura: bool,
+    ) -> bool:
+        # UPDATE condicional: solo un dispositivo gana la transición.
+        campo = Mensaje.leido_en if lectura else Mensaje.entregado_en
+        valores = {"leido_en": momento} if lectura else {"entregado_en": momento}
+        sentencia = update(Mensaje).where(Mensaje.id == id_mensaje, campo.is_(None))
+        if lectura:
+            sentencia = sentencia.where(Mensaje.entregado_en.is_not(None))
+        resultado = await db.execute(
+            sentencia.values(**valores).execution_options(synchronize_session=False)
+        )
+        return resultado.rowcount == 1
+
+    async def avanzar_ultima_lectura(
+        self, db: AsyncSession, *, id_participante: UUID, momento: datetime,
+    ) -> None:
+        await db.execute(
+            update(ConversacionParticipante)
+            .where(
+                ConversacionParticipante.id == id_participante,
+                (ConversacionParticipante.ultima_lectura_en.is_(None))
+                | (ConversacionParticipante.ultima_lectura_en < momento),
+            )
+            .values(ultima_lectura_en=momento)
+            .execution_options(synchronize_session=False)
+        )
 
     async def listar_mensajes(
         self,

@@ -15,7 +15,14 @@ function ordenar(msgs: Mensaje[]): Mensaje[] {
 
 function fusionar(previos: Mensaje[], nuevos: Mensaje[]): Mensaje[] {
   const porId = new Map<string, Mensaje>();
-  for (const mensaje of [...previos, ...nuevos]) porId.set(mensaje.id, mensaje);
+  for (const mensaje of [...previos, ...nuevos]) {
+    const previo = porId.get(mensaje.id);
+    porId.set(mensaje.id, {
+      ...mensaje,
+      entregado_en: previo?.entregado_en ?? mensaje.entregado_en,
+      leido_en: previo?.leido_en ?? mensaje.leido_en,
+    });
+  }
   return ordenar([...porId.values()]);
 }
 
@@ -37,6 +44,32 @@ export function useMensajeria(
   const [error, setError] = useState<string | null>(null);
   const canalRef = useRef<CanalEnVivo | null>(null);
   const solicitudRef = useRef(0);
+  const confirmandoRef = useRef(new Set<string>());
+
+  const confirmar = useCallback(async (mensaje: Mensaje, solicitud: number) => {
+    if (mensaje.id_remitente === idUsuario || mensaje.leido_en) return;
+    const clave = `${solicitud}:${mensaje.id}`;
+    if (confirmandoRef.current.has(clave)) return;
+    confirmandoRef.current.add(clave);
+    try {
+      let actual = mensaje;
+      if (!actual.entregado_en) {
+        actual = await casosUso.marcarEntregado(actual.id);
+        if (solicitud !== solicitudRef.current) return;
+        setMensajes((previos) => fusionar(previos, [actual]));
+      }
+      if (!actual.leido_en && solicitud === solicitudRef.current) {
+        const leido = await casosUso.marcarLeido(actual.id);
+        if (solicitud === solicitudRef.current) {
+          setMensajes((previos) => fusionar(previos, [leido]));
+        }
+      }
+    } catch (e) {
+      if (solicitud === solicitudRef.current) setError(mensajeDeError(e));
+    } finally {
+      confirmandoRef.current.delete(clave);
+    }
+  }, [casosUso, idUsuario]);
 
   const cargarConversaciones = useCallback(async () => {
     setCargandoConversaciones(true);
@@ -80,11 +113,8 @@ export function useMensajeria(
         if (solicitud !== solicitudRef.current) return;
         setMensajes(ordenar(data));
 
-        const ultimoAjeno = [...data]
-          .reverse()
-          .find((m) => m.id_remitente !== idUsuario && !m.leido_en);
-        if (ultimoAjeno) {
-          void casosUso.marcarLeido(ultimoAjeno.id).catch(() => undefined);
+        for (const mensaje of data) {
+          void confirmar(mensaje, solicitud);
         }
       } catch (e) {
         if (solicitud === solicitudRef.current) setError(mensajeDeError(e));
@@ -96,6 +126,7 @@ export function useMensajeria(
 
       canalRef.current = casosUso.abrirCanal(conversacion.id, {
         onMensaje: (mensaje) => {
+          if (solicitud !== solicitudRef.current) return;
           setMensajes((previos) => fusionar(previos, [mensaje]));
           setConversaciones((previas) =>
             previas.map((c) =>
@@ -104,9 +135,7 @@ export function useMensajeria(
                 : c,
             ),
           );
-          if (mensaje.id_remitente !== idUsuario) {
-            void casosUso.marcarLeido(mensaje.id).catch(() => undefined);
-          }
+          void confirmar(mensaje, solicitud);
         },
         onEstado: (estado) => {
           setEstadoCanal(estado);
@@ -115,7 +144,7 @@ export function useMensajeria(
         onError: (detalle) => setError(detalle),
       });
     },
-    [casosUso, idUsuario],
+    [casosUso, confirmar],
   );
 
   const enviar = useCallback(

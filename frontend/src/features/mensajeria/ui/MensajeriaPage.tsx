@@ -320,6 +320,7 @@ function Burbuja({ mensaje, propio }: { mensaje: Mensaje; propio: boolean }) {
           }`}
         >
           {fechaCorta(mensaje.creado_en)}
+          {propio && ` · ${mensaje.leido_en ? 'Leído' : mensaje.entregado_en ? 'Entregado' : 'Enviado'}`}
         </p>
       </div>
     </div>

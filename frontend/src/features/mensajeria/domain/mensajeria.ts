@@ -40,6 +40,7 @@ export interface MensajeriaRepositorio {
   listarConversaciones(): Promise<Conversacion[]>;
   listarMensajes(idConversacion: string): Promise<Mensaje[]>;
   enviarMensaje(idConversacion: string, contenido: string): Promise<Mensaje>;
+  marcarEntregado(idMensaje: string): Promise<Mensaje>;
   marcarLeido(idMensaje: string): Promise<Mensaje>;
   crearConversacion(titulo: string, participantes: number[]): Promise<Conversacion>;
   abrirCanal(idConversacion: string, callbacks: CallbacksCanal): CanalEnVivo;

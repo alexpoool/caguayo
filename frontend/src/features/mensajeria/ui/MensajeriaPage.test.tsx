@@ -39,6 +39,7 @@ const repositorio: MensajeriaRepositorio = {
   listarConversaciones: vi.fn().mockResolvedValue([conversacion]),
   listarMensajes: vi.fn().mockResolvedValue([mensaje]),
   enviarMensaje: vi.fn().mockResolvedValue(mensaje),
+  marcarEntregado: vi.fn().mockResolvedValue({ ...mensaje, entregado_en: '2026-11-29T10:01:30Z' }),
   marcarLeido: vi.fn().mockResolvedValue(mensaje),
   crearConversacion: vi.fn().mockResolvedValue(conversacion),
   abrirCanal: vi.fn(() => ({ enviar: () => true, cerrar: vi.fn() })),

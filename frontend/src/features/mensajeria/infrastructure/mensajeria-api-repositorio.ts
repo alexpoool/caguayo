@@ -66,7 +66,7 @@ export function abrirCanal(idConversacion: string, callbacks: CallbacksCanal): C
           message?: Mensaje;
           detail?: string;
         };
-        if (data.type === 'message' && data.message) {
+        if (['message', 'message.created', 'message.delivered', 'message.read'].includes(data.type ?? '') && data.message) {
           callbacks.onMensaje(data.message);
         } else if (data.type === 'error' && data.detail) {
           callbacks.onError?.(data.detail);
@@ -124,6 +124,12 @@ export const mensajeriaApiRepositorio: MensajeriaRepositorio = {
     apiClient.post<Mensaje>(
       `/mensajeria/conversations/${encodeURIComponent(idConversacion)}/messages`,
       { contenido },
+    ),
+
+  marcarEntregado: (idMensaje) =>
+    apiClient.patch<Mensaje>(
+      `/mensajeria/messages/${encodeURIComponent(idMensaje)}/delivered`,
+      {},
     ),
 
   marcarLeido: (idMensaje) =>

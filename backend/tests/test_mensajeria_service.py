@@ -127,7 +127,7 @@ async def test_ajeno_no_puede_escribir_ni_leer(sesion, servicio):
 
 
 @pytest.mark.asyncio
-async def test_marcar_leido_sella_entrega_y_lectura(sesion, servicio):
+async def test_entrega_y_lectura_son_transiciones_distintas(sesion, servicio):
     conversacion = await servicio.crear_conversacion(
         sesion,
         datos=ConversacionCreate(participantes=[2]),
@@ -142,9 +142,30 @@ async def test_marcar_leido_sella_entrega_y_lectura(sesion, servicio):
         tenant_id="caguayo_test",
     )
 
+    with pytest.raises(HTTPException) as error:
+        await servicio.marcar_leido(
+            sesion, id_mensaje=mensaje.id, id_usuario=2, tenant_id="caguayo_test"
+        )
+    assert error.value.status_code == 409
+    entregado, cambio = await servicio.marcar_entregado(
+        sesion, id_mensaje=mensaje.id, id_usuario=2, tenant_id="caguayo_test"
+    )
+    assert cambio and entregado.entregado_en is not None
+    assert entregado.leido_en is None
+    fecha_entrega = entregado.entregado_en
+    _, repetido = await servicio.marcar_entregado(
+        sesion, id_mensaje=mensaje.id, id_usuario=2, tenant_id="caguayo_test"
+    )
+    assert not repetido
     leido = await servicio.marcar_leido(
         sesion, id_mensaje=mensaje.id, id_usuario=2, tenant_id="caguayo_test"
     )
+    assert leido.entregado_en == fecha_entrega
+    fecha_lectura = leido.leido_en
+    _, repetido = await servicio.confirmar_lectura(
+        sesion, id_mensaje=mensaje.id, id_usuario=2, tenant_id="caguayo_test"
+    )
+    assert not repetido and leido.leido_en == fecha_lectura
     assert leido.entregado_en is not None
     assert leido.leido_en is not None
 
@@ -244,3 +265,23 @@ async def test_rechaza_mensaje_invalido(sesion, servicio, contenido, tipo):
         )
     assert error.value.status_code == 422
     assert await servicio.repo.contar_mensajes(sesion, id_conversacion=conversacion.id) == 0
+
+
+@pytest.mark.asyncio
+async def test_confirmaciones_rechazan_emisor_y_ajenos(sesion, servicio):
+    conversacion = await servicio.crear_conversacion(
+        sesion, datos=ConversacionCreate(participantes=[2]),
+        id_usuario=1, tenant_id="caguayo_test",
+    )
+    mensaje = await servicio.enviar_mensaje(
+        sesion, id_conversacion=conversacion.id, datos=MensajeCreate(contenido="hola"),
+        id_usuario=1, tenant_id="caguayo_test",
+    )
+    for confirmar in (servicio.marcar_entregado, servicio.marcar_leido):
+        for usuario, codigo in ((1, 422), (3, 403)):
+            with pytest.raises(HTTPException) as error:
+                await confirmar(
+                    sesion, id_mensaje=mensaje.id, id_usuario=usuario,
+                    tenant_id="caguayo_test",
+                )
+            assert error.value.status_code == codigo
