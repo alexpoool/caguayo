@@ -19,10 +19,10 @@ class Servicio(SQLModel, table=True):
     observaciones: Optional[str] = None
 
 
-class SolicitudServicio(SQLModel, table=True):
-    __tablename__ = "solicitud_servicio"
+class ProyectoServicio(SQLModel, table=True):
+    __tablename__ = "proyectos_servicio"
 
-    id_solicitud_servicio: Optional[int] = Field(
+    id_proyectos_servicio: Optional[int] = Field(
         default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
     )
     id_cliente: Optional[int] = Field(default=None, foreign_key="clientes.id_cliente")
@@ -30,7 +30,7 @@ class SolicitudServicio(SQLModel, table=True):
     id_suplemento: Optional[int] = Field(
         default=None, foreign_key="suplemento.id_suplemento"
     )
-    codigo_solicitud: Optional[str] = Field(default=None, max_length=50)
+    codigo_proyecto: Optional[str] = Field(default=None, max_length=50)
     nombres_rep: Optional[str] = Field(default=None, max_length=100)
     apellido1_rep: Optional[str] = Field(default=None, max_length=100)
     apellido2_rep: Optional[str] = Field(default=None, max_length=100)
@@ -38,7 +38,7 @@ class SolicitudServicio(SQLModel, table=True):
     telefono_rep: Optional[str] = Field(default=None, max_length=20)
     cargo: Optional[str] = Field(default=None, max_length=100)
     descripcion: Optional[str] = None
-    fecha_solicitud: date = Field(default=date.today())
+    fecha_proyecto: date = Field(default=date.today())
     fecha_entrega: Optional[date] = None
     estado: Optional[str] = Field(default=None, max_length=50)
     observaciones: Optional[str] = None
@@ -47,7 +47,7 @@ class SolicitudServicio(SQLModel, table=True):
     aprobado: bool = Field(default=False)
     codigo_proyecto: Optional[str] = Field(default=None, max_length=50)
 
-    #: La Fase O pone TODAS las solicitudes en `EN PROCESO` para que aparezcan en
+    #: La Fase O pone TODAS las proyectos_servicio en `EN PROCESO` para que aparezcan en
     #: la pantalla de proyectos, que filtra por ese estado. En 337 de ellas el
     #: legacy no decía si estaban aprobadas, así que el estado es provisional y
     #: esto lo dice. `aprobado` conserva el valor real del legacy.
@@ -55,7 +55,7 @@ class SolicitudServicio(SQLModel, table=True):
     motivo_revision: Optional[str] = None
 
     etapas: List["Etapa"] = Relationship(
-        back_populates="solicitud",
+        back_populates="proyecto",
         sa_relationship_kwargs={"lazy": "selectin", "passive_deletes": "all"},
     )
 
@@ -66,9 +66,9 @@ class Etapa(SQLModel, table=True):
     id_etapa: Optional[int] = Field(
         default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
     )
-    id_solicitud_servicio: int = Field(
+    id_proyectos_servicio: int = Field(
         sa_column=Column(
-            ForeignKey("solicitud_servicio.id_solicitud_servicio", ondelete="CASCADE"),
+            ForeignKey("proyectos_servicio.id_proyectos_servicio", ondelete="CASCADE"),
             nullable=False,
         )
     )
@@ -82,7 +82,7 @@ class Etapa(SQLModel, table=True):
     pagada: bool = Field(default=False)
     tipo_etapa: Optional[str] = Field(default="TAREAS", max_length=20)
 
-    solicitud: "SolicitudServicio" = Relationship(back_populates="etapas")
+    proyecto: "ProyectoServicio" = Relationship(back_populates="etapas")
     tareas: List["TareaEtapa"] = Relationship(
         back_populates="etapa",
         sa_relationship_kwargs={"lazy": "selectin", "passive_deletes": "all"},
