@@ -28,10 +28,22 @@ def upgrade() -> None:
     op.execute("ALTER TABLE asistencia DROP CONSTRAINT IF EXISTS chk_asistencia_horas")
     op.execute("ALTER TABLE empleados DROP CONSTRAINT IF EXISTS chk_horario")
     op.execute("ALTER TABLE empleados DROP CONSTRAINT IF EXISTS chk_empleados_horario")
+    op.create_check_constraint(
+        "chk_horas_asistencia",
+        "asistencia",
+        "hora_entrada IS NULL OR hora_salida IS NULL OR hora_salida <> hora_entrada",
+    )
+    op.create_check_constraint(
+        "chk_horario",
+        "empleados",
+        "horario_inicio IS NULL OR horario_final IS NULL OR horario_final <> horario_inicio",
+    )
 
 
 def downgrade() -> None:
     # El downgrade solo es posible si no existen turnos nocturnos registrados.
+    op.drop_constraint("chk_horas_asistencia", "asistencia", type_="check")
+    op.drop_constraint("chk_horario", "empleados", type_="check")
     op.create_check_constraint(
         "chk_horas_asistencia",
         "asistencia",
