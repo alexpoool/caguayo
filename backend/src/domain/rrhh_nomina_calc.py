@@ -19,7 +19,8 @@ la nómina. Ya no existen tablas puente: el detalle congelado vive en
 
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
-import os
+
+from src.core.config import settings
 
 DOS_DECIMALES = Decimal("0.01")
 
@@ -167,7 +168,7 @@ def neto(bruto: Decimal, deducciones: Decimal) -> Decimal:
 
 # Salario promedio de referencia para el cálculo fiscal. Se configura por
 # despliegue con RRHH_SALARIO_PROMEDIO y conserva el valor histórico por defecto.
-SALARIO_PROMEDIO = Decimal(os.getenv("RRHH_SALARIO_PROMEDIO", "3920.00"))
+SALARIO_PROMEDIO = settings.RRHH_SALARIO_PROMEDIO
 
 
 def pago_por_horas(
