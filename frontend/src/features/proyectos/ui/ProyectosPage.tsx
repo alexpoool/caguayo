@@ -136,7 +136,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       } else {
         nuevaEntrega = '';
       }
-      return { ...prev, fecha_proyecto: fecha, fecha_entrega: nuevaEntrega };
+      return { ...prev, fecha_solicitud: fecha, fecha_entrega: nuevaEntrega };
     });
   };
 
@@ -602,14 +602,14 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         {proyectosServicio.length === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-gray-500">
             {searchTerm
-              ? 'No se encontraron proyectosServicio que coincidan con la búsqueda'
-              : 'No hay proyectosServicio'}
+              ? 'No se encontraron proyectos que coincidan con la búsqueda'
+              : 'No hay proyectos'}
           </div>
         ) : (
           proyectosServicio.map((item) => (
             <MobileRecordCard
               key={item.id_proyecto_servicio}
-              title={item.codigo_proyecto || 'N/A'}
+              title={(item.aprobado && item.codigo_proyecto) ? item.codigo_proyecto : 'SOLICITUD'}
               subtitle={formatFecha(item.fecha_proyecto) || 'N/A'}
               icon={<ClipboardList className="h-4 w-4" />}
               tone={item.estado_por_revisar ? 'warning' : 'default'}
@@ -732,7 +732,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     label="Eliminar"
                     icon={<Trash2 className="h-4 w-4" />}
                     variant="danger"
-                    onClick={() => handleDelete(item.id_proyecto_servicio, item.codigo_proyecto || 'N/A')}
+                    onClick={() => handleDelete(item.id_proyecto_servicio, (item.aprobado && item.codigo_proyecto) ? item.codigo_proyecto : 'SOLICITUD')}
                   />
                 </>
               }
@@ -763,7 +763,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               {proyectosServicio.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center py-12 text-gray-500">
-                    {searchTerm ? 'No se encontraron proyectosServicio que coincidan con la búsqueda' : 'No hay proyectosServicio'}
+                    {searchTerm ? 'No se encontraron proyectos que coincidan con la búsqueda' : 'No hay proyectos'}
                   </TableCell>
                 </TableRow>
               ) : (
