@@ -11,7 +11,7 @@ import logging
 logger = logging.getLogger(__name__)
 from src.services.servicio_service import (
     ServicioService,
-    SolicitudServicioService,
+    ProyectoServicioService,
     EtapaService,
     TareaEtapaService,
     PersonaEtapaService,
@@ -31,9 +31,9 @@ from src.dto.servicio_dto import (
     ServicioCreate,
     ServicioRead,
     ServicioUpdate,
-    SolicitudServicioCreate,
-    SolicitudServicioRead,
-    SolicitudServicioUpdate,
+    ProyectoServicioCreate,
+    ProyectoServicioRead,
+    ProyectoServicioUpdate,
     EtapaCreate,
     EtapaRead,
     EtapaUpdate,
@@ -146,15 +146,15 @@ async def delete_servicio(
 # ==========================================
 # SOLICITUDES DE SERVICIO
 # ==========================================
-solicitudes_router = APIRouter(
-    prefix="/solicitudes-servicio",
-    tags=["solicitudes-servicio"],
+proyectos_servicio_router = APIRouter(
+    prefix="/proyectos-servicio",
+    tags=["proyectos-servicio"],
     redirect_slashes=False,
 )
 
 
-@solicitudes_router.get("", response_model=List[SolicitudServicioRead])
-async def get_solicitudes(
+@proyectos_servicio_router.get("", response_model=List[ProyectoServicioRead])
+async def get_proyectos_servicio(
     skip: int = 0,
     limit: int = 100,
     estado: Optional[str] = Query(default=None),
@@ -167,76 +167,76 @@ async def get_solicitudes(
     # Total con el mismo WHERE que la lista, para el contador de la página de
     # Proyectos. Va en header para no cambiar el shape del body (lista pelada).
     response.headers["X-Total-Count"] = str(
-        await SolicitudServicioService.count_all(db, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado)
+        await ProyectoServicioService.count_all(db, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado)
     )
-    return await SolicitudServicioService.get_all(
+    return await ProyectoServicioService.get_all(
         db, skip, limit, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado
     )
 
 
-@solicitudes_router.get("/{id}", response_model=SolicitudServicioRead)
-async def get_solicitud(id: int, db: AsyncSession = Depends(get_session)):
-    result = await SolicitudServicioService.get(db, id)
+@proyectos_servicio_router.get("/{id}", response_model=ProyectoServicioRead)
+async def get_proyecto(id: int, db: AsyncSession = Depends(get_session)):
+    result = await ProyectoServicioService.get(db, id)
     if not result:
-        raise HTTPException(status_code=404, detail="Solicitud no encontrada")
+        raise HTTPException(status_code=404, detail="Proyecto no encontrada")
     return result
 
 
-@solicitudes_router.get(
-    "/cliente/{cliente_id}", response_model=List[SolicitudServicioRead]
+@proyectos_servicio_router.get(
+    "/cliente/{cliente_id}", response_model=List[ProyectoServicioRead]
 )
 async def get_solicitudes_by_cliente(
     cliente_id: int, db: AsyncSession = Depends(get_session)
 ):
-    return await SolicitudServicioService.get_by_cliente(db, cliente_id)
+    return await ProyectoServicioService.get_by_cliente(db, cliente_id)
 
 
-@solicitudes_router.get(
-    "/contrato/{contrato_id}", response_model=List[SolicitudServicioRead]
+@proyectos_servicio_router.get(
+    "/contrato/{contrato_id}", response_model=List[ProyectoServicioRead]
 )
 async def get_solicitudes_by_contrato(
     contrato_id: int, db: AsyncSession = Depends(get_session)
 ):
-    return await SolicitudServicioService.get_by_contrato(db, contrato_id)
+    return await ProyectoServicioService.get_by_contrato(db, contrato_id)
 
 
-@solicitudes_router.post("", response_model=SolicitudServicioRead, status_code=201)
-async def create_solicitud(
-    data: SolicitudServicioCreate,
+@proyectos_servicio_router.post("", response_model=ProyectoServicioRead, status_code=201)
+async def create_proyecto(
+    data: ProyectoServicioCreate,
     db: AsyncSession = Depends(get_session),
     authorization: Optional[str] = Header(None),
 ):
     denominacion = await _get_denominacion_from_token(authorization)
-    return await SolicitudServicioService.create(db, data, denominacion=denominacion)
+    return await ProyectoServicioService.create(db, data, denominacion=denominacion)
 
 
-@solicitudes_router.put("/{id}", response_model=SolicitudServicioRead)
-async def update_solicitud(
+@proyectos_servicio_router.put("/{id}", response_model=ProyectoServicioRead)
+async def update_proyecto(
     id: int,
-    data: SolicitudServicioUpdate,
+    data: ProyectoServicioUpdate,
     db: AsyncSession = Depends(get_session),
     authorization: Optional[str] = Header(None),
 ):
     try:
         denominacion = await _get_denominacion_from_token(authorization)
-        result = await SolicitudServicioService.update(db, id, data, denominacion=denominacion)
+        result = await ProyectoServicioService.update(db, id, data, denominacion=denominacion)
         if not result:
-            raise HTTPException(status_code=404, detail="Solicitud no encontrada")
+            raise HTTPException(status_code=404, detail="Proyecto no encontrada")
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@solicitudes_router.delete("/{id}", status_code=204)
-async def delete_solicitud(
+@proyectos_servicio_router.delete("/{id}", status_code=204)
+async def delete_proyecto(
     id: int,
     db: AsyncSession = Depends(get_session),
     authorization: Optional[str] = Header(None),
 ):
     try:
         await verify_auth(authorization, db)
-        if not await SolicitudServicioService.delete(db, id):
-            raise HTTPException(status_code=404, detail="Solicitud no encontrada")
+        if not await ProyectoServicioService.delete(db, id):
+            raise HTTPException(status_code=404, detail="Proyecto no encontrada")
     except HTTPException:
         raise
     except BusinessLogicError as e:
@@ -245,7 +245,7 @@ async def delete_solicitud(
         await db.rollback()
         raise HTTPException(
             status_code=409,
-            detail="No se puede eliminar: la solicitud tiene etapas, ofertas o facturas asociadas",
+            detail="No se puede eliminar: la proyecto tiene etapas, ofertas o facturas asociadas",
         )
     except Exception:
         await db.rollback()
@@ -268,24 +268,24 @@ async def get_all_etapas(
     return await EtapaService.get_all(db, skip=skip, limit=limit)
 
 
-@etapas_router.get("/solicitud/{solicitud_id}/paginado", response_model=List[EtapaRead])
+@etapas_router.get("/proyecto/{proyecto_id}/paginado", response_model=List[EtapaRead])
 async def get_etapas_by_solicitud_paginado(
-    solicitud_id: int,
+    proyecto_id: int,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
     search: Optional[str] = Query(default=None),
     db: AsyncSession = Depends(get_session),
     response: Response = None,
 ):
-    response.headers["X-Total-Count"] = str(await EtapaService.count_by_solicitud(db, solicitud_id, search=search))
-    return await EtapaService.get_by_solicitud_paginado(db, solicitud_id, skip=skip, limit=limit, search=search)
+    response.headers["X-Total-Count"] = str(await EtapaService.count_by_proyecto(db, proyecto_id, search=search))
+    return await EtapaService.get_by_proyecto_paginado(db, proyecto_id, skip=skip, limit=limit, search=search)
 
 
-@etapas_router.get("/solicitud/{solicitud_id}", response_model=List[EtapaRead])
-async def get_etapas_by_solicitud(
-    solicitud_id: int, db: AsyncSession = Depends(get_session)
+@etapas_router.get("/proyecto/{proyecto_id}", response_model=List[EtapaRead])
+async def get_etapas_by_proyecto(
+    proyecto_id: int, db: AsyncSession = Depends(get_session)
 ):
-    return await EtapaService.get_by_solicitud(db, solicitud_id)
+    return await EtapaService.get_by_proyecto(db, proyecto_id)
 
 
 @etapas_router.get("/{id}", response_model=EtapaRead)
