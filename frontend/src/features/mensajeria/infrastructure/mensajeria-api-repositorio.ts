@@ -1,0 +1,142 @@
+import { API_BASE_URL } from '@/config/api';
+import { apiClient, authHelpers } from '@/shared/infrastructure/http/api';
+import type {
+  CallbacksCanal,
+  CanalEnVivo,
+  Conversacion,
+  Mensaje,
+  MensajeriaRepositorio,
+} from '../domain/mensajeria';
+
+function construirUrlWebSocket(idConversacion: string): string | null {
+  const token = authHelpers.getToken();
+  if (!token || typeof window === 'undefined') return null;
+
+  const url = new URL(API_BASE_URL, window.location.origin);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/mensajeria/ws/conversations/${encodeURIComponent(idConversacion)}`;
+  url.search = '';
+  url.searchParams.set('token', token);
+  return url.toString();
+}
+
+export function abrirCanal(idConversacion: string, callbacks: CallbacksCanal): CanalEnVivo {
+  const url = construirUrlWebSocket(idConversacion);
+  if (!url) {
+    callbacks.onEstado('desconectado');
+    callbacks.onError?.('No hay una sesión activa para abrir el canal.');
+    return { enviar: () => false, cerrar: () => undefined };
+  }
+
+  let socket: WebSocket | null = null;
+  let reintento: ReturnType<typeof setTimeout> | null = null;
+  let cerrado = false;
+  let intentos = 0;
+  const urlCanal = url;
+
+  function programarReconexion() {
+    if (cerrado) return;
+    const espera = Math.min(30_000, 1_000 * 2 ** intentos);
+    intentos += 1;
+    reintento = setTimeout(conectar, espera);
+  }
+
+  function conectar() {
+    if (cerrado) return;
+    callbacks.onEstado('conectando');
+
+    try {
+      socket = new WebSocket(urlCanal);
+    } catch {
+      callbacks.onEstado('desconectado');
+      callbacks.onError?.('No se pudo abrir el canal en vivo.');
+      programarReconexion();
+      return;
+    }
+
+    socket.onopen = () => {
+      intentos = 0;
+      callbacks.onEstado('conectado');
+    };
+
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(String(event.data)) as {
+          type?: string;
+          message?: Mensaje;
+          detail?: string;
+        };
+        if (data.type === 'message' && data.message) {
+          callbacks.onMensaje(data.message);
+        } else if (data.type === 'error' && data.detail) {
+          callbacks.onError?.(data.detail);
+        }
+      } catch {
+        callbacks.onError?.('El servidor envió un mensaje inválido.');
+      }
+    };
+
+    socket.onerror = () => {
+      // `onclose` programa el reintento; aquí solo se informa.
+      callbacks.onError?.('Se perdió la conexión en vivo.');
+    };
+
+    socket.onclose = (event) => {
+      callbacks.onEstado('desconectado');
+      if (cerrado) return;
+      // 4401/4403/4404 son errores de auth/permisos: reintentar no ayuda.
+      if ([4401, 4403, 4404].includes(event.code)) {
+        callbacks.onError?.('La sesión o el permiso ya no son válidos.');
+        return;
+      }
+      programarReconexion();
+    };
+  }
+
+  conectar();
+
+  return {
+    enviar: (contenido: string) => {
+      if (socket?.readyState !== WebSocket.OPEN) return false;
+      socket.send(JSON.stringify({ contenido }));
+      return true;
+    },
+    cerrar: () => {
+      cerrado = true;
+      if (reintento) clearTimeout(reintento);
+      reintento = null;
+      socket?.close(1000, 'cliente cerrado');
+      socket = null;
+    },
+  };
+}
+
+export const mensajeriaApiRepositorio: MensajeriaRepositorio = {
+  listarConversaciones: () =>
+    apiClient.get<Conversacion[]>('/mensajeria/conversations'),
+
+  listarMensajes: (idConversacion) =>
+    apiClient.get<Mensaje[]>(
+      `/mensajeria/conversations/${encodeURIComponent(idConversacion)}/messages?limit=200`,
+    ),
+
+  enviarMensaje: (idConversacion, contenido) =>
+    apiClient.post<Mensaje>(
+      `/mensajeria/conversations/${encodeURIComponent(idConversacion)}/messages`,
+      { contenido },
+    ),
+
+  marcarLeido: (idMensaje) =>
+    apiClient.patch<Mensaje>(
+      `/mensajeria/messages/${encodeURIComponent(idMensaje)}/read`,
+      {},
+    ),
+
+  crearConversacion: (titulo, participantes) =>
+    apiClient.post<Conversacion>('/mensajeria/conversations', {
+      titulo: titulo || null,
+      participantes,
+    }),
+
+  abrirCanal,
+};

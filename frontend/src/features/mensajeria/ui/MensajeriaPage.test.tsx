@@ -1,0 +1,70 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { crearCasosUsoMensajeria } from '../application/casos-uso';
+import type {
+  Conversacion,
+  Mensaje,
+  MensajeriaRepositorio,
+} from '../domain/mensajeria';
+import { MensajeriaPage } from './MensajeriaPage';
+
+vi.mock('@/shared/ui/auth', () => ({
+  useAuth: () => ({ user: { id_usuario: 1 } }),
+}));
+
+const conversacion: Conversacion = {
+  id: 'conv-1',
+  titulo: 'Equipo',
+  canal: 'person_to_person',
+  creada_por: 1,
+  creada_en: '2026-11-29T10:00:00Z',
+  actualizada_en: '2026-11-29T10:00:00Z',
+  ultimo_mensaje_en: null,
+  archivada: false,
+};
+
+const mensaje: Mensaje = {
+  id: 'msg-1',
+  id_conversacion: 'conv-1',
+  id_remitente: 2,
+  tipo: 'usuario',
+  contenido: 'hola desde el otro lado',
+  datos_extra: {},
+  creado_en: '2026-11-29T10:01:00Z',
+  entregado_en: null,
+  leido_en: null,
+};
+
+const repositorio: MensajeriaRepositorio = {
+  listarConversaciones: vi.fn().mockResolvedValue([conversacion]),
+  listarMensajes: vi.fn().mockResolvedValue([mensaje]),
+  enviarMensaje: vi.fn().mockResolvedValue(mensaje),
+  marcarLeido: vi.fn().mockResolvedValue(mensaje),
+  crearConversacion: vi.fn().mockResolvedValue(conversacion),
+  abrirCanal: vi.fn(() => ({ enviar: () => true, cerrar: vi.fn() })),
+};
+
+beforeAll(() => {
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+});
+
+describe('MensajeriaPage', () => {
+  it('muestra la conversación y sus mensajes al seleccionarla', async () => {
+    render(<MensajeriaPage casosUso={crearCasosUsoMensajeria(repositorio)} />);
+
+    const item = await screen.findByText('Equipo');
+    fireEvent.click(item);
+
+    expect(await screen.findByText('hola desde el otro lado')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Escribe un mensaje…')).toBeInTheDocument();
+  });
+
+  it('deshabilita el envío mientras el campo está vacío', async () => {
+    render(<MensajeriaPage casosUso={crearCasosUsoMensajeria(repositorio)} />);
+
+    fireEvent.click(await screen.findByText('Equipo'));
+    await screen.findByText('hola desde el otro lado');
+
+    expect(screen.getByRole('button', { name: /enviar/i })).toBeDisabled();
+  });
+});
