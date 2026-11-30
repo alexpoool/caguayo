@@ -79,8 +79,6 @@ class ServicioUpdate(BusinessDecimalDTO):
 # ==========================================
 class ProyectoServicioBase(BusinessDecimalDTO):
     id_cliente: Optional[int] = None
-    id_contrato: Optional[int] = None
-    id_suplemento: Optional[int] = None
     codigo_solicitud: Optional[str] = None
     nombres_rep: Optional[str] = None
     apellido1_rep: Optional[str] = None
@@ -95,14 +93,6 @@ class ProyectoServicioBase(BusinessDecimalDTO):
     observaciones: Optional[str] = None
     material_asumido_x: bool = False
     id_usuario: Optional[int] = None
-    aprobado: bool = False
-    codigo_proyecto: Optional[str] = None
-    # Escritos por la migración, no por la aplicación. Van en el Base para que el
-    # `read` los devuelva y la pantalla pueda avisar de que el estado es
-    # provisional. `estado_por_revisar` no se manda en el `create` a propósito:
-    # sólo la migración los pone en True.
-    estado_por_revisar: bool = False
-    motivo_revision: Optional[str] = None
 
 
 class ProyectoServicioCreate(ProyectoServicioBase):
@@ -111,12 +101,16 @@ class ProyectoServicioCreate(ProyectoServicioBase):
 
 class ProyectoServicioRead(ProyectoServicioBase):
     id_proyecto_servicio: int
+    id_contrato: Optional[int] = None
+    id_suplemento: Optional[int] = None
+    aprobado: bool = False
+    codigo_proyecto: Optional[str] = None
+    estado_por_revisar: bool = False
+    motivo_revision: Optional[str] = None
 
 
 class ProyectoServicioUpdate(BusinessDecimalDTO):
     id_cliente: Optional[int] = None
-    id_contrato: Optional[int] = None
-    id_suplemento: Optional[int] = None
     nombres_rep: Optional[str] = None
     apellido1_rep: Optional[str] = None
     apellido2_rep: Optional[str] = None
@@ -130,7 +124,11 @@ class ProyectoServicioUpdate(BusinessDecimalDTO):
     observaciones: Optional[str] = None
     material_asumido_x: Optional[bool] = None
     id_usuario: Optional[int] = None
-    aprobado: Optional[bool] = None
+
+
+class AsignarContratoProyectoInput(SQLModel):
+    id_contrato: int
+    id_suplemento: Optional[int] = None
 
 
 # ==========================================
