@@ -779,7 +779,7 @@ export const proyectosServicioService = {
   },
   async deleteProyectoServicio(id: number): Promise<void> {
     return apiClient.delete<void>(`/proyectos-servicio/${id}`);
-  }
+  },
   async confirmarProyectoServicio(id: number): Promise<ProyectoServicio> {
     return apiClient.post<ProyectoServicio>(`/proyectos-servicio/${id}/confirmar`);
   },
