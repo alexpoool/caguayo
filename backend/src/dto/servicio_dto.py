@@ -81,7 +81,7 @@ class ProyectoServicioBase(BusinessDecimalDTO):
     id_cliente: Optional[int] = None
     id_contrato: Optional[int] = None
     id_suplemento: Optional[int] = None
-    codigo_proyecto: Optional[str] = None
+    codigo_solicitud: Optional[str] = None
     nombres_rep: Optional[str] = None
     apellido1_rep: Optional[str] = None
     apellido2_rep: Optional[str] = None
@@ -89,7 +89,7 @@ class ProyectoServicioBase(BusinessDecimalDTO):
     telefono_rep: Optional[str] = None
     cargo: Optional[str] = None
     descripcion: Optional[str] = None
-    fecha_proyecto: date
+    fecha_solicitud: date
     fecha_entrega: Optional[date] = None
     estado: Optional[str] = None
     observaciones: Optional[str] = None
