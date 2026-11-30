@@ -208,7 +208,7 @@ def launch(name, args, cwd, env):
             raise RuntimeError(f"{name} terminó al arrancar; revisa .dev/{name}.log")
         state[name] = identity
         write_state(state)
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + int(env.get("CAGUAYO_START_TIMEOUT", "60"))
     while time.monotonic() < deadline:
         if proc.poll() is not None:
             break
@@ -237,8 +237,10 @@ def start(allow_unmigrated=False):
     env["BACKEND_PORT"] = "8000"
     front_env = {k: v for k, v in os.environ.items() if not k.startswith(("POSTGRES_", "ADMIN_DB_"))}
     front_env["VITE_API_BASE_URL"] = "/api/v1"
+    front_env["CAGUAYO_START_TIMEOUT"] = env.get("CAGUAYO_START_TIMEOUT", "60")
     try:
-        launch("backend", [sys.executable, "-m", "uvicorn", "main:app", "--reload",
+        reload_args = [] if os.getenv("CAGUAYO_NO_RELOAD") == "1" else ["--reload"]
+        launch("backend", [sys.executable, "-m", "uvicorn", "main:app", *reload_args,
                            "--host", "127.0.0.1", "--port", "8000"], BACKEND, env)
         launch("frontend", ["pnpm", "exec", "vite", "--host", "127.0.0.1",
                             "--port", "5173", "--strictPort"], FRONTEND, front_env)
@@ -261,6 +263,27 @@ def status():
         say(f"{name:9} {port}: {state_text}")
 
 
+def backup_database(url, name):
+    require("pg_dump", "pg_restore")
+    if url.host not in ("localhost", "127.0.0.1", "::1") or url.query:
+        raise RuntimeError("Respaldo automático limitado a PostgreSQL local.")
+    folder = STATE / "backups"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    dump = folder / f"{name}-{stamp}.dump"
+    pg_env = dict(os.environ, PGPASSWORD=url.password or "")
+    # Evitar PGSERVICE/PGOPTIONS heredados que puedan cambiar el destino.
+    for key in ("PGSERVICE", "PGSERVICEFILE", "PGOPTIONS"):
+        pg_env.pop(key, None)
+    with dump.open("xb") as output:
+        subprocess.run(["pg_dump", "--format=custom", "--no-password", "--host", url.host,
+                        "--port", str(url.port or 5432), "--username", url.username,
+                        "--dbname", name], env=pg_env, stdout=output, check=True)
+    subprocess.run(["pg_restore", "--list", str(dump)], stdout=subprocess.DEVNULL, check=True)
+    say(f"Respaldo creado y catálogo legible: {dump}")
+    return dump
+
+
 def migrate(name, yes=False):
     require("pg_dump", "pg_restore")
     env, url = config()
@@ -279,20 +302,7 @@ def migrate(name, yes=False):
     if not yes:
         if not sys.stdin.isatty() or input(f"Escribe {name} para respaldar y migrar: ") != name:
             raise RuntimeError("Migración cancelada.")
-    folder = STATE / "backups"
-    folder.mkdir(mode=0o700, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    dump = folder / f"{name}-{stamp}.dump"
-    pg_env = dict(os.environ, PGPASSWORD=url.password or "")
-    # Evitar PGSERVICE/PGOPTIONS heredados que puedan cambiar el destino.
-    for key in ("PGSERVICE", "PGSERVICEFILE", "PGOPTIONS"):
-        pg_env.pop(key, None)
-    with dump.open("xb") as output:
-        subprocess.run(["pg_dump", "--format=custom", "--no-password", "--host", url.host,
-                        "--port", str(url.port or 5432), "--username", url.username,
-                        "--dbname", name], env=pg_env, stdout=output, check=True)
-    subprocess.run(["pg_restore", "--list", str(dump)], stdout=subprocess.DEVNULL, check=True)
-    say(f"Respaldo creado y catálogo legible: {dump}")
+    backup_database(url, name)
     mig_env = dict(env, AUTH_DATABASE=name, KAFKA_ENABLED="false",
                    DATABASE_URL=url.set(database=name).render_as_string(hide_password=False))
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"],

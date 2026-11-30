@@ -593,3 +593,12 @@ local deploy existente. No eliminan volúmenes ni arrancan workers de outbox.
 El worker sigue siendo una operación explícita por tenant según la documentación
 de tesis. El script requiere Linux, Python del entorno backend (uv sync),
 pnpm y PostgreSQL; para migrar también pg_dump/pg_restore.
+
+
+### Mantenimiento local seguro
+
+`./scripts/setup.sh` conserva los .env, instala dependencias con lockfiles y ejecuta doctor. Configura credenciales locales antes de la comprobación. `./scripts/setup.sh --bootstrap` solicita confirmación, crea las bases configuradas que falten e inicializa exclusivamente las vacías; las existentes no se modifican. Las credenciales iniciales generadas quedan en `.dev/`, no se imprimen. Para bases existentes usa `./scripts/dev.sh migrate BASE`.
+
+El antiguo `reset_y_migrar.sh` ya no ejecuta una cadena automática ni elimina datos: `./scripts/reset_y_migrar.sh migrate BASE` exige confirmación y respaldo; `./scripts/reset_y_migrar.sh etl BASE` simula el ETL y `--commit` exige confirmación, respaldo y destino CENTRAL_DATABASE. No hay reanudación automática de una importación parcialmente escrita. Revisa la simulación y detén escritores antes de aplicar cambios.
+
+`./scripts/watchdog_reset.sh --timeout 60` sólo espera una conexión local; no elimina archivos PID ni reinicia PostgreSQL. En Termux inicia tu cluster expresamente con pg_ctl y usa `./scripts/dev-termux.sh start` o `run`; se comparte el launcher sin --reload. Se retiraron el watchdog de reinicio y el comando try (usa curl explícitamente). La configuración anterior de credenciales en Git debe considerarse expuesta y rotarse; no basta con borrar el archivo actual.
