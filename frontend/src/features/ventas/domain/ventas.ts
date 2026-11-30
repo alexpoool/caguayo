@@ -95,7 +95,7 @@ export interface VentasRepositorio {
     data: ContratoUpdate,
   ): Promise<ContratoWithDetails>;
   eliminarContrato(id: number): Promise<void>;
-  actualizarSolicitud(
+  actualizarProyectoServicio(
     id: number,
     data: ProyectoServicioUpdate,
   ): Promise<ProyectoServicio>;
