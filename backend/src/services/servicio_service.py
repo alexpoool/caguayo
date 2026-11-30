@@ -13,9 +13,11 @@ from src.utils.codigos_entidad import (
     siguiente_secuencia_anio,
 )
 from src.models.cliente import Cliente
+from src.models.contrato import Contrato, Suplemento
 from src.models.cliente_natural import ClienteNatural
 from src.models.cliente_tcp import ClienteTCP
 from src.models.servicio import (
+    ProyectoServicio,
     PersonaEtapa,
     Certificacion,
     FacturaServicio,
@@ -97,6 +99,86 @@ class ServicioService:
         return ServicioRead(**servicio.model_dump())
 
     @staticmethod
+    async def confirmar(db: AsyncSession, id: int) -> ProyectoServicioRead:
+        result = await db.exec(
+            select(ProyectoServicio)
+            .where(ProyectoServicio.id_proyecto_servicio == id)
+            .with_for_update()
+        )
+        proyecto = result.first()
+        if not proyecto:
+            return None
+        if proyecto.estado == "EN NEGOCIACION" and not proyecto.aprobado:
+            return ProyectoServicioRead(**proyecto.model_dump())
+        if proyecto.estado != "PENDIENTE":
+            raise BusinessLogicError(
+                f"Solo se puede confirmar un proyecto PENDIENTE; estado actual: {proyecto.estado}"
+            )
+        proyecto.estado = "EN NEGOCIACION"
+        proyecto.aprobado = False
+        proyecto.id_contrato = None
+        proyecto.id_suplemento = None
+        proyecto.codigo_proyecto = None
+        await db.commit()
+        await db.refresh(proyecto)
+        return ProyectoServicioRead(**proyecto.model_dump())
+
+    @staticmethod
+    async def asignar_contrato(
+        db: AsyncSession,
+        id: int,
+        id_contrato: int,
+        id_suplemento: Optional[int] = None,
+        denominacion: Optional[str] = None,
+    ) -> ProyectoServicioRead:
+        result = await db.exec(
+            select(ProyectoServicio)
+            .where(ProyectoServicio.id_proyecto_servicio == id)
+            .with_for_update()
+        )
+        proyecto = result.first()
+        if not proyecto:
+            return None
+        if proyecto.estado != "EN NEGOCIACION":
+            raise BusinessLogicError(
+                "Primero debe confirmar el proyecto para poder asignarle un contrato"
+            )
+
+        contrato = await db.get(Contrato, id_contrato)
+        if not contrato:
+            raise BusinessLogicError("El contrato seleccionado no existe")
+        if proyecto.id_cliente is not None and proyecto.id_cliente != contrato.id_cliente:
+            raise BusinessLogicError(
+                "El contrato debe pertenecer al mismo cliente del proyecto"
+            )
+
+        if id_suplemento is not None:
+            suplemento = await db.get(Suplemento, id_suplemento)
+            if not suplemento:
+                raise BusinessLogicError("El suplemento seleccionado no existe")
+            if suplemento.id_contrato != contrato.id_contrato:
+                raise BusinessLogicError(
+                    "El suplemento seleccionado no pertenece al contrato indicado"
+                )
+
+        proyecto.id_cliente = contrato.id_cliente
+        proyecto.id_contrato = contrato.id_contrato
+        proyecto.id_suplemento = id_suplemento
+        proyecto.aprobado = True
+        proyecto.estado = "EN PROCESO"
+        if not proyecto.codigo_proyecto:
+            año = (proyecto.fecha_solicitud or date.today()).year
+            secuencia = await siguiente_secuencia_anio(
+                db, "proyectos_servicio", "codigo_proyecto", año
+            )
+            proyecto.codigo_proyecto = generar_codigo_correlativo(
+                denominacion or "", año, secuencia
+            )
+        await db.commit()
+        await db.refresh(proyecto)
+        return ProyectoServicioRead(**proyecto.model_dump())
+
+    @staticmethod
     async def get_all(
         db: AsyncSession, skip: int = 0, limit: int = 100
     ) -> List[ServicioRead]:
@@ -128,21 +210,14 @@ class ProyectoServicioService:
         db: AsyncSession, data: ProyectoServicioCreate, denominacion: Optional[str] = None
     ) -> ProyectoServicioRead:
         s = await proyecto_servicio_repo.create(db, obj_in=data)
-        año = (data.fecha_proyecto or date.today()).year
-        sec = await siguiente_secuencia_anio(
-            db, "proyectos_servicio", "codigo_proyecto", año
-        )
-        s.codigo_proyecto = generar_codigo_correlativo(denominacion or "", año, sec)
-
-        # Generar codigo_proyecto si viene aprobado con contrato
-        if data.aprobado and data.id_contrato:
-            sec_proy = await siguiente_secuencia_anio(
-                db, "proyectos_servicio", "codigo_proyecto", año
-            )
-            s.codigo_proyecto = generar_codigo_correlativo(denominacion or "", año, sec_proy)
-        else:
-            s.codigo_proyecto = None
-
+        # Un proyecto recién creado siempre queda como solicitud de proyecto:
+        # no tiene contrato, aprobación ni código definitivo.
+        s.id_contrato = None
+        s.id_suplemento = None
+        s.aprobado = False
+        s.codigo_proyecto = None
+        if not s.estado:
+            s.estado = "PENDIENTE"
         await db.commit()
         await db.refresh(s)
         return ProyectoServicioRead(**s.model_dump())
@@ -216,15 +291,6 @@ class ProyectoServicioService:
                     f"No se puede cambiar de '{s.estado}' a '{new_estado}'. "
                     f"Transiciones permitidas desde '{s.estado}': {permitidos or 'ninguna'}"
                 )
-
-        aprobado = getattr(data, "aprobado", None)
-        id_contrato = getattr(data, "id_contrato", None)
-        if aprobado and id_contrato and not s.codigo_proyecto:
-            año = (s.fecha_proyecto or date.today()).year
-            sec = await siguiente_secuencia_anio(
-                db, "proyectos_servicio", "codigo_proyecto", año
-            )
-            s.codigo_proyecto = generar_codigo_correlativo(denominacion or "", año, sec)
 
         updated = await proyecto_servicio_repo.update(db, db_obj=s, obj_in=data)
         return ProyectoServicioRead(**updated.model_dump())
