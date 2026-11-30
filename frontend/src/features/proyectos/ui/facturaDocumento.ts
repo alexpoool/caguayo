@@ -1,4 +1,4 @@
-import type { FacturaServicio, ItemFacturaServicio, Etapa, SolicitudServicio, Certificacion } from '../domain/proyectos';
+import type { FacturaServicio, ItemFacturaServicio, Etapa, ProyectoServicio, Certificacion } from '../domain/proyectos';
 import type { Cliente } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';
 import type { UsuarioSesion } from '@/shared/domain/sesion';
@@ -14,7 +14,7 @@ export function getFacturaServicioDocument(
   factura: FacturaServicio,
   etapasData: Etapa[],
   itemsData: ItemFacturaServicio[],
-  solicitudesData: SolicitudServicio[],
+  solicitudesData: ProyectoServicio[],
   autorizadoPor: string,
   revisadoPor: string,
   cuentaSeleccionada: any,
@@ -27,7 +27,7 @@ export function getFacturaServicioDocument(
   usuario: UsuarioSesion | null = null
 ) {
   const etapa = etapasData.find(e => e.id_etapa === factura.id_etapa);
-  const solicitud = solicitudesData.find(s => s.id_solicitud_servicio === etapa?.id_solicitud_servicio);
+  const solicitud = solicitudesData.find(s => s.id_proyecto_servicio === etapa?.id_proyecto_servicio);
   const moneda = monedasData.find(m => m.id_moneda === factura.id_moneda);
 
   const user = usuario;
@@ -354,7 +354,7 @@ export function getFacturaServicioDocument(
 export function getCertificacionFacturaDocument(
   factura: FacturaServicio,
   etapasData: Etapa[],
-  solicitudesData: SolicitudServicio[],
+  solicitudesData: ProyectoServicio[],
   certificacion: Certificacion,
   autorizadoPor: string,
   revisadoPor: string,
