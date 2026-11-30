@@ -81,7 +81,7 @@ def _ejemplos(valores, cuantos=3):
 # Fase N: solicitudes
 # --------------------------------------------------------------------------
 def revisar_solicitudes(diag, payloads):
-    """Referencias y NOT NULL de `solicitud_servicio`."""
+    """Referencias y NOT NULL de `proyectos_servicio`."""
     total = len(payloads)
     sin_cliente = [p["codigo_solicitud"] for p in payloads if not p.get("id_cliente")]
     sin_fecha = [p["codigo_solicitud"] for p in payloads
@@ -131,15 +131,15 @@ def revisar_etapas(diag, etapas, ids_etapa, tareas, personas, ids_cliente):
     ids_insertadas = set(ids_etapa.values())
     total = len(etapas)
 
-    huerfanas = [e["id_solicitud_servicio"] for e in etapas
-                 if not e.get("id_solicitud_servicio")]
+    huerfanas = [e["id_proyecto_servicio"] for e in etapas
+                 if not e.get("id_proyecto_servicio")]
     if huerfanas:
         diag.falla("O etapas", "%d sin solicitud" % len(huerfanas),
-                   "etapas.id_solicitud_servicio",
+                   "etapas.id_proyecto_servicio",
                    "%d de %d" % (len(huerfanas), total), _ejemplos(huerfanas),
                    "la etapa cuelga de un contrato o de un suplemento, y sin "
                    "contrato no hay id_solicitudsc con el que llegar a la "
-                   "solicitud; id_solicitud_servicio es NOT NULL",
+                   "solicitud; id_proyecto_servicio es NOT NULL",
                    "el INSERT reventaría por lotes; se descartan")
     else:
         diag.ok("O etapas", "%d filas, todas con solicitud" % total)
