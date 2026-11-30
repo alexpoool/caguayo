@@ -25,7 +25,7 @@ export function CertificacionesPage({ casosUso }: { casosUso: CasosUsoProyectos 
   
   const [view, setView] = useState<View>('list');
   const [etapas, setEtapas] = useState<Etapa[]>([]);
-  const [proyectosServicioMap, setSolicitudesMap] = useState<Record<number, { codigo_proyecto?: string; id_proyecto_servicio: number }>>({});
+  const [proyectosServicioMap, setProyectosServicioMap] = useState<Record<number, { codigo_proyecto?: string; id_proyecto_servicio: number }>>({});
 
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
@@ -211,8 +211,8 @@ export function CertificacionesPage({ casosUso }: { casosUso: CasosUsoProyectos 
   const getEtapaNombre = (idEtapa: number) => {
     const etapa = etapas.find(e => e.id_etapa === idEtapa);
     if (!etapa) return `Etapa ${idEtapa}`;
-    const solic = proyectosServicioMap[etapa.id_proyecto_servicio];
-    return `${solic?.codigo_proyecto || 'Proyecto'} - ${etapa.nombre_etapa || `Etapa ${etapa.numero_etapa}`}`;
+    const proyecto = proyectosServicioMap[etapa.id_proyecto_servicio];
+    return `${proyecto?.codigo_proyecto || 'Proyecto'} - ${etapa.nombre_etapa || `Etapa ${etapa.numero_etapa}`}`;
   };
 
   const certificacionForm = (
