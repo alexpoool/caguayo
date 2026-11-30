@@ -15,8 +15,9 @@ plan.
 from datetime import date
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Header
 from src.utils.auth import verify_auth
+from src.services.auth_service import get_funcionalidades_by_token
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.database.connection import get_session
@@ -29,6 +30,19 @@ from src.dto import (
     RrhhSolicitudResumenEstado,
 )
 from src.services.rrhh_solicitud_service import rrhh_solicitud_service
+
+async def _usuario_es_rrhh(
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+) -> bool:
+    """Comprueba en backend si el grupo del usuario tiene acceso al módulo RRHH."""
+    if not authorization or not authorization.startswith("Bearer "):
+        return False
+    funcionalidades = await get_funcionalidades_by_token(
+        db, authorization.removeprefix("Bearer ")
+    )
+    return any(f.nombre == "rrhh_solicitudes" for f in funcionalidades)
+
 
 rrhh_solicitudes_router = APIRouter(
     prefix="/rrhh/solicitudes", tags=["rrhh-solicitudes"], dependencies=[Depends(verify_auth)],
@@ -112,6 +126,8 @@ async def calendario(
 @rrhh_solicitudes_router.post("", response_model=RrhhSolicitudListado, status_code=201)
 async def crear_solicitud(
     solicitud: RrhhSolicitudCreate,
+    usuario: dict = Depends(verify_auth),
+    es_rrhh: bool = Depends(_usuario_es_rrhh),
     db: AsyncSession = Depends(get_session),
 ):
     """Crea una solicitud de vacaciones o permiso en estado `pendiente`.
@@ -119,7 +135,9 @@ async def crear_solicitud(
     Valida el rango de fechas y que no se solape con una solicitud ya
     aprobada del mismo empleado.
     """
-    return await rrhh_solicitud_service.crear(db, solicitud)
+    return await rrhh_solicitud_service.crear(
+        db, solicitud, usuario_id=usuario["id_usuario"], es_rrhh=es_rrhh
+    )
 
 
 @rrhh_solicitudes_router.get("/{solicitud_id}", response_model=RrhhSolicitudListado)
@@ -135,6 +153,8 @@ async def obtener_solicitud(
 async def aprobar_solicitud(
     solicitud_id: int,
     accion: RrhhSolicitudAccion,
+    usuario: dict = Depends(verify_auth),
+    es_rrhh: bool = Depends(_usuario_es_rrhh),
     db: AsyncSession = Depends(get_session),
 ):
     """Aprueba una solicitud pendiente (no se puede autaprobar).
@@ -142,24 +162,34 @@ async def aprobar_solicitud(
     Revalida el solapamiento en el momento de decidir y guarda `aprobado_por`
     y `fecha_aprobacion`.
     """
-    return await rrhh_solicitud_service.aprobar(db, solicitud_id, accion)
+    return await rrhh_solicitud_service.aprobar(
+        db, solicitud_id, accion, usuario_id=usuario["id_usuario"], es_rrhh=es_rrhh
+    )
 
 
 @rrhh_solicitudes_router.put("/{solicitud_id}/rechazar", response_model=RrhhSolicitudListado)
 async def rechazar_solicitud(
     solicitud_id: int,
     accion: RrhhSolicitudAccion,
+    usuario: dict = Depends(verify_auth),
+    es_rrhh: bool = Depends(_usuario_es_rrhh),
     db: AsyncSession = Depends(get_session),
 ):
     """Rechaza una solicitud pendiente y registra quién decidió y cuándo."""
-    return await rrhh_solicitud_service.rechazar(db, solicitud_id, accion)
+    return await rrhh_solicitud_service.rechazar(
+        db, solicitud_id, accion, usuario_id=usuario["id_usuario"], es_rrhh=es_rrhh
+    )
 
 
 @rrhh_solicitudes_router.put("/{solicitud_id}/cancelar", response_model=RrhhSolicitudListado)
 async def cancelar_solicitud(
     solicitud_id: int,
     accion: RrhhSolicitudAccion,
+    usuario: dict = Depends(verify_auth),
+    es_rrhh: bool = Depends(_usuario_es_rrhh),
     db: AsyncSession = Depends(get_session),
 ):
     """Cancela una solicitud pendiente (el solicitante o RRHH)."""
-    return await rrhh_solicitud_service.cancelar(db, solicitud_id, accion)
+    return await rrhh_solicitud_service.cancelar(
+        db, solicitud_id, accion, usuario_id=usuario["id_usuario"], es_rrhh=es_rrhh
+    )
