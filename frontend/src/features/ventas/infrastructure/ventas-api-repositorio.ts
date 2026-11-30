@@ -42,7 +42,7 @@ export const ventasApiRepositorio: VentasRepositorio = {
   actualizarContrato: (id: number, data: ContratoUpdate) =>
     contratosService.updateContrato(id, data),
   eliminarContrato: (id) => contratosService.deleteContrato(id),
-  actualizarSolicitud: (id, data) =>
+  actualizarProyectoServicio: (id, data) =>
     solicitudesService.updateSolicitud(id, data),
 
   listarClientes: (skip, limit, tipoRelacion, search, onTotal) =>
