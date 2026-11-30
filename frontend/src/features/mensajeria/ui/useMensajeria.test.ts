@@ -123,6 +123,17 @@ describe('useMensajeria', () => {
     expect(result.current.mensajes.map((m) => m.id)).toContain('msg-2');
   });
 
+  it('actualiza la bandeja al volver al foco sin abrir otra conversación', async () => {
+    const { repositorio } = crearRepositorio();
+    const casos = crearCasosUsoMensajeria(repositorio);
+    const { result } = renderHook(() => useMensajeria(casos, 1));
+    await waitFor(() => expect(result.current.conversaciones).toHaveLength(1));
+    vi.mocked(repositorio.listarConversaciones).mockResolvedValue([{ ...conversacion, no_leidos: 3 }]);
+    act(() => window.dispatchEvent(new Event('focus')));
+    await waitFor(() => expect(result.current.conversaciones[0].no_leidos).toBe(3));
+    expect(repositorio.abrirCanal).not.toHaveBeenCalled();
+  });
+
   it('expone el error cuando falla la carga', async () => {
     const { repositorio } = crearRepositorio({
       listarConversaciones: vi.fn().mockRejectedValue(new Error('sin red')),

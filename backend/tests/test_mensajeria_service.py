@@ -357,3 +357,43 @@ async def test_buscar_contactos_no_expone_datos_privados(sesion, servicio):
     with pytest.raises(HTTPException) as exc:
         await servicio.buscar_contactos(sesion, id_usuario=99, consulta="Prueba")
     assert exc.value.status_code == 401
+
+
+
+@pytest.mark.asyncio
+async def test_resumenes_con_nombres_vista_previa_y_no_leidos(sesion, servicio):
+    conv = await servicio.crear_conversacion(
+        sesion, datos=ConversacionCreate(participantes=[2]),
+        id_usuario=1, tenant_id="caguayo_test",
+    )
+    otra = await servicio.crear_conversacion(
+        sesion, datos=ConversacionCreate(participantes=[7]),
+        id_usuario=3, tenant_id="caguayo_test",
+    )
+    msg = await servicio.enviar_mensaje(
+        sesion, id_conversacion=conv.id, datos=MensajeCreate(contenido="hola"),
+        id_usuario=1, tenant_id="caguayo_test",
+    )
+    await servicio.enviar_mensaje(
+        sesion, id_conversacion=otra.id, datos=MensajeCreate(contenido="privado"),
+        id_usuario=3, tenant_id="caguayo_test",
+    )
+    items, total = await servicio.listar_resumenes(sesion, id_usuario=2)
+    assert total == 1 and len(items) == 1
+    r = items[0]
+    assert r.id == conv.id
+    assert {p.id_usuario for p in r.participantes_info} == {1, 2}
+    assert all(p.nombre == "Prueba Usuario" for p in r.participantes_info)
+    assert r.ultimo_texto == "hola" and r.ultimo_remitente_id == 1
+    assert r.no_leidos == 1
+    propios, _ = await servicio.listar_resumenes(sesion, id_usuario=1)
+    assert propios[0].no_leidos == 0
+    assert await servicio.repo.resumir_conversaciones(
+        sesion, conversaciones=[otra], id_usuario=2
+    ) == []
+    await servicio.marcar_entregado(sesion, id_mensaje=msg.id, id_usuario=2, tenant_id="caguayo_test")
+    entregados, _ = await servicio.listar_resumenes(sesion, id_usuario=2)
+    assert entregados[0].no_leidos == 1
+    await servicio.marcar_leido(sesion, id_mensaje=msg.id, id_usuario=2, tenant_id="caguayo_test")
+    leidos, _ = await servicio.listar_resumenes(sesion, id_usuario=2)
+    assert leidos[0].no_leidos == 0

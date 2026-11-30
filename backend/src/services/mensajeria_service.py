@@ -132,6 +132,17 @@ class MensajeriaService:
         )
         return items, total
 
+    async def listar_resumenes(self, db: AsyncSession, *, id_usuario: int,
+                              skip: int = 0, limit: int = 50, incluir_archivadas: bool = False):
+        items, total = await self.listar_conversaciones(
+            db, id_usuario=id_usuario, skip=skip, limit=limit,
+            incluir_archivadas=incluir_archivadas,
+        )
+        resumenes = await self.repo.resumir_conversaciones(
+            db, conversaciones=items, id_usuario=id_usuario,
+        )
+        return resumenes, total
+
     async def obtener_conversacion(
         self, db: AsyncSession, *, id_conversacion: UUID, id_usuario: int
     ) -> Conversacion:

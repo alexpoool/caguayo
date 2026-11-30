@@ -44,12 +44,38 @@ export function useMensajeria(
   const [error, setError] = useState<string | null>(null);
   const canalRef = useRef<CanalEnVivo | null>(null);
   const solicitudRef = useRef(0);
+  const listaSolicitud = useRef(0);
+  const refrescoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const enviarRef = useRef(false);
   const confirmandoRef = useRef(new Set<string>());
   const seleccionRef = useRef<Conversacion | null>(null);
 
   function visible() {
     return document.visibilityState === 'visible' && document.hasFocus();
   }
+
+  const cargarConversaciones = useCallback(async (silencioso = false) => {
+    const solicitud = ++listaSolicitud.current;
+    if (!silencioso) setCargandoConversaciones(true);
+    try {
+      const data = await casosUso.listarConversaciones();
+      if (solicitud !== listaSolicitud.current) return;
+      setConversaciones(data);
+      if (!silencioso) setError(null);
+    } catch (e) {
+      if (!silencioso && solicitud === listaSolicitud.current) setError(mensajeDeError(e));
+    } finally {
+      if (solicitud === listaSolicitud.current) setCargandoConversaciones(false);
+    }
+  }, [casosUso]);
+
+  const refrescarResumenes = useCallback(() => {
+    if (refrescoRef.current) return;
+    refrescoRef.current = setTimeout(() => {
+      refrescoRef.current = null;
+      void cargarConversaciones(true);
+    }, 250);
+  }, [cargarConversaciones]);
 
   const confirmar = useCallback(async (mensaje: Mensaje, solicitud: number) => {
     if (mensaje.id_remitente === idUsuario || mensaje.leido_en) return;
@@ -67,6 +93,7 @@ export function useMensajeria(
         const leido = await casosUso.marcarLeido(actual.id);
         if (solicitud === solicitudRef.current) {
           setMensajes((previos) => fusionar(previos, [leido]));
+          refrescarResumenes();
         }
       }
     } catch (e) {
@@ -74,20 +101,9 @@ export function useMensajeria(
     } finally {
       confirmandoRef.current.delete(clave);
     }
-  }, [casosUso, idUsuario]);
+  }, [casosUso, idUsuario, refrescarResumenes]);
 
-  const cargarConversaciones = useCallback(async () => {
-    setCargandoConversaciones(true);
-    try {
-      const data = await casosUso.listarConversaciones();
-      setConversaciones(data);
-      setError(null);
-    } catch (e) {
-      setError(mensajeDeError(e));
-    } finally {
-      setCargandoConversaciones(false);
-    }
-  }, [casosUso]);
+
 
   useEffect(() => {
     void cargarConversaciones();
@@ -96,6 +112,9 @@ export function useMensajeria(
   useEffect(
     () => () => {
       solicitudRef.current += 1;
+      listaSolicitud.current += 1;
+      if (refrescoRef.current) clearTimeout(refrescoRef.current);
+      refrescoRef.current = null;
       canalRef.current?.cerrar();
       canalRef.current = null;
     },
@@ -144,12 +163,14 @@ export function useMensajeria(
             ),
           );
           void confirmar(mensaje, solicitud);
+          refrescarResumenes();
         },
         onEstado: (estado) => {
           if (solicitud !== solicitudRef.current) return;
           setEstadoCanal(estado);
           if (estado === 'conectado') {
             setError(null);
+            refrescarResumenes();
             void casosUso.listarMensajes(conversacion.id).then((data) => {
               if (solicitud !== solicitudRef.current) return;
               setMensajes((previos) => fusionar(previos, data));
@@ -164,7 +185,7 @@ export function useMensajeria(
         },
       });
     },
-    [casosUso, confirmar],
+    [casosUso, confirmar, refrescarResumenes],
   );
 
   useEffect(() => {
@@ -182,11 +203,13 @@ export function useMensajeria(
 
   const enviar = useCallback(
     async (texto: string) => {
-      if (!seleccionada || !texto.trim() || enviando) return false;
+      if (!seleccionada || !texto.trim() || enviarRef.current) return false;
+      enviarRef.current = true;
       const solicitud = solicitudRef.current;
       setEnviando(true);
       try {
         const mensaje = await casosUso.enviarMensaje(seleccionada.id, texto);
+        refrescarResumenes();
         if (solicitud !== solicitudRef.current) return true;
         setMensajes((previos) => fusionar(previos, [mensaje]));
         setConversaciones((previas) =>
@@ -202,10 +225,11 @@ export function useMensajeria(
         if (solicitud === solicitudRef.current) setError(mensajeDeError(e));
         return false;
       } finally {
+        enviarRef.current = false;
         setEnviando(false);
       }
     },
-    [casosUso, seleccionada, enviando],
+    [casosUso, seleccionada, refrescarResumenes],
   );
 
   const cerrarConversacion = useCallback(() => {
@@ -221,9 +245,19 @@ export function useMensajeria(
   }, []);
 
   useEffect(() => {
-    const refrescar = () => { if (visible()) void cargarConversaciones(); };
+    // El socket está limitado a la conversación activa. Actualizar la bandeja
+    // con una sola petición periódica, sin abrir un socket por conversación.
+    const refrescar = () => {
+      if (document.visibilityState === 'visible') void cargarConversaciones(true);
+    };
+    const timer = setInterval(refrescar, 10_000);
     window.addEventListener('focus', refrescar);
-    return () => window.removeEventListener('focus', refrescar);
+    document.addEventListener('visibilitychange', refrescar);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refrescar);
+      document.removeEventListener('visibilitychange', refrescar);
+    };
   }, [cargarConversaciones]);
 
   const crearConversacion = useCallback(
@@ -241,7 +275,7 @@ export function useMensajeria(
 
   return {
     conversaciones,
-    seleccionada,
+    seleccionada: conversaciones.find((c) => c.id === seleccionada?.id) ?? seleccionada,
     mensajes,
     estadoCanal,
     cargandoConversaciones,

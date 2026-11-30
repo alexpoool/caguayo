@@ -29,6 +29,7 @@ from src.dto.mensajeria_dto import (
     ContactoMensajeria,
     ConversacionCreate,
     ConversacionRead,
+    ConversacionResumen,
     ConversacionUpdate,
     MensajeCreate,
     MensajeRead,
@@ -144,7 +145,7 @@ async def crear_conversacion(
     )
 
 
-@router.get("/conversations", response_model=list[ConversacionRead])
+@router.get("/conversations", response_model=list[ConversacionResumen])
 async def listar_conversaciones(
     ctx: Contexto,
     db: SesionDB,
@@ -153,7 +154,9 @@ async def listar_conversaciones(
     limit: int = Query(50, ge=1, le=200),
     incluir_archivadas: bool = Query(False),
 ):
-    items, total = await mensajeria_service.listar_conversaciones(
+    if get_current_db() != ctx.tenant_id:
+        raise HTTPException(status_code=403, detail="Contexto de tenant inválido")
+    items, total = await mensajeria_service.listar_resumenes(
         db,
         id_usuario=ctx.id_usuario,
         skip=skip,

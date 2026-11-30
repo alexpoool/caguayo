@@ -51,6 +51,19 @@ beforeAll(() => {
 });
 
 describe('MensajeriaPage', () => {
+  it('muestra el nombre del interlocutor, vista previa y mensajes sin leer', async () => {
+    vi.mocked(repositorio.listarConversaciones).mockResolvedValueOnce([{
+      ...conversacion, titulo: null, no_leidos: 2, ultimo_texto: 'Vista previa',
+      participantes_info: [{ id_usuario: 2, nombre: 'Ana Prueba', alias: 'ana' }],
+    }]);
+    render(<MensajeriaPage casosUso={crearCasosUsoMensajeria(repositorio)} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Ana Prueba/ }));
+    expect(screen.getByLabelText('2 sin leer')).toBeInTheDocument();
+    expect(screen.getByText('Vista previa')).toBeInTheDocument();
+    expect(await screen.findByText('hola desde el otro lado')).toBeInTheDocument();
+    expect(screen.getAllByText('Ana Prueba').length).toBeGreaterThanOrEqual(2);
+  });
+
   it('abre el formulario desde el estado vacío', async () => {
     render(<MensajeriaPage casosUso={crearCasosUsoMensajeria(repositorio)} />);
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar chat' }));
@@ -65,7 +78,7 @@ describe('MensajeriaPage', () => {
     fireEvent.change(screen.getByPlaceholderText('Buscar por nombre o alias'), { target: { value: 'Ana' } });
     fireEvent.click(await screen.findByRole('button', { name: /Ana Prueba/ }));
     fireEvent.click(screen.getByRole('button', { name: /crear conversación/i }));
-    await waitFor(() => expect(repositorio.crearConversacion).toHaveBeenCalledWith('Ana Prueba', [2]));
+    await waitFor(() => expect(repositorio.crearConversacion).toHaveBeenCalledWith('', [2]));
   });
 
   it('conserva el borrador si falla el envío', async () => {

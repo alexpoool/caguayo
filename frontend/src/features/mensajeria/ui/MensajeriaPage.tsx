@@ -28,8 +28,18 @@ function fechaCorta(valor: string | null): string {
   });
 }
 
-function tituloConversacion(c: Conversacion): string {
-  return c.titulo?.trim() || `Conversación ${c.id.slice(0, 8)}`;
+function nombreInterlocutor(c: Conversacion, idUsuario: number): string {
+  if (c.canal === 'person_to_agent') return 'Asistente Caguayo';
+  return c.participantes_info?.filter((p) => p.id_usuario !== idUsuario)
+    .map((p) => p.nombre).join(', ') || '';
+}
+
+function tituloConversacion(c: Conversacion, idUsuario: number): string {
+  const interlocutor = nombreInterlocutor(c, idUsuario);
+  const titulo = c.titulo?.trim();
+  // Versiones anteriores guardaban el nombre del destinatario como título.
+  const esNombre = c.participantes_info?.some((p) => p.nombre === titulo);
+  return (!esNombre && titulo) || interlocutor || titulo || `Conversación ${c.id.slice(0, 8)}`;
 }
 
 export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
@@ -91,9 +101,10 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
   }, [casosUso, consulta, contacto, mostrarNueva, idUsuario]);
 
   const visibles = useMemo(() => conversaciones
-    .filter((c) => tituloConversacion(c).toLocaleLowerCase().includes(filtro.trim().toLocaleLowerCase()))
+    .filter((c) => [tituloConversacion(c, idUsuario), nombreInterlocutor(c, idUsuario), ...(c.participantes_info?.map(p => p.alias) ?? [])].some(v => v.toLocaleLowerCase().includes(filtro.trim().toLocaleLowerCase())))
     .sort((a, b) => Date.parse(b.ultimo_mensaje_en ?? b.creada_en) - Date.parse(a.ultimo_mensaje_en ?? a.creada_en)),
-    [conversaciones, filtro]);
+    [conversaciones, filtro, idUsuario]);
+  const totalNoLeidos = conversaciones.reduce((total, c) => total + (c.no_leidos ?? 0), 0);
 
   const conectado = estadoCanal === 'conectado';
   const estadoTexto = useMemo(() => {
@@ -124,7 +135,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
     setCreando(true);
     setErrorNueva(null);
     try {
-      await crearConversacion(tituloNueva.trim() || contacto.nombre, [contacto.id_usuario]);
+      await crearConversacion(tituloNueva.trim(), [contacto.id_usuario]);
       setTituloNueva('');
       setConsulta('');
       setContacto(null);
@@ -179,6 +190,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
             <h2 className="flex items-center gap-2 text-sm font-bold text-gray-900">
               <MessageCircle className="h-4 w-4" />
               Conversaciones
+              {totalNoLeidos > 0 && <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs text-brand-700" aria-label={`${totalNoLeidos} mensajes sin leer`}>{totalNoLeidos > 99 ? '99+' : totalNoLeidos}</span>}
             </h2>
             <button
               type="button"
@@ -285,20 +297,25 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
                         }`}
                       >
                         <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700">
-                          {tituloConversacion(conversacion).slice(0, 2).toUpperCase()}
+                          {tituloConversacion(conversacion, idUsuario).slice(0, 2).toUpperCase()}
                         </span>
                         <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-gray-900">
-                          {tituloConversacion(conversacion)}
+                          {tituloConversacion(conversacion, idUsuario)}
                         </span>
-                        <span className="mt-0.5 block text-xs text-gray-500">
-                          {conversacion.canal === 'person_to_agent'
-                            ? 'Con agente'
-                            : 'Persona a persona'}
-                          {conversacion.ultimo_mensaje_en
-                            ? ` · ${fechaCorta(conversacion.ultimo_mensaje_en)}`
-                            : ''}
+                        <span className="mt-0.5 block truncate text-xs text-gray-500">
+                          {conversacion.ultimo_texto
+                            ? `${conversacion.ultimo_remitente_id === idUsuario ? 'Tú: ' : ''}${conversacion.ultimo_texto}`
+                            : nombreInterlocutor(conversacion, idUsuario) || 'Sin mensajes'}
                         </span>
+                        </span>
+                        <span className="flex shrink-0 flex-col items-end gap-1">
+                          <span className="text-[10px] text-gray-500">{fechaCorta(conversacion.ultimo_mensaje_en)}</span>
+                          {!!conversacion.no_leidos && (
+                            <span aria-label={`${conversacion.no_leidos} sin leer`} className="min-w-5 rounded-full bg-brand-600 px-1.5 py-0.5 text-center text-[10px] font-semibold text-white">
+                              {conversacion.no_leidos > 99 ? '99+' : conversacion.no_leidos}
+                            </span>
+                          )}
                         </span>
                       </button>
                     </li>
@@ -331,12 +348,12 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
                   <ArrowLeft className="h-4 w-4" /> Conversaciones
                 </button>
                 <h2 className="truncate text-sm font-bold text-gray-900">
-                  {tituloConversacion(seleccionada)}
+                  {tituloConversacion(seleccionada, idUsuario)}
                 </h2>
                 <p className="text-xs text-gray-500">
                   {seleccionada.canal === 'person_to_agent'
                     ? 'Canal persona-agente · disponible en Fase 2'
-                    : 'Canal persona-persona'}
+                    : nombreInterlocutor(seleccionada, idUsuario) || 'Conversación interna'}
                 </p>
               </header>
 
@@ -355,6 +372,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
                       key={mensaje.id}
                       mensaje={mensaje}
                       propio={mensaje.id_remitente === idUsuario}
+                      remitente={seleccionada.participantes_info?.find(p => p.id_usuario === mensaje.id_remitente)?.nombre}
                     />
                   ))
                 )}
@@ -402,7 +420,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
   );
 }
 
-function Burbuja({ mensaje, propio }: { mensaje: Mensaje; propio: boolean }) {
+function Burbuja({ mensaje, propio, remitente }: { mensaje: Mensaje; propio: boolean; remitente?: string }) {
   return (
     <div className={`flex ${propio ? 'justify-end' : 'justify-start'}`}>
       <div
@@ -414,7 +432,7 @@ function Burbuja({ mensaje, propio }: { mensaje: Mensaje; propio: boolean }) {
       >
         {!propio && (
           <p className="mb-0.5 text-[11px] font-semibold text-gray-500">
-            Usuario {mensaje.id_remitente ?? '—'}
+            {remitente || (mensaje.tipo === 'agente' ? 'Asistente Caguayo' : mensaje.tipo === 'sistema' ? 'Sistema' : 'Usuario')}
           </p>
         )}
         <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{mensaje.contenido}</p>

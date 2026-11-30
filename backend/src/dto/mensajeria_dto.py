@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any, Optional
 from uuid import UUID
 
-from sqlmodel import SQLModel
+from sqlmodel import Field, SQLModel
 
 
 class ContactoMensajeria(SQLModel):
@@ -33,6 +33,13 @@ class ConversacionRead(ConversacionBase):
     actualizada_en: datetime
     ultimo_mensaje_en: Optional[datetime] = None
     archivada: bool = False
+
+
+class ConversacionResumen(ConversacionRead):
+    participantes_info: list[ContactoMensajeria] = Field(default_factory=list)
+    no_leidos: int = 0
+    ultimo_texto: Optional[str] = None
+    ultimo_remitente_id: Optional[int] = None
 
 
 class ConversacionUpdate(SQLModel):

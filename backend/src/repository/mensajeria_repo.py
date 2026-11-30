@@ -14,7 +14,7 @@ from sqlalchemy import or_, update
 from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from src.dto.mensajeria_dto import ContactoMensajeria
+from src.dto.mensajeria_dto import ContactoMensajeria, ConversacionResumen
 from src.models.mensajeria import Conversacion, ConversacionParticipante, Mensaje
 from src.models.usuarios import Usuario
 
@@ -88,6 +88,68 @@ class MensajeriaRepository:
             statement = statement.where(Conversacion.archivada == False)  # noqa: E712
         resultado = await db.exec(statement)
         return resultado.all()
+
+    async def resumir_conversaciones(
+        self, db: AsyncSession, *, conversaciones: Sequence[Conversacion], id_usuario: int
+    ) -> list[ConversacionResumen]:
+        """Enriquece exclusivamente conversaciones de las que el usuario es miembro."""
+        if not conversaciones:
+            return []
+        ids = [c.id for c in conversaciones]
+        autorizadas = select(ConversacionParticipante.id_conversacion).where(
+            ConversacionParticipante.id_conversacion.in_(ids),
+            ConversacionParticipante.id_usuario == id_usuario,
+        )
+        nombre = Usuario.nombre + " " + Usuario.primer_apellido
+        filas = await db.exec(
+            select(ConversacionParticipante.id_conversacion, Usuario.id_usuario, nombre, Usuario.alias)
+            .join(Usuario, Usuario.id_usuario == ConversacionParticipante.id_usuario)
+            .where(ConversacionParticipante.id_conversacion.in_(autorizadas))
+            .order_by(Usuario.id_usuario)
+        )
+        participantes = {}
+        for cid, uid, nombre_completo, alias in filas.all():
+            participantes.setdefault(cid, []).append(
+                ContactoMensajeria(id_usuario=uid, nombre=nombre_completo, alias=alias)
+            )
+        filas = await db.exec(
+            select(Mensaje.id_conversacion, func.count())
+            .where(
+                Mensaje.id_conversacion.in_(autorizadas),
+                Mensaje.leido_en.is_(None),
+                (Mensaje.id_remitente != id_usuario) | (Mensaje.id_remitente.is_(None)),
+            )
+            .group_by(Mensaje.id_conversacion)
+        )
+        pendientes = dict(filas.all())
+        ordenados = select(
+            Mensaje.id_conversacion.label("cid"),
+            func.substr(Mensaje.contenido, 1, 160).label("texto"),
+            Mensaje.id_remitente.label("remitente"),
+            func.row_number().over(
+                partition_by=Mensaje.id_conversacion,
+                order_by=(Mensaje.creado_en.desc(), Mensaje.id.desc()),
+            ).label("posicion"),
+        ).where(Mensaje.id_conversacion.in_(autorizadas)).subquery()
+        filas = await db.exec(
+            select(ordenados.c.cid, ordenados.c.texto, ordenados.c.remitente)
+            .where(ordenados.c.posicion == 1)
+        )
+        ultimos = {cid: (texto, remitente) for cid, texto, remitente in filas.all()}
+        resumenes = []
+        for conv in conversaciones:
+            if not any(p.id_usuario == id_usuario for p in participantes.get(conv.id, [])):
+                continue
+            texto, remitente = ultimos.get(conv.id, (None, None))
+            resumenes.append(ConversacionResumen.model_validate(
+                conv, from_attributes=True, update={
+                    "participantes_info": participantes[conv.id],
+                    "no_leidos": pendientes.get(conv.id, 0),
+                    "ultimo_texto": texto,
+                    "ultimo_remitente_id": remitente,
+                },
+            ))
+        return resumenes
 
     async def contar_conversaciones(
         self, db: AsyncSession, *, id_usuario: int, incluir_archivadas: bool = False

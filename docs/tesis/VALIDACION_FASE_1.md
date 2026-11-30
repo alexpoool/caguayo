@@ -104,3 +104,18 @@ y persona_etapa_pk_moneda). Se reduce el merge sin DDL a las tres cabezas
 observadas, conservando los IDs y el DDL de las migraciones de mensajería.
 Comprobar un único head y el test de grafo antes de repetir el upgrade sobre
 las copias. La corrección todavía requiere validación local.
+
+## Interfaz de mensajería
+
+La lista devuelve un resumen autorizado por participante con nombres, alias,
+contador de mensajes entrantes no leídos y vista previa de hasta 160 caracteres.
+Se mantiene el contrato base de conversación y se agregan campos de respuesta.
+La bandeja consulta cada 10 segundos mientras la página está visible y al
+recuperar foco; el chat seleccionado conserva WebSocket y ACK. No se abren
+sockets por todas las conversaciones. El contador procede de PostgreSQL, no
+de incrementar eventos del socket, evitando duplicados por reconexiones.
+Los títulos opcionales se conservan y el nombre del interlocutor se deriva
+de los participantes. El asistente queda identificado, sin inferencia en Fase 1.
+No hay nuevas migraciones. Pendiente validar cambios en navegador, pruebas
+locales y compilación antes del PR. No se implementan notificaciones del SO,
+modo oscuro global ni paginación de historial anterior a los últimos 200.

@@ -9,6 +9,10 @@ export interface Conversacion {
   actualizada_en: string;
   ultimo_mensaje_en: string | null;
   archivada: boolean;
+  participantes_info?: ContactoMensajeria[];
+  no_leidos?: number;
+  ultimo_texto?: string | null;
+  ultimo_remitente_id?: number | null;
 }
 
 export interface Mensaje {
