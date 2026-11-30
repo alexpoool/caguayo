@@ -114,7 +114,6 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   }>({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false });
 
   const [suplementosPorContrato, setSuplementosPorContrato] = useState<{ [key: number]: SuplementoWithDetails[] }>({});
-  const [creacionPendiente, setCreacionPendiente] = useState<ProyectoServicioCreate | null>(null);
   const [formContrato, setFormContrato] = useState<Record<string, any>>({});
   const [clienteSearch, setClienteSearch] = useState('');
   const [showClienteDropdown, setShowClienteDropdown] = useState(false);
@@ -199,7 +198,6 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           estado: formData.estado,
           observaciones: formData.observaciones,
           material_asumido_x: formData.material_asumido_x === 'true' || formData.material_asumido_x === true,
-          aprobado: formData.aprobado === 'true' || formData.aprobado === true
         };
         await casosUso.updateProyectoServicio(editingId, data);
         toast.success('Actualizado');
@@ -208,18 +206,29 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         refresh();
         queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
       } else {
+        let clienteId = Number(formData.id_cliente) || undefined;
+        if (pendingClientData) {
+          const nuevoCliente = await casosUso.createCliente(pendingClientData);
+          clienteId = nuevoCliente.id_cliente;
+          queryClient.invalidateQueries({ queryKey: ['clientes-all'] });
+          queryClient.invalidateQueries({ queryKey: ['clientes'] });
+          setPendingClientData(null);
+        }
         const data: ProyectoServicioCreate = {
-          id_cliente: pendingClientData ? undefined : (Number(formData.id_cliente) || undefined),
+          id_cliente: clienteId,
           descripcion: formData.descripcion,
           fecha_solicitud: fechaSolicitud,
           fecha_entrega: fechaEntrega,
-          estado: formData.estado || 'PENDIENTE',
+          estado: 'PENDIENTE',
           observaciones: formData.observaciones,
           material_asumido_x: formData.material_asumido_x === 'true' || formData.material_asumido_x === true,
-          aprobado: false
         };
+        await casosUso.createProyectoServicio(data);
+        toast.success('Proyecto creado. Pendiente de confirmación y aprobación.');
         resetForm();
-        abrirAprobacionNuevo(data);
+        setView('list');
+        refresh();
+        queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
       }
     } catch (error: any) { toast.error(error.message || 'Error'); }
     finally { setIsSaving(false); }
@@ -309,31 +318,15 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     } catch {
       toast.error('Error al cargar contratos');
       setAprobarModal(prev => ({ ...prev, isOpen: false, loadingContratos: false }));
-      setCreacionPendiente(null);
-      setPendingClientData(null);
+            setPendingClientData(null);
     }
   };
 
   const handleAsignarContrato = async (item: ProyectoServicio) => {
-    setCreacionPendiente(null);
-    setPendingClientData(null);
+        setPendingClientData(null);
     await openAprobarModal(item);
   };
 
-  const abrirAprobacionNuevo = async (data: ProyectoServicioCreate) => {
-    setCreacionPendiente(data);
-    await openAprobarModal({
-      id_proyecto_servicio: 0,
-      id_cliente: data.id_cliente,
-      descripcion: data.descripcion,
-      fecha_solicitud: data.fecha_solicitud,
-      fecha_entrega: data.fecha_entrega,
-      estado: data.estado,
-      observaciones: data.observaciones,
-      material_asumido_x: !!data.material_asumido_x,
-      aprobado: false,
-    });
-  };
 
   const cargarSuplementosPorContrato = async (contratoId: number) => {
     try {
@@ -362,13 +355,6 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
       const persistirAsignacion = async (idContrato: number, idSuplemento?: number) => {
         let proyecto = aprobarModal.proyecto;
-        if (creacionPendiente) {
-          proyecto = await casosUso.createProyectoServicio({
-            ...creacionPendiente,
-            id_cliente: resolvedClientId ?? creacionPendiente.id_cliente,
-            estado: 'PENDIENTE',
-          });
-        }
         if (!proyecto) throw new Error('No se pudo identificar el proyecto');
         if (proyecto.estado === 'PENDIENTE') {
           proyecto = await casosUso.confirmarProyectoServicio(proyecto.id_proyecto_servicio);
@@ -460,8 +446,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false });
       setFormContrato({});
       setSuplementosPorContrato({});
-      setCreacionPendiente(null);
-      setPendingClientData(null);
+            setPendingClientData(null);
       setView('list');
       refresh();
       queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
