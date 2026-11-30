@@ -79,7 +79,7 @@ class ProyectoServicioRepository(
             statement = statement.where(
                 or_(
                     ProyectoServicio.codigo_proyecto.ilike(pattern),
-                    ProyectoServicio.codigo_proyecto.ilike(pattern),
+                    ProyectoServicio.codigo_solicitud.ilike(pattern),
                     ProyectoServicio.descripcion.ilike(pattern),
                 )
             )
@@ -110,7 +110,7 @@ class ProyectoServicioRepository(
             statement = statement.where(
                 or_(
                     ProyectoServicio.codigo_proyecto.ilike(pattern),
-                    ProyectoServicio.codigo_proyecto.ilike(pattern),
+                    ProyectoServicio.codigo_solicitud.ilike(pattern),
                     ProyectoServicio.descripcion.ilike(pattern),
                 )
             )
