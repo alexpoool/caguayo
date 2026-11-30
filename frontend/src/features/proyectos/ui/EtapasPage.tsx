@@ -17,7 +17,7 @@ type View = 'list' | 'form';
 
 type ProyectoInfo = {
   codigo_proyecto?: string;
-  codigo_proyecto?: string;
+  codigo_solicitud?: string;
   numero?: string;
   descripcion?: string;
 };
@@ -77,7 +77,7 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       if (proyectoIdRef.current !== id) return null;
       const info: ProyectoInfo = {
         codigo_proyecto: s.codigo_proyecto,
-        codigo_proyecto: s.codigo_proyecto,
+        codigo_solicitud: s.codigo_solicitud,
         numero: s.numero,
         descripcion: s.descripcion,
       };
