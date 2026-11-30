@@ -34,6 +34,7 @@ from src.dto.servicio_dto import (
     ProyectoServicioCreate,
     ProyectoServicioRead,
     ProyectoServicioUpdate,
+    AsignarContratoProyectoInput,
     EtapaCreate,
     EtapaRead,
     EtapaUpdate,
@@ -224,6 +225,45 @@ async def update_proyecto(
             raise HTTPException(status_code=404, detail="Proyecto no encontrada")
         return result
     except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@proyectos_servicio_router.post("/{id}/confirmar", response_model=ProyectoServicioRead)
+async def confirmar_proyecto_servicio(
+    id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    try:
+        result = await ProyectoServicioService.confirmar(db, id)
+        if not result:
+            raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+        return result
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@proyectos_servicio_router.post(
+    "/{id}/asignar-contrato", response_model=ProyectoServicioRead
+)
+async def asignar_contrato_proyecto_servicio(
+    id: int,
+    data: AsignarContratoProyectoInput,
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    try:
+        denominacion = await _get_denominacion_from_token(authorization)
+        result = await ProyectoServicioService.asignar_contrato(
+            db,
+            id,
+            data.id_contrato,
+            data.id_suplemento,
+            denominacion=denominacion,
+        )
+        if not result:
+            raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+        return result
+    except BusinessLogicError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
