@@ -54,6 +54,7 @@ from .fichas_costo import router as fichas_costo_router
 from .fichas_tarifas import router as fichas_tarifas_router
 from .dj08 import router as dj08_router
 from .mensajeria import router as mensajeria_router
+from .mensajeria_ws import router as mensajeria_ws_router
 
 from .rrhh import rrhh_router
 from .rrhh_departamentos import rrhh_departamentos_router, rrhh_puestos_router
@@ -132,6 +133,7 @@ api_router.include_router(fichas_costo_router)
 api_router.include_router(fichas_tarifas_router)
 api_router.include_router(dj08_router)
 api_router.include_router(mensajeria_router)
+api_router.include_router(mensajeria_ws_router)
 
 api_router.include_router(rrhh_router)
 api_router.include_router(rrhh_departamentos_router)

@@ -40,6 +40,7 @@ from src.messaging.contracts import (
     MessagePayload,
 )
 from src.messaging.event_bus import get_event_publisher
+from src.messaging.websocket_manager import websocket_manager
 from src.services.mensajeria_service import mensajeria_service
 
 router = APIRouter(prefix="/mensajeria", tags=["mensajeria"], redirect_slashes=False)
@@ -69,10 +70,8 @@ def _decodificar_token(authorization: Optional[str]) -> dict:
         raise HTTPException(status_code=401, detail="Token inválido o expirado") from exc
 
 
-def contexto_usuario(
-    authorization: Annotated[Optional[str], Header()] = None,
-) -> ContextoUsuario:
-    payload = _decodificar_token(authorization)
+def contexto_desde_payload(payload: dict) -> ContextoUsuario:
+    """Valida el payload del JWT y construye el contexto de usuario."""
     sub = payload.get("sub")
     tenant_id = payload.get("base_datos")
 
@@ -94,7 +93,19 @@ def contexto_usuario(
     return ContextoUsuario(id_usuario=id_usuario, tenant_id=str(tenant_id))
 
 
+def contexto_usuario(
+    authorization: Annotated[Optional[str], Header()] = None,
+) -> ContextoUsuario:
+    payload = _decodificar_token(authorization)
+    return contexto_desde_payload(payload)
+
+
 Contexto = Annotated[ContextoUsuario, Depends(contexto_usuario)]
+
+
+def serializar_mensaje(mensaje) -> dict:
+    """Convierte un Mensaje ORM al JSON que consumen REST y WebSocket."""
+    return MensajeRead.model_validate(mensaje, from_attributes=True).model_dump(mode="json")
 
 
 # ---------- estado del módulo ----------
@@ -209,13 +220,18 @@ async def enviar_mensaje(
     ctx: Contexto,
     db: SesionDB,
 ):
-    return await mensajeria_service.enviar_mensaje(
+    mensaje = await mensajeria_service.enviar_mensaje(
         db,
         id_conversacion=id_conversacion,
         datos=datos,
         id_usuario=ctx.id_usuario,
         tenant_id=ctx.tenant_id,
     )
+    await websocket_manager.broadcast(
+        id_conversacion,
+        {"type": "message", "message": serializar_mensaje(mensaje)},
+    )
+    return mensaje
 
 
 @router.get(

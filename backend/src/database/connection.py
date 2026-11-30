@@ -1,4 +1,5 @@
 import os
+from collections.abc import AsyncIterator
 from contextvars import ContextVar
 from typing import Optional
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncEngine
@@ -82,7 +83,7 @@ async def reset_engine(db_name: str) -> None:
             _engines[db_name] = engine
 
 
-async def get_session() -> AsyncSession:
+async def get_session() -> AsyncIterator[AsyncSession]:
     """Get session for the user's selected database (from ContextVar)."""
     db_name = _current_db.get()
     target_engine = _get_engine_for_db(db_name)
@@ -93,7 +94,7 @@ async def get_session() -> AsyncSession:
         yield session
 
 
-async def get_auth_session(db_name: Optional[str] = None) -> AsyncSession:
+async def get_auth_session(db_name: Optional[str] = None) -> AsyncIterator[AsyncSession]:
     """Get session for authentication database."""
     auth_db = db_name or AUTH_DATABASE
     target_engine = _get_engine_for_db(auth_db)
