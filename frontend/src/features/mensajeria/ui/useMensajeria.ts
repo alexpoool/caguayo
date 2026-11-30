@@ -111,6 +111,7 @@ export function useMensajeria(
       canalRef.current = null;
       seleccionRef.current = conversacion;
       setSeleccionada(conversacion);
+      setEstadoCanal('conectando');
       setMensajes([]);
       setCargandoMensajes(true);
       setError(null);
@@ -181,12 +182,12 @@ export function useMensajeria(
 
   const enviar = useCallback(
     async (texto: string) => {
-      if (!seleccionada || !texto.trim()) return;
+      if (!seleccionada || !texto.trim() || enviando) return false;
       const solicitud = solicitudRef.current;
       setEnviando(true);
       try {
         const mensaje = await casosUso.enviarMensaje(seleccionada.id, texto);
-        if (solicitud !== solicitudRef.current) return;
+        if (solicitud !== solicitudRef.current) return true;
         setMensajes((previos) => fusionar(previos, [mensaje]));
         setConversaciones((previas) =>
           previas.map((c) =>
@@ -196,14 +197,34 @@ export function useMensajeria(
           ),
         );
         setError(null);
+        return true;
       } catch (e) {
-        setError(mensajeDeError(e));
+        if (solicitud === solicitudRef.current) setError(mensajeDeError(e));
+        return false;
       } finally {
         setEnviando(false);
       }
     },
-    [casosUso, seleccionada],
+    [casosUso, seleccionada, enviando],
   );
+
+  const cerrarConversacion = useCallback(() => {
+    solicitudRef.current += 1;
+    canalRef.current?.cerrar();
+    canalRef.current = null;
+    seleccionRef.current = null;
+    setSeleccionada(null);
+    setMensajes([]);
+    setCargandoMensajes(false);
+    setEstadoCanal('desconectado');
+    setError(null);
+  }, []);
+
+  useEffect(() => {
+    const refrescar = () => { if (visible()) void cargarConversaciones(); };
+    window.addEventListener('focus', refrescar);
+    return () => window.removeEventListener('focus', refrescar);
+  }, [cargarConversaciones]);
 
   const crearConversacion = useCallback(
     async (titulo: string, participantes: number[]) => {
@@ -229,6 +250,7 @@ export function useMensajeria(
     error,
     cargarConversaciones,
     abrirConversacion,
+    cerrarConversacion,
     enviar,
     crearConversacion,
   };

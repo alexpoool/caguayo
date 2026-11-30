@@ -4,6 +4,7 @@ import type {
   CallbacksCanal,
   CanalEnVivo,
   Conversacion,
+  ContactoMensajeria,
   Mensaje,
   MensajeriaRepositorio,
 } from '../domain/mensajeria';
@@ -122,6 +123,10 @@ export function abrirCanal(idConversacion: string, callbacks: CallbacksCanal): C
 }
 
 export const mensajeriaApiRepositorio: MensajeriaRepositorio = {
+  buscarContactos: (consulta) => apiClient.get<ContactoMensajeria[]>(
+    `/mensajeria/contacts?q=${encodeURIComponent(consulta)}`,
+  ),
+
   listarConversaciones: () =>
     apiClient.get<Conversacion[]>('/mensajeria/conversations'),
 

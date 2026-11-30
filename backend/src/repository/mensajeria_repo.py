@@ -10,10 +10,11 @@ from datetime import datetime
 from typing import Optional, Sequence
 from uuid import UUID
 
-from sqlalchemy import update
+from sqlalchemy import or_, update
 from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from src.dto.mensajeria_dto import ContactoMensajeria
 from src.models.mensajeria import Conversacion, ConversacionParticipante, Mensaje
 from src.models.usuarios import Usuario
 
@@ -26,6 +27,28 @@ class MensajeriaRepository:
             select(Usuario.id_usuario).where(Usuario.id_usuario.in_(ids))
         )
         return set(resultado.all())
+
+    async def buscar_contactos(
+        self, db: AsyncSession, *, id_usuario: int, consulta: str
+    ) -> list[ContactoMensajeria]:
+        nombre = Usuario.nombre + " " + Usuario.primer_apellido
+        filtro = consulta.lower()
+        resultado = await db.exec(
+            select(Usuario.id_usuario, nombre, Usuario.alias)
+            .where(
+                Usuario.id_usuario != id_usuario,
+                or_(
+                    func.lower(nombre).contains(filtro, autoescape=True),
+                    func.lower(Usuario.alias).contains(filtro, autoescape=True),
+                ),
+            )
+            .order_by(Usuario.nombre, Usuario.primer_apellido, Usuario.id_usuario)
+            .limit(20)
+        )
+        return [
+            ContactoMensajeria(id_usuario=uid, nombre=nombre, alias=alias)
+            for uid, nombre, alias in resultado.all()
+        ]
 
     # ---------- conversaciones ----------
 

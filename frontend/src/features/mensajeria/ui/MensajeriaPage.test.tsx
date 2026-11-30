@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { crearCasosUsoMensajeria } from '../application/casos-uso';
 import type {
@@ -36,6 +36,7 @@ const mensaje: Mensaje = {
 };
 
 const repositorio: MensajeriaRepositorio = {
+  buscarContactos: vi.fn().mockResolvedValue([{ id_usuario: 2, nombre: 'Ana Prueba', alias: 'ana' }]),
   listarConversaciones: vi.fn().mockResolvedValue([conversacion]),
   listarMensajes: vi.fn().mockResolvedValue([mensaje]),
   enviarMensaje: vi.fn().mockResolvedValue(mensaje),
@@ -50,6 +51,26 @@ beforeAll(() => {
 });
 
 describe('MensajeriaPage', () => {
+  it('crea una conversación seleccionando un contacto por nombre', async () => {
+    render(<MensajeriaPage casosUso={crearCasosUsoMensajeria(repositorio)} />);
+    fireEvent.click(await screen.findByRole('button', { name: /nueva/i }));
+    fireEvent.change(screen.getByPlaceholderText('Buscar por nombre o alias'), { target: { value: 'Ana' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Ana Prueba/ }));
+    fireEvent.click(screen.getByRole('button', { name: /crear conversación/i }));
+    await waitFor(() => expect(repositorio.crearConversacion).toHaveBeenCalledWith('Ana Prueba', [2]));
+  });
+
+  it('conserva el borrador si falla el envío', async () => {
+    vi.mocked(repositorio.enviarMensaje).mockRejectedValueOnce(new Error('sin red'));
+    render(<MensajeriaPage casosUso={crearCasosUsoMensajeria(repositorio)} />);
+    fireEvent.click(await screen.findByText('Equipo'));
+    const campo = await screen.findByPlaceholderText('Escribe un mensaje…');
+    fireEvent.change(campo, { target: { value: 'Borrador importante' } });
+    fireEvent.click(screen.getByRole('button', { name: /enviar/i }));
+    expect(await screen.findByText('sin red')).toBeInTheDocument();
+    expect(campo).toHaveValue('Borrador importante');
+  });
+
   it('muestra la conversación y sus mensajes al seleccionarla', async () => {
     render(<MensajeriaPage casosUso={crearCasosUsoMensajeria(repositorio)} />);
 

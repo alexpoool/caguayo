@@ -36,7 +36,14 @@ export interface CanalEnVivo {
   cerrar: () => void;
 }
 
+export interface ContactoMensajeria {
+  id_usuario: number;
+  nombre: string;
+  alias: string;
+}
+
 export interface MensajeriaRepositorio {
+  buscarContactos(consulta: string): Promise<ContactoMensajeria[]>;
   listarConversaciones(): Promise<Conversacion[]>;
   listarMensajes(idConversacion: string): Promise<Mensaje[]>;
   enviarMensaje(idConversacion: string, contenido: string): Promise<Mensaje>;

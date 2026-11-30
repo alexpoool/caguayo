@@ -9,6 +9,12 @@ from uuid import UUID
 from sqlmodel import SQLModel
 
 
+class ContactoMensajeria(SQLModel):
+    id_usuario: int
+    nombre: str
+    alias: str
+
+
 # ---------- Conversaciones ----------
 
 class ConversacionBase(SQLModel):

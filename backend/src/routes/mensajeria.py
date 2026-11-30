@@ -24,8 +24,9 @@ from pydantic import BaseModel, Field
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.core.config import settings
-from src.database.connection import get_session
+from src.database.connection import get_current_db, get_session
 from src.dto.mensajeria_dto import (
+    ContactoMensajeria,
     ConversacionCreate,
     ConversacionRead,
     ConversacionUpdate,
@@ -121,6 +122,13 @@ async def messaging_capabilities():
         "llm_base_url": settings.LLM_BASE_URL,
         "persistencia": True,
     }
+
+
+@router.get("/contacts", response_model=list[ContactoMensajeria])
+async def buscar_contactos(ctx: Contexto, db: SesionDB, q: str = Query("", max_length=100)):
+    if get_current_db() != ctx.tenant_id:
+        raise HTTPException(status_code=403, detail="Contexto de tenant inválido")
+    return await mensajeria_service.buscar_contactos(db, id_usuario=ctx.id_usuario, consulta=q)
 
 
 # ---------- conversaciones ----------

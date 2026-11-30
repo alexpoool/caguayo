@@ -3,6 +3,8 @@ import type { MensajeriaRepositorio } from '../domain/mensajeria';
 /** Casos de uso de mensajería. Orquestan el puerto, no conocen HTTP/React. */
 export function crearCasosUsoMensajeria(repositorio: MensajeriaRepositorio) {
   return {
+    buscarContactos: (consulta: string) => repositorio.buscarContactos(consulta.trim()),
+
     listarConversaciones: () => repositorio.listarConversaciones(),
 
     listarMensajes: (idConversacion: string) =>

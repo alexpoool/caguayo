@@ -40,6 +40,14 @@ class MensajeriaService:
     def __init__(self, repo=mensajeria_repo):
         self.repo = repo
 
+    async def buscar_contactos(self, db: AsyncSession, *, id_usuario: int, consulta: str):
+        if id_usuario not in await self.repo.obtener_ids_usuarios(db, [id_usuario]):
+            raise HTTPException(status_code=401, detail="Usuario no disponible")
+        consulta = consulta.strip()
+        if len(consulta) < 2:
+            return []
+        return await self.repo.buscar_contactos(db, id_usuario=id_usuario, consulta=consulta)
+
     # ---------- conversaciones ----------
 
     async def crear_conversacion(
