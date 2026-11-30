@@ -179,7 +179,7 @@ async def get_proyectos_servicio(
 async def get_proyecto(id: int, db: AsyncSession = Depends(get_session)):
     result = await ProyectoServicioService.get(db, id)
     if not result:
-        raise HTTPException(status_code=404, detail="Proyecto no encontrada")
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
     return result
 
 
@@ -222,7 +222,7 @@ async def update_proyecto(
         denominacion = await _get_denominacion_from_token(authorization)
         result = await ProyectoServicioService.update(db, id, data, denominacion=denominacion)
         if not result:
-            raise HTTPException(status_code=404, detail="Proyecto no encontrada")
+            raise HTTPException(status_code=404, detail="Proyecto no encontrado")
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -276,7 +276,7 @@ async def delete_proyecto(
     try:
         await verify_auth(authorization, db)
         if not await ProyectoServicioService.delete(db, id):
-            raise HTTPException(status_code=404, detail="Proyecto no encontrada")
+            raise HTTPException(status_code=404, detail="Proyecto no encontrado")
     except HTTPException:
         raise
     except BusinessLogicError as e:
