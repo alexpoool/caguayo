@@ -139,7 +139,7 @@ def revisar_etapas(diag, etapas, ids_etapa, tareas, personas, ids_cliente):
                    "%d de %d" % (len(huerfanas), total), _ejemplos(huerfanas),
                    "la etapa cuelga de un contrato o de un suplemento, y sin "
                    "contrato no hay id_solicitudsc con el que llegar a la "
-                   "solicitud; id_proyecto_servicio es NOT NULL",
+                   "proyecto; id_proyecto_servicio es NOT NULL",
                    "el INSERT reventaría por lotes; se descartan")
     else:
         diag.ok("O etapas", "%d filas, todas con solicitud" % total)
