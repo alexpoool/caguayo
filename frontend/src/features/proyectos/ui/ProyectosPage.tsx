@@ -20,7 +20,7 @@ import { nombreMostrado } from '@/utils/nombre';
 
 type View = 'list' | 'form';
 
-type EstadoFiltro = 'EN PROCESO' | 'TERMINADA' | 'CANCELADA' | 'TODAS';
+type EstadoFiltro = 'PENDIENTE' | 'EN NEGOCIACION' | 'EN PROCESO' | 'TERMINADA' | 'CANCELADA' | 'TODAS';
 
 const PROYECTO_FORM_ID = 'proyecto-form';
 
@@ -32,7 +32,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>('EN PROCESO');
+  const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>('TODAS');
   const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: ProyectoServicio | null }>({ isOpen: false, item: null });
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
@@ -206,7 +206,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         setView('list');
         resetForm();
         refresh();
-        queryClient.invalidateQueries({ queryKey: ['proyectosServicio-servicio'] });
+        queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
       } else {
         const data: ProyectoServicioCreate = {
           id_cliente: pendingClientData ? undefined : (Number(formData.id_cliente) || undefined),
@@ -282,11 +282,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const handleToggleAprobado = async (item: ProyectoServicio) => {
     try {
-      await casosUso.updateProyectoServicio(item.id_proyecto_servicio, { 
-        aprobado: true,
-        estado: 'EN NEGOCIACION'
-      });
-      toast.success('Solicitud en negociación');
+      await casosUso.confirmarProyectoServicio(item.id_proyecto_servicio);
+      toast.success('Proyecto confirmado y enviado a negociación');
       refresh();
       queryClient.invalidateQueries({ queryKey: ['proyectosServicio-servicio'] });
     } catch (error: any) { toast.error(error.message || 'Error'); }
@@ -363,12 +360,23 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         setPendingClientData(null);
       }
 
-      const persistirAprobacion = async (patch: ProyectoServicioUpdate) => {
+      const persistirAsignacion = async (idContrato: number, idSuplemento?: number) => {
+        let proyecto = aprobarModal.proyecto;
         if (creacionPendiente) {
-          await casosUso.createProyectoServicio({ ...creacionPendiente, ...patch });
-        } else if (aprobarModal.proyecto) {
-          await casosUso.updateProyectoServicio(aprobarModal.proyecto.id_proyecto_servicio, patch);
+          proyecto = await casosUso.createProyectoServicio({
+            ...creacionPendiente,
+            id_cliente: resolvedClientId ?? creacionPendiente.id_cliente,
+            estado: 'PENDIENTE',
+          });
         }
+        if (!proyecto) throw new Error('No se pudo identificar el proyecto');
+        if (proyecto.estado === 'PENDIENTE') {
+          proyecto = await casosUso.confirmarProyectoServicio(proyecto.id_proyecto_servicio);
+        }
+        await casosUso.asignarContratoProyectoServicio(proyecto.id_proyecto_servicio, {
+          id_contrato: idContrato,
+          ...(idSuplemento ? { id_suplemento: idSuplemento } : {}),
+        });
       };
       if (aprobarModal.modo === 'crear') {
         if (!pendingClientData && !formContrato.id_cliente) {
@@ -393,13 +401,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           monto: Number(formContrato.valor_contrato) || 0,
         };
           const nuevoContrato = await casosUso.createContrato(data);
-        await persistirAprobacion({
-          aprobado: true,
-          id_contrato: nuevoContrato.id_contrato,
-          id_cliente: contratoClientId,
-          estado: 'EN PROCESO'
-        });
-        toast.success('Solicitud aprobada con nuevo contrato');
+        await persistirAsignacion(nuevoContrato.id_contrato);
+        toast.success('Proyecto aprobado con nuevo contrato');
       } else if (aprobarModal.modo === 'crear-suplemento') {
         if (!formContrato.id_contrato_suplemento) {
           toast.error('Debe seleccionar un contrato');
@@ -419,14 +422,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           toast.error('El contrato seleccionado pertenece a un cliente distinto al de el proyecto');
           return;
         }
-        await persistirAprobacion({
-          aprobado: true,
-          id_contrato: Number(formContrato.id_contrato_suplemento),
-          id_suplemento: nuevoSuplemento.id_suplemento,
-          id_cliente: contratoDelSuplemento?.id_cliente,
-          estado: 'EN PROCESO'
-        });
-        toast.success('Solicitud aprobada con nuevo suplemento');
+        await persistirAsignacion(Number(formContrato.id_contrato_suplemento), nuevoSuplemento.id_suplemento);
+        toast.success('Proyecto aprobado con nuevo suplemento');
       } else if (aprobarModal.modo === 'seleccionar-suplemento') {
         if (!formContrato.id_suplemento_seleccionado) {
           toast.error('Debe seleccionar un suplemento');
@@ -445,14 +442,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           toast.error('El contrato seleccionado pertenece a un cliente distinto al de el proyecto');
           return;
         }
-        await persistirAprobacion({
-          aprobado: true,
-          id_contrato: contratoId,
-          id_suplemento: suplementoId,
-          id_cliente: contratoDelSuplemento?.id_cliente,
-          estado: 'EN PROCESO'
-        });
-        toast.success('Solicitud aprobada con suplemento');
+        await persistirAsignacion(contratoId, suplementoId);
+        toast.success('Proyecto aprobado con suplemento');
       } else {
         const contratoSeleccionado = aprobarModal.contratos.find(c => c.id_contrato === Number(formContrato.id_contrato_seleccionado));
         if (!contratoSeleccionado) {
@@ -463,13 +454,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           toast.error('El contrato seleccionado pertenece a un cliente distinto al de el proyecto');
           return;
         }
-        await persistirAprobacion({
-          aprobado: true,
-          id_contrato: Number(formContrato.id_contrato_seleccionado),
-          id_cliente: contratoSeleccionado.id_cliente,
-          estado: 'EN PROCESO'
-        });
-        toast.success('Solicitud aprobada');
+        await persistirAsignacion(Number(formContrato.id_contrato_seleccionado));
+        toast.success('Contrato asignado y proyecto aprobado');
       }
       setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false });
       setFormContrato({});
@@ -570,7 +556,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       </div>
 
       <div className="flex gap-2 mb-4">
-        {(['EN PROCESO', 'TERMINADA', 'CANCELADA', 'TODAS'] as EstadoFiltro[]).map((estado) => (
+        {(['PENDIENTE', 'EN NEGOCIACION', 'EN PROCESO', 'TERMINADA', 'CANCELADA', 'TODAS'] as EstadoFiltro[]).map((estado) => (
           <button
             key={estado}
             onClick={() => setEstadoFiltro(estado)}
@@ -1591,7 +1577,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             </div>
             <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-3">
               <button onClick={() => { setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({}); setCreacionPendiente(null); setPendingClientData(null); setView('list'); }} className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium">Cancelar</button>
-              <button onClick={confirmarAprobacion} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 shadow-lg hover:shadow-xl transition-all font-medium">Confirmar Aprobación</button>
+              <button onClick={confirmarAprobacion} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 shadow-lg hover:shadow-xl transition-all font-medium">Asignar contrato</button>
             </div>
           </div>
       </ModalOverlay>
