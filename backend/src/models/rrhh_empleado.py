@@ -196,8 +196,8 @@ class RrhhEmpleado(SQLModel, table=True):
     )
     estado: str = Field(default="activo", max_length=20)
     tipo_asistencia: str = Field(default="NO_LIBRE", max_length=20)
-    horas_a_trabajar: Optional[int] = None
-    dias_a_trabajar: Optional[int] = None
+    horas_a_trabajar: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=10)
+    dias_a_trabajar: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=10)
     horario_inicio: Optional[time] = None
     horario_final: Optional[time] = None
     activo: bool = Field(default=True)

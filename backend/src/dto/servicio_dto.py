@@ -2,7 +2,45 @@ from typing import Optional, List
 from datetime import date
 from decimal import Decimal
 from sqlmodel import SQLModel, Field
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
+from src.core.rounding import round_to_two_decimals
+
+
+BUSINESS_DECIMAL_FIELDS = {
+    "precio", "valor", "cantidad", "precio_ajustado", "cobro", "por_cobrar",
+    "importe", "pagado", "monto", "monto_disponible", "porcentaje_agencia",
+    "importe_agencia", "porciento_gestion", "porciento_empresa", "devengado",
+    "tributario", "tributario_monto", "comision_bancaria", "neto_pagar",
+    "gasto_empresa", "a_cobrar", "impuesto_venta_onat", "ajuste_porciento",
+    "ajuste_valor", "tasa", "salario", "horas_extras", "deducciones",
+    "bonificaciones", "salario_base", "neto_a_cobrar",
+}
+
+
+class BusinessDecimalDTO(SQLModel):
+    """Redondea campos de negocio del módulo de servicios antes de validar."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def redondear_campos_de_negocio(cls, values):
+        def normalize(value):
+            if isinstance(value, list):
+                return [normalize(item) for item in value]
+            if isinstance(value, dict):
+                result = {}
+                for key, item in value.items():
+                    if key in BUSINESS_DECIMAL_FIELDS and item is not None:
+                        try:
+                            result[key] = round_to_two_decimals(item)
+                        except (TypeError, ValueError):
+                            result[key] = item
+                    else:
+                        result[key] = normalize(item)
+                return result
+            return value
+
+        return normalize(values)
+
 
 TIPOS_PAGO_VALIDOS = {"TRANSFERENCIA", "EFECTIVO", "CHEQUE", "OTRO"}
 
@@ -10,7 +48,7 @@ TIPOS_PAGO_VALIDOS = {"TRANSFERENCIA", "EFECTIVO", "CHEQUE", "OTRO"}
 # ==========================================
 # SERVICIOS
 # ==========================================
-class ServicioBase(SQLModel):
+class ServicioBase(BusinessDecimalDTO):
     codigo_servicio: Optional[str] = None
     concepto: Optional[str] = None
     unidad_medida: Optional[str] = None
@@ -27,7 +65,7 @@ class ServicioRead(ServicioBase):
     id_servicio: int
 
 
-class ServicioUpdate(SQLModel):
+class ServicioUpdate(BusinessDecimalDTO):
     codigo_servicio: Optional[str] = None
     concepto: Optional[str] = None
     unidad_medida: Optional[str] = None
@@ -39,7 +77,7 @@ class ServicioUpdate(SQLModel):
 # ==========================================
 # SOLICITUD SERVICIO
 # ==========================================
-class SolicitudServicioBase(SQLModel):
+class SolicitudServicioBase(BusinessDecimalDTO):
     id_cliente: Optional[int] = None
     id_contrato: Optional[int] = None
     id_suplemento: Optional[int] = None
@@ -75,7 +113,7 @@ class SolicitudServicioRead(SolicitudServicioBase):
     id_solicitud_servicio: int
 
 
-class SolicitudServicioUpdate(SQLModel):
+class SolicitudServicioUpdate(BusinessDecimalDTO):
     id_cliente: Optional[int] = None
     id_contrato: Optional[int] = None
     id_suplemento: Optional[int] = None
@@ -98,7 +136,7 @@ class SolicitudServicioUpdate(SQLModel):
 # ==========================================
 # ETAPAS
 # ==========================================
-class EtapaBase(SQLModel):
+class EtapaBase(BusinessDecimalDTO):
     numero_etapa: Optional[int] = None
     nombre_etapa: Optional[str] = None
     fecha_entrega: Optional[date] = None
@@ -119,7 +157,7 @@ class EtapaRead(EtapaBase):
     id_solicitud_servicio: int
 
 
-class EtapaUpdate(SQLModel):
+class EtapaUpdate(BusinessDecimalDTO):
     numero_etapa: Optional[int] = None
     nombre_etapa: Optional[str] = None
     fecha_entrega: Optional[date] = None
@@ -134,7 +172,7 @@ class EtapaUpdate(SQLModel):
 # ==========================================
 # TAREAS ETAPA
 # ==========================================
-class TareaEtapaBase(SQLModel):
+class TareaEtapaBase(BusinessDecimalDTO):
     id_servicio: Optional[int] = None
     codigo_extendido: Optional[str] = None
     concepto_modificado: Optional[str] = None
@@ -154,7 +192,7 @@ class TareaEtapaRead(TareaEtapaBase):
     id_etapa: int
 
 
-class TareaEtapaUpdate(SQLModel):
+class TareaEtapaUpdate(BusinessDecimalDTO):
     id_servicio: Optional[int] = None
     codigo_extendido: Optional[str] = None
     concepto_modificado: Optional[str] = None
@@ -168,7 +206,7 @@ class TareaEtapaUpdate(SQLModel):
 # ==========================================
 # PERSONA ETAPA
 # ==========================================
-class PersonaEtapaBase(SQLModel):
+class PersonaEtapaBase(BusinessDecimalDTO):
     cobro: Decimal = Decimal("0.00")
     id_moneda: Optional[int] = None
     liquidada: bool = False
@@ -190,7 +228,7 @@ class PersonaEtapaRead(PersonaEtapaBase):
     id_persona: int
 
 
-class PersonaEtapaUpdate(SQLModel):
+class PersonaEtapaUpdate(BusinessDecimalDTO):
     id_persona: Optional[int] = None
     cobro: Optional[Decimal] = None
     id_moneda: Optional[int] = None
@@ -201,7 +239,7 @@ class PersonaEtapaUpdate(SQLModel):
 # ==========================================
 # FACTURA SERVICIO
 # ==========================================
-class FacturaServicioBase(SQLModel):
+class FacturaServicioBase(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     id_certificacion: Optional[int] = None
     alcance: Optional[str] = None
@@ -229,7 +267,7 @@ class FacturaServicioRead(FacturaServicioBase):
     id_factura_servicio: int
 
 
-class FacturaServicioUpdate(SQLModel):
+class FacturaServicioUpdate(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     alcance: Optional[str] = None
     codigo_factura: Optional[str] = None
@@ -252,7 +290,7 @@ class FacturaServicioUpdate(SQLModel):
 # ==========================================
 # ITEM FACTURA SERVICIO
 # ==========================================
-class ItemFacturaServicioBase(SQLModel):
+class ItemFacturaServicioBase(BusinessDecimalDTO):
     id_factura_servicio: int
     id_tarea_etapa: int
     codigo_extendido: Optional[str] = None
@@ -280,7 +318,7 @@ class FacturaServicioWithItems(FacturaServicioRead):
 # ==========================================
 # OFERTA SERVICIO
 # ==========================================
-class OfertaBase(SQLModel):
+class OfertaBase(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     id_certificacion: Optional[int] = None
     alcance: Optional[str] = None
@@ -306,7 +344,7 @@ class OfertaRead(OfertaBase):
     id_oferta: int
 
 
-class OfertaUpdate(SQLModel):
+class OfertaUpdate(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     alcance: Optional[str] = None
     codigo_oferta: Optional[str] = None
@@ -324,7 +362,7 @@ class OfertaUpdate(SQLModel):
     ajuste_valor: Optional[Decimal] = None
 
 
-class ItemOfertaBase(SQLModel):
+class ItemOfertaBase(BusinessDecimalDTO):
     id_oferta: int
     id_tarea_etapa: int
     codigo_extendido: Optional[str] = None
@@ -349,14 +387,14 @@ class OfertaWithItems(OfertaRead):
     items: List[ItemOfertaRead] = []
 
 
-class ConfirmarOfertaRequest(SQLModel):
+class ConfirmarOfertaRequest(BusinessDecimalDTO):
     tipo: Optional[str] = "FACTURA"
 
 
 # ==========================================
 # PAGO FACTURA SERVICIO
 # ==========================================
-class PagoFacturaServicioBase(SQLModel):
+class PagoFacturaServicioBase(BusinessDecimalDTO):
     monto: Decimal = Decimal("0.00")
     monto_disponible: Decimal = Decimal("0.00")
     id_moneda: Optional[int] = None
@@ -376,7 +414,7 @@ class PagoFacturaServicioRead(PagoFacturaServicioBase):
 # ==========================================
 # PERSONA LIQUIDACION
 # ==========================================
-class PersonaLiquidacionBase(SQLModel):
+class PersonaLiquidacionBase(BusinessDecimalDTO):
     numero: Optional[str] = None
     id_etapa: Optional[int] = None
     id_persona: Optional[int] = None
@@ -405,7 +443,7 @@ class PersonaLiquidacionBase(SQLModel):
     id_pago: Optional[int] = None
 
 
-class PersonaLiquidacionCreateInput(SQLModel):
+class PersonaLiquidacionCreateInput(BusinessDecimalDTO):
     numero: Optional[str] = None
     id_etapa: int = Field(gt=0)
     id_persona: int = Field(gt=0)
@@ -458,7 +496,7 @@ class PersonaLiquidacionCreate(PersonaLiquidacionBase):
     pass
 
 
-class PersonaLiquidacionUpdateInput(SQLModel):
+class PersonaLiquidacionUpdateInput(BusinessDecimalDTO):
     numero: Optional[str] = None
     id_etapa: Optional[int] = None
     id_persona: Optional[int] = None
@@ -483,7 +521,7 @@ class PersonaLiquidacionRead(PersonaLiquidacionBase):
     id_liquidacion: int
 
 
-class PersonaLiquidacionUpdate(SQLModel):
+class PersonaLiquidacionUpdate(BusinessDecimalDTO):
     numero: Optional[str] = None
     id_etapa: Optional[int] = None
     id_persona: Optional[int] = None
@@ -511,7 +549,7 @@ class PersonaLiquidacionUpdate(SQLModel):
     observacion: Optional[str] = None
 
 
-class PersonaLiquidacionConfirmar(SQLModel):
+class PersonaLiquidacionConfirmar(BusinessDecimalDTO):
     devengado: Optional[float] = Field(default=None, ge=0)
     porcentaje_agencia: Optional[float] = Field(default=None, ge=0, le=100)
     tributario: Optional[float] = Field(default=None, ge=0, le=100)
@@ -526,7 +564,7 @@ class PersonaLiquidacionConfirmar(SQLModel):
 # ==========================================
 # VALIDACION PAGO FACTURA PARA LIQUIDACION
 # ==========================================
-class PagoDetalleRead(SQLModel):
+class PagoDetalleRead(BusinessDecimalDTO):
     id_pago_factura_servicio: int
     monto: Decimal
     monto_disponible: Decimal = Decimal("0.00")
@@ -536,7 +574,7 @@ class PagoDetalleRead(SQLModel):
     codigo_factura: Optional[str] = None
 
 
-class FacturaPagoValidacion(SQLModel):
+class FacturaPagoValidacion(BusinessDecimalDTO):
     id_factura_servicio: Optional[int] = None
     codigo_factura: Optional[str] = None
     importe: Decimal = Decimal("0.00")
@@ -546,7 +584,7 @@ class FacturaPagoValidacion(SQLModel):
     pagos: List[PagoDetalleRead] = []
 
 
-class PersonaLiquidacionValidacion(SQLModel):
+class PersonaLiquidacionValidacion(BusinessDecimalDTO):
     puede_liquidar: bool
     id_etapa: int
     id_persona: int
@@ -557,7 +595,7 @@ class PersonaLiquidacionValidacion(SQLModel):
 # ==========================================
 # CERTIFICACIONES
 # ==========================================
-class CertificacionBase(SQLModel):
+class CertificacionBase(BusinessDecimalDTO):
     nombre: str
     id_etapa: int
     constructor: Optional[str] = None
@@ -583,7 +621,7 @@ class CertificacionRead(CertificacionBase):
     id_certificacion: int
 
 
-class CertificacionUpdate(SQLModel):
+class CertificacionUpdate(BusinessDecimalDTO):
     nombre: Optional[str] = None
     id_etapa: Optional[int] = None
     constructor: Optional[str] = None

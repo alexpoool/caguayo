@@ -20,7 +20,7 @@ class DetalleVenta(SQLModel, table=True):
     )
     id_venta: int = Field(foreign_key="ventas.id_venta")
     id_producto: int = Field(foreign_key="productos.id_producto")
-    cantidad: int = Field(gt=0)
+    cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
     precio_unitario: Decimal = Field(decimal_places=2)
     subtotal: Decimal = Field(decimal_places=2)
 

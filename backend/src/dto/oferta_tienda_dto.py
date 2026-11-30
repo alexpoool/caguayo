@@ -2,12 +2,19 @@ from sqlmodel import SQLModel, Field
 from typing import Optional, List
 from datetime import date
 from decimal import Decimal
+from pydantic import field_validator
 from src.dto.productos_dto import ProductoSimpleRead
+from src.core.rounding import round_to_two_decimals
 
 
 class ItemOfertaTiendaBase(SQLModel):
+    @field_validator("cantidad", mode="before")
+    @classmethod
+    def redondear_cantidad(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
     id_producto: int = Field(gt=0)
-    cantidad: int = Field(gt=0)
+    cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
     precio_venta: Decimal = Field(ge=0)
     id_moneda: int = Field(gt=0)
     codigo: Optional[str] = None

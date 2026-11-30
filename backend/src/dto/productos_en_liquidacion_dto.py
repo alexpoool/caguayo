@@ -4,6 +4,8 @@ from datetime import datetime
 from decimal import Decimal
 from pydantic import field_validator
 
+from src.core.rounding import round_to_two_decimals
+
 TIPOS_COMPRA_VALIDOS = {"FACTURA", "VENTA_EFECTIVO", "ANEXO", "COMPRA VENTA"}
 
 if TYPE_CHECKING:
@@ -12,8 +14,13 @@ if TYPE_CHECKING:
 
 
 class ProductosEnLiquidacionBase(SQLModel):
+    @field_validator("cantidad", mode="before")
+    @classmethod
+    def redondear_cantidad(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
     id_producto: int = Field(gt=0)
-    cantidad: int = Field(gt=0)
+    cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
     precio: Decimal = Field(ge=0)
     id_moneda: int = Field(gt=0)
     tipo_compra: str
@@ -54,15 +61,26 @@ class ProductosEnLiquidacionRead(ProductosEnLiquidacionBase):
     fecha_liquidacion: Optional[datetime] = None
     producto: Optional["ProductoSimpleRead"] = None
     moneda: Optional["MonedaRead"] = None
-    cantidad_original: Optional[int] = None
-    cantidad_liquidada: Optional[int] = None
+    cantidad_original: Optional[Decimal] = Field(
+        default=None, decimal_places=2, max_digits=15
+    )
+    cantidad_liquidada: Optional[Decimal] = Field(
+        default=None, decimal_places=2, max_digits=15
+    )
     id_cliente: Optional[int] = None
     anexo: Optional["AnexoSimpleRead"] = None
     info_factura: Optional[FacturaInfo] = None
 
 
 class ProductosEnLiquidacionUpdate(SQLModel):
-    cantidad: Optional[int] = Field(default=None, gt=0)
+    @field_validator("cantidad", mode="before")
+    @classmethod
+    def redondear_cantidad(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
+    cantidad: Optional[Decimal] = Field(
+        default=None, gt=0, decimal_places=2, max_digits=15
+    )
     precio: Optional[Decimal] = Field(default=None, ge=0)
     id_moneda: Optional[int] = Field(default=None, gt=0)
     liquidada: Optional[bool] = None
