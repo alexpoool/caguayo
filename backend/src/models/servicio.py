@@ -30,7 +30,7 @@ class ProyectoServicio(SQLModel, table=True):
     id_suplemento: Optional[int] = Field(
         default=None, foreign_key="suplemento.id_suplemento"
     )
-    codigo_proyecto: Optional[str] = Field(default=None, max_length=50)
+    codigo_solicitud: Optional[str] = Field(default=None, max_length=50)
     nombres_rep: Optional[str] = Field(default=None, max_length=100)
     apellido1_rep: Optional[str] = Field(default=None, max_length=100)
     apellido2_rep: Optional[str] = Field(default=None, max_length=100)
@@ -38,7 +38,7 @@ class ProyectoServicio(SQLModel, table=True):
     telefono_rep: Optional[str] = Field(default=None, max_length=20)
     cargo: Optional[str] = Field(default=None, max_length=100)
     descripcion: Optional[str] = None
-    fecha_proyecto: date = Field(default=date.today())
+    fecha_solicitud: date = Field(default=date.today())
     fecha_entrega: Optional[date] = None
     estado: Optional[str] = Field(default=None, max_length=50)
     observaciones: Optional[str] = None
