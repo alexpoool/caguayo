@@ -156,6 +156,10 @@ async def test_entrega_y_lectura_son_transiciones_distintas(sesion, servicio):
     assert cambio and entregado.entregado_en is not None
     assert entregado.leido_en is None
     fecha_entrega = entregado.entregado_en
+    participante_previo = await servicio.repo.obtener_participante(
+        sesion, id_conversacion=conversacion.id, id_usuario=2
+    )
+    assert participante_previo.ultima_lectura_en is None
     _, repetido = await servicio.marcar_entregado(
         sesion, id_mensaje=mensaje.id, id_usuario=2, tenant_id="caguayo_test"
     )
@@ -175,7 +179,15 @@ async def test_entrega_y_lectura_son_transiciones_distintas(sesion, servicio):
     participante = await servicio.repo.obtener_participante(
         sesion, id_conversacion=conversacion.id, id_usuario=2
     )
-    assert participante.ultima_lectura_en is not None
+    assert participante.ultima_lectura_en == fecha_lectura
+    assert participante_previo.ultima_lectura_en == fecha_lectura
+    # Comprobar el valor persistido, no solamente el objeto en memoria.
+    fecha_persistida = (await sesion.exec(
+        select(ConversacionParticipante.ultima_lectura_en).where(
+            ConversacionParticipante.id == participante.id
+        )
+    )).one()
+    assert fecha_persistida == fecha_lectura
 
 
 @pytest.mark.asyncio

@@ -278,6 +278,8 @@ class MensajeriaService:
             await self.repo.avanzar_ultima_lectura(
                 db, id_participante=participante.id, momento=momento,
             )
+            # El UPDATE condicional no sincroniza el identity map de SQLAlchemy.
+            await db.refresh(participante)
         await db.refresh(mensaje)
         if lectura and mensaje.leido_en is None:
             await db.commit()

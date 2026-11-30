@@ -103,9 +103,13 @@ class MensajeriaRepository:
     async def obtener_participante(
         self, db: AsyncSession, *, id_conversacion: UUID, id_usuario: int
     ) -> Optional[ConversacionParticipante]:
-        statement = select(ConversacionParticipante).where(
-            ConversacionParticipante.id_conversacion == id_conversacion,
-            ConversacionParticipante.id_usuario == id_usuario,
+        statement = (
+            select(ConversacionParticipante)
+            .where(
+                ConversacionParticipante.id_conversacion == id_conversacion,
+                ConversacionParticipante.id_usuario == id_usuario,
+            )
+            .execution_options(populate_existing=True)
         )
         resultado = await db.exec(statement)
         return resultado.first()
@@ -117,6 +121,7 @@ class MensajeriaRepository:
             select(ConversacionParticipante)
             .where(ConversacionParticipante.id_conversacion == id_conversacion)
             .order_by(ConversacionParticipante.unido_en)
+            .execution_options(populate_existing=True)
         )
         resultado = await db.exec(statement)
         return resultado.all()
