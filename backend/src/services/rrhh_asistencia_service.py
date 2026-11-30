@@ -51,10 +51,12 @@ class RrhhAsistenciaService:
         empleado = await db.get(RrhhEmpleado, empleado_id)
         if not empleado:
             raise HTTPException(status_code=404, detail="El empleado no existe")
-        if solo_activo and not empleado.activo:
+        if solo_activo and (
+            not empleado.activo or empleado.estado in ("suspendido", "terminado")
+        ):
             raise HTTPException(
                 status_code=400,
-                detail="El empleado está inactivo; no se le puede registrar asistencia",
+                detail="El empleado está inactivo, suspendido o terminado; no se le puede registrar asistencia",
             )
         return empleado
 
