@@ -84,7 +84,7 @@ def test_el_control_que_hace_fallar_se_busca_por_nombre():
 
 
 @pytest.mark.parametrize("etiqueta", [
-    "solicitud_servicio: codigo_proyecto inconsistente",
+    "proyectos_servicio: codigo_proyecto inconsistente",
     "servicios: servicio generico GEN inconsistente",
     "tareas_etapa: codigo_extendido inconsistente con su servicio",
 ])
