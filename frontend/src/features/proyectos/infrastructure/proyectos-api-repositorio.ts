@@ -35,6 +35,9 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
   updateProyectoServicio: (id, data) =>
     proyectosServicioService.updateProyectoServicio(id, data),
   deleteProyectoServicio: (id) => proyectosServicioService.deleteProyectoServicio(id),
+  confirmarProyectoServicio: (id) => proyectosServicioService.confirmarProyectoServicio(id),
+  asignarContratoProyectoServicio: (id, data) =>
+    proyectosServicioService.asignarContratoProyectoServicio(id, data),
 
   getAllEtapas: (skip, limit) => etapasProyectoService.getAllEtapas(skip, limit),
   getEtapasByProyecto: (proyectoId) =>
