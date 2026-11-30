@@ -574,9 +574,9 @@ El lanzador conserva el menú interactivo y permite automatizar comandos:
 ```
 
 `doctor` verifica autenticación PostgreSQL y las revisiones/tablas de mensajería
-en AUTH_DATABASE y CENTRAL_DATABASE. El arranque normal no aplica migraciones
-automáticamente. Para trabajar en otros módulos sin migrar, usar
-`start --allow-unmigrated`. Con el backend y demás escritores detenidos,
+en AUTH_DATABASE y CENTRAL_DATABASE. El arranque normal no aplica migraciones automáticamente. El menú clásico y
+los comandos start/restart permiten arrancar aunque falten migraciones de
+mensajería, mostrando el aviso de doctor. PostgreSQL debe estar accesible. Con el backend y demás escritores detenidos,
 `./scripts/dev.sh migrate caguayo` (o la base central configurada) crea un
 respaldo privado, verifica que su catálogo sea legible y solicita confirmación
 antes de actualizar. La lectura del catálogo no reemplaza una restauración de
@@ -584,10 +584,11 @@ prueba. No usar este comando sobre esquemas legacy sin revisar.
 
 Los logs, PIDs y respaldos se guardan en `.dev/` (ignorado por Git).
 Start y stop gestionan solo procesos de este checkout. Los servicios escuchan
-en localhost, y salir del menú no los detiene. Si el script anterior dejó
+en localhost. Exit (opción 5) y Ctrl+C en el menú clásico detienen el ERP,
+pero no Kafka. Los comandos directos start/restart dejan el ERP en segundo plano. Si el script anterior dejó
 procesos activos, detenerlos en su terminal original antes del primer start.
 
-Kafka es opcional e independiente: `./scripts/dev.sh kafka start`,
+Kafka es opcional e independiente (opciones 6–9 del menú clásico): `./scripts/dev.sh kafka start`,
 `kafka status`, `kafka logs` y `kafka stop` usan podman-compose y el proyecto
 local deploy existente. No eliminan volúmenes ni arrancan workers de outbox.
 El worker sigue siendo una operación explícita por tenant según la documentación
