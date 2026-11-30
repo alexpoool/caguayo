@@ -145,7 +145,7 @@ async def delete_servicio(
 
 
 # ==========================================
-# SOLICITUDES DE SERVICIO
+# PROYECTOS DE SERVICIO
 # ==========================================
 proyectos_servicio_router = APIRouter(
     prefix="/proyectos-servicio",
@@ -186,7 +186,7 @@ async def get_proyecto(id: int, db: AsyncSession = Depends(get_session)):
 @proyectos_servicio_router.get(
     "/cliente/{cliente_id}", response_model=List[ProyectoServicioRead]
 )
-async def get_solicitudes_by_cliente(
+async def get_proyectos_by_cliente(
     cliente_id: int, db: AsyncSession = Depends(get_session)
 ):
     return await ProyectoServicioService.get_by_cliente(db, cliente_id)
@@ -195,7 +195,7 @@ async def get_solicitudes_by_cliente(
 @proyectos_servicio_router.get(
     "/contrato/{contrato_id}", response_model=List[ProyectoServicioRead]
 )
-async def get_solicitudes_by_contrato(
+async def get_proyectos_by_contrato(
     contrato_id: int, db: AsyncSession = Depends(get_session)
 ):
     return await ProyectoServicioService.get_by_contrato(db, contrato_id)
@@ -309,7 +309,7 @@ async def get_all_etapas(
 
 
 @etapas_router.get("/proyecto/{proyecto_id}/paginado", response_model=List[EtapaRead])
-async def get_etapas_by_solicitud_paginado(
+async def get_etapas_by_proyecto_paginado(
     proyecto_id: int,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
