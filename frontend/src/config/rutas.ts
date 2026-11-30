@@ -8,7 +8,8 @@ export type Modulo =
   | 'proyecto'
   | 'dj08'
   | 'rrhh'
-  | 'terceros';
+  | 'terceros'
+  | 'mensajeria';
 
 /**
  * Funcionalidades que dan acceso a un módulo completo.
@@ -50,6 +51,7 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
   ],
   home: [],
   dj08: [],
+  mensajeria: [],
   rrhh: [
     'rrhh_empleados',
     'rrhh_departamentos',
@@ -82,6 +84,7 @@ const RUTAS_BASE: RutaConfig[] = [
   { path: '/', modulo: 'home', exact: true },
   { path: '/dashboard', modulo: 'home', exact: true },
   { path: '/perfil', modulo: 'home', exact: true },
+  { path: '/mensajeria', modulo: 'mensajeria', exact: true },
   { path: '/logger', modulo: 'administracion', funcionalidades: ['configuracion'], exact: true },
 
   // Inventario

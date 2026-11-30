@@ -205,6 +205,21 @@ export const clientesService = {
     return apiClient.get<Cliente[]>(`/clientes?${params.toString()}`, undefined, captureTotal(onTotal));
   },
 
+  async getClientesByIds(ids: number[]): Promise<Cliente[]> {
+    if (ids.length === 0) return [];
+    const uniqueIds = [...new Set(ids)];
+    const chunks: number[][] = [];
+    for (let index = 0; index < uniqueIds.length; index += 100) {
+      chunks.push(uniqueIds.slice(index, index + 100));
+    }
+    const pages = await Promise.all(chunks.map((chunk) => {
+      const params = new URLSearchParams();
+      chunk.forEach((id) => params.append('ids', String(id)));
+      return apiClient.get<Cliente[]>(`/clientes/por-ids?${params.toString()}`);
+    }));
+    return pages.flat();
+  },
+
   async getCliente(id: number): Promise<Cliente> {
     return apiClient.get<Cliente>(`/clientes/${id}`);
   },
@@ -734,10 +749,12 @@ export const solicitudesService = {
     skip = 0,
     limit = 100,
     onTotal?: (total: number | null) => void,
-    filtros?: { estado?: string; search?: string }
+    filtros?: { estado?: string; search?: string; no_confirmadas?: boolean; aprobado?: boolean }
   ): Promise<SolicitudServicio[]> {
     const qs = new URLSearchParams({ skip: String(skip), limit: String(limit) });
     if (filtros?.estado) qs.set('estado', filtros.estado);
+    if (filtros?.no_confirmadas !== undefined) qs.set('no_confirmadas', String(filtros.no_confirmadas));
+    if (filtros?.aprobado !== undefined) qs.set('aprobado', String(filtros.aprobado));
     if (filtros?.search) qs.set('search', filtros.search);
     return apiClient.get<SolicitudServicio[]>(
       `/solicitudes-servicio?${qs.toString()}`,
@@ -772,6 +789,11 @@ export const etapasProyectoService = {
   async getEtapasBySolicitud(solicitudId: number): Promise<Etapa[]> {
     return apiClient.get<Etapa[]>(`/etapas/solicitud/${solicitudId}`);
   },
+  async getEtapasBySolicitudPaginado(solicitudId: number, skip = 0, limit = 100, search?: string, onTotal?: (t: number | null) => void): Promise<Etapa[]> {
+    const params = new URLSearchParams({ skip: String(skip), limit: String(limit) });
+    if (search) params.set('search', search);
+    return apiClient.get<Etapa[]>(`/etapas/solicitud/${solicitudId}/paginado?${params.toString()}`, undefined, captureTotal(onTotal));
+  },
   async getEtapa(id: number): Promise<Etapa> {
     return apiClient.get<Etapa>(`/etapas/${id}`);
   },
@@ -804,6 +826,11 @@ export const tareasEtapaService = {
 export const personaEtapaService = {
   async getPersonasByEtapa(etapaId: number): Promise<PersonaEtapa[]> {
     return apiClient.get<PersonaEtapa[]>(`/persona-etapa/etapa/${etapaId}`);
+  },
+  async getClientesByEtapa(etapaId: number, skip = 0, limit = 100, search?: string, onTotal?: (t: number | null) => void): Promise<Cliente[]> {
+    const params = new URLSearchParams({ skip: String(skip), limit: String(limit) });
+    if (search) params.set('search', search);
+    return apiClient.get<Cliente[]>(`/persona-etapa/etapa/${etapaId}/clientes?${params.toString()}`, undefined, captureTotal(onTotal));
   },
   async createPersonaEtapa(data: PersonaEtapaCreate): Promise<PersonaEtapa> {
     return apiClient.post<PersonaEtapa>('/persona-etapa', data);

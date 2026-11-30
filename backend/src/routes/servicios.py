@@ -26,6 +26,7 @@ from src.repository.servicio_repo import (
     persona_liquidacion_repo,
     servicio_repo,
 )
+from src.dto.clientes_dto import ClienteRead
 from src.dto.servicio_dto import (
     ServicioCreate,
     ServicioRead,
@@ -158,16 +159,18 @@ async def get_solicitudes(
     limit: int = 100,
     estado: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
+    no_confirmadas: bool = Query(default=False),
+    aprobado: Optional[bool] = Query(default=None),
     db: AsyncSession = Depends(get_session),
     response: Response = None,
 ):
     # Total con el mismo WHERE que la lista, para el contador de la página de
     # Proyectos. Va en header para no cambiar el shape del body (lista pelada).
     response.headers["X-Total-Count"] = str(
-        await SolicitudServicioService.count_all(db, estado=estado, search=search)
+        await SolicitudServicioService.count_all(db, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado)
     )
     return await SolicitudServicioService.get_all(
-        db, skip, limit, estado=estado, search=search
+        db, skip, limit, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado
     )
 
 
@@ -263,6 +266,19 @@ async def get_all_etapas(
     db: AsyncSession = Depends(get_session),
 ):
     return await EtapaService.get_all(db, skip=skip, limit=limit)
+
+
+@etapas_router.get("/solicitud/{solicitud_id}/paginado", response_model=List[EtapaRead])
+async def get_etapas_by_solicitud_paginado(
+    solicitud_id: int,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
+    search: Optional[str] = Query(default=None),
+    db: AsyncSession = Depends(get_session),
+    response: Response = None,
+):
+    response.headers["X-Total-Count"] = str(await EtapaService.count_by_solicitud(db, solicitud_id, search=search))
+    return await EtapaService.get_by_solicitud_paginado(db, solicitud_id, skip=skip, limit=limit, search=search)
 
 
 @etapas_router.get("/solicitud/{solicitud_id}", response_model=List[EtapaRead])
@@ -383,6 +399,19 @@ async def delete_tarea_etapa(
 persona_etapa_router = APIRouter(
     prefix="/persona-etapa", tags=["persona-etapa"], redirect_slashes=False
 )
+
+
+@persona_etapa_router.get("/etapa/{etapa_id}/clientes", response_model=List[ClienteRead])
+async def get_clientes_by_etapa(
+    etapa_id: int,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
+    search: Optional[str] = Query(default=None),
+    db: AsyncSession = Depends(get_session),
+    response: Response = None,
+):
+    response.headers["X-Total-Count"] = str(await PersonaEtapaService.count_clientes_by_etapa(db, etapa_id, search=search))
+    return await PersonaEtapaService.get_clientes_by_etapa(db, etapa_id, skip=skip, limit=limit, search=search)
 
 
 @persona_etapa_router.get("/etapa/{etapa_id}", response_model=List[PersonaEtapaRead])

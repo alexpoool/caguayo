@@ -1,3 +1,12 @@
+from .mensajeria_dto import (
+    ConversacionBase,
+    ConversacionCreate,
+    ConversacionRead,
+    ConversacionUpdate,
+    MensajeCreate,
+    MensajeRead,
+    ParticipanteRead,
+)
 from .monedas_dto import (
     MonedaBase,
     MonedaCreate,

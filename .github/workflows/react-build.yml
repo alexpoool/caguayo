@@ -1,0 +1,64 @@
+name: React frontend build
+
+on:
+  push:
+    branches:
+      - dev
+      - master
+    paths:
+      - "frontend/**"
+      - ".github/workflows/react-build.yml"
+  pull_request:
+    branches:
+      - dev
+      - master
+    paths:
+      - "frontend/**"
+      - ".github/workflows/react-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: react-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compile React application
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Compile React application
+        run: pnpm build
+
+      - name: Upload production build
+        uses: actions/upload-artifact@v4
+        with:
+          name: caguayo-react-dist
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 14
