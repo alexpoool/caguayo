@@ -2,7 +2,7 @@ from datetime import datetime, date
 from decimal import Decimal
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select, func
-from sqlalchemy import or_
+from sqlalchemy import or_, text
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from src.core.exceptions import BusinessLogicError
@@ -195,6 +195,12 @@ class ProyectoServicioService:
         proyecto.estado = "EN PROCESO"
         if not proyecto.codigo_proyecto:
             año = (proyecto.fecha_solicitud or date.today()).year
+            # Serializa la asignación de códigos de ese año entre proyectos
+            # distintos; el lock de fila anterior sólo protege este proyecto.
+            await db.exec(
+                text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+                params={"lock_key": f"proyectos_servicio.codigo_proyecto.{año}"},
+            )
             secuencia = await siguiente_secuencia_anio(
                 db, "proyectos_servicio", "codigo_proyecto", año
             )
