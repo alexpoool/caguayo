@@ -1,4 +1,4 @@
-"""Header X-Total-Count en GET /solicitudes-servicio.
+"""Header X-Total-Count en GET /proyectos-servicio.
 
 El contador de la página de Proyectos muestra el total real de la tabla.
 El backend lo manda en el header para no cambiar el shape del body
@@ -18,7 +18,7 @@ async def test_total_count_header_coincide_con_la_tabla(client, db_session):
 
     total_real = await solicitud_servicio_repo.count_all(db_session)
 
-    resp = client.get("/api/v1/solicitudes-servicio?skip=0&limit=1")
+    resp = client.get("/api/v1/proyectos-servicio?skip=0&limit=1")
     assert resp.status_code == 200
 
     header = resp.headers.get("X-Total-Count")
@@ -35,10 +35,10 @@ async def test_total_count_header_coincide_con_la_tabla(client, db_session):
 @pytest.mark.usefixtures("db_session")
 async def test_total_count_no_cambia_con_limit(client, db_session):
     """El total no depende del tamaño de página: mismo header con limit=1 y limit=100."""
-    h1 = client.get("/api/v1/solicitudes-servicio?skip=0&limit=1").headers.get(
+    h1 = client.get("/api/v1/proyectos-servicio?skip=0&limit=1").headers.get(
         "X-Total-Count"
     )
-    h2 = client.get("/api/v1/solicitudes-servicio?skip=0&limit=100").headers.get(
+    h2 = client.get("/api/v1/proyectos-servicio?skip=0&limit=100").headers.get(
         "X-Total-Count"
     )
     assert h1 == h2
@@ -53,7 +53,7 @@ async def test_total_count_refleja_filtro_estado(client, db_session):
     total = await solicitud_servicio_repo.count_all(db_session, estado=estado)
 
     resp = client.get(
-        "/api/v1/solicitudes-servicio",
+        "/api/v1/proyectos-servicio",
         params={"skip": 0, "limit": 1, "estado": estado},
     )
     assert resp.status_code == 200
@@ -68,7 +68,7 @@ async def test_total_count_refleja_filtro_estado(client, db_session):
 async def test_total_count_buscador_sin_coincidencias_da_cero(client, db_session):
     """Búsqueda que no matchea nada: header 0 y body vacío."""
     resp = client.get(
-        "/api/v1/solicitudes-servicio",
+        "/api/v1/proyectos-servicio",
         params={"skip": 0, "limit": 10, "search": "zzz-sin-coincidencias-x9"},
     )
     assert resp.status_code == 200
