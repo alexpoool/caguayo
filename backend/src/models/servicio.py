@@ -22,7 +22,7 @@ class Servicio(SQLModel, table=True):
 class ProyectoServicio(SQLModel, table=True):
     __tablename__ = "proyectos_servicio"
 
-    id_proyectos_servicio: Optional[int] = Field(
+    id_proyecto_servicio: Optional[int] = Field(
         default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
     )
     id_cliente: Optional[int] = Field(default=None, foreign_key="clientes.id_cliente")
@@ -66,9 +66,9 @@ class Etapa(SQLModel, table=True):
     id_etapa: Optional[int] = Field(
         default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
     )
-    id_proyectos_servicio: int = Field(
+    id_proyecto_servicio: int = Field(
         sa_column=Column(
-            ForeignKey("proyectos_servicio.id_proyectos_servicio", ondelete="CASCADE"),
+            ForeignKey("proyectos_servicio.id_proyecto_servicio", ondelete="CASCADE"),
             nullable=False,
         )
     )
