@@ -566,6 +566,24 @@ class RrhhNominaService:
     async def confirmar(self, db: AsyncSession, id: int) -> RrhhNominaDetalle:
         nomina = await self._buscar_o_404(db, id)
         self._exigir_pre_nomina(nomina, "confirmar")
+        seleccion = await db.exec(
+            select(RrhhNominaEmpleado, RrhhEmpleado)
+            .join(RrhhEmpleado, RrhhEmpleado.id == RrhhNominaEmpleado.empleados_id)
+            .where(RrhhNominaEmpleado.nomina_id == id)
+        )
+        empleados_no_elegibles = [
+            fila.empleados_id
+            for fila, empleado in seleccion.all()
+            if not empleado.activo or empleado.estado not in ("activo", "vacaciones")
+        ]
+        if empleados_no_elegibles:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Hay empleados seleccionados suspendidos, terminados o inactivos. "
+                    "Actualiza la selección antes de confirmar la nómina."
+                ),
+            )
         cantidad = await db.exec(
             select(func.count())
             .select_from(RrhhNominaEmpleado)
@@ -720,9 +738,16 @@ class RrhhNominaService:
         empleados = await self._empleados_por_id(
             db, {f.empleados_id for f in filas}
         )
-        lista = [e for e in empleados.values() if e.activo]
+        lista = [
+            e for e in empleados.values()
+            if e.activo and e.estado in ("activo", "vacaciones")
+        ]
         calculos = await self._calcular_para(db, nomina, lista)
+        ids_elegibles = {e.id for e in lista}
         for fila in filas:
+            if fila.empleados_id not in ids_elegibles:
+                await db.delete(fila)
+                continue
             valores = calculos.get(fila.empleados_id)
             if valores is None:
                 continue
