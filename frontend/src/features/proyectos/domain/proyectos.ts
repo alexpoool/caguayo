@@ -153,6 +153,11 @@ export interface ProyectosRepositorio {
     data: ProyectoServicioUpdate,
   ): Promise<ProyectoServicio>;
   deleteProyectoServicio(id: number): Promise<void>;
+  confirmarProyectoServicio(id: number): Promise<ProyectoServicio>;
+  asignarContratoProyectoServicio(
+    id: number,
+    data: { id_contrato: number; id_suplemento?: number },
+  ): Promise<ProyectoServicio>;
 
   getAllEtapas(skip?: number, limit?: number): Promise<Etapa[]>;
   getEtapasByProyecto(proyectoId: number): Promise<Etapa[]>;
