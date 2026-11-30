@@ -284,10 +284,10 @@ class RrhhAsistenciaService:
 
         if existente.hora_salida is None:
             # Segundo registro: es la salida.
-            if hora <= existente.hora_entrada:
+            if hora == existente.hora_entrada:
                 raise HTTPException(
                     status_code=400,
-                    detail="La hora de salida debe ser posterior a la de entrada",
+                    detail="La hora de salida no puede coincidir con la de entrada",
                 )
             existente.hora_salida = hora
             db.add(existente)
