@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision: str = "rrhh_turnos_nocturnos"
-down_revision: Union[str, None] = "widen_promedio_objetivos"
+down_revision: Union[str, None] = "add_tipo_factura_venta"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
