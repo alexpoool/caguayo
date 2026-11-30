@@ -746,7 +746,7 @@ async def get_registro_proyectos(
         data.append(
             {
                 "id_proyecto": proyecto.id_proyecto_servicio,
-                "codigo": proyecto.codigo_proyecto or proyecto.codigo_proyecto or "",
+                "codigo": proyecto.codigo_proyecto or proyecto.codigo_solicitud or "",
                 "nombre": proyecto.descripcion or proyecto.codigo_proyecto or "",
                 "contrato": r.contrato_nombre or "",
                 "cliente": nombres.get(proyecto.id_cliente)
