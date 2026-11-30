@@ -61,3 +61,36 @@ PostgreSQL real y broker real, revisar conflictos con solji y comprobar
 migraciones de cada tenant antes del PR. No afirmar que se pasó la validación
 hasta ejecutar estos pasos. Fase 2 (LLM, herramientas, consumidor agente)
 no implementada aquí.
+
+## Registro local de validación (2026-11-30)
+
+Resultados comunicados por el desarrollador sobre la rama de tesis antes de
+integrar solji:
+
+- Python 3.14.6, pytest 9.0.3: 30 pruebas de mensajería aprobadas (9,95 s).
+- Vitest 5.1.0: 6 pruebas aprobadas; compilación Vite 7.3.2 exitosa (17,96 s).
+- PostgreSQL local: cuatro tablas, UUID, JSONB, claves foráneas e índices.
+  Cuatro sesiones concurrentes por ACK: una transición de entrega y una de
+  lectura. Rollback de mensaje, outbox y actualización de conversación.
+- En una copia desechable: downgrade de outbox y upgrade a head; se conservaron
+  una conversación, dos participantes y un mensaje con sus ACK.
+- Kafka 3.9.1 en Podman 5.4.2: 6 eventos distintos publicados y consumidos,
+  cero pendientes, cuatro intentos fallidos registrados en un evento recuperado.
+  Es una observación funcional, no una garantía de exactamente una vez.
+- Medición puntual Kafka: 383,4 MB de RAM y 5,55 % de CPU; no es prueba de carga.
+
+## Integración de solji
+
+Se conserva el esquema UUID probado y se adaptan los tests del esquema de
+enteros. La revisión homónima de solji nunca se aplicó en las dos bases locales
+inspeccionadas (caguayo y caguayo_sa), que registran add_liquidacion_referencias,
+rename_comision_gestion y renumerar_codigos_etl y no tienen tablas de mensajería.
+Se conserva la revisión UUID; no se convierte automáticamente un esquema
+legacy. Alembic rechaza explícitamente las tablas inglesas antiguas antes de
+ejecutar migraciones. Cualquier otra instalación con ese esquema necesita una
+reconciliación independiente sin stamp ni eliminación de datos.
+
+Pendiente: probar upgrade sobre copias locales de ambas bases existentes, sin
+tocar originales; repetir la suite de mensajería incluida la prueba adaptada,
+compilar frontend y comprobar la interfaz con usuarios reales de prueba.
+No se ha validado el despliegue productivo, ni se ha realizado el PR todavía.
