@@ -54,6 +54,7 @@ from src.models import (
     RrhhDepartamento,
     LogEntry,
 )
+from src.models.usuarios import Usuario
 
 CERO = 0
 
@@ -103,6 +104,21 @@ class RrhhSolicitudService:
                 status_code=400,
                 detail="El empleado está inactivo; no se le puede crear una solicitud",
             )
+        return empleado
+
+    async def _empleado_del_usuario(
+        self, db: AsyncSession, usuario_id: int
+    ) -> RrhhEmpleado:
+        """Resuelve el empleado asociado al usuario autenticado mediante su CI."""
+        usuario = await db.get(Usuario, usuario_id)
+        if not usuario or not usuario.ci:
+            raise HTTPException(status_code=403, detail="El usuario no está vinculado a un empleado")
+        result = await db.exec(
+            select(RrhhEmpleado).where(RrhhEmpleado.carnet_identidad == usuario.ci)
+        )
+        empleado = result.first()
+        if not empleado:
+            raise HTTPException(status_code=403, detail="El usuario no está vinculado a un empleado")
         return empleado
 
     def _validar_rango(self, fecha_inicio: date, fecha_fin: date) -> None:
@@ -369,8 +385,15 @@ class RrhhSolicitudService:
 
     # ── Alta ────────────────────────────────────────────────────────────────
 
-    async def crear(self, db: AsyncSession, obj_in: RrhhSolicitudCreate) -> RrhhSolicitudListado:
-        """Crea una solicitud `pendiente` tras validar fechas y solapamiento."""
+    async def crear(
+        self, db: AsyncSession, obj_in: RrhhSolicitudCreate,
+        usuario_id: Optional[int] = None, es_rrhh: bool = False,
+    ) -> RrhhSolicitudListado:
+        """Crea una solicitud `pendiente` tras validar fechas, identidad y solapamiento."""
+        if usuario_id is not None:
+            actor = await self._empleado_del_usuario(db, usuario_id)
+            if not es_rrhh and actor.id != obj_in.empleado_id:
+                raise HTTPException(status_code=403, detail="Solo puedes crear solicitudes para ti")
         empleado = await self._verificar_empleado(db, obj_in.empleado_id)
         self._validar_rango(obj_in.fecha_inicio, obj_in.fecha_fin)
         await self._validar_sin_solapamiento(
@@ -409,7 +432,8 @@ class RrhhSolicitudService:
     # ── Decisiones ──────────────────────────────────────────────────────────
 
     async def aprobar(
-        self, db: AsyncSession, id: int, accion: RrhhSolicitudAccion
+        self, db: AsyncSession, id: int, accion: RrhhSolicitudAccion,
+        usuario_id: Optional[int] = None, es_rrhh: bool = False,
     ) -> RrhhSolicitudListado:
         """Aprueba una solicitud pendiente: congela el decisor y la fecha."""
         solicitud = await self._buscar_o_404(db, id)
@@ -421,12 +445,20 @@ class RrhhSolicitudService:
                     "aprobar una solicitud pendiente"
                 ),
             )
-        decisor = await self._verificar_empleado(db, accion.empleado_id)
+        decisor = (
+            await self._empleado_del_usuario(db, usuario_id)
+            if usuario_id is not None
+            else await self._verificar_empleado(db, accion.empleado_id)
+        )
+        if decisor.id != accion.empleado_id:
+            raise HTTPException(status_code=403, detail="El decisor no coincide con el usuario autenticado")
+        solicitante_para_permiso = await self._verificar_empleado(
+            db, solicitud.empleado_id, solo_activo=False
+        )
         if decisor.id == solicitud.empleado_id:
-            raise HTTPException(
-                status_code=403,
-                detail="No puedes aprobar tu propia solicitud",
-            )
+            raise HTTPException(status_code=403, detail="No puedes aprobar tu propia solicitud")
+        if usuario_id is not None and not es_rrhh and solicitante_para_permiso.supervisor != decisor.id:
+            raise HTTPException(status_code=403, detail="Solo el supervisor del empleado o RRHH puede aprobar esta solicitud")
         # Revalida aquí, al momento de decidir: entre el alta y la aprobación
         # pudo aprobarse otra para los mismos días.
         await self._validar_sin_solapamiento(
@@ -469,7 +501,8 @@ class RrhhSolicitudService:
         return self._construir_listado(solicitud, resolucion)
 
     async def rechazar(
-        self, db: AsyncSession, id: int, accion: RrhhSolicitudAccion
+        self, db: AsyncSession, id: int, accion: RrhhSolicitudAccion,
+        usuario_id: Optional[int] = None, es_rrhh: bool = False,
     ) -> RrhhSolicitudListado:
         """Rechaza una solicitud pendiente y registra quién decidió y cuándo."""
         solicitud = await self._buscar_o_404(db, id)
@@ -481,12 +514,20 @@ class RrhhSolicitudService:
                     "rechazar una solicitud pendiente"
                 ),
             )
-        decisor = await self._verificar_empleado(db, accion.empleado_id)
+        decisor = (
+            await self._empleado_del_usuario(db, usuario_id)
+            if usuario_id is not None
+            else await self._verificar_empleado(db, accion.empleado_id)
+        )
+        if decisor.id != accion.empleado_id:
+            raise HTTPException(status_code=403, detail="El decisor no coincide con el usuario autenticado")
+        solicitante_para_permiso = await self._verificar_empleado(
+            db, solicitud.empleado_id, solo_activo=False
+        )
         if decisor.id == solicitud.empleado_id:
-            raise HTTPException(
-                status_code=403,
-                detail="No puedes rechazar tu propia solicitud",
-            )
+            raise HTTPException(status_code=403, detail="No puedes rechazar tu propia solicitud")
+        if usuario_id is not None and not es_rrhh and solicitante_para_permiso.supervisor != decisor.id:
+            raise HTTPException(status_code=403, detail="Solo el supervisor del empleado o RRHH puede rechazar esta solicitud")
 
         solicitud.estado = "rechazada"
         solicitud.aprobado_por = decisor.id
@@ -515,7 +556,8 @@ class RrhhSolicitudService:
         return self._construir_listado(solicitud, resolucion)
 
     async def cancelar(
-        self, db: AsyncSession, id: int, accion: RrhhSolicitudAccion
+        self, db: AsyncSession, id: int, accion: RrhhSolicitudAccion,
+        usuario_id: Optional[int] = None, es_rrhh: bool = False,
     ) -> RrhhSolicitudListado:
         """Cancela una solicitud propia mientras siga `pendiente`."""
         solicitud = await self._buscar_o_404(db, id)
@@ -527,9 +569,15 @@ class RrhhSolicitudService:
                     "cancelar una solicitud pendiente"
                 ),
             )
-        cancelador = await self._verificar_empleado(
-            db, accion.empleado_id, solo_activo=False
+        cancelador = (
+            await self._empleado_del_usuario(db, usuario_id)
+            if usuario_id is not None
+            else await self._verificar_empleado(db, accion.empleado_id, solo_activo=False)
         )
+        if cancelador.id != accion.empleado_id:
+            raise HTTPException(status_code=403, detail="El cancelador no coincide con el usuario autenticado")
+        if usuario_id is not None and not es_rrhh and cancelador.id != solicitud.empleado_id:
+            raise HTTPException(status_code=403, detail="Solo puedes cancelar tu propia solicitud")
 
         solicitud.estado = "cancelada"
         solicitud.observaciones = accion.observaciones or solicitud.observaciones
