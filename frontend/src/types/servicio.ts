@@ -31,7 +31,7 @@ export interface ProyectoServicio {
   id_cliente?: number;
   id_contrato?: number;
   id_suplemento?: number;
-  codigo_proyecto?: string;
+  codigo_solicitud?: string;
   numero?: string;
   nombres_rep?: string;
   apellido1_rep?: string;
@@ -40,7 +40,7 @@ export interface ProyectoServicio {
   telefono_rep?: string;
   cargo?: string;
   descripcion?: string;
-  fecha_proyecto: string;
+  fecha_solicitud: string;
   fecha_entrega?: string;
   estado?: string;
   observaciones?: string;
@@ -59,7 +59,7 @@ export interface ProyectoServicioCreate {
   id_cliente?: number;
   id_contrato?: number;
   id_suplemento?: number;
-  codigo_proyecto?: string;
+  codigo_solicitud?: string;
   numero?: string;
   nombres_rep?: string;
   apellido1_rep?: string;
