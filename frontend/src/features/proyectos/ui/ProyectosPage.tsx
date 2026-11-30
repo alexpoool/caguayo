@@ -249,7 +249,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       message: `¿Está seguro de cancelar la proyecto "${item.codigo_proyecto}"?`,
       onConfirm: async () => {
         try {
-          await casosUso.updateProyectoServicio(item.id_proyectos_servicio, {
+          await casosUso.updateProyectoServicio(item.id_proyecto_servicio, {
             estado: 'CANCELADA'
           });
           toast.success('Solicitud cancelada');
@@ -268,7 +268,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       message: `¿Está seguro de marcar como terminada la proyecto "${item.codigo_proyecto}"?`,
       onConfirm: async () => {
         try {
-          await casosUso.updateProyectoServicio(item.id_proyectos_servicio, {
+          await casosUso.updateProyectoServicio(item.id_proyecto_servicio, {
             estado: 'TERMINADA'
           });
           toast.success('Solicitud terminada');
@@ -282,7 +282,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const handleToggleAprobado = async (item: ProyectoServicio) => {
     try {
-      await casosUso.updateProyectoServicio(item.id_proyectos_servicio, { 
+      await casosUso.updateProyectoServicio(item.id_proyecto_servicio, { 
         aprobado: true,
         estado: 'EN NEGOCIACION'
       });
@@ -326,7 +326,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const abrirAprobacionNuevo = async (data: ProyectoServicioCreate) => {
     setCreacionPendiente(data);
     await openAprobarModal({
-      id_proyectos_servicio: 0,
+      id_proyecto_servicio: 0,
       id_cliente: data.id_cliente,
       descripcion: data.descripcion,
       fecha_proyecto: data.fecha_proyecto,
@@ -367,7 +367,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         if (creacionPendiente) {
           await casosUso.createProyectoServicio({ ...creacionPendiente, ...patch });
         } else if (aprobarModal.proyecto) {
-          await casosUso.updateProyectoServicio(aprobarModal.proyecto.id_proyectos_servicio, patch);
+          await casosUso.updateProyectoServicio(aprobarModal.proyecto.id_proyecto_servicio, patch);
         }
       };
       if (aprobarModal.modo === 'crear') {
@@ -510,7 +510,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const openForm = (item?: ProyectoServicio) => {
     if (item) {
-      setEditingId(item.id_proyectos_servicio);
+      setEditingId(item.id_proyecto_servicio);
       setFormData({
         id_cliente: item.id_cliente,
         descripcion: item.descripcion,
@@ -608,7 +608,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         ) : (
           proyectosServicio.map((item) => (
             <MobileRecordCard
-              key={item.id_proyectos_servicio}
+              key={item.id_proyecto_servicio}
               title={item.codigo_proyecto || 'N/A'}
               subtitle={formatFecha(item.fecha_proyecto) || 'N/A'}
               icon={<ClipboardList className="h-4 w-4" />}
@@ -652,7 +652,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 },
                 {
                   label: 'Solicitud',
-                  value: `#${item.id_proyectos_servicio}`,
+                  value: `#${item.id_proyecto_servicio}`,
                 },
               ]}
               onOpen={() => setDetailModal({ isOpen: true, item })}
@@ -684,7 +684,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => navigate(`/proyectos/etapas?proyecto=${item.id_proyectos_servicio}`)}
+                    onClick={() => navigate(`/proyectos/etapas?proyecto=${item.id_proyecto_servicio}`)}
                     className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
                   >
                     <Layers className="h-3.5 w-3.5" />
@@ -732,7 +732,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     label="Eliminar"
                     icon={<Trash2 className="h-4 w-4" />}
                     variant="danger"
-                    onClick={() => handleDelete(item.id_proyectos_servicio, item.codigo_proyecto || 'N/A')}
+                    onClick={() => handleDelete(item.id_proyecto_servicio, item.codigo_proyecto || 'N/A')}
                   />
                 </>
               }
@@ -768,7 +768,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </TableRow>
               ) : (
                 proyectosServicio.map((item) => (
-                  <TableRow key={item.id_proyectos_servicio} className="hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => setDetailModal({ isOpen: true, item })}>
+                  <TableRow key={item.id_proyecto_servicio} className="hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => setDetailModal({ isOpen: true, item })}>
                     <TableCell>
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-brand-50 text-brand-700 rounded text-sm font-mono font-medium">
                         <Tag className="h-3 w-3" />
@@ -828,7 +828,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => navigate(`/proyectos/etapas?proyecto=${item.id_proyectos_servicio}`)}
+                        onClick={() => navigate(`/proyectos/etapas?proyecto=${item.id_proyecto_servicio}`)}
                         className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
                       >
                         <Layers className="h-3.5 w-3.5" />
@@ -886,7 +886,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           label="Eliminar"
                           icon={<Trash2 className="h-4 w-4" />}
                           variant="danger"
-                          onClick={() => handleDelete(item.id_proyectos_servicio, item.codigo_proyecto || 'N/A')}
+                          onClick={() => handleDelete(item.id_proyecto_servicio, item.codigo_proyecto || 'N/A')}
                         />
                       </div>
                     </TableCell>
@@ -1129,7 +1129,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               )}
             </div>
             <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-3">
-              <button onClick={() => navigate(`/proyectos/etapas?proyecto=${detailModal.item!.id_proyectos_servicio}`)} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 transition-colors font-medium">Ver Etapas</button>
+              <button onClick={() => navigate(`/proyectos/etapas?proyecto=${detailModal.item!.id_proyecto_servicio}`)} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 transition-colors font-medium">Ver Etapas</button>
               <button onClick={() => setDetailModal({ isOpen: false, item: null })} className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium">Cerrar</button>
             </div>
           </div>
