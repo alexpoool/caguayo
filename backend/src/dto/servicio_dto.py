@@ -124,7 +124,7 @@ class ProyectoServicioUpdate(BusinessDecimalDTO):
     telefono_rep: Optional[str] = None
     cargo: Optional[str] = None
     descripcion: Optional[str] = None
-    fecha_proyecto: Optional[date] = None
+    fecha_solicitud: Optional[date] = None
     fecha_entrega: Optional[date] = None
     estado: Optional[str] = None
     observaciones: Optional[str] = None
