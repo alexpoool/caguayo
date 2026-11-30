@@ -587,7 +587,10 @@ class RrhhNominaService:
     async def _empleados_activos(self, db: AsyncSession) -> List[RrhhEmpleado]:
         res = await db.exec(
             select(RrhhEmpleado)
-            .where(RrhhEmpleado.activo == True)  # noqa: E712
+            .where(
+                RrhhEmpleado.activo == True,  # noqa: E712
+                RrhhEmpleado.estado.in_(("activo", "vacaciones")),
+            )
             .order_by(RrhhEmpleado.apellido, RrhhEmpleado.nombre)
         )
         return list(res.all())
@@ -656,6 +659,7 @@ class RrhhNominaService:
                 select(RrhhEmpleado).where(
                     RrhhEmpleado.id.in_(ids),
                     RrhhEmpleado.activo == True,  # noqa: E712
+                    RrhhEmpleado.estado.in_(("activo", "vacaciones")),
                 )
             )
             empleados = list(res.all())
@@ -743,6 +747,7 @@ class RrhhNominaService:
                 RrhhAsistencia.empleado_id.in_(ids),
                 RrhhAsistencia.fecha >= nomina.inicio_periodo,
                 RrhhAsistencia.fecha <= nomina.fin_periodo,
+                RrhhAsistencia.estado.in_(("presente", "tardanza")),
             )
         )
         por_id = {e.id: e for e in empleados}
@@ -753,10 +758,15 @@ class RrhhNominaService:
             trabajados = calcular_horas_trabajadas(
                 marcacion.hora_entrada, marcacion.hora_salida
             )
+            horas_pactadas = (
+                None
+                if empleado.tipo_asistencia == "LIBRE"
+                else empleado.horas_a_trabajar
+            )
             extras = calcular_horas_extras(
                 marcacion.hora_entrada,
                 marcacion.hora_salida,
-                empleado.horas_a_trabajar,
+                horas_pactadas,
             )
             minutos_trabajados[empleado.id] = (
                 minutos_trabajados.get(empleado.id, 0) + trabajados
