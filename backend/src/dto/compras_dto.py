@@ -2,7 +2,7 @@ from sqlmodel import SQLModel, Field
 from typing import Optional, List, TYPE_CHECKING
 from datetime import datetime
 from decimal import Decimal
-from src.utils.decimal import round_to_two_decimals
+from src.core.rounding import round_to_two_decimals
 from pydantic import field_validator
 from .productos_dto import ProductoSimpleRead
 

@@ -11,7 +11,7 @@ from typing import List, Optional
 from pydantic import Field, field_validator
 from sqlmodel import SQLModel
 
-from src.utils.decimal import round_to_two_decimals
+from src.core.rounding import round_to_two_decimals
 
 
 class RrhhPagoResultadoCreate(SQLModel):

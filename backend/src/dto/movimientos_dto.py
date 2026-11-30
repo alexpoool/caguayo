@@ -8,10 +8,17 @@ from .productos_dto import ProductosRead
 from .convenios_dto import ClienteRead
 from .monedas_dto import MonedaRead
 
+from src.core.rounding import round_to_two_decimals
+
 
 class TipoMovimientoBase(SQLModel):
     tipo: str
-    factor: int
+    factor: Decimal = Field(decimal_places=2, max_digits=8)
+
+    @field_validator("factor", mode="before")
+    @classmethod
+    def redondear_factor(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
 
 
 class TipoMovimientoCreate(TipoMovimientoBase):
@@ -24,14 +31,24 @@ class TipoMovimientoRead(TipoMovimientoBase):
 
 class TipoMovimientoUpdate(SQLModel):
     tipo: Optional[str] = None
-    factor: Optional[int] = None
+    factor: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=8)
+
+    @field_validator("factor", mode="before")
+    @classmethod
+    def redondear_factor(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
 
 
 class MovimientoBase(SQLModel):
+    @field_validator("cantidad", mode="before")
+    @classmethod
+    def redondear_cantidad(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
     id_tipo_movimiento: int
     id_dependencia: int
     id_producto: int
-    cantidad: int = Field(gt=0)
+    cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
     codigo: Optional[str] = None
     observacion: Optional[str] = None
     id_cliente: Optional[int] = None
@@ -72,10 +89,17 @@ class MovimientoRead(MovimientoBase):
 
 
 class MovimientoUpdate(SQLModel):
+    @field_validator("cantidad", mode="before")
+    @classmethod
+    def redondear_cantidad(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
     id_tipo_movimiento: Optional[int] = None
     id_dependencia: Optional[int] = None
     id_producto: Optional[int] = None
-    cantidad: Optional[int] = None
+    cantidad: Optional[Decimal] = Field(
+        default=None, decimal_places=2, max_digits=15
+    )
     observacion: Optional[str] = None
     estado: Optional[str] = None
     codigo: Optional[str] = None
@@ -88,8 +112,13 @@ class MovimientoUpdate(SQLModel):
 
 class DestinoAjuste(SQLModel):
     id_dependencia: int
-    cantidad: int
+    cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
     nombre_database: Optional[str] = None
+
+    @field_validator("cantidad", mode="before")
+    @classmethod
+    def redondear_cantidad(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
 
 
 class AjusteCreate(SQLModel):
@@ -105,6 +134,6 @@ class AjusteCreate(SQLModel):
 class MovimientoAjusteRead(SQLModel):
     id_movimiento: int
     tipo: str
-    cantidad: int
+    cantidad: Decimal = Field(decimal_places=2, max_digits=15)
     id_dependencia: int
     dependencia_nombre: Optional[str] = None

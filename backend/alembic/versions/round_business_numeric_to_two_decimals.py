@@ -15,8 +15,9 @@ import sqlalchemy as sa
 
 revision: str = "round_business_numeric_2dp"
 down_revision: Union[str, Sequence[str], None] = (
-    "drop_comision_admin_obra",
-    "add_estado_convenio",
+    "renumerar_codigos_etl",
+    "rename_comision_gestion",
+    "add_liquidacion_referencias",
 )
 branch_labels = None
 depends_on = None

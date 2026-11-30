@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 from pydantic import field_validator
 import re
+from src.core.rounding import round_to_two_decimals
 from .precio_item_anexo_dto import PrecioItemAnexoCreate, PrecioItemAnexoRead
 from .productos_dto import ProductoSimpleRead
 
@@ -168,13 +169,18 @@ class AnexoBase(SQLModel):
     fecha: date
     codigo_anexo: Optional[str] = None
     id_dependencia: Optional[int] = None
-    comision: Optional[Decimal] = None
+    comision: Optional[Decimal] = Field(default=None, ge=0, le=100)
 
 
 class ItemAnexoBase(SQLModel):
+    @field_validator("entrada", "vendido", mode="before")
+    @classmethod
+    def redondear_unidades(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
     id_producto: int = Field(gt=0)
-    entrada: int = Field(gt=0)
-    vendido: int = Field(default=0, ge=0)
+    entrada: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
+    vendido: Decimal = Field(default=Decimal("0.00"), ge=0, decimal_places=2, max_digits=15)
     precio_venta: Decimal = Field(ge=0)
     id_moneda: int = Field(gt=0)
     codigo: Optional[str] = None
@@ -212,7 +218,12 @@ class DevolucionAnexo(SQLModel):
     """Unidad a devolver de un producto ya existente en el anexo."""
 
     id_item_anexo: int = Field(gt=0)
-    cantidad: int = Field(gt=0)
+    cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
+
+    @field_validator("cantidad", mode="before")
+    @classmethod
+    def redondear_cantidad(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
 
 
 class AnexoOperaciones(SQLModel):

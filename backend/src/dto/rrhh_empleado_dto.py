@@ -1,10 +1,11 @@
-from src.utils.decimal import round_to_two_decimals
 """DTOs del submódulo RRHH — Empleados (Fase 3).
 
 El código (`codigo_empleado`) se captura manualmente en el alta y no se puede
 editar después. Los campos de asignación (puesto, departamento, tipo de
 contrato y supervisor) se validan en el servicio, no en el DTO.
 """
+
+from src.core.rounding import round_to_two_decimals
 
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -57,6 +58,11 @@ class RrhhEmpleadoCreate(RrhhEmpleadoBase):
 
 class RrhhEmpleadoUpdate(SQLModel):
     """Edición parcial: solo los campos enviados se aplican."""
+
+    @field_validator("horas_a_trabajar", "dias_a_trabajar", mode="before")
+    @classmethod
+    def redondear_tiempo(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
 
     nombre: Optional[str] = Field(default=None, max_length=100)
     apellido: Optional[str] = Field(default=None, max_length=100)

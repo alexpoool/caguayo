@@ -1,21 +1,19 @@
-"""Reglas comunes para redondeo de valores numéricos de negocio."""
+"""Compatibilidad: el redondeo de negocio vive en ``src.core.rounding``.
 
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Optional, Union
+Se mantiene este módulo para no romper imports históricos, pero los DTO deben
+importar de ``src.core.rounding`` para no arrastrar ``src.utils.__init__``.
+"""
 
-DecimalInput = Union[Decimal, int, float, str]
-CENT = Decimal("0.01")
+from src.core.rounding import (  # noqa: F401
+    CENT,
+    DecimalInput,
+    optional_round_to_two_decimals,
+    round_to_two_decimals,
+)
 
-
-def round_to_two_decimals(value: DecimalInput) -> Decimal:
-    """Convierte a Decimal sin pasar por aritmética binaria y redondea a 2 dp."""
-    return Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
-
-
-def optional_round_to_two_decimals(
-    value: Optional[DecimalInput],
-) -> Optional[Decimal]:
-    """Versión segura para campos opcionales."""
-    if value is None:
-        return None
-    return round_to_two_decimals(value)
+__all__ = [
+    "CENT",
+    "DecimalInput",
+    "optional_round_to_two_decimals",
+    "round_to_two_decimals",
+]

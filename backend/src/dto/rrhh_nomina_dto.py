@@ -1,4 +1,3 @@
-from src.utils.decimal import round_to_two_decimals
 """DTOs del submódulo RRHH — Nómina y pagos (Fase 6 v2).
 
 La nómina es una **cabecera de lote** (`descripcion`, `periodo_id`, rango,
@@ -23,6 +22,8 @@ from typing import Optional
 
 from pydantic import field_validator
 from sqlmodel import Field, SQLModel
+
+from src.core.rounding import round_to_two_decimals
 
 ESTADOS_NOMINA = ("pre_nomina", "nomina")
 
