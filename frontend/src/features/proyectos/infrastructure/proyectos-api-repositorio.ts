@@ -36,7 +36,7 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
     solicitudesService.updateSolicitud(id, data),
   deleteSolicitud: (id) => solicitudesService.deleteSolicitud(id),
 
-  getAllEtapas: () => etapasProyectoService.getAllEtapas(),
+  getAllEtapas: (skip, limit) => etapasProyectoService.getAllEtapas(skip, limit),
   getEtapasBySolicitud: (solicitudId) =>
     etapasProyectoService.getEtapasBySolicitud(solicitudId),
   getEtapasBySolicitudPaginado: (...args) => etapasProyectoService.getEtapasBySolicitudPaginado(...args),
