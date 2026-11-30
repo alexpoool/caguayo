@@ -8,9 +8,9 @@ Fórmulas (confirmadas con el usuario):
 - `impuesto = devengado × porcentaje_impuesto / 100`.
 - `neto_a_cobrar = devengado − impuesto`.
 
-Los cálculos se hacen con `Decimal` y se persisten. Cuando cambia la
-puntuación de una evaluación, el servicio de evaluaciones llama a
-`recalcular_lotes_periodo` para actualizar todos los lotes de ese periodo.
+Los cálculos se hacen con `Decimal` y se persisten como una fotografía del
+momento de generación. Los cambios posteriores de evaluaciones no alteran
+los importes de pagos ya emitidos.
 """
 
 from datetime import datetime
