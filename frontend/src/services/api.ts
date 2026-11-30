@@ -757,28 +757,37 @@ export const proyectosServicioService = {
     if (filtros?.aprobado !== undefined) qs.set('aprobado', String(filtros.aprobado));
     if (filtros?.search) qs.set('search', filtros.search);
     return apiClient.get<ProyectoServicio[]>(
-      `/proyectosServicio-servicio?${qs.toString()}`,
+      `/proyectos-servicio?${qs.toString()}`,
       undefined,
       captureTotal(onTotal),
     );
   },
   async getProyectoServicio(id: number): Promise<ProyectoServicio> {
-    return apiClient.get<ProyectoServicio>(`/proyectosServicio-servicio/${id}`);
+    return apiClient.get<ProyectoServicio>(`/proyectos-servicio/${id}`);
   },
   async getProyectosServicioByCliente(clienteId: number): Promise<ProyectoServicio[]> {
-    return apiClient.get<ProyectoServicio[]>(`/proyectosServicio-servicio/cliente/${clienteId}`);
+    return apiClient.get<ProyectoServicio[]>(`/proyectos-servicio/cliente/${clienteId}`);
   },
   async getProyectosServicioByContrato(contratoId: number): Promise<ProyectoServicio[]> {
-    return apiClient.get<ProyectoServicio[]>(`/proyectosServicio-servicio/contrato/${contratoId}`);
+    return apiClient.get<ProyectoServicio[]>(`/proyectos-servicio/contrato/${contratoId}`);
   },
   async createProyectoServicio(data: ProyectoServicioCreate): Promise<ProyectoServicio> {
-    return apiClient.post<ProyectoServicio>('/proyectosServicio-servicio', data);
+    return apiClient.post<ProyectoServicio>('/proyectos-servicio', data);
   },
   async updateProyectoServicio(id: number, data: ProyectoServicioUpdate): Promise<ProyectoServicio> {
-    return apiClient.put<ProyectoServicio>(`/proyectosServicio-servicio/${id}`, data);
+    return apiClient.put<ProyectoServicio>(`/proyectos-servicio/${id}`, data);
   },
   async deleteProyectoServicio(id: number): Promise<void> {
-    return apiClient.delete<void>(`/proyectosServicio-servicio/${id}`);
+    return apiClient.delete<void>(`/proyectos-servicio/${id}`);
+  }
+  async confirmarProyectoServicio(id: number): Promise<ProyectoServicio> {
+    return apiClient.post<ProyectoServicio>(`/proyectos-servicio/${id}/confirmar`);
+  },
+  async asignarContratoProyectoServicio(
+    id: number,
+    data: { id_contrato: number; id_suplemento?: number },
+  ): Promise<ProyectoServicio> {
+    return apiClient.post<ProyectoServicio>(`/proyectos-servicio/${id}/asignar-contrato`, data);
   }
 };
 
