@@ -1,4 +1,5 @@
 from .productos_repo import ProductosRepository, productos_repo
+from .mensajeria_repo import MensajeriaRepository, mensajeria_repo
 from .categorias_repo import CategoriasRepository, categorias_repo
 from .movimientos_repo import MovimientoRepository, movimiento_repo
 from .moneda_repo import MonedaRepository, moneda_repo

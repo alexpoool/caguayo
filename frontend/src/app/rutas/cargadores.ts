@@ -9,6 +9,7 @@
  * del módulo de proyectos.
  */
 export const cargarDashboard = () => import('../container/dashboard');
+export const cargarMensajeria = () => import('../container/mensajeria');
 export const cargarInventario = () => import('../container/inventario');
 export const cargarTerceros = () => import('../container/terceros');
 export const cargarAdministracion = () => import('../container/administracion');

@@ -36,9 +36,10 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
     solicitudesService.updateSolicitud(id, data),
   deleteSolicitud: (id) => solicitudesService.deleteSolicitud(id),
 
-  getAllEtapas: () => etapasProyectoService.getAllEtapas(),
+  getAllEtapas: (skip, limit) => etapasProyectoService.getAllEtapas(skip, limit),
   getEtapasBySolicitud: (solicitudId) =>
     etapasProyectoService.getEtapasBySolicitud(solicitudId),
+  getEtapasBySolicitudPaginado: (...args) => etapasProyectoService.getEtapasBySolicitudPaginado(...args),
   getEtapa: (id) => etapasProyectoService.getEtapa(id),
   createEtapa: (data) => etapasProyectoService.createEtapa(data),
   updateEtapa: (id, data) => etapasProyectoService.updateEtapa(id, data),
@@ -53,6 +54,7 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
 
   getPersonasByEtapa: (etapaId) =>
     personaEtapaService.getPersonasByEtapa(etapaId),
+  getClientesByEtapa: (...args) => personaEtapaService.getClientesByEtapa(...args),
   createPersonaEtapa: (data) => personaEtapaService.createPersonaEtapa(data),
   updatePersonaEtapa: (etapaId, personaId, monedaId, data) => personaEtapaService.updatePersonaEtapa(etapaId, personaId, monedaId, data),
   deletePersonaEtapa: (etapaId, personaId) =>
@@ -127,6 +129,7 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
 
   getClientes: (...args) => clientesService.getClientes(...args),
   getCliente: (id) => clientesService.getCliente(id),
+  getClientesByIds: (ids) => clientesService.getClientesByIds(ids),
   createCliente: (data) => clientesService.createCliente(data),
   getPersonasNaturales: () => clientesService.getPersonasNaturales(),
   getTiposEntidad: () => tiposEntidadService.getTiposEntidad(),

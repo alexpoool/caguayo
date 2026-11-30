@@ -7,7 +7,7 @@ import { Button, Input, Label, DateInput, Card, CardContent, Table, TableHeader,
 
 import type { Etapa, EtapaCreate, EtapaUpdate } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';
-import { Trash2, Edit, ArrowLeft, Search, Layers, DollarSign, Tag, X, FileText, Users, CheckSquare, MoreVertical, ChevronDown } from 'lucide-react';
+import { Trash2, Edit, ArrowLeft, Search, Layers, DollarSign, Tag, X, FileText, Users, CheckSquare, Menu } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { addYears, formatFecha, toISODateLocal} from '@/utils/fecha';
@@ -394,7 +394,7 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     }}
                     className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
                   >
-                    <MoreVertical className="h-4 w-4" />
+                    <Menu className="h-4 w-4" />
                     Opciones
                   </Button>
                   <IconButton
@@ -479,9 +479,7 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           }}
                           className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
                         >
-                          <MoreVertical className="h-3.5 w-3.5" />
-                          Opciones
-                          <ChevronDown className="h-3.5 w-3.5" />
+                          <Menu className="h-4 w-4" />
                         </Button>
                       </div>
                     </TableCell>

@@ -371,6 +371,17 @@ def run_migrations_offline() -> None:
 def do_run_migrations(connection):
     context.configure(connection=connection, target_metadata=target_metadata)
 
+    # Configurar Alembic antes de que la inspección inicie una transacción.
+    # La antigua rama solji reutilizó una revisión con tablas de enteros.
+    # No ocultar ni convertir mensajes históricos sin un plan explícito.
+    from sqlalchemy import inspect
+    tablas = set(inspect(connection).get_table_names())
+    if tablas & {"conversation", "conversation_participant", "message"}:
+        raise RuntimeError(
+            "Esquema legacy de mensajería detectado; se requiere reconciliación manual "
+            "antes de ejecutar Alembic. No usar stamp para omitirla."
+        )
+
     if _is_fresh_db(connection):
         # Fresh DB — skip migration chain (which has conflicts between
         # bootstrap and incremental migrations) and create everything

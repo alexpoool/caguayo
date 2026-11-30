@@ -1,3 +1,7 @@
+import logging
+
+import pytest
+
 from src.messaging.contracts import (
     MessageChannel,
     MessageEvent,
@@ -31,3 +35,24 @@ def test_person_to_agent_event_supports_agent_requested():
     )
     assert event.recipient_id is None
     assert event.event_type == MessageEventType.AGENT_REQUESTED
+
+
+@pytest.mark.asyncio
+async def test_publicador_logging_no_expone_contenido(caplog):
+    from src.messaging.event_bus import LoggingEventPublisher
+
+    event = MessageEvent(
+        tenant_id="tenant_sensible",
+        channel=MessageChannel.PERSON_TO_PERSON,
+        sender_id=1,
+        recipient_id=2,
+        payload=MessagePayload(
+            text="texto confidencial", metadata={"privado": "valor confidencial"}
+        ),
+    )
+    with caplog.at_level(logging.INFO, logger="src.messaging.event_bus"):
+        await LoggingEventPublisher().publish(event)
+    assert str(event.event_id) in caplog.text
+    assert "texto confidencial" not in caplog.text
+    assert "valor confidencial" not in caplog.text
+    assert "tenant_sensible" not in caplog.text

@@ -26,7 +26,8 @@ import {
   ArrowLeft,
   Eye,
   Printer,
-  Loader2
+  Loader2,
+  ChevronDown
 } from 'lucide-react';
 
 import { formatCifra } from '@/utils/decimal';
@@ -34,7 +35,6 @@ import { formatCifra } from '@/utils/decimal';
 
 import { useInfiniteList } from '@/shared/ui/hooks/useInfiniteList';
 import { useMonedaContrato, useMonedaContratoDeEtapa } from './hooks/useMonedaContrato';
-import { mapConcurrent } from '@/utils/async';
 import { filtrarLiquidaciones } from './filtrosLiquidacion';
 import type { Usuario } from '../domain/proyectos';
 import type { PersonaLiquidacionInput, PersonaLiquidacionInputUpdate, PersonaLiquidacionValidacion } from '../domain/proyectos';
@@ -54,34 +54,53 @@ type TabType = 'todas' | 'pendientes' | 'liquidadas';
 
 const LIQUIDACION_FORM_ID = 'liquidacion-form';
 
-/** Resuelve los clientes de una etapa con concurrencia limitada. */
-async function cargarClientesDePersonas(
-  casosUso: CasosUsoProyectos,
-  pes: PersonaEtapa[],
-  clientes: Cliente[],
-): Promise<Cliente[]> {
-  // Reutiliza el catálogo que ya carga la pantalla y consulta individualmente
-  // solo las personas que no estén incluidas en él.
-  const porId = new Map<number, Cliente>(clientes.map((cliente) => [cliente.id_cliente, cliente] as const));
-  const faltantes = [...new Set(pes
-    .map((pe) => pe.id_persona)
-    .filter((id) => !porId.has(id)))];
-
-  const detalles = await mapConcurrent(faltantes, 8, async (id) => {
-    try {
-      return await casosUso.getCliente(id);
-    } catch {
-      return null;
-    }
+type PagedSearchSelectProps<T> = {
+  queryKeyBase: string;
+  queryFn: (skip: number, limit: number, search?: string, onTotal?: (total: number | null) => void) => Promise<T[]>;
+  extraQueryKeyParams?: unknown[];
+  value: number | null;
+  selectedLabel?: string;
+  placeholder: string;
+  getId: (item: T) => number;
+  getLabel: (item: T) => string;
+  onSelect: (item: T) => void;
+};
+function PagedSearchSelect<T>({ queryKeyBase, queryFn, extraQueryKeyParams = [], value, selectedLabel, placeholder, getId, getLabel, onSelect }: PagedSearchSelectProps<T>) {
+  const [open, setOpen] = useState(false);
+  const { items, total, isLoading, isFetchingMore, hasMore, loadMore, searchTerm, setSearch } = useInfiniteList<T>({
+    queryKeyBase, queryFn, limit: 100, extraQueryKeyParams, staleTime: 5 * 60 * 1000, gcTime: 10 * 60 * 1000,
   });
-
-  for (const cliente of detalles) {
-    if (cliente) porId.set(cliente.id_cliente, cliente);
-  }
-
-  return pes
-    .map((pe) => porId.get(pe.id_persona))
-    .filter((cliente): cliente is Cliente => Boolean(cliente));
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const node = event.currentTarget;
+    if (node.scrollHeight - node.scrollTop - node.clientHeight < 48 && hasMore && !isFetchingMore) loadMore();
+  };
+  return (
+    <div className="relative mt-1">
+      <button type="button" onClick={() => setOpen(v => !v)} className="w-full min-h-10 flex items-center justify-between gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-left text-sm outline-none focus:ring-2 focus:ring-brand-500">
+        <span className={value ? 'truncate text-gray-900' : 'truncate text-gray-500'}>{value ? (selectedLabel || placeholder) : placeholder}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-gray-500" />
+      </button>
+      {open && <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl">
+        <div className="border-b border-gray-100 p-2"><div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <input autoFocus value={searchTerm} onChange={e => setSearch(e.target.value)} placeholder="Buscar..." className="w-full rounded-md border border-gray-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-400 focus:ring-1 focus:ring-brand-400" />
+        </div></div>
+        <div onScroll={handleScroll} className="max-h-60 overflow-y-auto py-1">
+          {isLoading ? <div className="flex items-center gap-2 px-3 py-4 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Cargando primeros 100...</div>
+          : items.length === 0 ? <p className="px-3 py-4 text-sm text-gray-500">No se encontraron resultados</p>
+          : items.map(item => {
+            const id = getId(item);
+            return <button type="button" key={id} onClick={() => { onSelect(item); setOpen(false); setSearch(''); }} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-brand-50">
+              <span className="min-w-0 truncate">{getLabel(item)}</span>{value === id && <Check className="h-4 w-4 shrink-0 text-brand-600" />}
+            </button>;
+          })}
+          {isFetchingMore && <div className="flex items-center justify-center gap-2 px-3 py-3 text-xs text-gray-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Cargando más...</div>}
+          {hasMore && !isFetchingMore && <button type="button" onClick={loadMore} className="w-full border-t border-gray-100 px-3 py-2 text-xs font-medium text-brand-600 hover:bg-gray-50">Cargar más ({items.length}{total !== null ? ' de ' + total : ''})</button>}
+        </div>
+        <div className="border-t border-gray-100 px-3 py-1.5 text-[11px] text-gray-400">Mostrando {items.length}{total !== null ? ' de ' + total : ''} · lotes de 100</div>
+      </div>}
+    </div>
+  );
 }
 
 export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
@@ -109,13 +128,15 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
   const [selectedSolicitud, setSelectedSolicitud] = useState<number | null>(
     solicitudParam ? Number(solicitudParam) : null
   );
+  const [selectedSolicitudItem, setSelectedSolicitudItem] = useState<SolicitudServicio | null>(null);
   const [selectedEtapa, setSelectedEtapa] = useState<number | null>(
     etapaParam ? Number(etapaParam) : null
   );
+  const [selectedEtapaItem, setSelectedEtapaItem] = useState<Etapa | null>(null);
   const [selectedPersona, setSelectedPersona] = useState<number | null>(
     personaParam ? Number(personaParam) : null
   );
-  const [personasEtapa, setPersonasEtapa] = useState<Cliente[]>([]);
+  const [selectedPersonaItem, setSelectedPersonaItem] = useState<Cliente | null>(null);
   
   const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: PersonaLiquidacion | null }>({ isOpen: false, item: null });
   
@@ -166,7 +187,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
   // Moneda del contrato: fija, no se puede cambiar
   const { data: monedaDeEtapa } = useMonedaContratoDeEtapa(casosUso, selectedEtapa);
   const { data: monedaDeSolicitud } = useMonedaContrato(casosUso, 
-    solicitudParam ? Number(solicitudParam) : null,
+    selectedSolicitud,
   );
   const monedaContrato = monedaDeEtapa ?? monedaDeSolicitud;
   useEffect(() => {
@@ -223,16 +244,21 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     }
   }, [monedas, formData.id_moneda]);
 
+  const idsPersonasLiquidaciones = useMemo(
+    () => [...new Set(liquidaciones.map((item: PersonaLiquidacion) => item.id_persona).filter((id): id is number => Boolean(id)))],
+    [liquidaciones],
+  );
   const { data: personas = [] } = useQuery({
-    queryKey: ['clientes'],
-    queryFn: () => casosUso.getClientes(0, 1000),
+    queryKey: ['clientes-liquidaciones', idsPersonasLiquidaciones],
+    queryFn: () => casosUso.getClientesByIds(idsPersonasLiquidaciones),
+    enabled: view === 'list' && idsPersonasLiquidaciones.length > 0,
     staleTime: 5 * 60 * 1000,
   });
 
   const { data: solicitudes = [] } = useQuery({
-    queryKey: ['solicitudes'],
+    queryKey: ['solicitudes-documentos'],
     queryFn: () => casosUso.getSolicitudes(0, 1000),
-    enabled: view === 'form' || printModal.isOpen,
+    enabled: printModal.isOpen,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -244,10 +270,10 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
   });
 
   const { data: etapas = [] } = useQuery({
-    queryKey: ['etapas', selectedSolicitud],
-    queryFn: () => selectedSolicitud ? casosUso.getEtapasBySolicitud(selectedSolicitud) : casosUso.getAllEtapas(),
-    enabled: (view === 'form' && Boolean(selectedSolicitud)) || printModal.isOpen,
-    staleTime: 60 * 1000,
+    queryKey: ['etapas-documentos', selectedSolicitud],
+    queryFn: () => selectedSolicitud ? casosUso.getEtapasBySolicitud(selectedSolicitud) : casosUso.getAllEtapas(0, 1000),
+    enabled: printModal.isOpen,
+    staleTime: 5 * 60 * 1000,
   });
 
   useEffect(() => {
@@ -261,36 +287,30 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idParam, solicitudParam, etapaParam, personaParam]);
 
-  // Comparte el resultado de React Query con la generación de documentos.
-  // Evita una segunda petición independiente de todas las etapas.
   useEffect(() => {
-    if (!selectedSolicitud && etapas.length > 0) {
-      queryClient.setQueryData(['etapas-all'], etapas);
+    if (selectedSolicitud && !selectedSolicitudItem) {
+      void queryClient.fetchQuery({ queryKey: ['solicitud-documento', selectedSolicitud], queryFn: () => casosUso.getSolicitud(selectedSolicitud!), staleTime: 5 * 60 * 1000 }).then(setSelectedSolicitudItem).catch(console.error);
     }
-  }, [etapas, selectedSolicitud, queryClient]);
+  }, [selectedSolicitud, selectedSolicitudItem, queryClient, casosUso]);
 
   useEffect(() => {
-    if (solicitudParam && Number(solicitudParam) > 0) {
-      casosUso.getEtapasBySolicitud(Number(solicitudParam)).then((ets) => {
-        if (ets.length > 0 && etapaParam) {
-          setSelectedEtapa(Number(etapaParam));
-        }
+    if (selectedEtapa && !selectedEtapaItem) {
+      void queryClient.fetchQuery({ queryKey: ['etapa-documento', selectedEtapa], queryFn: () => casosUso.getEtapa(selectedEtapa!), staleTime: 5 * 60 * 1000 }).then(etapa => {
+        setSelectedEtapaItem(etapa);
+        if (etapa?.id_solicitud_servicio && !selectedSolicitud) setSelectedSolicitud(etapa.id_solicitud_servicio);
       }).catch(console.error);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [solicitudParam, etapaParam]);
+  }, [selectedEtapa, selectedEtapaItem, selectedSolicitud, queryClient, casosUso]);
 
   useEffect(() => {
-    if (selectedEtapa) {
-      cargarPersonasEtapa(selectedEtapa, personaParam ? Number(personaParam) : undefined);
-      // Autocompletar moneda desde la etapa seleccionada
-      const etapa = (etapas as Etapa[]).find(et => et.id_etapa === selectedEtapa);
-      if (etapa?.id_moneda) {
-        setFormData(prev => ({ ...prev, id_moneda: etapa.id_moneda ?? prev.id_moneda }));
-      }
+    if (selectedPersona && !selectedPersonaItem) {
+      void queryClient.fetchQuery({ queryKey: ['cliente', selectedPersona], queryFn: () => casosUso.getCliente(selectedPersona!), staleTime: 5 * 60 * 1000 }).then(setSelectedPersonaItem).catch(console.error);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedEtapa, etapas]);
+  }, [selectedPersona, selectedPersonaItem, queryClient, casosUso]);
+
+  useEffect(() => {
+    if (selectedEtapaItem?.id_moneda) setFormData(prev => ({ ...prev, id_moneda: selectedEtapaItem.id_moneda ?? prev.id_moneda }));
+  }, [selectedEtapaItem]);
 
   useEffect(() => {
     if (selectedPersona && selectedEtapa) {
@@ -416,10 +436,9 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
       observacion: ''
     });
     setEditingId(null);
-    setSelectedSolicitud(null);
-    setSelectedEtapa(null);
-    setSelectedPersona(null);
-    setPersonasEtapa([]);
+    setSelectedSolicitud(null); setSelectedSolicitudItem(null);
+    setSelectedEtapa(null); setSelectedEtapaItem(null);
+    setSelectedPersona(null); setSelectedPersonaItem(null);
     setSelectedPago(null);
     setPagosDisponibles([]);
     setDisponibleLiquidar(0);
@@ -432,23 +451,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
       queryFn: () => casosUso.getPersonasByEtapa(idEtapa),
       staleTime: 60 * 1000,
     });
-
-  const cargarPersonasEtapa = async (idEtapa: number, personaId?: number) => {
-    if (!idEtapa) {
-      setPersonasEtapa([]);
-      return;
-    }
-    try {
-      const pes = await obtenerPersonasEtapa(idEtapa);
-      const filtered = await cargarClientesDePersonas(casosUso, pes, personas);
-      setPersonasEtapa(filtered);
-      if (personaId && Number(personaId) > 0) {
-        setSelectedPersona(Number(personaId));
-      }
-    } catch (error) {
-      console.error('Error cargando personas de la etapa:', error);
-    }
-  };
 
   const calculateImporteGestion = () => {
     const importe = Number(formData.importe) || 0;
@@ -496,46 +498,26 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     }
   };
 
-  const handleSolicitudChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const solicitudId = Number(e.target.value);
-    setSelectedSolicitud(solicitudId || null);
-    setSelectedEtapa(null);
+  const handleSolicitudChange = (solicitud: SolicitudServicio) => {
+    setSelectedSolicitud(solicitud.id_solicitud_servicio);
+    setSelectedSolicitudItem(solicitud);
+    setSelectedEtapa(null); setSelectedEtapaItem(null);
+    setSelectedPersona(null); setSelectedPersonaItem(null);
+    setSelectedPago(null); setPagosDisponibles([]); setDisponibleLiquidar(0);
+    setFormData(prev => ({ ...prev, importe: 0 }));
   };
 
-  const handleEtapaChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const etapaId = Number(e.target.value);
-    setSelectedEtapa(etapaId || null);
-    if (!personaParam) {
-      setSelectedPersona(null);
-      setFormData(prev => ({ ...prev, importe: 0 }));
-      setPersonasEtapa([]);
-    }
-
-    if (etapaId) {
-      const etapa = (etapas as Etapa[]).find(et => et.id_etapa === etapaId);
-      if (etapa) {
-        if (etapa.id_moneda) {
-          setFormData(prev => ({ ...prev, id_moneda: etapa.id_moneda ?? prev.id_moneda }));
-        }
-        setFormData(prev => ({
-          ...prev,
-          descripcion: etapa.descripcion || ''
-        }));
-      }
-
-    }
+  const handleEtapaChange = (etapa: Etapa) => {
+    setSelectedEtapa(etapa.id_etapa); setSelectedEtapaItem(etapa);
+    setSelectedPersona(null); setSelectedPersonaItem(null);
+    setSelectedPago(null); setPagosDisponibles([]); setDisponibleLiquidar(0);
+    setFormData(prev => ({ ...prev, importe: 0, descripcion: etapa.descripcion || '', id_moneda: etapa.id_moneda ?? prev.id_moneda }));
   };
 
-  const handlePersonaChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const personaId = Number(e.target.value);
-    setSelectedPersona(personaId || null);
-    setSelectedPago(null);
-    setPagosDisponibles([]);
-    setDisponibleLiquidar(0);
-    
-    if (!personaId || !selectedEtapa) {
-      setFormData(prev => ({ ...prev, importe: 0 }));
-    }
+  const handlePersonaChange = (persona: Cliente) => {
+    setSelectedPersona(persona.id_cliente); setSelectedPersonaItem(persona);
+    setSelectedPago(null); setPagosDisponibles([]); setDisponibleLiquidar(0);
+    setFormData(prev => ({ ...prev, importe: 0 }));
   };
 
   const cargarPagosYDisponible = async (idEtapa: number, idPersona: number) => {
@@ -597,8 +579,9 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         observacion: item.observacion || ''
       });
       if (item.id_etapa && item.id_persona) {
-        setSelectedEtapa(item.id_etapa);
-        setSelectedPersona(item.id_persona);
+        setSelectedSolicitud(null); setSelectedSolicitudItem(null);
+        setSelectedEtapa(item.id_etapa); setSelectedEtapaItem(null);
+        setSelectedPersona(item.id_persona); setSelectedPersonaItem(null);
         setSelectedPago(item.id_pago ?? null);
       }
     } else {
@@ -607,12 +590,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         setSelectedSolicitud(Number(solicitudParam));
         setSelectedEtapa(Number(etapaParam));
         setSelectedPersona(Number(personaParam));
-        cargarPersonasEtapa(Number(etapaParam), Number(personaParam));
-        // Autocompletar moneda desde la etapa
-        const etapa = (etapas as Etapa[]).find(et => et.id_etapa === Number(etapaParam));
-        if (etapa?.id_moneda) {
-          setFormData(prev => ({ ...prev, id_moneda: etapa.id_moneda! }));
-        }
+        setSelectedSolicitudItem(null); setSelectedEtapaItem(null); setSelectedPersonaItem(null);
       }
     }
     setView('form');
@@ -670,7 +648,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
   const getPersonaNombre = (id?: number) => {
     if (!id) return 'N/A';
-    const persona = personas.find((p: Cliente) => p.id_cliente === id);
+    const persona = selectedPersonaItem?.id_cliente === id ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === id);
     return persona ? nombreMostrado(persona) : `Persona #${id}`;
   };
 
@@ -681,7 +659,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
   };
 
   const generatePersonaLiquidacionHTML = (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, etapaDocumento?: Etapa, solicitudDocumento?: SolicitudServicio) => {
-    const realizador = personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
+    const realizador = selectedPersonaItem?.id_cliente === liquidacion.id_persona ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
     const etapasAll = queryClient.getQueryData<Etapa[]>(['etapas-all']) || etapas;
     const etapa = etapaDocumento || etapasAll.find((e: Etapa) => e.id_etapa === liquidacion.id_etapa);
     const solicitud = solicitudDocumento || solicitudes.find((s: SolicitudServicio) => s.id_solicitud_servicio === etapa?.id_solicitud_servicio);
@@ -1283,53 +1261,47 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
           <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <Label>Solicitud</Label>
-                  <select
-                    value={selectedSolicitud || ''}
-                    onChange={handleSolicitudChange}
-                    className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
-                  >
-                    <option value="">Seleccionar solicitud</option>
-                    {solicitudes.map((solicitud: SolicitudServicio) => (
-                      <option key={solicitud.id_solicitud_servicio} value={solicitud.id_solicitud_servicio}>
-                        {solicitud.numero || solicitud.codigo_solicitud || `#${solicitud.id_solicitud_servicio}`}
-                      </option>
-                    ))}
-                  </select>
+                  <Label>Proyecto</Label>
+                  <PagedSearchSelect<SolicitudServicio>
+                    queryKeyBase="liquidaciones-proyectos-aprobados"
+                    queryFn={(skip, limit, search, onTotal) => casosUso.getSolicitudes(skip, limit, onTotal, { search, aprobado: true })}
+                    value={selectedSolicitud}
+                    selectedLabel={selectedSolicitudItem ? (selectedSolicitudItem.codigo_proyecto || selectedSolicitudItem.codigo_solicitud || selectedSolicitudItem.numero || 'Proyecto #' + selectedSolicitudItem.id_solicitud_servicio) : undefined}
+                    placeholder="Buscar proyecto aprobado..."
+                    getId={item => item.id_solicitud_servicio}
+                    getLabel={item => (item.codigo_proyecto || item.codigo_solicitud || item.numero || 'Proyecto #' + item.id_solicitud_servicio) + (item.descripcion ? ' · ' + item.descripcion : '')}
+                    onSelect={handleSolicitudChange}
+                  />
                 </div>
                 
                 <div>
                   <Label>Etapa</Label>
-                  <select
-                    value={selectedEtapa || ''}
-                    onChange={handleEtapaChange}
-                    className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
-                    disabled={!selectedSolicitud}
-                  >
-                    <option value="">Seleccionar etapa</option>
-                    {etapas.map((etapa: Etapa) => (
-                      <option key={etapa.id_etapa} value={etapa.id_etapa}>
-                        {etapa.nombre_etapa || `Etapa ${etapa.numero_etapa}`}
-                      </option>
-                    ))}
-                  </select>
+                  {selectedSolicitud ? <PagedSearchSelect<Etapa>
+                    queryKeyBase="liquidaciones-etapas-proyecto"
+                    extraQueryKeyParams={[selectedSolicitud]}
+                    queryFn={(skip, limit, search, onTotal) => casosUso.getEtapasBySolicitudPaginado(selectedSolicitud!, skip, limit, search, onTotal)}
+                    value={selectedEtapa}
+                    selectedLabel={selectedEtapaItem ? (selectedEtapaItem.nombre_etapa || 'Etapa ' + selectedEtapaItem.numero_etapa) : undefined}
+                    placeholder="Buscar etapa..."
+                    getId={item => item.id_etapa}
+                    getLabel={item => item.nombre_etapa || 'Etapa ' + item.numero_etapa}
+                    onSelect={handleEtapaChange}
+                  /> : <div className="mt-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400">Seleccione primero un proyecto</div>}
                 </div>
 
                 <div className="md:col-span-2">
-                  <Label>Persona *</Label>
-                  <select
-                    value={selectedPersona || ''}
-                    onChange={handlePersonaChange}
-                    className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
-                    disabled={!selectedEtapa}
-                  >
-                    <option value="">Seleccionar persona</option>
-                    {personasEtapa.map((persona: Cliente) => (
-                      <option key={persona.id_cliente} value={persona.id_cliente}>
-                        {nombreMostrado(persona)}
-                      </option>
-                    ))}
-                  </select>
+                  <Label>Cliente *</Label>
+                  {selectedEtapa ? <PagedSearchSelect<Cliente>
+                    queryKeyBase="liquidaciones-clientes-etapa"
+                    extraQueryKeyParams={[selectedEtapa]}
+                    queryFn={(skip, limit, search, onTotal) => casosUso.getClientesByEtapa(selectedEtapa!, skip, limit, search, onTotal)}
+                    value={selectedPersona}
+                    selectedLabel={selectedPersonaItem ? nombreMostrado(selectedPersonaItem) : undefined}
+                    placeholder="Buscar cliente..."
+                    getId={item => item.id_cliente}
+                    getLabel={item => nombreMostrado(item)}
+                    onSelect={handlePersonaChange}
+                  /> : <div className="mt-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400">Seleccione primero una etapa</div>}
                 </div>
               </div>
 

@@ -1,6 +1,6 @@
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlalchemy import func, or_
+from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from decimal import Decimal
@@ -61,6 +61,8 @@ class SolicitudServicioRepository(
         limit: int = 100,
         estado: Optional[str] = None,
         search: Optional[str] = None,
+        no_confirmadas: bool = False,
+        aprobado: Optional[bool] = None,
     ) -> List[SolicitudServicio]:
         # Filtros opcionales para que el conteo del header X-Total-Count (y la
         # lista) reflejen lo que ve el usuario. Los campos son los mismos que
@@ -68,11 +70,16 @@ class SolicitudServicioRepository(
         statement = select(SolicitudServicio)
         if estado:
             statement = statement.where(SolicitudServicio.estado == estado)
+        if no_confirmadas:
+            statement = statement.where(SolicitudServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
+        if aprobado is not None:
+            statement = statement.where(SolicitudServicio.aprobado == aprobado)
         if search:
             pattern = f"%{search}%"
             statement = statement.where(
                 or_(
                     SolicitudServicio.codigo_proyecto.ilike(pattern),
+                    SolicitudServicio.codigo_solicitud.ilike(pattern),
                     SolicitudServicio.descripcion.ilike(pattern),
                 )
             )
@@ -85,18 +92,25 @@ class SolicitudServicioRepository(
         return results.all()
 
     async def count_all(
-        self, db: AsyncSession, estado: Optional[str] = None, search: Optional[str] = None
+        self, db: AsyncSession, estado: Optional[str] = None, search: Optional[str] = None,
+        no_confirmadas: bool = False,
+        aprobado: Optional[bool] = None,
     ) -> int:
         """Total de solicitudes, con el mismo WHERE que get_all_with_details.
         Sin filtros: total de la tabla completa."""
         statement = select(func.count()).select_from(SolicitudServicio)
         if estado:
             statement = statement.where(SolicitudServicio.estado == estado)
+        if no_confirmadas:
+            statement = statement.where(SolicitudServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
+        if aprobado is not None:
+            statement = statement.where(SolicitudServicio.aprobado == aprobado)
         if search:
             pattern = f"%{search}%"
             statement = statement.where(
                 or_(
                     SolicitudServicio.codigo_proyecto.ilike(pattern),
+                    SolicitudServicio.codigo_solicitud.ilike(pattern),
                     SolicitudServicio.descripcion.ilike(pattern),
                 )
             )
@@ -151,15 +165,24 @@ class EtapaRepository(CRUDBase[Etapa, EtapaCreate, EtapaUpdate]):
         return result.first()
 
     async def get_by_solicitud(
-        self, db: AsyncSession, id_solicitud: int
+        self, db: AsyncSession, id_solicitud: int, skip: int = 0,
+        limit: int = 10000, search: Optional[str] = None,
     ) -> List[Etapa]:
-        statement = (
-            select(Etapa)
-            .where(Etapa.id_solicitud_servicio == id_solicitud)
-            .order_by(Etapa.numero_etapa)
-        )
+        statement = select(Etapa).where(Etapa.id_solicitud_servicio == id_solicitud)
+        if search:
+            pattern = f"%{search}%"
+            statement = statement.where(or_(Etapa.nombre_etapa.ilike(pattern), Etapa.descripcion.ilike(pattern), cast(Etapa.numero_etapa, String).ilike(pattern)))
+        statement = statement.order_by(Etapa.numero_etapa).offset(skip).limit(limit)
         results = await db.exec(statement)
         return results.all()
+
+    async def count_by_solicitud(self, db: AsyncSession, id_solicitud: int, search: Optional[str] = None) -> int:
+        statement = select(func.count()).select_from(Etapa).where(Etapa.id_solicitud_servicio == id_solicitud)
+        if search:
+            pattern = f"%{search}%"
+            statement = statement.where(or_(Etapa.nombre_etapa.ilike(pattern), Etapa.descripcion.ilike(pattern), cast(Etapa.numero_etapa, String).ilike(pattern)))
+        result = await db.exec(statement)
+        return result.one()
 
 
 etapa_repo = EtapaRepository(Etapa)

@@ -2,6 +2,8 @@ from datetime import datetime, date
 from decimal import Decimal
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select, func
+from sqlalchemy import or_
+from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from src.core.exceptions import BusinessLogicError
 from src.utils.codigos_entidad import (
@@ -10,6 +12,9 @@ from src.utils.codigos_entidad import (
     generar_numero_liquidacion_persona,
     siguiente_secuencia_anio,
 )
+from src.models.cliente import Cliente
+from src.models.cliente_natural import ClienteNatural
+from src.models.cliente_tcp import ClienteTCP
 from src.models.servicio import (
     PersonaEtapa,
     Certificacion,
@@ -20,6 +25,7 @@ from src.models.servicio import (
     ItemOferta,
     PagoFacturaServicio,
 )
+from src.dto.clientes_dto import ClienteRead
 from src.dto.servicio_dto import (
     ServicioCreate,
     ServicioRead,
@@ -148,17 +154,21 @@ class SolicitudServicioService:
         limit: int = 100,
         estado: Optional[str] = None,
         search: Optional[str] = None,
+        no_confirmadas: bool = False,
+        aprobado: Optional[bool] = None,
     ) -> List[SolicitudServicioRead]:
         items = await solicitud_servicio_repo.get_all_with_details(
-            db, skip, limit, estado=estado, search=search
+            db, skip, limit, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado
         )
         return [SolicitudServicioRead(**i.model_dump()) for i in items]
 
     @staticmethod
     async def count_all(
-        db: AsyncSession, estado: Optional[str] = None, search: Optional[str] = None
+        db: AsyncSession, estado: Optional[str] = None, search: Optional[str] = None,
+        no_confirmadas: bool = False,
+        aprobado: Optional[bool] = None,
     ) -> int:
-        return await solicitud_servicio_repo.count_all(db, estado=estado, search=search)
+        return await solicitud_servicio_repo.count_all(db, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado)
 
     @staticmethod
     async def get(db: AsyncSession, id: int) -> SolicitudServicioRead:
@@ -260,8 +270,17 @@ class EtapaService:
 
     @staticmethod
     async def get_by_solicitud(db: AsyncSession, id_solicitud: int) -> List[EtapaRead]:
-        items = await etapa_repo.get_by_solicitud(db, id_solicitud)
+        items = await etapa_repo.get_by_solicitud(db, id_solicitud, skip=0, limit=10000)
         return [EtapaRead(**i.model_dump()) for i in items]
+
+    @staticmethod
+    async def get_by_solicitud_paginado(db: AsyncSession, id_solicitud: int, skip: int = 0, limit: int = 100, search: Optional[str] = None) -> List[EtapaRead]:
+        items = await etapa_repo.get_by_solicitud(db, id_solicitud, skip=skip, limit=limit, search=search)
+        return [EtapaRead(**i.model_dump()) for i in items]
+
+    @staticmethod
+    async def count_by_solicitud(db: AsyncSession, id_solicitud: int, search: Optional[str] = None) -> int:
+        return await etapa_repo.count_by_solicitud(db, id_solicitud, search=search)
 
     @staticmethod
     async def get(db: AsyncSession, id: int) -> EtapaRead:
@@ -382,6 +401,68 @@ class TareaEtapaService:
 
 
 class PersonaEtapaService:
+    @staticmethod
+    async def get_clientes_by_etapa(db: AsyncSession, id_etapa: int, skip: int = 0, limit: int = 100, search: Optional[str] = None) -> List[ClienteRead]:
+        statement = (
+            select(Cliente)
+            .join(PersonaEtapa, PersonaEtapa.id_persona == Cliente.id_cliente)
+            .where(PersonaEtapa.id_etapa == id_etapa)
+            .options(
+                selectinload(Cliente.provincia), selectinload(Cliente.municipio),
+                selectinload(Cliente.cuentas), selectinload(Cliente.cliente_natural),
+                selectinload(Cliente.cliente_juridica), selectinload(Cliente.cliente_tcp),
+            )
+            .distinct()
+        )
+        if search:
+            pattern = f"%{search}%"
+            statement = statement.where(or_(
+                Cliente.nombre.ilike(pattern), Cliente.codigo.ilike(pattern),
+                Cliente.nit.ilike(pattern), Cliente.telefono.ilike(pattern),
+                Cliente.email.ilike(pattern),
+                Cliente.cliente_natural.has(or_(
+                    ClienteNatural.nombre.ilike(pattern),
+                    ClienteNatural.primer_apellido.ilike(pattern),
+                    ClienteNatural.segundo_apellido.ilike(pattern),
+                )),
+                Cliente.cliente_tcp.has(or_(
+                    ClienteTCP.nombre.ilike(pattern),
+                    ClienteTCP.primer_apellido.ilike(pattern),
+                    ClienteTCP.segundo_apellido.ilike(pattern),
+                )),
+            ))
+        statement = statement.order_by(Cliente.nombre).offset(skip).limit(limit)
+        result = await db.exec(statement)
+        return [ClienteRead.model_validate(item) for item in result.all()]
+
+    @staticmethod
+    async def count_clientes_by_etapa(db: AsyncSession, id_etapa: int, search: Optional[str] = None) -> int:
+        statement = (
+            select(func.count(func.distinct(Cliente.id_cliente)))
+            .select_from(Cliente)
+            .join(PersonaEtapa, PersonaEtapa.id_persona == Cliente.id_cliente)
+            .where(PersonaEtapa.id_etapa == id_etapa)
+        )
+        if search:
+            pattern = f"%{search}%"
+            statement = statement.where(or_(
+                Cliente.nombre.ilike(pattern), Cliente.codigo.ilike(pattern),
+                Cliente.nit.ilike(pattern), Cliente.telefono.ilike(pattern),
+                Cliente.email.ilike(pattern),
+                Cliente.cliente_natural.has(or_(
+                    ClienteNatural.nombre.ilike(pattern),
+                    ClienteNatural.primer_apellido.ilike(pattern),
+                    ClienteNatural.segundo_apellido.ilike(pattern),
+                )),
+                Cliente.cliente_tcp.has(or_(
+                    ClienteTCP.nombre.ilike(pattern),
+                    ClienteTCP.primer_apellido.ilike(pattern),
+                    ClienteTCP.segundo_apellido.ilike(pattern),
+                )),
+            ))
+        result = await db.exec(statement)
+        return result.one()
+
     @staticmethod
     async def create(db: AsyncSession, data: PersonaEtapaCreate) -> PersonaEtapaRead:
         if data.por_cobrar is None or data.por_cobrar == Decimal("0"):

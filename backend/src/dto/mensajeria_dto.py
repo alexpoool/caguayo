@@ -1,49 +1,76 @@
+"""DTOs del módulo de mensajería."""
+
+from __future__ import annotations
+
 from datetime import datetime
+from typing import Any, Optional
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
-
-from src.messaging.contracts import MessageChannel
+from sqlmodel import Field, SQLModel
 
 
-class ParticipantRead(BaseModel):
+class ContactoMensajeria(SQLModel):
     id_usuario: int
-    alias: str
     nombre: str
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class ConversationCreate(BaseModel):
-    tipo: MessageChannel = MessageChannel.PERSON_TO_PERSON
-    participant_ids: list[int] = Field(default_factory=list)
+    alias: str
 
 
-class ConversationRead(BaseModel):
-    id_conversation: int
-    tipo: MessageChannel
-    created_at: datetime
-    updated_at: datetime
-    participants: list[ParticipantRead] = Field(default_factory=list)
+# ---------- Conversaciones ----------
 
-    model_config = ConfigDict(from_attributes=True)
+class ConversacionBase(SQLModel):
+    titulo: Optional[str] = None
+    canal: str = "person_to_person"
 
 
-class MessageCreate(BaseModel):
-    content: str = Field(min_length=1, max_length=20_000)
+class ConversacionCreate(ConversacionBase):
+    participantes: list[int] = []
 
 
-class MessageRead(BaseModel):
-    id_message: int
-    id_conversation: int
-    sender_id: int | None
-    content: str
-    created_at: datetime
-    delivered_at: datetime | None = None
-    read_at: datetime | None = None
-
-    model_config = ConfigDict(from_attributes=True)
+class ConversacionRead(ConversacionBase):
+    id: UUID
+    creada_por: Optional[int] = None
+    creada_en: datetime
+    actualizada_en: datetime
+    ultimo_mensaje_en: Optional[datetime] = None
+    archivada: bool = False
 
 
-class MessageReadStatus(BaseModel):
-    id_message: int
-    read_at: datetime
+class ConversacionResumen(ConversacionRead):
+    participantes_info: list[ContactoMensajeria] = Field(default_factory=list)
+    no_leidos: int = 0
+    ultimo_texto: Optional[str] = None
+    ultimo_remitente_id: Optional[int] = None
+
+
+class ConversacionUpdate(SQLModel):
+    titulo: Optional[str] = None
+    archivada: Optional[bool] = None
+
+
+class ParticipanteRead(SQLModel):
+    id: UUID
+    id_conversacion: UUID
+    id_usuario: int
+    rol: str
+    unido_en: datetime
+    ultima_lectura_en: Optional[datetime] = None
+
+
+# ---------- Mensajes ----------
+
+class MensajeCreate(SQLModel):
+    contenido: str
+    tipo: str = "usuario"
+    datos_extra: dict[str, Any] = {}
+
+
+class MensajeRead(SQLModel):
+    id: UUID
+    id_conversacion: UUID
+    id_remitente: Optional[int] = None
+    tipo: str
+    contenido: str
+    datos_extra: dict[str, Any] = {}
+    creado_en: datetime
+    entregado_en: Optional[datetime] = None
+    leido_en: Optional[datetime] = None
