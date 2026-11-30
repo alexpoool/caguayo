@@ -61,11 +61,11 @@ export function crearCasosUsoVentas(repositorio: VentasRepositorio) {
       repositorio.actualizarContrato(id, data),
     eliminarContrato: (id: number): Promise<void> =>
       repositorio.eliminarContrato(id),
-    actualizarSolicitud: (
+    actualizarProyectoServicio: (
       id: number,
       data: ProyectoServicioUpdate,
     ): Promise<ProyectoServicio> =>
-      repositorio.actualizarSolicitud(id, data),
+      repositorio.actualizarProyectoServicio(id, data),
 
     listarClientes(
       skip = 0,
