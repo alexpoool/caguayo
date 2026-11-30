@@ -16,12 +16,15 @@ from src.dto.mensajeria_dto import ConversacionCreate, MensajeCreate
 from src.models.mensajeria import Conversacion, ConversacionParticipante, Mensaje
 from src.services.mensajeria_service import MensajeriaService
 from src.models.usuarios import Usuario
+from src.models.mensajeria_outbox import MensajeriaOutbox
+from sqlmodel import select
 
 TABLAS = [
     Usuario.__table__,
     Conversacion.__table__,
     ConversacionParticipante.__table__,
     Mensaje.__table__,
+    MensajeriaOutbox.__table__,
 ]
 
 
@@ -285,3 +288,46 @@ async def test_confirmaciones_rechazan_emisor_y_ajenos(sesion, servicio):
                     tenant_id="caguayo_test",
                 )
             assert error.value.status_code == codigo
+
+
+@pytest.mark.asyncio
+async def test_outbox_transiciones_y_reintentos(sesion, servicio):
+    conv = await servicio.crear_conversacion(
+        sesion, datos=ConversacionCreate(participantes=[2]),
+        id_usuario=1, tenant_id="caguayo_test",
+    )
+    msg = await servicio.enviar_mensaje(
+        sesion, id_conversacion=conv.id, datos=MensajeCreate(contenido="hola"),
+        id_usuario=1, tenant_id="caguayo_test",
+    )
+    for _ in range(2):
+        await servicio.marcar_entregado(sesion, id_mensaje=msg.id, id_usuario=2, tenant_id="caguayo_test")
+        await servicio.marcar_leido(sesion, id_mensaje=msg.id, id_usuario=2, tenant_id="caguayo_test")
+    filas = (await sesion.exec(select(MensajeriaOutbox))).all()
+    assert len(filas) == 3
+    assert {f.tipo_evento for f in filas} == {
+        "caguayo.message.created", "caguayo.message.delivered", "caguayo.message.read"
+    }
+    assert all(f.payload["tenant_id"] == "caguayo_test" for f in filas)
+    assert all(f.payload["recipient_id"] == 2 for f in filas)
+    assert len({f.id for f in filas}) == 3
+
+
+@pytest.mark.asyncio
+async def test_outbox_falla_revierte_mensaje(sesion, servicio, monkeypatch):
+    conv = await servicio.crear_conversacion(
+        sesion, datos=ConversacionCreate(participantes=[2]),
+        id_usuario=1, tenant_id="caguayo_test",
+    )
+    id_conv = conv.id
+    async def fallo(*args, **kwargs):
+        raise RuntimeError("fallo simulado antes del commit")
+    monkeypatch.setattr(servicio, "_encolar", fallo)
+    with pytest.raises(RuntimeError):
+        await servicio.enviar_mensaje(
+            sesion, id_conversacion=id_conv, datos=MensajeCreate(contenido="hola"),
+            id_usuario=1, tenant_id="caguayo_test",
+        )
+    await sesion.rollback()
+    assert await servicio.repo.contar_mensajes(sesion, id_conversacion=id_conv) == 0
+    assert not (await sesion.exec(select(MensajeriaOutbox))).all()

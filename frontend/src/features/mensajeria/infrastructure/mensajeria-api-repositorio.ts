@@ -55,8 +55,7 @@ export function abrirCanal(idConversacion: string, callbacks: CallbacksCanal): C
     }
 
     socket.onopen = () => {
-      intentos = 0;
-      callbacks.onEstado('conectado');
+      // El handshake de transporte no implica que el servidor autorizó la sala.
     };
 
     socket.onmessage = (event) => {
@@ -66,7 +65,10 @@ export function abrirCanal(idConversacion: string, callbacks: CallbacksCanal): C
           message?: Mensaje;
           detail?: string;
         };
-        if (['message', 'message.created', 'message.delivered', 'message.read'].includes(data.type ?? '') && data.message) {
+        if (data.type === 'connected') {
+          intentos = 0;
+          callbacks.onEstado('conectado');
+        } else if (['message', 'message.created', 'message.delivered', 'message.read'].includes(data.type ?? '') && data.message) {
           callbacks.onMensaje(data.message);
         } else if (data.type === 'error' && data.detail) {
           callbacks.onError?.(data.detail);

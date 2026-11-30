@@ -133,8 +133,7 @@ class MensajeriaRepository:
 
     async def crear_mensaje(self, db: AsyncSession, *, mensaje: Mensaje) -> Mensaje:
         db.add(mensaje)
-        await db.commit()
-        await db.refresh(mensaje)
+        await db.flush()
         return mensaje
 
     async def obtener_mensaje(self, db: AsyncSession, id_mensaje: UUID) -> Optional[Mensaje]:

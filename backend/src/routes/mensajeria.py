@@ -3,8 +3,8 @@
 Dos grupos:
 
 - Conversaciones y mensajes persistidos en PostgreSQL (fuente de verdad).
-- `/messages` legado: publica un evento sin persistir. Se conserva por
-  compatibilidad con el cliente que ya lo consumía.
+- `/messages` legado: crea una conversación persistida y devuelve su evento
+  encolado para conservar el contrato de respuesta.
 
 La autenticación se resuelve aquí con el mismo esquema del resto de la API:
 JWT HS256 firmado con `SECRET_KEY`, con `sub` (id de usuario) y `base_datos`
@@ -39,7 +39,8 @@ from src.messaging.contracts import (
     MessageEventType,
     MessagePayload,
 )
-from src.messaging.event_bus import get_event_publisher
+from src.models.mensajeria_outbox import MensajeriaOutbox
+from sqlmodel import select
 from src.messaging.websocket_manager import websocket_manager
 from src.services.mensajeria_service import mensajeria_service
 
@@ -302,30 +303,31 @@ class MessageCreateRequest(BaseModel):
 
 @router.post("/messages", response_model=MessageEvent, status_code=202)
 async def publicar_evento_legado(
-    data: MessageCreateRequest,
-    ctx: Contexto,
+    data: MessageCreateRequest, ctx: Contexto, db: SesionDB,
 ):
-    """Publica un evento sin guardarlo. Se mantiene por compatibilidad."""
-    if data.channel == MessageChannel.PERSON_TO_PERSON and data.recipient_id is None:
-        raise HTTPException(
-            status_code=422,
-            detail="recipient_id es obligatorio para mensajes persona-persona",
-        )
-
-    event_type = (
-        MessageEventType.AGENT_REQUESTED
-        if data.channel == MessageChannel.PERSON_TO_AGENT
-        else MessageEventType.CREATED
+    """Adaptador legado: cada solicitud abre una conversación persistida."""
+    if not data.text.strip():
+        raise HTTPException(status_code=422, detail="El mensaje no puede estar vacío")
+    if data.channel == MessageChannel.PERSON_TO_PERSON and (
+        data.recipient_id is None or data.recipient_id == ctx.id_usuario
+    ):
+        raise HTTPException(status_code=422, detail="Se requiere otro usuario como destinatario")
+    if data.channel == MessageChannel.PERSON_TO_AGENT and data.recipient_id is not None:
+        raise HTTPException(status_code=422, detail="El agente es un participante implícito")
+    conversacion = await mensajeria_service.crear_conversacion(
+        db, datos=ConversacionCreate(
+            canal=data.channel.value,
+            participantes=[data.recipient_id] if data.recipient_id is not None else [],
+        ), id_usuario=ctx.id_usuario, tenant_id=ctx.tenant_id,
     )
-
-    evento = MessageEvent(
-        event_type=event_type,
+    mensaje = await mensajeria_service.enviar_mensaje(
+        db, id_conversacion=conversacion.id,
+        datos=MensajeCreate(contenido=data.text), id_usuario=ctx.id_usuario,
         tenant_id=ctx.tenant_id,
-        channel=data.channel,
-        sender_id=ctx.id_usuario,
-        recipient_id=data.recipient_id,
-        payload=MessagePayload(text=data.text),
     )
-
-    await get_event_publisher().publish(evento)
-    return evento
+    tipo = MessageEventType.AGENT_REQUESTED if data.channel == MessageChannel.PERSON_TO_AGENT else MessageEventType.CREATED
+    resultado = await db.exec(select(MensajeriaOutbox).where(
+        MensajeriaOutbox.id_mensaje == mensaje.id,
+        MensajeriaOutbox.tipo_evento == tipo.value,
+    ))
+    return MessageEvent.model_validate(resultado.one().payload)

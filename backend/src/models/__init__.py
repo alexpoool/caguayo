@@ -2,6 +2,7 @@ from sqlmodel import SQLModel
 
 from .moneda import Moneda
 from .mensajeria import Conversacion, ConversacionParticipante, Mensaje
+from .mensajeria_outbox import MensajeriaOutbox
 from .categoria import Categorias, Subcategorias
 from .producto import Productos
 from .cliente import Cliente

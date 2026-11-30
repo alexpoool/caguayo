@@ -1,8 +1,7 @@
 """Servicio de mensajería: reglas de negocio y permisos.
 
 Toda operación pasa por aquí: las rutas no hablan con el repositorio y el
-repositorio no conoce eventos. La publicación en Kafka es *best-effort*: si el
-broker no está disponible, el mensaje queda persistido igual.
+repositorio no conoce eventos. Los eventos se guardan en el outbox en la misma transacción que los mensajes.
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from src.messaging.contracts import (
     MessageEventType,
     MessagePayload,
 )
-from src.messaging.event_bus import get_event_publisher
+from src.models.mensajeria_outbox import MensajeriaOutbox
 from src.models.mensajeria import Conversacion, ConversacionParticipante, Mensaje
 from src.repository.mensajeria_repo import mensajeria_repo
 
@@ -197,18 +196,18 @@ class MensajeriaService:
 
         conversacion.ultimo_mensaje_en = mensaje.creado_en
         conversacion.actualizada_en = _ahora()
-        await self.repo.guardar_conversacion(db, conversacion=conversacion)
-
-        await self._publicar(
-            tenant_id=tenant_id,
-            conversacion=conversacion,
-            mensaje=mensaje,
-            tipo_evento=(
-                MessageEventType.AGENT_REQUESTED
-                if conversacion.canal == CANAL_PERSONA_A_AGENTE
-                else MessageEventType.CREATED
-            ),
+        db.add(conversacion)
+        await self._encolar(
+            db, tenant_id=tenant_id, conversacion=conversacion, mensaje=mensaje,
+            tipo_evento=MessageEventType.CREATED,
         )
+        if conversacion.canal == CANAL_PERSONA_A_AGENTE:
+            await self._encolar(
+                db, tenant_id=tenant_id, conversacion=conversacion, mensaje=mensaje,
+                tipo_evento=MessageEventType.AGENT_REQUESTED,
+            )
+        await db.commit()
+        await db.refresh(mensaje)
         return mensaje
 
     async def listar_mensajes(
@@ -279,17 +278,22 @@ class MensajeriaService:
             await self.repo.avanzar_ultima_lectura(
                 db, id_participante=participante.id, momento=momento,
             )
-        await db.commit()
         await db.refresh(mensaje)
         if lectura and mensaje.leido_en is None:
+            await db.rollback()
             raise HTTPException(status_code=409, detail="Confirme la entrega antes de leer")
         if cambio:
             conversacion = await self.repo.obtener_conversacion(db, mensaje.id_conversacion)
-            if conversacion is not None:
-                await self._publicar(
-                    tenant_id=tenant_id, conversacion=conversacion, mensaje=mensaje,
-                    tipo_evento=MessageEventType.READ if lectura else MessageEventType.DELIVERED,
-                )
+            if conversacion is None:
+                await db.rollback()
+                raise HTTPException(status_code=404, detail="Conversación no encontrada")
+            await self._encolar(
+                db, tenant_id=tenant_id, conversacion=conversacion, mensaje=mensaje,
+                tipo_evento=MessageEventType.READ if lectura else MessageEventType.DELIVERED,
+                receptor_id=id_usuario,
+            )
+        await db.commit()
+        await db.refresh(mensaje)
         return mensaje, cambio
 
     async def contar_no_leidos(
@@ -316,35 +320,36 @@ class MensajeriaService:
             )
         return participante
 
-    async def _publicar(
-        self,
-        *,
-        tenant_id: str,
-        conversacion: Conversacion,
-        mensaje: Mensaje,
-        tipo_evento: MessageEventType,
-    ) -> None:
+    async def _encolar(
+        self, db: AsyncSession, *, tenant_id: str,
+        conversacion: Conversacion, mensaje: Mensaje,
+        tipo_evento: MessageEventType, receptor_id: int | None = None,
+    ) -> MessageEvent:
+        if receptor_id is None and conversacion.canal == CANAL_PERSONA_A_PERSONA:
+            participantes = await self.repo.listar_participantes(db, id_conversacion=conversacion.id)
+            receptor_id = next(
+                (p.id_usuario for p in participantes if p.id_usuario != mensaje.id_remitente), None
+            )
         evento = MessageEvent(
-            event_type=tipo_evento,
-            tenant_id=tenant_id,
-            conversation_id=conversacion.id,
-            message_id=mensaje.id,
+            event_type=tipo_evento, tenant_id=tenant_id,
+            conversation_id=conversacion.id, message_id=mensaje.id,
             channel=MessageChannel(conversacion.canal),
-            sender_id=mensaje.id_remitente or 0,
-            recipient_id=None,
+            sender_id=mensaje.id_remitente or 0, recipient_id=receptor_id,
             payload=MessagePayload(
                 text=mensaje.contenido,
-                metadata={**mensaje.datos_extra, "tipo": mensaje.tipo},
+                metadata={
+                    **mensaje.datos_extra, "tipo": mensaje.tipo,
+                    "entregado_en": mensaje.entregado_en.isoformat() if mensaje.entregado_en else None,
+                    "leido_en": mensaje.leido_en.isoformat() if mensaje.leido_en else None,
+                },
             ),
         )
-        try:
-            await get_event_publisher().publish(evento)
-        except Exception:  # noqa: BLE001 - la persistencia ya ocurrió
-            logger.warning(
-                "no se pudo publicar el evento %s del mensaje %s",
-                tipo_evento,
-                mensaje.id,
-            )
+        db.add(MensajeriaOutbox(
+            id=evento.event_id, id_conversacion=conversacion.id,
+            id_mensaje=mensaje.id, tipo_evento=tipo_evento.value,
+            payload=evento.model_dump(mode="json"),
+        ))
+        return evento
 
 
 mensajeria_service = MensajeriaService()

@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearCasosUsoMensajeria } from '../application/casos-uso';
 import type {
   CallbacksCanal,
@@ -58,6 +58,11 @@ function crearRepositorio(overrides: Partial<MensajeriaRepositorio> = {}) {
 }
 
 describe('useMensajeria', () => {
+  beforeEach(() => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  });
+  afterEach(() => vi.restoreAllMocks());
   it('carga conversaciones y abre el canal al seleccionar', async () => {
     const { repositorio } = crearRepositorio();
     const casos = crearCasosUsoMensajeria(repositorio);

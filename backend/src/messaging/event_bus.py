@@ -42,7 +42,10 @@ class KafkaEventPublisher:
                 event.model_dump(mode="json"),
                 ensure_ascii=False,
             ).encode("utf-8")
-            await producer.send_and_wait(settings.KAFKA_MESSAGE_TOPIC, payload)
+            await producer.send_and_wait(
+                settings.KAFKA_MESSAGE_TOPIC, payload,
+                key=f"{event.tenant_id}:{event.conversation_id}".encode(),
+            )
         finally:
             await producer.stop()
 

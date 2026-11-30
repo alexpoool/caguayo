@@ -45,6 +45,11 @@ export function useMensajeria(
   const canalRef = useRef<CanalEnVivo | null>(null);
   const solicitudRef = useRef(0);
   const confirmandoRef = useRef(new Set<string>());
+  const seleccionRef = useRef<Conversacion | null>(null);
+
+  function visible() {
+    return document.visibilityState === 'visible' && document.hasFocus();
+  }
 
   const confirmar = useCallback(async (mensaje: Mensaje, solicitud: number) => {
     if (mensaje.id_remitente === idUsuario || mensaje.leido_en) return;
@@ -58,7 +63,7 @@ export function useMensajeria(
         if (solicitud !== solicitudRef.current) return;
         setMensajes((previos) => fusionar(previos, [actual]));
       }
-      if (!actual.leido_en && solicitud === solicitudRef.current) {
+      if (!actual.leido_en && solicitud === solicitudRef.current && visible()) {
         const leido = await casosUso.marcarLeido(actual.id);
         if (solicitud === solicitudRef.current) {
           setMensajes((previos) => fusionar(previos, [leido]));
@@ -90,6 +95,7 @@ export function useMensajeria(
 
   useEffect(
     () => () => {
+      solicitudRef.current += 1;
       canalRef.current?.cerrar();
       canalRef.current = null;
     },
@@ -103,6 +109,7 @@ export function useMensajeria(
 
       canalRef.current?.cerrar();
       canalRef.current = null;
+      seleccionRef.current = conversacion;
       setSeleccionada(conversacion);
       setMensajes([]);
       setCargandoMensajes(true);
@@ -111,7 +118,7 @@ export function useMensajeria(
       try {
         const data = await casosUso.listarMensajes(conversacion.id);
         if (solicitud !== solicitudRef.current) return;
-        setMensajes(ordenar(data));
+        setMensajes((previos) => fusionar(previos, data));
 
         for (const mensaje of data) {
           void confirmar(mensaje, solicitud);
@@ -138,21 +145,48 @@ export function useMensajeria(
           void confirmar(mensaje, solicitud);
         },
         onEstado: (estado) => {
+          if (solicitud !== solicitudRef.current) return;
           setEstadoCanal(estado);
-          if (estado === 'conectado') setError(null);
+          if (estado === 'conectado') {
+            setError(null);
+            void casosUso.listarMensajes(conversacion.id).then((data) => {
+              if (solicitud !== solicitudRef.current) return;
+              setMensajes((previos) => fusionar(previos, data));
+              for (const mensaje of data) void confirmar(mensaje, solicitud);
+            }).catch((e) => {
+              if (solicitud === solicitudRef.current) setError(mensajeDeError(e));
+            });
+          }
         },
-        onError: (detalle) => setError(detalle),
+        onError: (detalle) => {
+          if (solicitud === solicitudRef.current) setError(detalle);
+        },
       });
     },
     [casosUso, confirmar],
   );
 
+  useEffect(() => {
+    const alVolver = () => {
+      if (!visible() || !seleccionRef.current) return;
+      for (const mensaje of mensajes) void confirmar(mensaje, solicitudRef.current);
+    };
+    document.addEventListener('visibilitychange', alVolver);
+    window.addEventListener('focus', alVolver);
+    return () => {
+      document.removeEventListener('visibilitychange', alVolver);
+      window.removeEventListener('focus', alVolver);
+    };
+  }, [mensajes, confirmar]);
+
   const enviar = useCallback(
     async (texto: string) => {
       if (!seleccionada || !texto.trim()) return;
+      const solicitud = solicitudRef.current;
       setEnviando(true);
       try {
         const mensaje = await casosUso.enviarMensaje(seleccionada.id, texto);
+        if (solicitud !== solicitudRef.current) return;
         setMensajes((previos) => fusionar(previos, [mensaje]));
         setConversaciones((previas) =>
           previas.map((c) =>
