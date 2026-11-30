@@ -17,6 +17,11 @@ describe('formato', () => {
     expect(entero).not.toBe(decimal);
   });
 
+  it('usa dos decimales por defecto', () => {
+    const opciones = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+    expect(formatNumero(4)).toBe(new Intl.NumberFormat('es-CU', opciones).format(4));
+  });
+
   it('formatea con locale es-CU y las opciones recibidas', () => {
     const opciones = {
       minimumFractionDigits: 2,

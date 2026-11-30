@@ -5,11 +5,14 @@ editar después. Los campos de asignación (puesto, departamento, tipo de
 contrato y supervisor) se validan en el servicio, no en el DTO.
 """
 
+from src.core.rounding import round_to_two_decimals
+
 from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Optional
 
 from sqlmodel import Field, SQLModel
+from pydantic import field_validator
 
 ESTADOS_EMPLEADO = ("activo", "suspendido", "vacaciones", "terminado")
 TIPOS_ASISTENCIA = ("LIBRE", "NO_LIBRE")
@@ -17,6 +20,12 @@ ORDENES_LISTADO = ("apellido", "recientes")
 
 
 class RrhhEmpleadoBase(SQLModel):
+    @field_validator("horas_a_trabajar", "dias_a_trabajar", mode="before")
+    @classmethod
+    def redondear_tiempo(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
+
     nombre: str = Field(max_length=100)
     apellido: str = Field(max_length=100)
     fecha_nacimiento: Optional[date] = None
@@ -33,8 +42,8 @@ class RrhhEmpleadoBase(SQLModel):
     supervisor: Optional[int] = None
     estado: str = "activo"
     tipo_asistencia: str = "NO_LIBRE"
-    horas_a_trabajar: Optional[int] = None
-    dias_a_trabajar: Optional[int] = None
+    horas_a_trabajar: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=10)
+    dias_a_trabajar: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=10)
     horario_inicio: Optional[time] = None
     horario_final: Optional[time] = None
     activo: bool = True
@@ -49,6 +58,11 @@ class RrhhEmpleadoCreate(RrhhEmpleadoBase):
 
 class RrhhEmpleadoUpdate(SQLModel):
     """Edición parcial: solo los campos enviados se aplican."""
+
+    @field_validator("horas_a_trabajar", "dias_a_trabajar", mode="before")
+    @classmethod
+    def redondear_tiempo(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
 
     nombre: Optional[str] = Field(default=None, max_length=100)
     apellido: Optional[str] = Field(default=None, max_length=100)
@@ -66,8 +80,8 @@ class RrhhEmpleadoUpdate(SQLModel):
     supervisor: Optional[int] = None
     estado: Optional[str] = None
     tipo_asistencia: Optional[str] = None
-    horas_a_trabajar: Optional[int] = None
-    dias_a_trabajar: Optional[int] = None
+    horas_a_trabajar: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=10)
+    dias_a_trabajar: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=10)
     horario_inicio: Optional[time] = None
     horario_final: Optional[time] = None
     activo: Optional[bool] = None

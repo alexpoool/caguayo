@@ -145,8 +145,8 @@ export interface Liquidacion {
   gasto_empresa: number;
   importe: number;
   neto_pagar: number;
-  porcentaje_agencia: number;
-  importe_agencia: number;
+  comision_gestion_porcentaje: number;
+  comision_gestion_importe: number;
   tributario_monto: number;
   tipo_pago: string;
   cliente?: any;
@@ -171,7 +171,7 @@ export interface LiquidacionCreate {
   referencia_pago?: string;
   factura?: string;
   producto_ids: number[];
-  porcentaje_agencia?: number;
+  comision_gestion_porcentaje?: number;
 }
 
 export interface ValidacionExistencias {

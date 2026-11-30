@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '@/config/api';
+import { normalizeBusinessPayload } from '@/utils/decimal';
 const LOGIN_PATH = '/login';
 
 const TOKEN_KEY = 'auth_token';
@@ -131,7 +132,7 @@ class ApiClient {
   ): Promise<T> {
     return this.request<T>(endpoint, {
       method: 'POST',
-      body: opts.raw ? data : JSON.stringify(data),
+      body: opts.raw ? data : JSON.stringify(normalizeBusinessPayload(data, endpoint)),
       ...(opts.headers ? { headers: opts.headers } : {}),
     });
   }
@@ -139,14 +140,14 @@ class ApiClient {
   async put<T>(endpoint: string, data: any): Promise<T> {
     return this.request<T>(endpoint, {
       method: 'PUT',
-      body: JSON.stringify(data),
+      body: JSON.stringify(normalizeBusinessPayload(data, endpoint)),
     });
   }
 
   async patch<T>(endpoint: string, data: any): Promise<T> {
     return this.request<T>(endpoint, {
       method: 'PATCH',
-      body: JSON.stringify(data),
+      body: JSON.stringify(normalizeBusinessPayload(data, endpoint)),
     });
   }
 

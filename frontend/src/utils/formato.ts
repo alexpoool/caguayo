@@ -23,7 +23,10 @@ export const getCachedNumberFormat = getNumberFormatter;
 /** Formatea un número con locale `es-CU` y opciones opcionales. */
 export function formatNumero(
   value: number | string,
-  options: Intl.NumberFormatOptions = {},
+  options: Intl.NumberFormatOptions = {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  },
 ): string {
   return getNumberFormatter('es-CU', options).format(Number(value));
 }

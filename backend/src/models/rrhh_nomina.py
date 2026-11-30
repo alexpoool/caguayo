@@ -84,7 +84,7 @@ class RrhhNomina(SQLModel, table=True):
         ),
     )
     tasa: Decimal = Field(
-        default=Decimal("1.0000"), decimal_places=4, max_digits=12
+        default=Decimal("1.00"), decimal_places=2, max_digits=12
     )
     porcentaje_impuesto: Decimal = Field(
         default=Decimal("0.00"), decimal_places=2, max_digits=5

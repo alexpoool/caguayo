@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 from pydantic import field_validator
 from src.dto.productos_dto import ProductoSimpleRead
+from src.core.rounding import round_to_two_decimals
 
 
 class TipoContratoBase(SQLModel):
@@ -151,8 +152,13 @@ class SuplementoUpdate(SQLModel):
 
 
 class ItemFacturaBase(SQLModel):
+    @field_validator("cantidad", mode="before")
+    @classmethod
+    def redondear_cantidad(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
     id_producto: int = Field(gt=0)
-    cantidad: int = Field(gt=0)
+    cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
     precio_venta: Decimal = Field(ge=0)
     id_moneda: int = Field(gt=0)
     codigo: Optional[str] = None
@@ -214,8 +220,13 @@ class FacturaUpdate(SQLModel):
 
 
 class ItemVentaEfectivoBase(SQLModel):
+    @field_validator("cantidad", mode="before")
+    @classmethod
+    def redondear_cantidad(cls, value):
+        return round_to_two_decimals(value) if value is not None else None
+
     id_producto: int = Field(gt=0)
-    cantidad: int = Field(gt=0)
+    cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
     precio_venta: Decimal = Field(ge=0)
     id_moneda: int = Field(gt=0)
     codigo: Optional[str] = None
@@ -277,8 +288,8 @@ class ItemAnexoDisponible(SQLModel):
     id_anexo: int
     nombre_anexo: str
     id_producto: int
-    entrada: int
-    vendido: int
+    entrada: Decimal = Field(decimal_places=2, max_digits=15)
+    vendido: Decimal = Field(decimal_places=2, max_digits=15)
     precio_venta: Decimal
     precio_compra: Decimal
     id_moneda: int

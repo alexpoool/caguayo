@@ -28,8 +28,8 @@ class ProductosEnLiquidacion(SQLModel, table=True):
     codigo: str = Field(max_length=50)
 
     id_producto: int = Field(foreign_key="productos.id_producto")
-    cantidad: int
-    precio: Decimal = Field(decimal_places=4, max_digits=15)
+    cantidad: Decimal = Field(decimal_places=2, max_digits=15)
+    precio: Decimal = Field(decimal_places=2, max_digits=15)
     id_moneda: int = Field(foreign_key="moneda.id_moneda")
 
     tipo_compra: str = Field(max_length=20)

@@ -109,6 +109,7 @@ export interface PagoDisponible {
   id_moneda?: number;
   fecha: string;
   doc_traza?: string;
+  codigo_factura?: string;
 }
 
 export interface ConfirmarLiquidacionInput {
@@ -153,7 +154,7 @@ export interface ProyectosRepositorio {
   ): Promise<SolicitudServicio>;
   deleteSolicitud(id: number): Promise<void>;
 
-  getAllEtapas(): Promise<Etapa[]>;
+  getAllEtapas(skip?: number, limit?: number): Promise<Etapa[]>;
   getEtapasBySolicitud(solicitudId: number): Promise<Etapa[]>;
   getEtapasBySolicitudPaginado(solicitudId: number, skip?: number, limit?: number, search?: string, onTotal?: (total: number | null) => void): Promise<Etapa[]>;
   getEtapa(id: number): Promise<Etapa>;

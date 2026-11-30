@@ -18,7 +18,7 @@ class TipoMovimiento(SQLModel, table=True):
         default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
     )
     tipo: str = Field(max_length=20, unique=True)
-    factor: int
+    factor: int = Field(default=1)
 
     movimientos: List["Movimiento"] = Relationship(back_populates="tipo_movimiento")
 
@@ -49,7 +49,7 @@ class Movimiento(SQLModel, table=True):
     # restaurarla. Sin FK a proposito (ver migracion add_id_item_anexo_to_movimiento).
     id_item_anexo: Optional[int] = Field(default=None)
     id_producto: int = Field(foreign_key="productos.id_producto")
-    cantidad: int
+    cantidad: Decimal = Field(decimal_places=2, max_digits=15)
     fecha: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     observacion: Optional[str] = None
     id_liquidacion: Optional[int] = Field(
@@ -60,11 +60,11 @@ class Movimiento(SQLModel, table=True):
     id_convenio: Optional[int] = Field(default=None, foreign_key="convenio.id_convenio")
     id_cliente: Optional[int] = Field(default=None, foreign_key="clientes.id_cliente")
     precio_compra: Optional[Decimal] = Field(
-        default=None, decimal_places=4, max_digits=15
+        default=None, decimal_places=2, max_digits=15
     )
     moneda_compra: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     precio_venta: Optional[Decimal] = Field(
-        default=None, decimal_places=4, max_digits=15
+        default=None, decimal_places=2, max_digits=15
     )
     moneda_venta: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     id_factura: Optional[int] = Field(default=None, foreign_key="factura.id_factura")

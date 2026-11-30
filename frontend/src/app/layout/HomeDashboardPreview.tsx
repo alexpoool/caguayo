@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BarChart3, BookOpen, Boxes, Briefcase, CalendarDays, ChartNoAxesCombined, Clock3, FileText, Package, ShoppingCart, Store, Users, Wrench } from 'lucide-react';
+import { BarChart3, BookOpen, Boxes, Briefcase, CalendarDays, Clock3, FileText, Package, ShoppingCart, Store, Users, Wrench } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useAuth } from '@/shared/ui/auth';
 import { useEmpresa } from '@/config/branding';
@@ -41,9 +41,8 @@ export function HomeDashboardPreview() {
             <span className="rounded-full border border-emerald-300/40 bg-emerald-400/15 px-3 py-1 text-xs font-medium text-emerald-100">Sesión activa</span>
           </div>
         </div>
-        <ChartNoAxesCombined className="absolute bottom-5 right-8 hidden h-28 w-28 text-white/20 lg:block" strokeWidth={1.2} />
+        <BarChart3 className="absolute bottom-5 right-8 hidden h-28 w-28 text-white/20 lg:block" strokeWidth={1.2} />
       </section>
-
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl border border-blue-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between"><span className="text-sm text-slate-500">Módulos habilitados</span><Boxes className="h-5 w-5 text-blue-600" /></div>
@@ -66,7 +65,6 @@ export function HomeDashboardPreview() {
           <p className="mt-1 text-xs text-slate-500">Dependencia asociada a tu usuario</p>
         </div>
       </section>
-
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
         <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5 flex items-center gap-3">
@@ -80,7 +78,7 @@ export function HomeDashboardPreview() {
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E8EEF9" />
                   <XAxis dataKey="name" tick={{ fill: '#64748B', fontSize: 12 }} axisLine={false} tickLine={false} />
                   <YAxis allowDecimals={false} tick={{ fill: '#64748B', fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <Tooltip cursor={{ fill: '#F3F7FF' }} formatter={(value: number) => [value, 'Funcionalidades']} />
+                  <Tooltip cursor={{ fill: '#F3F7FF' }} formatter={(value) => [value ?? 0, 'Funcionalidades']} />
                   <Bar dataKey="funcionalidades" radius={[7, 7, 0, 0]} maxBarSize={54}>
                     {chartData.map((entry) => <Cell key={entry.name} fill={entry.color} />)}
                   </Bar>
@@ -91,7 +89,6 @@ export function HomeDashboardPreview() {
             <div className="flex h-[280px] items-center justify-center text-sm text-slate-500">No hay funcionalidades habilitadas para mostrar.</div>
           )}
         </div>
-
         <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-4 flex items-center gap-3"><div className="rounded-xl bg-emerald-50 p-2.5 text-emerald-600"><Package className="h-5 w-5" /></div><div><h2 className="font-semibold text-slate-900">Tus módulos</h2><p className="text-xs text-slate-500">Accesos disponibles según tus permisos</p></div></div>
           <div className="space-y-3">
@@ -107,7 +104,6 @@ export function HomeDashboardPreview() {
           </div>
         </div>
       </section>
-
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 to-white p-5 sm:p-6">
           <div className="flex items-start gap-4"><span className="rounded-xl bg-blue-600 p-3 text-white"><BookOpen className="h-6 w-6" /></span><div><h2 className="font-semibold text-slate-900">¿Necesitas ayuda?</h2><p className="mt-1 text-sm text-slate-600">Consulta la guía de usuario para conocer los procedimientos de los módulos y funcionalidades que tienes habilitados.</p></div></div>
