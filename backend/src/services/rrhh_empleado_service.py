@@ -387,13 +387,17 @@ class RrhhEmpleadoService:
         self._validar_horario(inicio, final)
 
         estado_final = data.get("estado", db_obj.estado)
-        activo_final = data.get("activo", db_obj.activo)
         if estado_final == "terminado":
+            if data.get("activo") is True:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Un empleado terminado no puede estar marcado como activo",
+                )
             data["activo"] = False
-        elif activo_final and estado_final == "terminado":
+        elif data.get("activo") is True and db_obj.estado == "terminado" and "estado" not in data:
             raise HTTPException(
                 status_code=400,
-                detail="Un empleado terminado no puede reactivarse sin cambiar su estado laboral",
+                detail="Para reactivar un empleado terminado también debes cambiar su estado laboral",
             )
 
         for field, value in data.items():
