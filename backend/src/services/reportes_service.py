@@ -718,15 +718,15 @@ async def get_registro_proyectos(
         .outerjoin(Contrato, ProyectoServicio.id_contrato == Contrato.id_contrato)
         .join(Moneda, Moneda.id_moneda == Contrato.id_moneda, isouter=True)
         .order_by(
-            ProyectoServicio.fecha_proyecto.desc(),
+            ProyectoServicio.fecha_solicitud.desc(),
             ProyectoServicio.codigo_proyecto,
         )
     )
 
     if fecha_inicio:
-        query = query.filter(ProyectoServicio.fecha_proyecto >= fecha_inicio)
+        query = query.filter(ProyectoServicio.fecha_solicitud >= fecha_inicio)
     if fecha_fin:
-        query = query.filter(ProyectoServicio.fecha_proyecto <= fecha_fin)
+        query = query.filter(ProyectoServicio.fecha_solicitud <= fecha_fin)
 
     result = await db.execute(query)
     rows = result.all()
@@ -745,14 +745,14 @@ async def get_registro_proyectos(
             moneda_str = r.moneda_nombre
         data.append(
             {
-                "id_proyecto": proyecto.id_proyectos_servicio,
+                "id_proyecto": proyecto.id_proyecto_servicio,
                 "codigo": proyecto.codigo_proyecto or proyecto.codigo_proyecto or "",
                 "nombre": proyecto.descripcion or proyecto.codigo_proyecto or "",
                 "contrato": r.contrato_nombre or "",
                 "cliente": nombres.get(proyecto.id_cliente)
                 or r.cliente_nombre
                 or "",
-                "fecha": proyecto.fecha_proyecto,
+                "fecha": proyecto.fecha_solicitud,
                 "valor": float(0),
                 "moneda": moneda_str,
             }
