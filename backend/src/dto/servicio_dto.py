@@ -75,7 +75,7 @@ class ServicioUpdate(BusinessDecimalDTO):
 
 
 # ==========================================
-# SOLICITUD SERVICIO
+# PROYECTO DE SERVICIO
 # ==========================================
 class ProyectoServicioBase(BusinessDecimalDTO):
     id_cliente: Optional[int] = None
