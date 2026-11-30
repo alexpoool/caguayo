@@ -128,8 +128,8 @@ class RrhhEmpleado(SQLModel, table=True):
             name="chk_empleados_dias_a_trabajar",
         ),
         CheckConstraint(
-            "horario_inicio IS NULL OR horario_final IS NULL OR horario_final > horario_inicio",
-            name="chk_empleados_horario",
+            "horario_inicio IS NULL OR horario_final IS NULL OR horario_final <> horario_inicio",
+            name="chk_horario",
         ),
         CheckConstraint(
             "estado IN ('activo','suspendido','vacaciones','terminado')",

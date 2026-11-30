@@ -1,4 +1,5 @@
 import os
+from decimal import Decimal
 from pydantic_settings import BaseSettings
 
 
@@ -7,6 +8,7 @@ class Settings(BaseSettings):
     DEFAULT_DEPENDENCIA_ID: int = 4
     DEFAULT_PORCENTAJE_COMISION: float = 10.0
     DEFAULT_TRIBUTARIO: float = 5.0
+    RRHH_SALARIO_PROMEDIO: Decimal = Decimal("3920.00")
 
     # Branding de la instalación: nombre corto de la empresa cliente y
     # su razón social para documentos. Cada despliegue lo configura en

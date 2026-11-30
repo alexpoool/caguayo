@@ -1088,3 +1088,29 @@ def test_recibo_pdf(client):
         _limpiar_nomina(nomina["id"])
         _limpiar_asistencias(client, emp["id"])
         _limpiar_empleado(client, emp["id"])
+
+
+from src.services.rrhh_pago_resultado_service import rrhh_pago_resultado_service
+
+
+@pytest.mark.parametrize(
+    "monto, esperado",
+    [
+        (Decimal("100.00"), Decimal("100.00")),
+        (Decimal("0.01"), Decimal("0.01")),
+        (Decimal("10.00"), Decimal("10.00")),
+    ],
+)
+def test_pago_resultado_distribuye_el_monto_exactamente(monto, esperado):
+    filas = [
+        {"empleado_id": 1, "puntuacion": Decimal("3")},
+        {"empleado_id": 2, "puntuacion": Decimal("3")},
+        {"empleado_id": 3, "puntuacion": Decimal("3")},
+    ]
+
+    _, _, calculadas = rrhh_pago_resultado_service._calcular_filas(
+        filas, monto, Decimal("0")
+    )
+
+    assert sum((fila["devengado"] for fila in calculadas), Decimal("0.00")) == esperado
+    assert all(fila["neto_a_cobrar"] == fila["devengado"] for fila in calculadas)
