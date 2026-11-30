@@ -251,7 +251,7 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         fecha_entrega: hoy,
         fecha_pago: addYears(hoy, 1),
         id_moneda: monedaContrato || '',
-        nombre_etapa: (info?.descripcion || info?.codigo_proyecto || info?.codigo_proyecto || '').slice(0, LARGO_NOMBRE_ETAPA),
+        nombre_etapa: (info?.descripcion || info?.codigo_proyecto || info?.codigo_solicitud || '').slice(0, LARGO_NOMBRE_ETAPA),
         descripcion: info?.descripcion || '',
       });
       setView('form');
@@ -294,7 +294,7 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Etapas</h1>
             <p className="text-gray-500 mt-1">
-              {proyectoInfo ? `${proyectoInfo.codigo_proyecto || proyectoInfo.codigo_proyecto || ''} ${proyectoInfo.numero || ''}`.trim() : 'Solicitud'} — {filteredEtapas.length} etapa{filteredEtapas.length !== 1 ? 's' : ''}
+              {proyectoInfo ? `${proyectoInfo.codigo_proyecto || proyectoInfo.codigo_solicitud || ''} ${proyectoInfo.numero || ''}`.trim()  : 'Proyecto'} — {filteredEtapas.length} etapa{filteredEtapas.length !== 1 ? 's' : ''}
             </p>
           </div>
         </div>
@@ -308,7 +308,7 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               <Tag className="h-5 w-5 text-brand-600" />
               <div>
                 <p className="text-sm text-brand-700 font-medium">Proyecto seleccionado</p>
-                <p className="text-lg font-bold text-brand-900">{proyectoInfo?.codigo_proyecto || proyectoInfo?.codigo_proyecto}</p>
+                <p className="text-lg font-bold text-brand-900">{proyectoInfo?.codigo_proyecto || proyectoInfo?.codigo_solicitud}</p>
               </div>
             </div>
           </CardContent>
