@@ -7,7 +7,7 @@ Reglas de negocio de esta fase:
 - Las asignaciones (puesto, departamento, tipo de contrato, supervisor) deben
   existir; el supervisor no puede ser el propio empleado.
 - `estado` restringido a los valores del CHECK de BD.
-- El horario exige `horario_final > horario_inicio`.
+- El horario admite cruce de medianoche; inicio y fin no pueden coincidir.
 - Baja lógica (`activo=False`) si el empleado es supervisor de alguien o
   es responsable de un departamento; si no, borrado físico.
 - El usuario del sistema se relaciona cruzando `usuarios.ci` con
