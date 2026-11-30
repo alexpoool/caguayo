@@ -12,7 +12,7 @@ import {
   personaEtapaService,
   personaLiquidacionService,
   serviciosProyectoService,
-  solicitudesService,
+  proyectosServicioService,
   suplementosService,
   tareasEtapaService,
   tiposEntidadService,
@@ -29,17 +29,17 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
     serviciosProyectoService.updateServicio(id, data),
   deleteServicio: (id) => serviciosProyectoService.deleteServicio(id),
 
-  getSolicitudes: (...args) => solicitudesService.getSolicitudes(...args),
-  getSolicitud: (id) => solicitudesService.getSolicitud(id),
-  createSolicitud: (data) => solicitudesService.createSolicitud(data),
-  updateSolicitud: (id, data) =>
-    solicitudesService.updateSolicitud(id, data),
-  deleteSolicitud: (id) => solicitudesService.deleteSolicitud(id),
+  getProyectosServicio: (...args) => proyectosServicioService.getProyectosServicio(...args),
+  getProyectoServicio: (id) => proyectosServicioService.getProyectoServicio(id),
+  createProyectoServicio: (data) => proyectosServicioService.createProyectoServicio(data),
+  updateProyectoServicio: (id, data) =>
+    proyectosServicioService.updateProyectoServicio(id, data),
+  deleteProyectoServicio: (id) => proyectosServicioService.deleteProyectoServicio(id),
 
   getAllEtapas: (skip, limit) => etapasProyectoService.getAllEtapas(skip, limit),
-  getEtapasBySolicitud: (solicitudId) =>
-    etapasProyectoService.getEtapasBySolicitud(solicitudId),
-  getEtapasBySolicitudPaginado: (...args) => etapasProyectoService.getEtapasBySolicitudPaginado(...args),
+  getEtapasByProyecto: (proyectoId) =>
+    etapasProyectoService.getEtapasByProyecto(proyectoId),
+  getEtapasByProyectoPaginado: (...args) => etapasProyectoService.getEtapasByProyectoPaginado(...args),
   getEtapa: (id) => etapasProyectoService.getEtapa(id),
   createEtapa: (data) => etapasProyectoService.createEtapa(data),
   updateEtapa: (id, data) => etapasProyectoService.updateEtapa(id, data),
