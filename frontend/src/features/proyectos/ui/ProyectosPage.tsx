@@ -371,7 +371,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         }
         const contratoClientId = pendingClientData ? resolvedClientId! : Number(formContrato.id_cliente);
         if (aprobarModal.proyecto.id_cliente && !pendingClientData && contratoClientId !== aprobarModal.proyecto.id_cliente) {
-          toast.error('El cliente del contrato debe ser el mismo que el de el proyecto');
+          toast.error('El cliente del contrato debe ser el mismo que del proyecto');
           return;
         }
         const data: ContratoCreate = {
@@ -394,6 +394,15 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           toast.error('Debe seleccionar un contrato');
           return;
         }
+        const contratoDelSuplemento = aprobarModal.contratos.find(c => c.id_contrato === Number(formContrato.id_contrato_suplemento));
+        if (!contratoDelSuplemento) {
+          toast.error('No se encontró el contrato del suplemento');
+          return;
+        }
+        if (aprobarModal.proyecto.id_cliente && contratoDelSuplemento.id_cliente !== aprobarModal.proyecto.id_cliente) {
+          toast.error('El contrato seleccionado pertenece a un cliente distinto al del proyecto');
+          return;
+        }
         const data: SuplementoCreate = {
           id_contrato: Number(formContrato.id_contrato_suplemento),
           nombre: formContrato.nombre_suplemento || `Suplemento-${Date.now()}`,
@@ -403,11 +412,6 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           documento: formContrato.documento_suplemento,
         };
         const nuevoSuplemento = await casosUso.createSuplemento(data);
-        const contratoDelSuplemento = aprobarModal.contratos.find(c => c.id_contrato === Number(formContrato.id_contrato_suplemento));
-        if (aprobarModal.proyecto.id_cliente && contratoDelSuplemento?.id_cliente !== aprobarModal.proyecto.id_cliente) {
-          toast.error('El contrato seleccionado pertenece a un cliente distinto al de el proyecto');
-          return;
-        }
         await persistirAsignacion(Number(formContrato.id_contrato_suplemento), nuevoSuplemento.id_suplemento);
         toast.success('Proyecto aprobado con nuevo suplemento');
       } else if (aprobarModal.modo === 'seleccionar-suplemento') {
