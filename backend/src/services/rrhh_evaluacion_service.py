@@ -84,13 +84,9 @@ async def _recalcular_promedio(db: AsyncSession, evaluacion: RrhhEvaluacion) -> 
     evaluacion.updated_at = datetime.now()
     db.add(evaluacion)
 
-    # Los pagos por resultado del periodo se recalculan automáticamente.
-    if evaluacion.periodo_evaluacion_id:
-        from src.services.rrhh_pago_resultado_service import (
-            recalcular_lotes_periodo,
-        )
-
-        await recalcular_lotes_periodo(db, evaluacion.periodo_evaluacion_id)
+    # Los lotes de pago por resultado guardan una fotografía de las
+    # puntuaciones e importes al generarse. Editar una evaluación después
+    # no debe alterar pagos ya emitidos; los nuevos lotes usarán la nueva nota.
 
 
 async def recalcular_promedios_empleado(db: AsyncSession, empleado_id: int) -> None:
