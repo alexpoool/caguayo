@@ -19,8 +19,8 @@ import type {
   Pago,
   PagoCreate,
   ProductoConCantidad,
-  SolicitudServicio,
-  SolicitudServicioUpdate,
+  ProyectoServicio,
+  ProyectoServicioUpdate,
   SuplementoCreate,
   SuplementoUpdate,
   SuplementoWithDetails,
@@ -63,8 +63,8 @@ export function crearCasosUsoVentas(repositorio: VentasRepositorio) {
       repositorio.eliminarContrato(id),
     actualizarSolicitud: (
       id: number,
-      data: SolicitudServicioUpdate,
-    ): Promise<SolicitudServicio> =>
+      data: ProyectoServicioUpdate,
+    ): Promise<ProyectoServicio> =>
       repositorio.actualizarSolicitud(id, data),
 
     listarClientes(
