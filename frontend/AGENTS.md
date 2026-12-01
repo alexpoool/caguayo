@@ -144,3 +144,20 @@ pnpm check
 - [ ] Se añadieron o actualizaron pruebas pertinentes.
 - [ ] Se ejecutaron y reportaron las validaciones aplicables.
 - [ ] El diff contiene únicamente cambios relacionados con la tarea.
+
+## 11. Documentación espejo (`frontend/doc/`)
+
+La documentación del frontend debe mantenerse en `frontend/doc/` y reflejar los módulos, pantallas y flujos reales de la aplicación.
+
+- Antes de crear o modificar documentación, revisar `frontend/doc/` y actualizar el documento existente adecuado; evitar duplicados.
+- Organizarla por módulo/feature y mantener una correspondencia comprensible con las áreas reales de `src/`. No imponer una estructura nueva ni documentar módulos inexistentes.
+- Documentar por módulo: objetivo, rutas/pantallas, componentes principales, hooks y servicios, llamadas API y contratos consumidos, permisos visibles, estados de carga/error/vacío, interacciones importantes y pruebas relacionadas.
+- Documentar flujos de usuario relevantes con pasos claros. Incluir capturas solo cuando aporten valor y puedan mantenerse actualizadas.
+- Si cambia una ruta, pantalla, formulario, selector, tabla, modal, permiso, flujo, contrato API o comportamiento visible, actualizar la documentación correspondiente en el mismo PR.
+- No duplicar la documentación del backend: describir cómo consume el frontend el contrato y enlazar a la documentación backend cuando proceda.
+- No documentar como garantía una conducta que solo esté implementada parcialmente o dependa de una regla no confirmada.
+- Usar enlaces relativos, nombres claros y ejemplos sin datos personales ni credenciales reales.
+- No copiar componentes o código completo en la documentación; enlazar a sus archivos y explicar responsabilidades y uso.
+- El índice de `frontend/doc/README.md` debe permitir localizar la documentación por módulo, pantalla y flujo.
+
+**Regla de cierre:** ante cualquier cambio observable en la interfaz o en la interacción con la API, el agente debe revisar y actualizar `frontend/doc/` antes de cerrar el PR, o justificar por qué no aplica.
