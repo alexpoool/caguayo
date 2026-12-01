@@ -271,7 +271,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
   const { data: etapas = [] } = useQuery({
     queryKey: ['etapas-documentos', selectedSolicitud],
-    queryFn: () => selectedSolicitud ? casosUso.getEtapasBySolicitud(selectedSolicitud) : casosUso.getAllEtapas(0, 1000),
+    queryFn: () => selectedSolicitud ? casosUso.getEtapasByProyecto(selectedSolicitud) : casosUso.getAllEtapas(0, 1000),
     enabled: printModal.isOpen,
     staleTime: 5 * 60 * 1000,
   });
@@ -1279,7 +1279,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
                   {selectedSolicitud ? <PagedSearchSelect<Etapa>
                     queryKeyBase="liquidaciones-etapas-proyecto"
                     extraQueryKeyParams={[selectedSolicitud]}
-                    queryFn={(skip, limit, search, onTotal) => casosUso.getEtapasBySolicitudPaginado(selectedSolicitud!, skip, limit, search, onTotal)}
+                    queryFn={(skip, limit, search, onTotal) => casosUso.getEtapasByProyectoPaginado(selectedSolicitud!, skip, limit, search, onTotal)}
                     value={selectedEtapa}
                     selectedLabel={selectedEtapaItem ? (selectedEtapaItem.nombre_etapa || 'Etapa ' + selectedEtapaItem.numero_etapa) : undefined}
                     placeholder="Buscar etapa..."
