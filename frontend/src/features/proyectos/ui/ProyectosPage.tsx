@@ -1004,78 +1004,75 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
       {detailModal.isOpen && detailModal.item && (
         <ModalOverlay isOpen={true} onClose={() => setDetailModal({ isOpen: false, item: null })} ariaLabel="Detalle de proyecto">
-          <div className="bg-white shadow-2xl max-w-lg w-full max-h-[100dvh] overflow-auto animate-scale-in sm:max-h-[90dvh] sm:rounded-2xl">
-            <div className="p-4 md:p-6 border-b border-gray-200 bg-gradient-to-r from-brand-50 to-brand-50">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white shadow-lg">
-                    <ClipboardList className="h-7 w-7" />
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-bold text-gray-900">{(detailModal.item.aprobado && detailModal.item.codigo_proyecto) ? detailModal.item.codigo_proyecto : 'SOLICITUD'}</h3>
-                    <p className="text-sm text-gray-500 font-mono">{detailModal.item.codigo_proyecto || 'Sin código'}</p>
-                  </div>
-                </div>
-                <button onClick={() => setDetailModal({ isOpen: false, item: null })} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
-                  <X className="h-6 w-6 text-gray-500" />
-                </button>
+          <div className="bg-white shadow-xl max-w-lg w-full max-h-[100dvh] overflow-auto animate-scale-in sm:max-h-[90dvh] sm:rounded-xl">
+            <div className="px-5 py-4 border-b border-gray-200 flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">Detalle del proyecto</p>
+                <h3 className="mt-1 text-xl font-semibold text-gray-900">{(detailModal.item.aprobado && detailModal.item.codigo_proyecto) ? detailModal.item.codigo_proyecto : 'SOLICITUD'}</h3>
+                <p className="text-sm text-gray-500 font-mono">{detailModal.item.codigo_proyecto || 'Sin código'}</p>
               </div>
+              <button onClick={() => setDetailModal({ isOpen: false, item: null })} className="p-2 -mr-2 -mt-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors" aria-label="Cerrar">
+                <X className="h-5 w-5" />
+              </button>
             </div>
-            <div className="p-4 md:p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="bg-gradient-to-br from-brand-50 to-brand-50 p-4 rounded-xl border border-brand-100">
-                  <p className="text-xs text-brand-600 uppercase tracking-wider mb-1">Cliente</p>
-                  <p className="font-bold text-gray-900">{nombreMostrado(clientes.find(c => c.id_cliente === detailModal.item?.id_cliente)) || 'N/A'}</p>
-                </div>
-                <div className="bg-gray-50 p-4 rounded-xl">
-                  <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Estado</p>
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                    detailModal.item.estado === 'TERMINADA' ? 'bg-green-100 text-green-800' :
-                    detailModal.item.estado === 'CANCELADA' ? 'bg-red-100 text-red-800' :
-                    detailModal.item.estado === 'EN PROCESO' || detailModal.item.estado === 'EN NEGOCIACION' ? 'bg-brand-100 text-brand-800' :
-                    'bg-yellow-100 text-yellow-800'
+            <div className="px-5 py-5 space-y-5">
+              <section className="space-y-1">
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Cliente</p>
+                <p className="text-sm font-semibold text-gray-900">{nombreMostrado(clientes.find(c => c.id_cliente === detailModal.item?.id_cliente)) || 'N/A'}</p>
+              </section>
+              <section className="space-y-1">
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Descripción</p>
+                <p className="text-sm text-gray-700 whitespace-pre-wrap">{detailModal.item.descripcion || 'N/A'}</p>
+              </section>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-y border-gray-100 py-4">
+                <section className="space-y-1">
+                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Fecha de solicitud</p>
+                  <p className="text-sm font-medium text-gray-900">{formatFecha(detailModal.item.fecha_solicitud) || 'N/A'}</p>
+                </section>
+                <section className="space-y-1">
+                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Estado</p>
+                  <span className={`inline-flex items-center text-sm font-medium ${
+                    detailModal.item.estado === 'TERMINADA' ? 'text-green-700' :
+                    detailModal.item.estado === 'CANCELADA' ? 'text-red-700' :
+                    detailModal.item.estado === 'EN PROCESO' || detailModal.item.estado === 'EN NEGOCIACION' ? 'text-brand-700' :
+                    'text-amber-700'
                   }`}>{detailModal.item.estado || '—'}</span>
-                </div>
-                <div className="sm:col-span-2 bg-gray-50 p-4 rounded-xl">
-                  <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Descripción</p>
-                  <p className="text-gray-700 whitespace-pre-wrap">{detailModal.item.descripcion || 'N/A'}</p>
-                </div>
-                <div className="sm:col-span-2 bg-gray-50 p-4 rounded-xl">
-                  <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Fecha de solicitud</p>
-                  <p className="font-bold text-gray-900">{formatFecha(detailModal.item.fecha_solicitud) || 'N/A'}</p>
-                </div>
+                </section>
               </div>
-              <div className="pt-2">
-                <h4 className="text-sm font-semibold text-brand-700 uppercase tracking-wider border-b border-gray-200 pb-2 mb-3">Contrato</h4>
-                {detailContratoLoading ? <div className="py-4 text-sm text-gray-500">Cargando contrato...</div> : detailModal.item.id_contrato ? (
+              <section className="space-y-3">
+                <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                  <h4 className="text-sm font-semibold text-gray-900">Contrato</h4>
+                  {detailContratoLoading && <span className="text-xs text-gray-500">Cargando...</span>}
+                </div>
+                {detailContratoLoading ? <p className="text-sm text-gray-500 py-1">Cargando información del contrato...</p> : detailModal.item.id_contrato ? (
                   <div className="space-y-3">
-                    <div className="bg-gray-50 p-4 rounded-xl">
-                      <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Nombre del contrato</p>
-                      <p className="font-bold text-gray-900">{detailContrato?.nombre || 'No disponible'}</p>
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Nombre del contrato</p>
+                      <p className="text-sm font-semibold text-gray-900">{detailContrato?.nombre || 'No disponible'}</p>
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="bg-gray-50 p-4 rounded-xl">
-                        <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Valor</p>
-                        <p className="font-bold text-gray-900">{detailContrato ? `${detailContrato.moneda?.simbolo || '$'} ${Number(detailContrato.monto).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A'}</p>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Valor</p>
+                        <p className="text-sm font-medium text-gray-900">{detailContrato ? `${detailContrato.moneda?.simbolo || '$'} ${Number(detailContrato.monto).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A'}</p>
                       </div>
-                      <div className="bg-gray-50 p-4 rounded-xl">
-                        <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Fecha</p>
-                        <p className="font-bold text-gray-900">{formatFecha(detailContrato?.fecha) || 'N/A'}</p>
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Fecha</p>
+                        <p className="text-sm font-medium text-gray-900">{formatFecha(detailContrato?.fecha) || 'N/A'}</p>
                       </div>
                     </div>
                   </div>
-                ) : <p className="text-sm text-gray-500 bg-gray-50 p-4 rounded-xl">Este proyecto todavía no tiene un contrato asignado.</p>}
-              </div>
+                ) : <p className="text-sm text-gray-500">Este proyecto todavía no tiene un contrato asignado.</p>}
+              </section>
               {detailModal.item.observaciones && (
-                <div className="bg-gray-50 p-4 rounded-xl">
-                  <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Observaciones</p>
-                  <p className="text-gray-700 whitespace-pre-wrap">{detailModal.item.observaciones}</p>
-                </div>
+                <section className="space-y-1 border-t border-gray-100 pt-4">
+                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Observaciones</p>
+                  <p className="text-sm text-gray-700 whitespace-pre-wrap">{detailModal.item.observaciones}</p>
+                </section>
               )}
             </div>
-            <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-3">
-              <button onClick={() => navigate(`/proyectos/etapas?proyecto=${detailModal.item!.id_proyecto_servicio}`)} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 transition-colors font-medium">Ver Etapas</button>
-              <button onClick={() => setDetailModal({ isOpen: false, item: null })} className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium">Cerrar</button>
+            <div className="px-5 py-4 border-t border-gray-200 bg-gray-50 flex justify-end gap-2">
+              <button onClick={() => navigate(`/proyectos/etapas?proyecto=${detailModal.item!.id_proyecto_servicio}`)} className="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition-colors">Ver Etapas</button>
+              <button onClick={() => setDetailModal({ isOpen: false, item: null })} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-lg transition-colors">Cerrar</button>
             </div>
           </div>
         </ModalOverlay>
