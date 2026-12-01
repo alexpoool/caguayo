@@ -52,5 +52,7 @@ class GroundedResult(BaseModel):
     answer: str = Field(min_length=1, max_length=2000)
     tool: ToolName | None = None
     citations: tuple[Citation, ...] = Field(default=(), max_length=10)
+    # Snapshot de todo el contexto para revalidar ACL documental; no exponer por HTTP.
+    context_citations: tuple[Citation, ...] = Field(default=(), max_length=10)
     partial_evidence: bool = False
     metrics: GroundedMetrics

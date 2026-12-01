@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     KAFKA_BOOTSTRAP_SERVERS: str = "localhost:9092"
     KAFKA_MESSAGE_TOPIC: str = "caguayo.messages"
 
+    # Prototipo aislado; requiere un tenant de pruebas explícito.
+    AGENT_ENABLED: bool = False
+    AGENT_TEST_TENANT: str = ""
+
     # llama.cpp can expose an OpenAI-compatible HTTP API.
     LLM_PROVIDER: str = "llama.cpp"
     LLM_BASE_URL: str = "http://127.0.0.1:8080/v1"

@@ -148,11 +148,11 @@ class GroundedOrchestrator:
         tool = None
         catalog = ToolCatalog(source)
 
-        def finish(reason=None, *, answer=_ABSTAIN, citations=(), partial=False):
+        def finish(reason=None, *, answer=_ABSTAIN, citations=(), context_citations=(), partial=False):
             return GroundedResult(
                 status=GroundedStatus.ABSTAINED if reason else GroundedStatus.ANSWERED,
                 reason=reason, answer=answer, tool=tool, citations=citations,
-                partial_evidence=partial,
+                partial_evidence=partial, context_citations=context_citations,
                 metrics=GroundedMetrics(total_ms=_ms(started), **measurements),
             )
 
@@ -220,4 +220,4 @@ class GroundedOrchestrator:
             return finish(GroundedReason.ACCESS_DENIED)
         cited = {c.label: c for c in citations}
         return finish(answer=answer, citations=tuple(cited[label] for label in labels),
-                      partial=partial)
+                      partial=partial, context_citations=citations)
