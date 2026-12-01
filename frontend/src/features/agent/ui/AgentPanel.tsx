@@ -122,7 +122,7 @@ export function AgentPanel({ api, onClose, onAccessLost }: {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [api, selected, onAccessLost, revision]);
 
-  const last = jobs.at(-1);
+  const last = jobs[jobs.length - 1];
   useEffect(() => { bottom.current?.scrollIntoView?.({ block: 'end' }); }, [last?.id, last?.state]);
 
   function select(id: string) {
