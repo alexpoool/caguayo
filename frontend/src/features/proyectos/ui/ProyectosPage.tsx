@@ -6,7 +6,7 @@ import { Button, Input, Label, DateInput, Card, Table, TableHeader, TableBody, T
 } from '@/shared/ui/components';
 import { ClienteFormContainer as ClienteForm } from '@/app/container/terceros-cliente-form';
 
-import type { SolicitudServicio, SolicitudServicioCreate, SolicitudServicioUpdate } from '../domain/proyectos';
+import type { ProyectoServicio, ProyectoServicioCreate, ProyectoServicioUpdate } from '../domain/proyectos';
 import type { ContratoWithDetails, ContratoCreate, SuplementoWithDetails, SuplementoCreate } from '../domain/proyectos';
 import type { Cliente } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';
@@ -20,7 +20,7 @@ import { nombreMostrado } from '@/utils/nombre';
 
 type View = 'list' | 'form';
 
-type EstadoFiltro = 'EN PROCESO' | 'TERMINADA' | 'CANCELADA' | 'TODAS';
+type EstadoFiltro = 'PENDIENTE' | 'EN NEGOCIACION' | 'EN PROCESO' | 'TERMINADA' | 'CANCELADA' | 'TODAS';
 
 const PROYECTO_FORM_ID = 'proyecto-form';
 
@@ -32,8 +32,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>('EN PROCESO');
-  const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: SolicitudServicio | null }>({ isOpen: false, item: null });
+  const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>('TODAS');
+  const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: ProyectoServicio | null }>({ isOpen: false, item: null });
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -52,24 +52,24 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const queryClient = useQueryClient();
 
-  // Total real de solicitudes en la BD. Lo manda el backend en el header
+  // Total real de proyectosServicio en la BD. Lo manda el backend en el header
   // X-Total-Count de cada GET paginado. null = aún no llegó (fallback al conteo cargado).
   const [totalDB, setTotalDB] = useState<number | null>(null);
 
   const {
-    items: solicitudes,
+    items: proyectosServicio,
     isFetchingMore,
     refresh,
     hasMore,
     loadMore,
     reset,
-  } = useInfiniteList<SolicitudServicio>({
-    queryKeyBase: 'solicitudes-proyecto',
+  } = useInfiniteList<ProyectoServicio>({
+    queryKeyBase: 'proyectosServicio-proyecto',
     // El servidor filtra por estado y busca: la lista (y el total del header)
     // ya vienen filtrados. Las params van a la query key para que cambie de
     // filtros refetchee.
     queryFn: (skip, limit) =>
-      casosUso.getSolicitudes(skip, limit, setTotalDB, {
+      casosUso.getProyectosServicio(skip, limit, setTotalDB, {
         estado: estadoFiltro === 'TODAS' ? undefined : estadoFiltro,
         search: searchTerm || undefined,
       }),
@@ -107,14 +107,13 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const [aprobarModal, setAprobarModal] = useState<{
     isOpen: boolean;
-    solicitud: SolicitudServicio | null;
+    proyecto: ProyectoServicio | null;
     modo: 'seleccionar' | 'crear' | 'seleccionar-suplemento' | 'crear-suplemento';
     contratos: ContratoWithDetails[];
     loadingContratos: boolean;
-  }>({ isOpen: false, solicitud: null, modo: 'seleccionar', contratos: [], loadingContratos: false });
+  }>({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false });
 
   const [suplementosPorContrato, setSuplementosPorContrato] = useState<{ [key: number]: SuplementoWithDetails[] }>({});
-  const [creacionPendiente, setCreacionPendiente] = useState<SolicitudServicioCreate | null>(null);
   const [formContrato, setFormContrato] = useState<Record<string, any>>({});
   const [clienteSearch, setClienteSearch] = useState('');
   const [showClienteDropdown, setShowClienteDropdown] = useState(false);
@@ -126,7 +125,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const hoy = toISODateLocal();
 
-  const handleFechaSolicitudChange = (fecha: string) => {
+  const handleFechaProyectoChange = (fecha: string) => {
     setFormData(prev => {
       let nuevaEntrega = prev.fecha_entrega;
       if (fecha) {
@@ -187,11 +186,11 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       const fechaSolicitud = formData.fecha_solicitud || hoy;
       const fechaEntrega = formData.fecha_entrega || addYears(fechaSolicitud, 1);
       if (!fechaSolicitud || !fechaEntrega || fechaEntrega < fechaSolicitud) {
-        toast.error('La fecha de entrega no puede ser anterior a la fecha de solicitud');
+        toast.error('La fecha de entrega no puede ser anterior a la fecha de proyecto');
         return;
       }
       if (editingId) {
-        const data: SolicitudServicioUpdate = {
+        const data: ProyectoServicioUpdate = {
           id_cliente: Number(formData.id_cliente) || undefined,
           descripcion: formData.descripcion,
           fecha_solicitud: fechaSolicitud,
@@ -199,27 +198,37 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           estado: formData.estado,
           observaciones: formData.observaciones,
           material_asumido_x: formData.material_asumido_x === 'true' || formData.material_asumido_x === true,
-          aprobado: formData.aprobado === 'true' || formData.aprobado === true
         };
-        await casosUso.updateSolicitud(editingId, data);
+        await casosUso.updateProyectoServicio(editingId, data);
         toast.success('Actualizado');
         setView('list');
         resetForm();
         refresh();
-        queryClient.invalidateQueries({ queryKey: ['solicitudes-servicio'] });
+        queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
       } else {
-        const data: SolicitudServicioCreate = {
-          id_cliente: pendingClientData ? undefined : (Number(formData.id_cliente) || undefined),
+        let clienteId = Number(formData.id_cliente) || undefined;
+        if (pendingClientData) {
+          const nuevoCliente = await casosUso.createCliente(pendingClientData);
+          clienteId = nuevoCliente.id_cliente;
+          queryClient.invalidateQueries({ queryKey: ['clientes-all'] });
+          queryClient.invalidateQueries({ queryKey: ['clientes'] });
+          setPendingClientData(null);
+        }
+        const data: ProyectoServicioCreate = {
+          id_cliente: clienteId,
           descripcion: formData.descripcion,
           fecha_solicitud: fechaSolicitud,
           fecha_entrega: fechaEntrega,
-          estado: formData.estado || 'PENDIENTE',
+          estado: 'PENDIENTE',
           observaciones: formData.observaciones,
           material_asumido_x: formData.material_asumido_x === 'true' || formData.material_asumido_x === true,
-          aprobado: false
         };
+        await casosUso.createProyectoServicio(data);
+        toast.success('Proyecto creado. Pendiente de confirmación y aprobación.');
         resetForm();
-        abrirAprobacionNuevo(data);
+        setView('list');
+        refresh();
+        queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
       }
     } catch (error: any) { toast.error(error.message || 'Error'); }
     finally { setIsSaving(false); }
@@ -228,74 +237,71 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const handleDelete = async (id: number, codigo: string) => {
     setConfirmModal({
       isOpen: true,
-      title: '¿Eliminar solicitud?',
-      message: `¿Está seguro de eliminar la solicitud "${codigo}"?`,
+      title: '¿Eliminar proyecto?',
+      message: `¿Está seguro de eliminar el proyecto "${codigo}"?`,
       onConfirm: async () => {
         try {
-          await casosUso.deleteSolicitud(id);
+          await casosUso.deleteProyectoServicio(id);
           toast.success('Eliminado');
           refresh();
-          queryClient.invalidateQueries({ queryKey: ['solicitudes-servicio'] });
+          queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
       type: 'danger'
     });
   };
 
-  const handleCancelarSolicitud = async (item: SolicitudServicio) => {
+  const handleCancelarProyecto = async (item: ProyectoServicio) => {
     setConfirmModal({
       isOpen: true,
-      title: '¿Cancelar solicitud?',
-      message: `¿Está seguro de cancelar la solicitud "${item.codigo_solicitud}"?`,
+      title: '¿Cancelar proyecto?',
+      message: `¿Está seguro de cancelar el proyecto "${item.codigo_proyecto}"?`,
       onConfirm: async () => {
         try {
-          await casosUso.updateSolicitud(item.id_solicitud_servicio, {
+          await casosUso.updateProyectoServicio(item.id_proyecto_servicio, {
             estado: 'CANCELADA'
           });
-          toast.success('Solicitud cancelada');
+          toast.success('Proyecto cancelado');
           refresh();
-          queryClient.invalidateQueries({ queryKey: ['solicitudes-servicio'] });
+          queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
       type: 'warning'
     });
   };
 
-  const handleTerminarSolicitud = async (item: SolicitudServicio) => {
+  const handleTerminarProyecto = async (item: ProyectoServicio) => {
     setConfirmModal({
       isOpen: true,
-      title: '¿Terminar solicitud?',
-      message: `¿Está seguro de marcar como terminada la solicitud "${item.codigo_solicitud}"?`,
+      title: '¿Terminar proyecto?',
+      message: `¿Está seguro de marcar como terminada el proyecto "${item.codigo_proyecto}"?`,
       onConfirm: async () => {
         try {
-          await casosUso.updateSolicitud(item.id_solicitud_servicio, {
+          await casosUso.updateProyectoServicio(item.id_proyecto_servicio, {
             estado: 'TERMINADA'
           });
-          toast.success('Solicitud terminada');
+          toast.success('Proyecto terminado');
           refresh();
-          queryClient.invalidateQueries({ queryKey: ['solicitudes-servicio'] });
+          queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
       type: 'info'
     });
   };
 
-  const handleToggleAprobado = async (item: SolicitudServicio) => {
+  const handleToggleAprobado = async (item: ProyectoServicio) => {
     try {
-      await casosUso.updateSolicitud(item.id_solicitud_servicio, { 
-        aprobado: true,
-        estado: 'EN NEGOCIACION'
-      });
-      toast.success('Solicitud en negociación');
+      await casosUso.confirmarProyectoServicio(item.id_proyecto_servicio);
+      toast.success('Proyecto confirmado y enviado a negociación');
       refresh();
-      queryClient.invalidateQueries({ queryKey: ['solicitudes-servicio'] });
+      queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
     } catch (error: any) { toast.error(error.message || 'Error'); }
   };
 
-  const openAprobarModal = async (solicitud: SolicitudServicio) => {
+  const openAprobarModal = async (proyecto: ProyectoServicio) => {
     setAprobarModal({
       isOpen: true,
-      solicitud,
+      proyecto,
       modo: 'seleccionar',
       contratos: [],
       loadingContratos: true
@@ -305,38 +311,22 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       const data = await fetchCatalogInBatches(queryClient, ['proyectos', 'contratos'], (skip, limit) => casosUso.getContratos(skip, limit));
       const contratosDelCliente = pendingClientData
         ? []  // Nuevo cliente: no puede tener contratos existentes
-        : solicitud.id_cliente
-          ? data.filter(c => c.id_cliente === solicitud.id_cliente)
+        : proyecto.id_cliente
+          ? data.filter(c => c.id_cliente === proyecto.id_cliente)
           : data;
       setAprobarModal(prev => ({ ...prev, contratos: contratosDelCliente, loadingContratos: false }));
     } catch {
       toast.error('Error al cargar contratos');
       setAprobarModal(prev => ({ ...prev, isOpen: false, loadingContratos: false }));
-      setCreacionPendiente(null);
-      setPendingClientData(null);
+            setPendingClientData(null);
     }
   };
 
-  const handleAsignarContrato = async (item: SolicitudServicio) => {
-    setCreacionPendiente(null);
-    setPendingClientData(null);
+  const handleAsignarContrato = async (item: ProyectoServicio) => {
+        setPendingClientData(null);
     await openAprobarModal(item);
   };
 
-  const abrirAprobacionNuevo = async (data: SolicitudServicioCreate) => {
-    setCreacionPendiente(data);
-    await openAprobarModal({
-      id_solicitud_servicio: 0,
-      id_cliente: data.id_cliente,
-      descripcion: data.descripcion,
-      fecha_solicitud: data.fecha_solicitud,
-      fecha_entrega: data.fecha_entrega,
-      estado: data.estado,
-      observaciones: data.observaciones,
-      material_asumido_x: !!data.material_asumido_x,
-      aprobado: false,
-    });
-  };
 
   const cargarSuplementosPorContrato = async (contratoId: number) => {
     try {
@@ -349,11 +339,11 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const confirmarAprobacion = async () => {
-    if (!aprobarModal.solicitud) return;
+    if (!aprobarModal.proyecto) return;
     
     try {
       // Crear cliente pendiente si existe
-      let resolvedClientId = aprobarModal.solicitud.id_cliente;
+      let resolvedClientId = aprobarModal.proyecto.id_cliente;
       if (pendingClientData) {
         const nuevoCliente = await casosUso.createCliente(pendingClientData);
         setClientes(prev => [nuevoCliente, ...prev]);
@@ -363,12 +353,16 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         setPendingClientData(null);
       }
 
-      const persistirAprobacion = async (patch: SolicitudServicioUpdate) => {
-        if (creacionPendiente) {
-          await casosUso.createSolicitud({ ...creacionPendiente, ...patch });
-        } else if (aprobarModal.solicitud) {
-          await casosUso.updateSolicitud(aprobarModal.solicitud.id_solicitud_servicio, patch);
+      const persistirAsignacion = async (idContrato: number, idSuplemento?: number) => {
+        let proyecto = aprobarModal.proyecto;
+        if (!proyecto) throw new Error('No se pudo identificar el proyecto');
+        if (proyecto.estado === 'PENDIENTE') {
+          proyecto = await casosUso.confirmarProyectoServicio(proyecto.id_proyecto_servicio);
         }
+        await casosUso.asignarContratoProyectoServicio(proyecto.id_proyecto_servicio, {
+          id_contrato: idContrato,
+          ...(idSuplemento ? { id_suplemento: idSuplemento } : {}),
+        });
       };
       if (aprobarModal.modo === 'crear') {
         if (!pendingClientData && !formContrato.id_cliente) {
@@ -376,8 +370,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           return;
         }
         const contratoClientId = pendingClientData ? resolvedClientId! : Number(formContrato.id_cliente);
-        if (aprobarModal.solicitud.id_cliente && !pendingClientData && contratoClientId !== aprobarModal.solicitud.id_cliente) {
-          toast.error('El cliente del contrato debe ser el mismo que el de la solicitud');
+        if (aprobarModal.proyecto.id_cliente && !pendingClientData && contratoClientId !== aprobarModal.proyecto.id_cliente) {
+          toast.error('El cliente del contrato debe ser el mismo que del proyecto');
           return;
         }
         const data: ContratoCreate = {
@@ -393,16 +387,20 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           monto: Number(formContrato.valor_contrato) || 0,
         };
           const nuevoContrato = await casosUso.createContrato(data);
-        await persistirAprobacion({
-          aprobado: true,
-          id_contrato: nuevoContrato.id_contrato,
-          id_cliente: contratoClientId,
-          estado: 'EN PROCESO'
-        });
-        toast.success('Solicitud aprobada con nuevo contrato');
+        await persistirAsignacion(nuevoContrato.id_contrato);
+        toast.success('Proyecto aprobado con nuevo contrato');
       } else if (aprobarModal.modo === 'crear-suplemento') {
         if (!formContrato.id_contrato_suplemento) {
           toast.error('Debe seleccionar un contrato');
+          return;
+        }
+        const contratoDelSuplemento = aprobarModal.contratos.find(c => c.id_contrato === Number(formContrato.id_contrato_suplemento));
+        if (!contratoDelSuplemento) {
+          toast.error('No se encontró el contrato del suplemento');
+          return;
+        }
+        if (aprobarModal.proyecto.id_cliente && contratoDelSuplemento.id_cliente !== aprobarModal.proyecto.id_cliente) {
+          toast.error('El contrato seleccionado pertenece a un cliente distinto al del proyecto');
           return;
         }
         const data: SuplementoCreate = {
@@ -414,19 +412,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           documento: formContrato.documento_suplemento,
         };
         const nuevoSuplemento = await casosUso.createSuplemento(data);
-        const contratoDelSuplemento = aprobarModal.contratos.find(c => c.id_contrato === Number(formContrato.id_contrato_suplemento));
-        if (aprobarModal.solicitud.id_cliente && contratoDelSuplemento?.id_cliente !== aprobarModal.solicitud.id_cliente) {
-          toast.error('El contrato seleccionado pertenece a un cliente distinto al de la solicitud');
-          return;
-        }
-        await persistirAprobacion({
-          aprobado: true,
-          id_contrato: Number(formContrato.id_contrato_suplemento),
-          id_suplemento: nuevoSuplemento.id_suplemento,
-          id_cliente: contratoDelSuplemento?.id_cliente,
-          estado: 'EN PROCESO'
-        });
-        toast.success('Solicitud aprobada con nuevo suplemento');
+        await persistirAsignacion(Number(formContrato.id_contrato_suplemento), nuevoSuplemento.id_suplemento);
+        toast.success('Proyecto aprobado con nuevo suplemento');
       } else if (aprobarModal.modo === 'seleccionar-suplemento') {
         if (!formContrato.id_suplemento_seleccionado) {
           toast.error('Debe seleccionar un suplemento');
@@ -441,44 +428,32 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           return;
         }
         const contratoDelSuplemento = aprobarModal.contratos.find(c => c.id_contrato === contratoId);
-        if (aprobarModal.solicitud.id_cliente && contratoDelSuplemento?.id_cliente !== aprobarModal.solicitud.id_cliente) {
-          toast.error('El contrato seleccionado pertenece a un cliente distinto al de la solicitud');
+        if (aprobarModal.proyecto.id_cliente && contratoDelSuplemento?.id_cliente !== aprobarModal.proyecto.id_cliente) {
+          toast.error('El contrato seleccionado pertenece a un cliente distinto al de el proyecto');
           return;
         }
-        await persistirAprobacion({
-          aprobado: true,
-          id_contrato: contratoId,
-          id_suplemento: suplementoId,
-          id_cliente: contratoDelSuplemento?.id_cliente,
-          estado: 'EN PROCESO'
-        });
-        toast.success('Solicitud aprobada con suplemento');
+        await persistirAsignacion(contratoId, suplementoId);
+        toast.success('Proyecto aprobado con suplemento');
       } else {
         const contratoSeleccionado = aprobarModal.contratos.find(c => c.id_contrato === Number(formContrato.id_contrato_seleccionado));
         if (!contratoSeleccionado) {
           toast.error('Debe seleccionar un contrato');
           return;
         }
-        if (aprobarModal.solicitud.id_cliente && contratoSeleccionado.id_cliente !== aprobarModal.solicitud.id_cliente) {
-          toast.error('El contrato seleccionado pertenece a un cliente distinto al de la solicitud');
+        if (aprobarModal.proyecto.id_cliente && contratoSeleccionado.id_cliente !== aprobarModal.proyecto.id_cliente) {
+          toast.error('El contrato seleccionado pertenece a un cliente distinto al de el proyecto');
           return;
         }
-        await persistirAprobacion({
-          aprobado: true,
-          id_contrato: Number(formContrato.id_contrato_seleccionado),
-          id_cliente: contratoSeleccionado.id_cliente,
-          estado: 'EN PROCESO'
-        });
-        toast.success('Solicitud aprobada');
+        await persistirAsignacion(Number(formContrato.id_contrato_seleccionado));
+        toast.success('Contrato asignado y proyecto aprobado');
       }
-      setAprobarModal({ isOpen: false, solicitud: null, modo: 'seleccionar', contratos: [], loadingContratos: false });
+      setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false });
       setFormContrato({});
       setSuplementosPorContrato({});
-      setCreacionPendiente(null);
-      setPendingClientData(null);
+            setPendingClientData(null);
       setView('list');
       refresh();
-      queryClient.invalidateQueries({ queryKey: ['solicitudes-servicio'] });
+      queryClient.invalidateQueries({ queryKey: ['proyectosServicio-proyecto'] });
     } catch (error: any) {
       toast.error(error.message || 'Error al aprobar');
     }
@@ -508,9 +483,9 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const resetForm = () => { setFormData({ fecha_solicitud: hoy, fecha_entrega: addYears(hoy, 1) }); setEditingId(null); setClienteSearch(''); setPendingClientData(null); };
 
-  const openForm = (item?: SolicitudServicio) => {
+  const openForm = (item?: ProyectoServicio) => {
     if (item) {
-      setEditingId(item.id_solicitud_servicio);
+      setEditingId(item.id_proyecto_servicio);
       setFormData({
         id_cliente: item.id_cliente,
         descripcion: item.descripcion,
@@ -529,15 +504,15 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   // sobre lo que se está viendo, no sobre todo: el aviso tiene que estar
   // donde uno está mirando la fila.
   const paraRevisar = useMemo(
-    () => solicitudes.filter((s) => s.estado_por_revisar).length,
-    [solicitudes],
+    () => proyectosServicio.filter((s) => s.estado_por_revisar).length,
+    [proyectosServicio],
   );
 
   // El filtrado (estado y búsqueda) ocurre en el servidor: la lista ya llega
   // filtrada y el total del header X-Total-Count la cuenta completa. Con o sin
   // filtros, el número es el de la base de datos, no el de lo cargado.
   const sinFiltros = estadoFiltro === 'TODAS' && !searchTerm;
-  const totalProyectos = totalDB ?? solicitudes.length;
+  const totalProyectos = totalDB ?? proyectosServicio.length;
 
   const renderList = () => {
     return (
@@ -546,7 +521,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>
-            <strong>{paraRevisar}</strong> de las solicitudes que ves (migradas
+            <strong>{paraRevisar}</strong> de las proyectosServicio que ves (migradas
             del legacy) quedaron en <em>EN PROCESO</em> sin que se pudiera saber
             si estaban aprobadas: el legacy no lo guarda. El triángulo ámbar
             marca cuáles. Corrige su estado cuando las revises.
@@ -570,7 +545,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       </div>
 
       <div className="flex gap-2 mb-4">
-        {(['EN PROCESO', 'TERMINADA', 'CANCELADA', 'TODAS'] as EstadoFiltro[]).map((estado) => (
+        {(['PENDIENTE', 'EN NEGOCIACION', 'EN PROCESO', 'TERMINADA', 'CANCELADA', 'TODAS'] as EstadoFiltro[]).map((estado) => (
           <button
             key={estado}
             onClick={() => setEstadoFiltro(estado)}
@@ -589,7 +564,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         <div className="flex-1 relative max-w-md">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
           <Input
-            placeholder="Buscar solicitudes..."
+            placeholder="Buscar proyectosServicio..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-10"
@@ -599,17 +574,17 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
       {/* Listado móvil: tarjetas en lugar de tabla ancha */}
       <div className="space-y-3 md:hidden">
-        {solicitudes.length === 0 ? (
+        {proyectosServicio.length === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-gray-500">
             {searchTerm
-              ? 'No se encontraron solicitudes que coincidan con la búsqueda'
-              : 'No hay solicitudes'}
+              ? 'No se encontraron proyectos que coincidan con la búsqueda'
+              : 'No hay proyectos'}
           </div>
         ) : (
-          solicitudes.map((item) => (
+          proyectosServicio.map((item) => (
             <MobileRecordCard
-              key={item.id_solicitud_servicio}
-              title={item.codigo_proyecto || 'N/A'}
+              key={item.id_proyecto_servicio}
+              title={(item.aprobado && item.codigo_proyecto) ? item.codigo_proyecto : 'SOLICITUD'}
               subtitle={formatFecha(item.fecha_solicitud) || 'N/A'}
               icon={<ClipboardList className="h-4 w-4" />}
               tone={item.estado_por_revisar ? 'warning' : 'default'}
@@ -651,12 +626,12 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   value: formatFecha(item.fecha_solicitud) || 'N/A',
                 },
                 {
-                  label: 'Solicitud',
-                  value: `#${item.id_solicitud_servicio}`,
+                  label: 'Proyecto',
+                  value: `#${item.id_proyecto_servicio}`,
                 },
               ]}
               onOpen={() => setDetailModal({ isOpen: true, item })}
-              openLabel={`Ver detalle de ${item.codigo_proyecto || 'la solicitud'}`}
+              openLabel={`Ver detalle de ${item.codigo_proyecto || 'el proyecto'}`}
               actions={
                 <>
                   {item.id_contrato &&
@@ -684,7 +659,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => navigate(`/proyectos/etapas?solicitud=${item.id_solicitud_servicio}`)}
+                    onClick={() => navigate(`/proyectos/etapas?proyecto=${item.id_proyecto_servicio}`)}
                     className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
                   >
                     <Layers className="h-3.5 w-3.5" />
@@ -692,7 +667,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   </Button>
                   {item.estado === 'PENDIENTE' && (
                     <IconButton
-                      label="Aceptar solicitud"
+                      label="Aceptar proyecto"
                       icon={<CheckCircle className="h-4 w-4" />}
                       onClick={() => handleToggleAprobado(item)}
                       className="text-green-600 hover:bg-green-50 hover:text-green-800"
@@ -717,13 +692,13 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       <IconButton
                         label="Cancelar"
                         icon={<X className="h-4 w-4" />}
-                        onClick={() => handleCancelarSolicitud(item)}
+                        onClick={() => handleCancelarProyecto(item)}
                         className="text-red-600 hover:bg-red-50 hover:text-red-800"
                       />
                       <IconButton
                         label="Terminar"
                         icon={<CheckSquare className="h-4 w-4" />}
-                        onClick={() => handleTerminarSolicitud(item)}
+                        onClick={() => handleTerminarProyecto(item)}
                         className="text-green-600 hover:bg-green-50 hover:text-green-800"
                       />
                     </>
@@ -732,7 +707,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     label="Eliminar"
                     icon={<Trash2 className="h-4 w-4" />}
                     variant="danger"
-                    onClick={() => handleDelete(item.id_solicitud_servicio, item.codigo_proyecto || 'N/A')}
+                    onClick={() => handleDelete(item.id_proyecto_servicio, (item.aprobado && item.codigo_proyecto) ? item.codigo_proyecto : 'SOLICITUD')}
                   />
                 </>
               }
@@ -760,24 +735,24 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {solicitudes.length === 0 ? (
+              {proyectosServicio.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center py-12 text-gray-500">
-                    {searchTerm ? 'No se encontraron solicitudes que coincidan con la búsqueda' : 'No hay solicitudes'}
+                    {searchTerm ? 'No se encontraron proyectos que coincidan con la búsqueda' : 'No hay proyectos'}
                   </TableCell>
                 </TableRow>
               ) : (
-                solicitudes.map((item) => (
-                  <TableRow key={item.id_solicitud_servicio} className="hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => setDetailModal({ isOpen: true, item })}>
+                proyectosServicio.map((item) => (
+                  <TableRow key={item.id_proyecto_servicio} className="hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => setDetailModal({ isOpen: true, item })}>
                     <TableCell>
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-brand-50 text-brand-700 rounded text-sm font-mono font-medium">
                         <Tag className="h-3 w-3" />
-                        {item.codigo_proyecto || 'N/A'}
+                        {(item.aprobado && item.codigo_proyecto) ? item.codigo_proyecto : 'SOLICITUD'}
                       </span>
                       {item.estado_por_revisar && (
                         <span
                           className="inline-flex items-center ml-1 align-middle text-amber-500 cursor-help"
-                          title={item.motivo_revision || 'El estado de esta solicitud fue puesto a EN PROCESO por la migración del legacy.'}
+                          title={item.motivo_revision || 'El estado de esta proyecto fue puesto a EN PROCESO por la migración del legacy.'}
                         >
                           <AlertTriangle className="h-3.5 w-3.5" />
                         </span>
@@ -828,7 +803,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => navigate(`/proyectos/etapas?solicitud=${item.id_solicitud_servicio}`)}
+                        onClick={() => navigate(`/proyectos/etapas?proyecto=${item.id_proyecto_servicio}`)}
                         className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
                       >
                         <Layers className="h-3.5 w-3.5" />
@@ -839,7 +814,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       <div className="flex justify-end gap-2">
                         {item.estado === 'PENDIENTE' && (
                           <IconButton
-                            label="Aceptar solicitud"
+                            label="Aceptar proyecto"
                             icon={<CheckCircle className="h-4 w-4" />}
                             onClick={() => handleToggleAprobado(item)}
                             className="text-green-600 hover:bg-green-50 hover:text-green-800"
@@ -863,7 +838,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           <IconButton
                             label="Cancelar"
                             icon={<X className="h-4 w-4" />}
-                            onClick={() => handleCancelarSolicitud(item)}
+                            onClick={() => handleCancelarProyecto(item)}
                             className="text-red-600 hover:bg-red-50 hover:text-red-800"
                           />
                         )}
@@ -871,7 +846,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           <IconButton
                             label="Terminar"
                             icon={<CheckSquare className="h-4 w-4" />}
-                            onClick={() => handleTerminarSolicitud(item)}
+                            onClick={() => handleTerminarProyecto(item)}
                             className="text-green-600 hover:bg-green-50 hover:text-green-800"
                           />
                         )}
@@ -886,7 +861,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           label="Eliminar"
                           icon={<Trash2 className="h-4 w-4" />}
                           variant="danger"
-                          onClick={() => handleDelete(item.id_solicitud_servicio, item.codigo_proyecto || 'N/A')}
+                          onClick={() => handleDelete(item.id_proyecto_servicio, (item.aprobado && item.codigo_proyecto) ? item.codigo_proyecto : 'SOLICITUD')}
                         />
                       </div>
                     </TableCell>
@@ -919,11 +894,11 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <Label className="text-sm font-medium">Fecha Solicitud</Label>
+              <Label className="text-sm font-medium">Fecha del proyecto</Label>
               <DateInput
                 className="mt-1 focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
                 value={formData.fecha_solicitud || ''}
-                onChange={(fecha_solicitud) => handleFechaSolicitudChange(fecha_solicitud)}
+                onChange={(fecha_solicitud) => handleFechaProyectoChange(fecha_solicitud)}
               />
             </div>
             <div>
@@ -1005,7 +980,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             </div>
             <div className="md:col-span-2">
               <Label className="text-sm font-medium">Descripción</Label>
-              <Input value={formData.descripcion || ''} onChange={(e: any) => setFormData({...formData, descripcion: e.target.value})} className="mt-1" placeholder="Descripción de la solicitud" />
+              <Input value={formData.descripcion || ''} onChange={(e: any) => setFormData({...formData, descripcion: e.target.value})} className="mt-1" placeholder="Descripción de el proyecto" />
             </div>
             <div className="md:col-span-2">
               <Label className="text-sm font-medium">Observaciones</Label>
@@ -1023,7 +998,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         isOpen={view === 'form'}
         onClose={() => { setView('list'); resetForm(); }}
         title={editingId ? 'Editar Proyecto' : 'Nuevo Proyecto'}
-        subtitle="Complete los datos de la solicitud"
+        subtitle="Complete los datos de el proyecto"
         icon={<ClipboardList className="h-6 w-6" />}
         size="lg"
         footer={
@@ -1070,7 +1045,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     <ClipboardList className="h-7 w-7" />
                   </div>
                   <div>
-                    <h3 className="text-2xl font-bold text-gray-900">{detailModal.item.codigo_proyecto || 'Sin código'}</h3>
+                    <h3 className="text-2xl font-bold text-gray-900">{(detailModal.item.aprobado && detailModal.item.codigo_proyecto) ? detailModal.item.codigo_proyecto : 'SOLICITUD'}</h3>
                     <p className="text-sm text-gray-500 font-mono">{detailModal.item.codigo_proyecto || 'Sin código'}</p>
                   </div>
                 </div>
@@ -1129,7 +1104,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               )}
             </div>
             <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-3">
-              <button onClick={() => navigate(`/proyectos/etapas?solicitud=${detailModal.item!.id_solicitud_servicio}`)} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 transition-colors font-medium">Ver Etapas</button>
+              <button onClick={() => navigate(`/proyectos/etapas?proyecto=${detailModal.item!.id_proyecto_servicio}`)} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 transition-colors font-medium">Ver Etapas</button>
               <button onClick={() => setDetailModal({ isOpen: false, item: null })} className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium">Cerrar</button>
             </div>
           </div>
@@ -1240,7 +1215,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           </div>
       </ModalOverlay>
 
-      <ModalOverlay isOpen={aprobarModal.isOpen} onClose={() => { setAprobarModal({ isOpen: false, solicitud: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({}); setCreacionPendiente(null); setPendingClientData(null); setView('list'); }} ariaLabel="Aprobar Proyecto">
+      <ModalOverlay isOpen={aprobarModal.isOpen} onClose={() => { setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({});  setPendingClientData(null); setView('list'); }} ariaLabel="Aprobar Proyecto">
           <div className="bg-white shadow-2xl max-w-3xl w-full max-h-[100dvh] overflow-auto animate-scale-in sm:max-h-[90dvh] sm:rounded-2xl">
             <div className="p-4 md:p-6 border-b border-gray-200 bg-gradient-to-r from-brand-50 to-brand-50">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1250,10 +1225,10 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   </div>
                   <div>
                     <h3 className="text-xl font-bold text-gray-900">Aprobar Proyecto</h3>
-                    <p className="text-sm text-gray-500">{aprobarModal.solicitud?.codigo_solicitud || 'Sin código'}</p>
+                    <p className="text-sm text-gray-500">{aprobarModal.proyecto?.codigo_proyecto || 'Sin código'}</p>
                   </div>
                 </div>
-                <button onClick={() => { setAprobarModal({ isOpen: false, solicitud: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({}); setCreacionPendiente(null); setPendingClientData(null); setView('list'); }} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
+                <button onClick={() => { setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({});  setPendingClientData(null); setView('list'); }} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
                   <X className="h-6 w-6 text-gray-500" />
                 </button>
               </div>
@@ -1270,7 +1245,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 <button
                   onClick={() => {
                     setAprobarModal(prev => ({ ...prev, modo: 'crear' }));
-                    setFormContrato({ fecha: toISODateLocal(), id_cliente: aprobarModal.solicitud?.id_cliente });
+                    setFormContrato({ fecha: toISODateLocal(), id_cliente: aprobarModal.proyecto?.id_cliente });
                     setClienteSearch('');
                   }}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${aprobarModal.modo === 'crear' ? 'bg-brand-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
@@ -1590,8 +1565,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               ) : null}
             </div>
             <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-3">
-              <button onClick={() => { setAprobarModal({ isOpen: false, solicitud: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({}); setCreacionPendiente(null); setPendingClientData(null); setView('list'); }} className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium">Cancelar</button>
-              <button onClick={confirmarAprobacion} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 shadow-lg hover:shadow-xl transition-all font-medium">Confirmar Aprobación</button>
+              <button onClick={() => { setAprobarModal({ isOpen: false, proyecto: null, modo: 'seleccionar', contratos: [], loadingContratos: false }); setFormContrato({}); setSuplementosPorContrato({});  setPendingClientData(null); setView('list'); }} className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium">Cancelar</button>
+              <button onClick={confirmarAprobacion} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 shadow-lg hover:shadow-xl transition-all font-medium">Asignar contrato</button>
             </div>
           </div>
       </ModalOverlay>

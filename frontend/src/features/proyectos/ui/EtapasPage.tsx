@@ -15,9 +15,9 @@ import { useMonedaContrato } from './hooks/useMonedaContrato';
 
 type View = 'list' | 'form';
 
-type SolicitudInfo = {
-  codigo_solicitud?: string;
+type ProyectoInfo = {
   codigo_proyecto?: string;
+  codigo_solicitud?: string;
   numero?: string;
   descripcion?: string;
 };
@@ -28,22 +28,22 @@ const LARGO_NOMBRE_ETAPA = 150;
 export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const solicitudId = searchParams.get('solicitud');
+  const proyectoId = searchParams.get('proyecto');
   const [view, setView] = useState<View>('list');
 
   const hoy = toISODateLocal();
 
   const [etapas, setEtapas] = useState<Etapa[]>([]);
   const [monedas, setMonedas] = useState<Moneda[]>([]);
-  const [solicitudInfo, setSolicitudInfo] = useState<SolicitudInfo | null>(null);
-  const solicitudIdRef = useRef(solicitudId);
+  const [proyectoInfo, setProyectoInfo] = useState<ProyectoInfo | null>(null);
+  const proyectoIdRef = useRef(proyectoId);
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSaving, setIsSaving] = useState(false);
 
-  // Moneda del contrato de la solicitud: se usa fija y no se puede cambiar
-  const { data: monedaContrato } = useMonedaContrato(casosUso, solicitudId ? Number(solicitudId) : null);
+  // Moneda del contrato de la proyecto: se usa fija y no se puede cambiar
+  const { data: monedaContrato } = useMonedaContrato(casosUso, proyectoId ? Number(proyectoId) : null);
   useEffect(() => {
     if (monedaContrato) {
       setFormData(prev => ({ ...prev, id_moneda: monedaContrato }));
@@ -69,32 +69,32 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadInitialData(); }, []);
 
-  const cargarSolicitudInfo = async (): Promise<SolicitudInfo | null> => {
-    const id = solicitudId;
+  const cargarProyectoInfo = async (): Promise<ProyectoInfo | null> => {
+    const id = proyectoId;
     if (!id) return null;
     try {
-      const s = await casosUso.getSolicitud(Number(id));
-      if (solicitudIdRef.current !== id) return null;
-      const info: SolicitudInfo = {
-        codigo_solicitud: s.codigo_solicitud,
+      const s = await casosUso.getProyectoServicio(Number(id));
+      if (proyectoIdRef.current !== id) return null;
+      const info: ProyectoInfo = {
         codigo_proyecto: s.codigo_proyecto,
+        codigo_solicitud: s.codigo_solicitud,
         numero: s.numero,
         descripcion: s.descripcion,
       };
-      setSolicitudInfo(info);
+      setProyectoInfo(info);
       return info;
     } catch {
-      if (solicitudIdRef.current === id) setSolicitudInfo(null);
+      if (proyectoIdRef.current === id) setProyectoInfo(null);
       return null;
     }
   };
 
   useEffect(() => {
-    solicitudIdRef.current = solicitudId;
-    setSolicitudInfo(null);
-    if (solicitudId) cargarSolicitudInfo();
+    proyectoIdRef.current = proyectoId;
+    setProyectoInfo(null);
+    if (proyectoId) cargarProyectoInfo();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [solicitudId]);
+  }, [proyectoId]);
 
   const [menu, setMenu] = useState<{ id: number; x: number; y: number; anchor: { top: number; left: number; right: number; bottom: number } } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -143,13 +143,13 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const loadEtapas = async () => {
-    if (!solicitudId) return;
-    try { const data = await casosUso.getEtapasBySolicitud(Number(solicitudId)); setEtapas(data); }
+    if (!proyectoId) return;
+    try { const data = await casosUso.getEtapasByProyecto(Number(proyectoId)); setEtapas(data); }
     catch (error) { console.error('Error:', error); }
   };
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (view === 'list' && solicitudId) loadEtapas(); }, [view, solicitudId]);
+  useEffect(() => { if (view === 'list' && proyectoId) loadEtapas(); }, [view, proyectoId]);
 
   const handleFechaEntregaChange = (fecha_entrega: string) => {
     setFormData(prev => {
@@ -188,7 +188,7 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         await casosUso.updateEtapa(editingId, data);
       } else {
         const data: EtapaCreate = {
-          id_solicitud_servicio: Number(solicitudId),
+          id_proyecto_servicio: Number(proyectoId),
           nombre_etapa: formData.nombre_etapa,
           fecha_entrega: fechaEntrega,
           fecha_pago: fechaPago,
@@ -244,7 +244,7 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       return;
     }
 
-    const abrirNuevaEtapa = (info: SolicitudInfo | null) => {
+    const abrirNuevaEtapa = (info: ProyectoInfo | null) => {
       resetForm();
       setFormData({
         tipo_etapa: 'TAREAS',
@@ -257,13 +257,13 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       setView('form');
     };
 
-    // Si la solicitud aún no cargó, se consulta antes de abrir para que la
+    // Si la proyecto aún no cargó, se consulta antes de abrir para que la
     // etapa nueva nazca con el nombre y la descripción del proyecto.
-    if (solicitudInfo || !solicitudId) {
-      abrirNuevaEtapa(solicitudInfo);
+    if (proyectoInfo || !proyectoId) {
+      abrirNuevaEtapa(proyectoInfo);
       return;
     }
-    cargarSolicitudInfo().then(abrirNuevaEtapa);
+    cargarProyectoInfo().then(abrirNuevaEtapa);
   };
 
   const filteredEtapas = useMemo(() => {
@@ -294,21 +294,21 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Etapas</h1>
             <p className="text-gray-500 mt-1">
-              {solicitudInfo ? `${solicitudInfo.codigo_proyecto || solicitudInfo.codigo_solicitud || ''} ${solicitudInfo.numero || ''}`.trim() : 'Solicitud'} — {filteredEtapas.length} etapa{filteredEtapas.length !== 1 ? 's' : ''}
+              {proyectoInfo ? `${proyectoInfo.codigo_proyecto || proyectoInfo.codigo_solicitud || ''} ${proyectoInfo.numero || ''}`.trim()  : 'Proyecto'} — {filteredEtapas.length} etapa{filteredEtapas.length !== 1 ? 's' : ''}
             </p>
           </div>
         </div>
-        <CreateButton label="Nueva Etapa" onClick={() => openForm()} disabled={!solicitudId} />
+        <CreateButton label="Nueva Etapa" onClick={() => openForm()} disabled={!proyectoId} />
       </div>
 
-      {solicitudId && (
+      {proyectoId && (
         <Card className="bg-gradient-to-r from-brand-50 to-brand-50 border-brand-200">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <Tag className="h-5 w-5 text-brand-600" />
               <div>
                 <p className="text-sm text-brand-700 font-medium">Proyecto seleccionado</p>
-                <p className="text-lg font-bold text-brand-900">{solicitudInfo?.codigo_proyecto || solicitudInfo?.codigo_solicitud}</p>
+                <p className="text-lg font-bold text-brand-900">{proyectoInfo?.codigo_proyecto || proyectoInfo?.codigo_solicitud}</p>
               </div>
             </div>
           </CardContent>

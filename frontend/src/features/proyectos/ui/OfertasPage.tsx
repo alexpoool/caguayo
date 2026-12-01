@@ -315,7 +315,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     try {
       const [monedasRes, solicitudesRes, etapasRes] = await Promise.all([
         fetchCatalogInBatches(queryClient, ['proyectos', 'monedas'], (skip, limit) => casosUso.getMonedas(skip, limit)),
-        fetchCatalogInBatches(queryClient, ['proyectos', 'solicitudes'], (skip, limit) => casosUso.getSolicitudes(skip, limit)),
+        fetchCatalogInBatches(queryClient, ['proyectos', 'solicitudes'], (skip, limit) => casosUso.getProyectosServicio(skip, limit)),
         fetchCatalogInBatches(queryClient, ['proyectos', 'etapas'], (skip, limit) => casosUso.getAllEtapas(skip, limit))
       ]);
       setMonedas(monedasRes);
@@ -331,7 +331,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const loadEtapasBySolicitud = async (solicitudId: number) => {
     setCargandoEtapasSolicitud(true);
     try {
-      const etapasData = await casosUso.getEtapasBySolicitud(solicitudId);
+      const etapasData = await casosUso.getEtapasByProyecto(solicitudId);
       setEtapasSolicitud(etapasData);
     } catch (error) { console.error('Error:', error); setEtapasSolicitud([]); }
     finally { setCargandoEtapasSolicitud(false); }
@@ -526,7 +526,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             .catch(() => setTareasDeEtapa([]));
         }
       } else if (solicitudParam) {
-        const etapa = etapasSolicitud.find(e => e.id_solicitud_servicio === Number(solicitudParam));
+        const etapa = etapasSolicitud.find(e => e.id_proyecto_servicio === Number(solicitudParam));
         if (etapa) {
           setSelectedEtapaId(etapa.id_etapa);
           setFormData(prev => ({
@@ -606,7 +606,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     }
 
     const etapaFactura = etapas.find(e => e.id_etapa === item.id_etapa);
-    const solicitudFactura = solicitudes.find(s => s.id_solicitud_servicio === etapaFactura?.id_solicitud_servicio);
+    const solicitudFactura = solicitudes.find(s => s.id_proyecto_servicio === etapaFactura?.id_proyecto_servicio);
     const clienteId = solicitudFactura?.id_cliente;
 
     let clientesData: Cliente[] = [];
@@ -940,8 +940,8 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 placeholder="Buscar proyecto..."
                 items={solicitudes}
                 selectedId={selectedSolicitudId}
-                getLabel={(s) => s.codigo_proyecto || `Solicitud #${s.id_solicitud_servicio}`}
-                getId={(s) => s.id_solicitud_servicio}
+                getLabel={(s) => s.codigo_proyecto || `Solicitud #${s.id_proyecto_servicio}`}
+                getId={(s) => s.id_proyecto_servicio}
                 onSelect={handleSelectSolicitud}
                 disabled={!!solicitudParam}
               />
