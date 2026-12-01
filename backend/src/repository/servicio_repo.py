@@ -1,9 +1,12 @@
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlalchemy import String, cast, func, or_
+from sqlalchemy import String, and_, cast, func, or_
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from decimal import Decimal
+from src.models.cliente import Cliente
+from src.models.cliente_natural import ClienteNatural
+from src.models.cliente_tcp import ClienteTCP
 from src.models.servicio import (
     Servicio,
     ProyectoServicio,
@@ -51,6 +54,33 @@ servicio_repo = CRUDBase[Servicio, ServicioCreate, ServicioUpdate](Servicio)
 # ==========================================
 # PROYECTO DE SERVICIO
 # ==========================================
+def _cliente_ids_por_nombre(search: str):
+    """Busca por el nombre visible de clientes jurídicos, naturales y TCP."""
+    pattern = f"%{search}%"
+    return (
+        select(Cliente.id_cliente)
+        .outerjoin(ClienteNatural, ClienteNatural.id_cliente == Cliente.id_cliente)
+        .outerjoin(ClienteTCP, ClienteTCP.id_cliente == Cliente.id_cliente)
+        .where(
+            or_(
+                and_(\n                    ClienteNatural.id_cliente.is_(None),\n                    ClienteTCP.id_cliente.is_(None),\n                    Cliente.nombre.ilike(pattern),\n                ),
+                func.concat_ws(
+                    " ",
+                    ClienteNatural.nombre,
+                    ClienteNatural.primer_apellido,
+                    ClienteNatural.segundo_apellido,
+                ).ilike(pattern),
+                func.concat_ws(
+                    " ",
+                    ClienteTCP.nombre,
+                    ClienteTCP.primer_apellido,
+                    ClienteTCP.segundo_apellido,
+                ).ilike(pattern),
+            )
+        )
+    )
+
+
 class ProyectoServicioRepository(
     CRUDBase[ProyectoServicio, ProyectoServicioCreate, ProyectoServicioUpdate]
 ):
@@ -64,9 +94,7 @@ class ProyectoServicioRepository(
         no_confirmadas: bool = False,
         aprobado: Optional[bool] = None,
     ) -> List[ProyectoServicio]:
-        # Filtros opcionales para que el conteo del header X-Total-Count (y la
-        # lista) reflejen lo que ve el usuario. Los campos son los mismos que
-        # filtraba el cliente: codigo_proyecto + descripcion.
+        # La búsqueda del listado se limita al nombre visible del cliente.
         statement = select(ProyectoServicio)
         if estado:
             statement = statement.where(ProyectoServicio.estado == estado)
@@ -75,13 +103,8 @@ class ProyectoServicioRepository(
         if aprobado is not None:
             statement = statement.where(ProyectoServicio.aprobado == aprobado)
         if search:
-            pattern = f"%{search}%"
             statement = statement.where(
-                or_(
-                    ProyectoServicio.codigo_proyecto.ilike(pattern),
-                    ProyectoServicio.codigo_solicitud.ilike(pattern),
-                    ProyectoServicio.descripcion.ilike(pattern),
-                )
+                ProyectoServicio.id_cliente.in_(_cliente_ids_por_nombre(search))
             )
         statement = (
             statement.offset(skip)
@@ -106,13 +129,8 @@ class ProyectoServicioRepository(
         if aprobado is not None:
             statement = statement.where(ProyectoServicio.aprobado == aprobado)
         if search:
-            pattern = f"%{search}%"
             statement = statement.where(
-                or_(
-                    ProyectoServicio.codigo_proyecto.ilike(pattern),
-                    ProyectoServicio.codigo_solicitud.ilike(pattern),
-                    ProyectoServicio.descripcion.ilike(pattern),
-                )
+                ProyectoServicio.id_cliente.in_(_cliente_ids_por_nombre(search))
             )
         result = await db.exec(statement)
         return result.one()
