@@ -63,7 +63,11 @@ def _cliente_ids_por_nombre(search: str):
         .outerjoin(ClienteTCP, ClienteTCP.id_cliente == Cliente.id_cliente)
         .where(
             or_(
-                and_(\n                    ClienteNatural.id_cliente.is_(None),\n                    ClienteTCP.id_cliente.is_(None),\n                    Cliente.nombre.ilike(pattern),\n                ),
+                and_(
+                    ClienteNatural.id_cliente.is_(None),
+                    ClienteTCP.id_cliente.is_(None),
+                    Cliente.nombre.ilike(pattern),
+                ),
                 func.concat_ws(
                     " ",
                     ClienteNatural.nombre,
