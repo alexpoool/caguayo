@@ -13,7 +13,7 @@ import type {
   ContratoWithDetails,
   Moneda,
 } from '../domain/ventas';
-import { Plus, Trash2, Edit, ArrowLeft, Search, FileText, User, Tag, X, Layers, Receipt, Menu } from 'lucide-react';
+import { Plus, Trash2, Edit, Search, FileText, User, Tag, X, Layers, Receipt, Menu } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { addYears, formatFecha, toISODateLocal} from '@/utils/fecha';
@@ -269,7 +269,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
         await casosUso.actualizarContrato(editingId, data);
         toast.success('Actualizado');
       } else {
-        const nuevoContrato = await casosUso.crearContrato(data);
+        await casosUso.crearContrato(data);
         toast.success('Creado');
       }
       setView('list');
