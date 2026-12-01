@@ -292,7 +292,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
 
   const loadEtapasBySolicitud = async (solicitudId: number) => {
     try {
-      const etapasData = await casosUso.getEtapasBySolicitud(solicitudId);
+      const etapasData = await casosUso.getEtapasByProyecto(solicitudId);
       setEtapas(etapasData);
     } catch (error) { console.error('Error:', error); setEtapas([]); }
   };
