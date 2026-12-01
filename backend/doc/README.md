@@ -1,56 +1,54 @@
 # Documentación del backend
 
-Esta carpeta contiene la documentación funcional y técnica del backend de Caguayo. Debe mantenerse como **documentación espejo** de los módulos y contratos reales: cuando el código cambia de forma observable, su documentación relacionada se revisa en el mismo PR.
+La documentación del backend se mantiene como espejo de la implementación real. La arquitectura general está descrita en [Backend.md](Backend.md); este README funciona como índice para localizar la información.
 
-## Organización
+## Documentos principales
 
-Mantener una estructura por módulo/feature, no una copia literal de cada archivo Python:
+- [Backend.md](Backend.md): stack, arquitectura, responsabilidades, persistencia multibase, API, seguridad, pruebas y convenciones generales.
+- [modulos/](modulos/): documentación funcional y técnica de cada módulo del ERP.
+- [arquitectura/](arquitectura/): documentación transversal de arquitectura cuando exista contenido que no corresponda al documento general.
+- [base-datos/](base-datos/): modelo de datos, relaciones y migraciones cuando requieran documentación detallada.
+- [api/](api/): convenciones y contratos transversales de la API.
+
+## Organización por módulo
+
+Crear documentos solo para módulos existentes y con contenido confirmado. Como guía, cada módulo puede organizarse así:
 
 ```
-doc/
-├── README.md
-├── arquitectura/
-│   ├── vision-general.md
-│   ├── multibase-y-sesiones.md
-│   └── seguridad-y-permisos.md
-├── base-datos/
-│   ├── modelo-de-datos.md
-│   └── migraciones.md
-├── api/
-│   └── convenciones-api.md
-└── modulos/
-    └── <modulo>/
-        ├── README.md
-        ├── reglas-de-negocio.md
-        ├── api.md
-        └── persistencia.md
+modulos/
+└── <modulo>/
+    ├── README.md
+    ├── reglas-de-negocio.md
+    ├── api.md
+    └── persistencia.md
 ```
 
-Crear solo documentos que tengan contenido real. No generar archivos vacíos ni documentar módulos que no existan.
+No generar archivos vacíos ni copiar la estructura de cada archivo Python. La documentación debe explicar el comportamiento y enlazar a la implementación.
 
-## Qué debe documentarse
+## Qué documentar
 
-Para cada módulo que lo necesite:
+Según corresponda al módulo:
 
 - Propósito, alcance y conceptos principales.
 - Flujos y reglas de negocio confirmadas.
 - Endpoints: método, ruta, autenticación/permisos, parámetros, filtros, paginación, códigos HTTP y esquemas de respuesta.
-- Servicios/repositorios implicados y responsabilidades.
+- Servicios y repositorios implicados.
 - Tablas, relaciones, restricciones e índices relevantes.
 - Estados y transiciones permitidas.
 - Errores funcionales conocidos y comportamiento esperado.
 - Pruebas relevantes y escenarios límite.
-- Referencias relativas a archivos de implementación y a otros documentos.
+- Referencias relativas a archivos de implementación y otros documentos.
 
-## Regla de espejo
+## Regla de documentación espejo
 
-1. Identificar el módulo afectado en `src/routes/`, `src/services/`, `src/repository/`, `src/models/` y `src/dto/`.
-2. Localizar el documento correspondiente en `doc/modulos/`.
-3. Actualizarlo cuando cambie un endpoint, contrato, regla, permiso, estado, relación, migración o comportamiento.
-4. Actualizar este índice si se crea un módulo/documento nuevo.
-5. Enlazar código y documentos mediante rutas relativas; evitar copiar bloques extensos de implementación.
-6. Si el comportamiento no está confirmado, marcarlo como **Pendiente de definición**.
-7. Si un cambio no afecta comportamiento ni comprensión técnica, no añadir documentación artificial; dejar constancia en el PR si se revisó y no aplicaba.
+1. Revisar primero [Backend.md](Backend.md) y los documentos existentes del módulo.
+2. Identificar la implementación en `src/routes/`, `src/services/`, `src/repository/`, `src/models/` y `src/dto/`.
+3. Actualizar el documento existente cuando cambie un endpoint, contrato, regla, permiso, estado, relación, migración o comportamiento.
+4. Actualizar este índice cuando se cree o renombre documentación.
+5. Actualizar [Backend.md](Backend.md) cuando cambie la arquitectura general, una convención transversal o el stack.
+6. Enlazar código y documentos mediante rutas relativas; evitar copiar bloques extensos de implementación.
+7. Si el comportamiento no está confirmado, marcarlo como **Pendiente de definición**.
+8. Si un cambio no afecta comportamiento ni comprensión técnica, no añadir documentación artificial; explicar en el PR por qué no aplica.
 
 ## Plantilla mínima de un módulo
 
@@ -74,8 +72,8 @@ Para cada módulo que lo necesite:
 - Usar ejemplos ficticios, nunca credenciales o datos personales reales.
 - Mantener los ejemplos sincronizados con DTOs y rutas actuales.
 - No describir como existente una funcionalidad futura.
-- Evitar contradicciones entre documentos; actualizar enlaces y referencias.
-- No tratar esta documentación como fuente superior al código: ante discrepancias, verificar la implementación y corregir el documento.
+- Evitar contradicciones entre documentos y mantener enlaces válidos.
+- La implementación y los esquemas vigentes son la fuente de verdad.
 
 ## Pull Requests
 
