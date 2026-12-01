@@ -1,6 +1,6 @@
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlalchemy import String, cast, func, or_
+from sqlalchemy import String, and_, cast, func, or_
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from decimal import Decimal
@@ -63,7 +63,7 @@ def _cliente_ids_por_nombre(search: str):
         .outerjoin(ClienteTCP, ClienteTCP.id_cliente == Cliente.id_cliente)
         .where(
             or_(
-                Cliente.nombre.ilike(pattern),
+                and_(\n                    ClienteNatural.id_cliente.is_(None),\n                    ClienteTCP.id_cliente.is_(None),\n                    Cliente.nombre.ilike(pattern),\n                ),
                 func.concat_ws(
                     " ",
                     ClienteNatural.nombre,
