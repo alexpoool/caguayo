@@ -147,6 +147,10 @@ pnpm check
 
 ## 11. Documentación espejo (`frontend/doc/`)
 
+- `frontend/doc/Frontend.md` es el documento principal de arquitectura, stack, navegación, estado remoto y convenciones generales del frontend. Debe actualizarse cuando cambie alguno de esos aspectos.
+- `frontend/doc/README.md` es el índice de la documentación frontend.
+- La documentación funcional detallada de pantallas y recorridos se organiza en `frontend/doc/modulos/` y carpetas temáticas cuando corresponda.
+
 La documentación del frontend debe mantenerse en `frontend/doc/` y reflejar los módulos, pantallas y flujos reales de la aplicación.
 
 - Antes de crear o modificar documentación, revisar `frontend/doc/` y actualizar el documento existente adecuado; evitar duplicados.
