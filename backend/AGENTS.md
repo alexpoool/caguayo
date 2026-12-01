@@ -306,6 +306,10 @@ No asumir comandos npm, tsc, Jest ni scripts db:migrate que no estén definidos 
 
 ## 16. Documentación espejo (`backend/doc/`)
 
+- `backend/doc/Backend.md` es el documento principal de arquitectura, stack, responsabilidades y convenciones generales del backend. Debe actualizarse cuando cambie alguno de esos aspectos.
+- `backend/doc/README.md` es el índice de la documentación backend.
+- La documentación funcional y técnica detallada se organiza en `backend/doc/modulos/` y carpetas temáticas cuando corresponda.
+
 La documentación del backend debe mantenerse en `backend/doc/` y reflejar la estructura funcional y técnica real del código.
 
 - Antes de crear o modificar documentación, revisar el contenido existente de `backend/doc/` para actualizar el documento correcto y evitar duplicados.
