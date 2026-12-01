@@ -106,7 +106,7 @@ export function CertificacionesPage({ casosUso }: { casosUso: CasosUsoProyectos 
       setEtapas(etapasRes);
       const map: Record<number, { codigo_proyecto?: string; id_proyecto_servicio: number }> = {};
       proyectosRes.forEach((s: any) => { map[s.id_proyecto_servicio] = s; });
-      setSolicitudesMap(map);
+      setProyectosServicioMap(map);
     } catch (error) {
       console.error('Error loading data:', error);
       toast.error('Error al cargar datos');
