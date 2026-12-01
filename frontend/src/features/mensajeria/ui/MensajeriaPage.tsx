@@ -4,7 +4,7 @@ import {
   Check,
   CheckCheck,
   Search,
-  RefreshCw,
+  Trash2,
   Loader2,
   MessageCircle,
   Plus,
@@ -57,6 +57,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
     bandejaBloqueada,
     abrirConversacion,
     cerrarConversacion,
+    ocultarConversacion,
     cargarConversaciones,
     enviar,
     crearConversacion,
@@ -73,6 +74,7 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
   const [buscando, setBuscando] = useState(false);
   const [errorBusqueda, setErrorBusqueda] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
+  const [borrando, setBorrando] = useState(false);
   const [errorNueva, setErrorNueva] = useState<string | null>(null);
   const historialRef = useRef<HTMLDivElement>(null);
 
@@ -124,6 +126,24 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
     const original = texto;
     if (await enviar(limpio)) {
       setBorradores((prev) => prev[id] === original ? { ...prev, [id]: '' } : prev);
+    }
+  };
+
+  const borrarChat = async () => {
+    if (!seleccionada || borrando || enviando) return;
+    if (!window.confirm('¿Quitar este chat de tu bandeja? Se conserva el historial y reaparecerá al abrirlo o recibir un mensaje nuevo.')) return;
+    const id = seleccionada.id;
+    setBorrando(true);
+    try {
+      if (await ocultarConversacion(id)) {
+        setBorradores(prev => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+      }
+    } finally {
+      setBorrando(false);
     }
   };
 
@@ -212,10 +232,6 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
               <input aria-label="Buscar conversaciones" placeholder="Buscar conversaciones…" value={filtro}
               onChange={(e) => setFiltro(e.target.value)} className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-brand-500 focus:outline-none" />
             </div>
-            <button type="button" aria-label="Actualizar conversaciones" title="Actualizar conversaciones"
-              onClick={() => void cargarConversaciones()} className="rounded-lg border border-gray-300 p-2 text-gray-600 hover:bg-gray-50">
-              <RefreshCw className={`h-4 w-4 ${cargandoConversaciones ? 'animate-spin' : ''}`} />
-            </button>
           </div>
 
           {mostrarNueva && !bandejaBloqueada && (
@@ -258,7 +274,6 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
                     ))}
                 </div>
               )}
-              <p className="text-xs text-gray-500">Asistente inteligente: disponible en la Fase 2.</p>
               {errorNueva && (
                 <p className="text-xs text-red-600">{errorNueva}</p>
               )}
@@ -353,13 +368,18 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
                 <button type="button" onClick={cerrarConversacion} className="mb-2 inline-flex items-center gap-1 text-sm text-brand-600 md:hidden">
                   <ArrowLeft className="h-4 w-4" /> Conversaciones
                 </button>
-                <h2 className="truncate text-sm font-bold text-gray-900">
-                  {tituloConversacion(seleccionada, idUsuario)}
-                </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="min-w-0 truncate text-sm font-bold text-gray-900">
+                    {tituloConversacion(seleccionada, idUsuario)}
+                  </h2>
+                  <button type="button" aria-label="Quitar chat de mi bandeja" title="Quitar chat de mi bandeja"
+                    disabled={borrando || enviando} onClick={() => void borrarChat()}
+                    className="shrink-0 rounded-lg p-2 text-gray-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-50">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
                 <p className="text-xs text-gray-500">
-                  {seleccionada.canal === 'person_to_agent'
-                    ? 'Canal persona-agente · disponible en Fase 2'
-                    : nombreInterlocutor(seleccionada, idUsuario) || 'Conversación interna'}
+                  {nombreInterlocutor(seleccionada, idUsuario) || 'Conversación interna'}
                 </p>
               </header>
 

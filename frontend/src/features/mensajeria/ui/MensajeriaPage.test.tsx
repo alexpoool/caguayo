@@ -38,6 +38,7 @@ const mensaje: Mensaje = {
 const repositorio: MensajeriaRepositorio = {
   buscarContactos: vi.fn().mockResolvedValue([{ id_usuario: 2, nombre: 'Ana Prueba', alias: 'ana' }]),
   listarConversaciones: vi.fn().mockResolvedValue([conversacion]),
+  ocultarConversacion: vi.fn().mockResolvedValue(undefined),
   listarMensajes: vi.fn().mockResolvedValue([mensaje]),
   enviarMensaje: vi.fn().mockResolvedValue(mensaje),
   marcarEntregado: vi.fn().mockResolvedValue({ ...mensaje, entregado_en: '2026-11-29T10:01:30Z' }),
@@ -62,6 +63,19 @@ describe('MensajeriaPage', () => {
     expect(screen.getByText('Vista previa')).toBeInTheDocument();
     expect(await screen.findByText('hola desde el otro lado')).toBeInTheDocument();
     expect(screen.getAllByText('Ana Prueba').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('no tiene botón de refresco y permite quitar el chat propio', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      render(<MensajeriaPage casosUso={crearCasosUsoMensajeria(repositorio)} />);
+      fireEvent.click(await screen.findByText('Equipo'));
+      expect(screen.queryByRole('button', { name: 'Actualizar conversaciones' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Quitar chat de mi bandeja' }));
+      await waitFor(() => expect(repositorio.ocultarConversacion).toHaveBeenCalledWith('conv-1'));
+    } finally {
+      confirm.mockRestore();
+    }
   });
 
   it('abre el formulario desde el estado vacío', async () => {

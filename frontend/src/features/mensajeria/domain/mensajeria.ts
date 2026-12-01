@@ -49,6 +49,7 @@ export interface ContactoMensajeria {
 export interface MensajeriaRepositorio {
   buscarContactos(consulta: string): Promise<ContactoMensajeria[]>;
   listarConversaciones(): Promise<Conversacion[]>;
+  ocultarConversacion(idConversacion: string): Promise<void>;
   listarMensajes(idConversacion: string): Promise<Mensaje[]>;
   enviarMensaje(idConversacion: string, contenido: string): Promise<Mensaje>;
   marcarEntregado(idMensaje: string): Promise<Mensaje>;

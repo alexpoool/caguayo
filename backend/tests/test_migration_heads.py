@@ -50,4 +50,4 @@ def _cabezas(revisiones):
 
 def test_hay_una_sola_cabeza():
     cabezas = _cabezas(_leer_revisiones())
-    assert cabezas == ["round_business_numeric_2dp"], f"cabezas: {cabezas}"
+    assert cabezas == ["hide_personal_chats_20261201"], f"cabezas: {cabezas}"

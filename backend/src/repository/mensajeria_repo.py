@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Optional, Sequence
 from uuid import UUID
 
-from sqlalchemy import or_, update
+from sqlalchemy import case, or_, update
 from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -52,6 +52,47 @@ class MensajeriaRepository:
 
     # ---------- conversaciones ----------
 
+    async def bloquear_usuarios(self, db: AsyncSession, ids: list[int]) -> set[int]:
+        # PostgreSQL READ COMMITTED: las creaciones simultáneas del mismo par
+        # se serializan tomando los locks de usuarios en orden determinista.
+        resultado = await db.exec(
+            select(Usuario.id_usuario).where(Usuario.id_usuario.in_(ids))
+            .order_by(Usuario.id_usuario).with_for_update()
+        )
+        return set(resultado.all())
+
+    async def buscar_conversacion_directa(
+        self, db: AsyncSession, participantes: list[int],
+    ) -> Optional[Conversacion]:
+        miembros = (
+            select(ConversacionParticipante.id_conversacion)
+            .group_by(ConversacionParticipante.id_conversacion)
+            .having(func.count() == 2)
+            .having(func.sum(
+                case(
+                    (ConversacionParticipante.id_usuario.in_(participantes), 1), else_=0
+                )
+            ) == 2)
+        )
+        resultado = await db.exec(
+            select(Conversacion)
+            .where(Conversacion.canal == "person_to_person", Conversacion.id.in_(miembros))
+            .order_by(Conversacion.creada_en, Conversacion.id).limit(1)
+        )
+        return resultado.first()
+
+    async def mostrar_conversacion(
+        self, db: AsyncSession, *, id_conversacion: UUID, id_usuario: int | None = None,
+    ) -> None:
+        sentencia = update(ConversacionParticipante).where(
+            ConversacionParticipante.id_conversacion == id_conversacion,
+            ConversacionParticipante.oculta.is_(True),
+        )
+        if id_usuario is not None:
+            sentencia = sentencia.where(ConversacionParticipante.id_usuario == id_usuario)
+        await db.execute(sentencia.values(oculta=False).execution_options(synchronize_session=False))
+
+
     async def crear_conversacion(
         self, db: AsyncSession, *, conversacion: Conversacion
     ) -> Conversacion:
@@ -72,6 +113,7 @@ class MensajeriaRepository:
         skip: int = 0,
         limit: int = 50,
         incluir_archivadas: bool = False,
+        canal: str | None = None,
     ) -> Sequence[Conversacion]:
         statement = (
             select(Conversacion)
@@ -79,13 +121,15 @@ class MensajeriaRepository:
                 ConversacionParticipante,
                 ConversacionParticipante.id_conversacion == Conversacion.id,
             )
-            .where(ConversacionParticipante.id_usuario == id_usuario)
+            .where(ConversacionParticipante.id_usuario == id_usuario, ConversacionParticipante.oculta.is_(False))
             .order_by(Conversacion.ultimo_mensaje_en.desc().nullslast(), Conversacion.creada_en.desc())
             .offset(skip)
             .limit(limit)
         )
         if not incluir_archivadas:
             statement = statement.where(Conversacion.archivada == False)  # noqa: E712
+        if canal is not None:
+            statement = statement.where(Conversacion.canal == canal)
         resultado = await db.exec(statement)
         return resultado.all()
 
@@ -152,7 +196,8 @@ class MensajeriaRepository:
         return resumenes
 
     async def contar_conversaciones(
-        self, db: AsyncSession, *, id_usuario: int, incluir_archivadas: bool = False
+        self, db: AsyncSession, *, id_usuario: int, incluir_archivadas: bool = False,
+        canal: str | None = None,
     ) -> int:
         statement = (
             select(func.count())
@@ -161,10 +206,12 @@ class MensajeriaRepository:
                 ConversacionParticipante,
                 ConversacionParticipante.id_conversacion == Conversacion.id,
             )
-            .where(ConversacionParticipante.id_usuario == id_usuario)
+            .where(ConversacionParticipante.id_usuario == id_usuario, ConversacionParticipante.oculta.is_(False))
         )
         if not incluir_archivadas:
             statement = statement.where(Conversacion.archivada == False)  # noqa: E712
+        if canal is not None:
+            statement = statement.where(Conversacion.canal == canal)
         resultado = await db.exec(statement)
         return resultado.one()
 

@@ -39,6 +39,7 @@ function crearRepositorio(overrides: Partial<MensajeriaRepositorio> = {}) {
   const repositorio: MensajeriaRepositorio = {
     buscarContactos: vi.fn().mockResolvedValue([{ id_usuario: 2, nombre: 'Ana Prueba', alias: 'ana' }]),
     listarConversaciones: vi.fn().mockResolvedValue([conversacion]),
+  ocultarConversacion: vi.fn().mockResolvedValue(undefined),
     listarMensajes: vi.fn().mockResolvedValue([mensaje]),
     enviarMensaje: vi.fn().mockResolvedValue({ ...mensaje, id: 'msg-2', id_remitente: 1 }),
     marcarEntregado: vi.fn().mockResolvedValue({ ...mensaje, entregado_en: '2026-11-29T10:01:30Z' }),

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 from datetime import datetime
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
@@ -61,10 +61,10 @@ class MensajeriaRoute(APIRoute):
                 return await handler(request)
             except ProgrammingError as exc:
                 sqlstate = getattr(exc.orig, "sqlstate", None) or getattr(exc.orig, "pgcode", None)
-                if sqlstate == "42P01":
+                if sqlstate in {"42P01", "42703"}:
                     raise HTTPException(
                         status_code=503,
-                        detail="Mensajería no disponible: faltan tablas en la base seleccionada. "
+                        detail="Mensajería no disponible: faltan tablas o columnas en la base seleccionada. "
                                "Un administrador debe aplicar las migraciones de Alembic.",
                     ) from None
                 raise
@@ -169,6 +169,8 @@ async def crear_conversacion(
     ctx: Contexto,
     db: SesionDB,
 ):
+    if get_current_db() != ctx.tenant_id:
+        raise HTTPException(status_code=403, detail="Contexto de tenant inválido")
     return await mensajeria_service.crear_conversacion(
         db, datos=datos, id_usuario=ctx.id_usuario, tenant_id=ctx.tenant_id
     )
@@ -182,6 +184,7 @@ async def listar_conversaciones(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     incluir_archivadas: bool = Query(False),
+    canal: Literal['person_to_person', 'person_to_agent'] | None = Query(None),
 ):
     if get_current_db() != ctx.tenant_id:
         raise HTTPException(status_code=403, detail="Contexto de tenant inválido")
@@ -190,7 +193,7 @@ async def listar_conversaciones(
         id_usuario=ctx.id_usuario,
         skip=skip,
         limit=limit,
-        incluir_archivadas=incluir_archivadas,
+        incluir_archivadas=incluir_archivadas, canal=canal,
     )
     response.headers["X-Total-Count"] = str(total)
     return items
@@ -220,6 +223,16 @@ async def actualizar_conversacion(
         datos=datos,
         id_usuario=ctx.id_usuario,
     )
+
+
+@router.delete("/conversations/{id_conversacion}", status_code=204, response_class=Response)
+async def ocultar_conversacion(id_conversacion: UUID, ctx: Contexto, db: SesionDB):
+    if get_current_db() != ctx.tenant_id:
+        raise HTTPException(status_code=403, detail="Contexto de tenant inválido")
+    await mensajeria_service.ocultar_conversacion(
+        db, id_conversacion=id_conversacion, id_usuario=ctx.id_usuario,
+    )
+    return Response(status_code=204)
 
 
 @router.get(

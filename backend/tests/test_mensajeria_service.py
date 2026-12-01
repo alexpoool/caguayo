@@ -397,3 +397,56 @@ async def test_resumenes_con_nombres_vista_previa_y_no_leidos(sesion, servicio):
     await servicio.marcar_leido(sesion, id_mensaje=msg.id, id_usuario=2, tenant_id="caguayo_test")
     leidos, _ = await servicio.listar_resumenes(sesion, id_usuario=2)
     assert leidos[0].no_leidos == 0
+
+
+@pytest.mark.asyncio
+async def test_reutiliza_chat_directo_en_ambos_sentidos(sesion, servicio):
+    primero = await servicio.crear_conversacion(
+        sesion, datos=ConversacionCreate(titulo="Original", participantes=[2]),
+        id_usuario=1, tenant_id="caguayo_test",
+    )
+    segundo = await servicio.crear_conversacion(
+        sesion, datos=ConversacionCreate(titulo="Nuevo", participantes=[1]),
+        id_usuario=2, tenant_id="caguayo_test",
+    )
+    assert primero.id == segundo.id
+    assert segundo.titulo == "Original"
+    assert await servicio.repo.contar_conversaciones(sesion, id_usuario=1) == 1
+
+
+@pytest.mark.asyncio
+async def test_ocultar_solo_para_mi_y_reaparece(sesion, servicio):
+    conv = await servicio.crear_conversacion(
+        sesion, datos=ConversacionCreate(participantes=[2]),
+        id_usuario=1, tenant_id="caguayo_test",
+    )
+    await servicio.enviar_mensaje(sesion, id_conversacion=conv.id,
+        datos=MensajeCreate(contenido="historial"), id_usuario=2, tenant_id="caguayo_test")
+    with pytest.raises(HTTPException) as exc:
+        await servicio.ocultar_conversacion(sesion, id_conversacion=conv.id, id_usuario=3)
+    assert exc.value.status_code == 403
+    for _ in range(2):
+        await servicio.ocultar_conversacion(sesion, id_conversacion=conv.id, id_usuario=1)
+    assert (await servicio.listar_resumenes(sesion, id_usuario=1))[1] == 0
+    assert (await servicio.listar_resumenes(sesion, id_usuario=2))[1] == 1
+    assert await servicio.repo.contar_mensajes(sesion, id_conversacion=conv.id) == 1
+    mismo = await servicio.crear_conversacion(
+        sesion, datos=ConversacionCreate(participantes=[2]),
+        id_usuario=1, tenant_id="caguayo_test")
+    assert mismo.id == conv.id
+    assert (await servicio.listar_resumenes(sesion, id_usuario=1))[1] == 1
+    await servicio.ocultar_conversacion(sesion, id_conversacion=conv.id, id_usuario=1)
+    await servicio.enviar_mensaje(sesion, id_conversacion=conv.id,
+        datos=MensajeCreate(contenido="nuevo"), id_usuario=2, tenant_id="caguayo_test")
+    assert (await servicio.listar_resumenes(sesion, id_usuario=1))[1] == 1
+    assert await servicio.repo.contar_mensajes(sesion, id_conversacion=conv.id) == 2
+
+
+@pytest.mark.asyncio
+async def test_bandeja_humana_no_incluye_agente(sesion, servicio):
+    await servicio.crear_conversacion(sesion, datos=ConversacionCreate(canal="person_to_agent"),
+        id_usuario=1, tenant_id="caguayo_test")
+    chat = await servicio.crear_conversacion(sesion, datos=ConversacionCreate(participantes=[2]),
+        id_usuario=1, tenant_id="caguayo_test")
+    items, total = await servicio.listar_resumenes(sesion, id_usuario=1, canal="person_to_person")
+    assert total == 1 and [item.id for item in items] == [chat.id]

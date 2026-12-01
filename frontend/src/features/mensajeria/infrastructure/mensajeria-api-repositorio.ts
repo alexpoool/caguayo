@@ -128,7 +128,9 @@ export const mensajeriaApiRepositorio: MensajeriaRepositorio = {
   ),
 
   listarConversaciones: () =>
-    apiClient.get<Conversacion[]>('/mensajeria/conversations'),
+    apiClient.get<Conversacion[]>('/mensajeria/conversations?canal=person_to_person&limit=200'),
+
+  ocultarConversacion: (id) => apiClient.delete<void>(`/mensajeria/conversations/${encodeURIComponent(id)}`),
 
   listarMensajes: (idConversacion) =>
     apiClient.get<Mensaje[]>(
