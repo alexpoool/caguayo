@@ -64,7 +64,7 @@ describe('crearCasosUsoVentas', () => {
     await casos.crearContrato({ nombre: 'Contrato' } as never);
     await casos.actualizarContrato(3, { nombre: 'Editado' } as never);
     await casos.eliminarContrato(3);
-    await casos.actualizarProyectoServicio(9, { id_contrato: 3 });
+    await casos.actualizarProyectoServicio(9, { estado: 'EN NEGOCIACION' });
     await casos.listarClientes(0, 20, 'CLIENTE,AMBAS', 'cliente', onTotal);
     await casos.obtenerCliente(7);
     await casos.crearCliente({ nombre: 'Cliente' } as never);
