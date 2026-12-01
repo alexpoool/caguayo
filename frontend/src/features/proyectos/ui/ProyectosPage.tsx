@@ -34,6 +34,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>('TODAS');
   const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: ProyectoServicio | null }>({ isOpen: false, item: null });
+  const [detailContrato, setDetailContrato] = useState<ContratoWithDetails | null>(null);
+  const [detailContratoLoading, setDetailContratoLoading] = useState(false);
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -502,6 +504,24 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     }
   };
 
+  const openDetailModal = async (item: ProyectoServicio) => {
+    setDetailModal({ isOpen: true, item });
+    setDetailContrato(null);
+    if (!item.id_contrato) {
+      setDetailContratoLoading(false);
+      return;
+    }
+    setDetailContratoLoading(true);
+    try {
+      const contrato = await casosUso.getContrato(item.id_contrato);
+      setDetailContrato(contrato);
+    } catch {
+      toast.error('No se pudo cargar la información del contrato');
+    } finally {
+      setDetailContratoLoading(false);
+    }
+  };
+
   const openSuplementoModal = async (idSuplemento: number) => {
     setSuplementoModal({ isOpen: true, item: null, loading: true });
     try {
@@ -662,7 +682,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   value: `#${item.id_proyecto_servicio}`,
                 },
               ]}
-              onOpen={() => setDetailModal({ isOpen: true, item })}
+              onOpen={() => openDetailModal(item)}
               openLabel={`Ver detalle de ${item.codigo_proyecto || 'el proyecto'}`}
               actions={
                 <>
@@ -753,15 +773,9 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           <Table>
             <TableHeader className="bg-gradient-to-r from-brand-50 to-brand-50">
               <TableRow>
-                <TableHead>
-                  <div className="flex items-center gap-2">
-                    <Tag className="h-4 w-4 text-brand-600" />
-                    Código
-                  </div>
-                </TableHead>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead>Contrato</TableHead>
+                <TableHead><div className="flex items-center gap-2"><Tag className="h-4 w-4 text-brand-600" />Código</div></TableHead>
+                <TableHead>Cliente</TableHead>
+                <TableHead>Descripción</TableHead>
                 <TableHead>Etapas</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
@@ -769,67 +783,33 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             <TableBody>
               {proyectosServicio.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-12 text-gray-500">
+                  <TableCell colSpan={5} className="text-center py-12 text-gray-500">
                     {searchTerm ? 'No se encontraron proyectos que coincidan con la búsqueda' : 'No hay proyectos'}
                   </TableCell>
                 </TableRow>
               ) : (
                 proyectosServicio.map((item) => (
-                  <TableRow key={item.id_proyecto_servicio} className="hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => setDetailModal({ isOpen: true, item })}>
+                  <TableRow key={item.id_proyecto_servicio} className="hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => openDetailModal(item)}>
                     <TableCell>
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-brand-50 text-brand-700 rounded text-sm font-mono font-medium">
                         <Tag className="h-3 w-3" />
                         {(item.aprobado && item.codigo_proyecto) ? item.codigo_proyecto : 'SOLICITUD'}
                       </span>
                       {item.estado_por_revisar && (
-                        <span
-                          className="inline-flex items-center ml-1 align-middle text-amber-500 cursor-help"
-                          title={item.motivo_revision || 'El estado de esta proyecto fue puesto a EN PROCESO por la migración del legacy.'}
-                        >
+                        <span className="inline-flex items-center ml-1 align-middle text-amber-500 cursor-help" title={item.motivo_revision || 'El estado de este proyecto fue puesto a EN PROCESO por la migración del legacy.'}>
                           <AlertTriangle className="h-3.5 w-3.5" />
                         </span>
                       )}
                     </TableCell>
-<TableCell>{formatFecha(item.fecha_solicitud) || 'N/A'}</TableCell>
                     <TableCell>
-{item.estado ? (
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          item.estado === 'TERMINADA' ? 'bg-green-100 text-green-800' :
-                          item.estado === 'CANCELADA' ? 'bg-red-100 text-red-800' :
-                          item.estado === 'EN PROCESO' ? 'bg-brand-100 text-brand-800' :
-                          item.estado === 'EN NEGOCIACION' ? 'bg-brand-100 text-brand-800' :
-                          'bg-yellow-100 text-yellow-800'
-                        }`}>
-                          {item.estado}
-                        </span>
-                      ) : (
-                        <span className="text-gray-400 text-xs">—</span>
-                      )}
+                      <span className="block max-w-[220px] truncate" title={nombreMostrado(clientes.find(c => c.id_cliente === item.id_cliente)) || 'N/A'}>
+                        {nombreMostrado(clientes.find(c => c.id_cliente === item.id_cliente)) || 'N/A'}
+                      </span>
                     </TableCell>
-<TableCell onClick={(e) => e.stopPropagation()}>
-{item.id_contrato ? (
-                        item.id_suplemento ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => item.id_suplemento && openSuplementoModal(item.id_suplemento)}
-                            className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
-                          >
-                            <FilePlus className="h-3.5 w-3.5" />
-                            Suplemento
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => item.id_contrato && openContratoModal(item.id_contrato)}
-                            className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
-                          >
-                            <FileText className="h-3.5 w-3.5" />
-                            Contrato
-                          </Button>
-                        )
-                      ) : null}
+                    <TableCell>
+                      <span className="block max-w-[320px] truncate" title={item.descripcion || 'N/A'}>
+                        {item.descripcion || 'N/A'}
+                      </span>
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <Button
@@ -919,109 +899,64 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const renderForm = () => (
-    <form
-      id={PROYECTO_FORM_ID}
-      onSubmit={(e) => { e.preventDefault(); handleSave(); }}
-      className="p-4 md:p-6"
-    >
+    <form id={PROYECTO_FORM_ID} onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="p-4 md:p-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <Label className="text-sm font-medium">Fecha del proyecto</Label>
-              <DateInput
-                className="mt-1 focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
-                value={formData.fecha_solicitud || ''}
-                onChange={(fecha_solicitud) => handleFechaProyectoChange(fecha_solicitud)}
+        <div className="md:col-span-2 flex gap-2 items-start">
+          <div ref={clienteRef} className="relative flex-1">
+            <Label className="text-sm font-medium">Cliente *</Label>
+            <div className="relative mt-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Buscar cliente..."
+                value={pendingClientData && formData.id_cliente === -1 ? pendingClientData.nombre : formData.id_cliente ? (nombreMostrado(clientes.find(c => c.id_cliente === Number(formData.id_cliente))) || '') : clienteSearch}
+                disabled={!!formData.id_cliente}
+                onChange={(e) => { setClienteSearch(e.target.value); setFormData({ ...formData, id_cliente: '' }); setShowClienteDropdown(true); }}
+                onFocus={() => setShowClienteDropdown(true)}
+                className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white disabled:bg-gray-100"
               />
-            </div>
-            <div>
-              <Label className="text-sm font-medium">Fecha Entrega</Label>
-              <DateInput
-                className="mt-1 focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
-                value={formData.fecha_entrega || addYears(formData.fecha_solicitud || hoy, 1)}
-                onChange={(fecha_entrega) => setFormData({...formData, fecha_entrega})}
-              />
-            </div>
-            <div className="md:col-span-2 flex gap-2 items-start">
-              <div ref={clienteRef} className="relative flex-1">
-                <Label className="text-sm font-medium">Cliente *</Label>
-                <div className="relative mt-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <input
-                    type="text"
-                    placeholder="Buscar cliente..."
-                    value={
-                      pendingClientData && formData.id_cliente === -1
-                        ? pendingClientData.nombre
-                        : formData.id_cliente
-                          ? (nombreMostrado(clientes.find(c => c.id_cliente === Number(formData.id_cliente))) || '')
-                          : clienteSearch
-                    }
-                    disabled={!!formData.id_cliente}
-                    onChange={(e) => {
-                      setClienteSearch(e.target.value);
-                      setFormData({ ...formData, id_cliente: '' });
-                      setShowClienteDropdown(true);
-                    }}
-                    onFocus={() => setShowClienteDropdown(true)}
-                    className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white disabled:bg-gray-100"
-                  />
-                  {(formData.id_cliente || clienteSearch) && (
-                    <button
-                      type="button"
-                      onClick={() => { setFormData({ ...formData, id_cliente: '' }); setClienteSearch(''); setPendingClientData(null); }}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-                {showClienteDropdown && (
-                  <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-auto">
-                    {filteredClientes.length === 0 ? (
-                      <div className="px-4 py-3 text-sm text-gray-500">No se encontraron resultados</div>
-                    ) : (
-                      filteredClientes.map(c => (
-                        <button
-                          key={c.id_cliente}
-                          type="button"
-                          className="w-full text-left px-4 py-2 hover:bg-brand-50 transition-colors border-b border-gray-100 last:border-b-0"
-                          onClick={() => {
-                            setFormData({ ...formData, id_cliente: c.id_cliente });
-                            setClienteSearch('');
-                            setShowClienteDropdown(false);
-                          }}
-                        >
-                          <span className="font-medium text-gray-900">{nombreMostrado(c)}</span>
-                          <span className="text-xs text-gray-400 ml-2">({c.tipo_persona})</span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
-              <div className="pt-7">
-                <button
-                  type="button"
-                  onClick={() => { setNuevoClienteTarget('form'); setShowNuevoClienteModal(true); }}
-                  className="py-2 px-4 bg-brand-500 hover:bg-brand-600 text-white rounded-lg transition-colors font-medium flex items-center gap-2 whitespace-nowrap"
-                >
-                  <Plus className="h-4 w-4" />
-                  Nuevo Cliente
+              {(formData.id_cliente || clienteSearch) && (
+                <button type="button" onClick={() => { setFormData({ ...formData, id_cliente: '' }); setClienteSearch(''); setPendingClientData(null); }} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500">
+                  <X className="h-4 w-4" />
                 </button>
+              )}
+            </div>
+            {showClienteDropdown && (
+              <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-auto">
+                {filteredClientes.length === 0 ? <div className="px-4 py-3 text-sm text-gray-500">No se encontraron resultados</div> : filteredClientes.map(c => (
+                  <button key={c.id_cliente} type="button" className="w-full text-left px-4 py-2 hover:bg-brand-50 transition-colors border-b border-gray-100 last:border-b-0" onClick={() => { setFormData({ ...formData, id_cliente: c.id_cliente }); setClienteSearch(''); setShowClienteDropdown(false); }}>
+                    <span className="font-medium text-gray-900">{nombreMostrado(c)}</span>
+                    <span className="text-xs text-gray-400 ml-2">({c.tipo_persona})</span>
+                  </button>
+                ))}
               </div>
-            </div>
-            <div className="md:col-span-2">
-              <Label className="text-sm font-medium">Descripción</Label>
-              <Input value={formData.descripcion || ''} onChange={(e: any) => setFormData({...formData, descripcion: e.target.value})} className="mt-1" placeholder="Descripción de el proyecto" />
-            </div>
-            <div className="md:col-span-2">
-              <Label className="text-sm font-medium">Observaciones</Label>
-              <Input value={formData.observaciones || ''} onChange={(e: any) => setFormData({...formData, observaciones: e.target.value})} className="mt-1" placeholder="Observaciones adicionales" />
-            </div>
+            )}
           </div>
-      </form>
+          <div className="pt-7">
+            <button type="button" onClick={() => { setNuevoClienteTarget('form'); setShowNuevoClienteModal(true); }} className="py-2 px-4 bg-brand-500 hover:bg-brand-600 text-white rounded-lg transition-colors font-medium flex items-center gap-2 whitespace-nowrap">
+              <Plus className="h-4 w-4" />Nuevo Cliente
+            </button>
+          </div>
+        </div>
+        <div className="md:col-span-2">
+          <Label className="text-sm font-medium">Descripción</Label>
+          <Input value={formData.descripcion || ''} onChange={(e: any) => setFormData({ ...formData, descripcion: e.target.value })} className="mt-1" placeholder="Descripción del proyecto" />
+        </div>
+        <div>
+          <Label className="text-sm font-medium">Fecha de solicitud</Label>
+          <DateInput className="mt-1 focus:ring-2 focus:ring-brand-500 focus:border-brand-500" value={formData.fecha_solicitud || ''} onChange={(fecha_solicitud) => handleFechaProyectoChange(fecha_solicitud)} />
+        </div>
+        <div>
+          <Label className="text-sm font-medium">Fecha de vigencia</Label>
+          <DateInput className="mt-1 focus:ring-2 focus:ring-brand-500 focus:border-brand-500" value={formData.fecha_entrega || addYears(formData.fecha_solicitud || hoy, 1)} onChange={(fecha_entrega) => setFormData({ ...formData, fecha_entrega })} />
+        </div>
+        <div className="md:col-span-2">
+          <Label className="text-sm font-medium">Observaciones</Label>
+          <Input value={formData.observaciones || ''} onChange={(e: any) => setFormData({ ...formData, observaciones: e.target.value })} className="mt-1" placeholder="Observaciones adicionales" />
+        </div>
+      </div>
+    </form>
   );
-
   return (
     <div className="p-4 md:p-6">
       {view === 'list' && renderList()}
@@ -1088,50 +1023,53 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             </div>
             <div className="p-4 md:p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-<div className="bg-gradient-to-br from-brand-50 to-brand-50 p-4 rounded-xl border border-brand-100">
-                  <p className="text-xs text-brand-600 uppercase tracking-wider mb-1">Estado</p>
-                  {detailModal.item.estado && detailModal.item.estado !== 'EN NEGOCIACION' ? (
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      detailModal.item.estado === 'TERMINADA' ? 'bg-green-100 text-green-800' :
-                      detailModal.item.estado === 'CANCELADA' ? 'bg-red-100 text-red-800' :
-                      detailModal.item.estado === 'EN PROCESO' ? 'bg-brand-100 text-brand-800' :
-                      'bg-yellow-100 text-yellow-800'
-                    }`}>
-                      {detailModal.item.estado}
-                    </span>
-                  ) : (
-                    <span className="text-gray-400 text-sm">—</span>
-                  )}
-                </div>
-                <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-4 rounded-xl border border-green-100">
-                  <p className="text-xs text-green-600 uppercase tracking-wider mb-1">Aprobado</p>
-                  <p className="font-bold text-gray-900">{detailModal.item.aprobado ? 'Sí' : 'No'}</p>
-                </div>
-                <div className="bg-gray-50 p-4 rounded-xl">
-                  <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Fecha Solicitud</p>
-                  <p className="font-bold text-gray-900">{formatFecha(detailModal.item.fecha_solicitud) || 'N/A'}</p>
-                </div>
-                <div className="bg-gray-50 p-4 rounded-xl">
-                  <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Fecha Entrega</p>
-                  <p className="font-bold text-gray-900">{formatFecha(detailModal.item.fecha_entrega) || 'N/A'}</p>
-                </div>
-              </div>
-              {(detailModal.item.id_cliente) && (
                 <div className="bg-gradient-to-br from-brand-50 to-brand-50 p-4 rounded-xl border border-brand-100">
                   <p className="text-xs text-brand-600 uppercase tracking-wider mb-1">Cliente</p>
                   <p className="font-bold text-gray-900">{nombreMostrado(clientes.find(c => c.id_cliente === detailModal.item?.id_cliente)) || 'N/A'}</p>
                 </div>
-              )}
-              {detailModal.item.descripcion && (
                 <div className="bg-gray-50 p-4 rounded-xl">
-                  <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Descripción</p>
-                  <p className="text-gray-700">{detailModal.item.descripcion}</p>
+                  <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Estado</p>
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                    detailModal.item.estado === 'TERMINADA' ? 'bg-green-100 text-green-800' :
+                    detailModal.item.estado === 'CANCELADA' ? 'bg-red-100 text-red-800' :
+                    detailModal.item.estado === 'EN PROCESO' || detailModal.item.estado === 'EN NEGOCIACION' ? 'bg-brand-100 text-brand-800' :
+                    'bg-yellow-100 text-yellow-800'
+                  }`}>{detailModal.item.estado || '—'}</span>
                 </div>
-              )}
+                <div className="sm:col-span-2 bg-gray-50 p-4 rounded-xl">
+                  <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Descripción</p>
+                  <p className="text-gray-700 whitespace-pre-wrap">{detailModal.item.descripcion || 'N/A'}</p>
+                </div>
+                <div className="sm:col-span-2 bg-gray-50 p-4 rounded-xl">
+                  <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Fecha de solicitud</p>
+                  <p className="font-bold text-gray-900">{formatFecha(detailModal.item.fecha_solicitud) || 'N/A'}</p>
+                </div>
+              </div>
+              <div className="pt-2">
+                <h4 className="text-sm font-semibold text-brand-700 uppercase tracking-wider border-b border-gray-200 pb-2 mb-3">Contrato</h4>
+                {detailContratoLoading ? <div className="py-4 text-sm text-gray-500">Cargando contrato...</div> : detailModal.item.id_contrato ? (
+                  <div className="space-y-3">
+                    <div className="bg-gray-50 p-4 rounded-xl">
+                      <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Nombre del contrato</p>
+                      <p className="font-bold text-gray-900">{detailContrato?.nombre || 'No disponible'}</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="bg-gray-50 p-4 rounded-xl">
+                        <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Valor</p>
+                        <p className="font-bold text-gray-900">{detailContrato ? `${detailContrato.moneda?.simbolo || '$'} ${Number(detailContrato.monto).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A'}</p>
+                      </div>
+                      <div className="bg-gray-50 p-4 rounded-xl">
+                        <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Fecha</p>
+                        <p className="font-bold text-gray-900">{formatFecha(detailContrato?.fecha) || 'N/A'}</p>
+                      </div>
+                    </div>
+                  </div>
+                ) : <p className="text-sm text-gray-500 bg-gray-50 p-4 rounded-xl">Este proyecto todavía no tiene un contrato asignado.</p>}
+              </div>
               {detailModal.item.observaciones && (
                 <div className="bg-gray-50 p-4 rounded-xl">
                   <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Observaciones</p>
-                  <p className="text-gray-700">{detailModal.item.observaciones}</p>
+                  <p className="text-gray-700 whitespace-pre-wrap">{detailModal.item.observaciones}</p>
                 </div>
               )}
             </div>
