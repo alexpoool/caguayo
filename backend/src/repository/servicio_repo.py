@@ -4,6 +4,9 @@ from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from decimal import Decimal
+from src.models.cliente import Cliente
+from src.models.cliente_natural import ClienteNatural
+from src.models.cliente_tcp import ClienteTCP
 from src.models.servicio import (
     Servicio,
     ProyectoServicio,
@@ -64,9 +67,7 @@ class ProyectoServicioRepository(
         no_confirmadas: bool = False,
         aprobado: Optional[bool] = None,
     ) -> List[ProyectoServicio]:
-        # Filtros opcionales para que el conteo del header X-Total-Count (y la
-        # lista) reflejen lo que ve el usuario. Los campos son los mismos que
-        # filtraba el cliente: codigo_proyecto + descripcion.
+        # La búsqueda del listado se limita al nombre visible del cliente.
         statement = select(ProyectoServicio)
         if estado:
             statement = statement.where(ProyectoServicio.estado == estado)
@@ -75,13 +76,8 @@ class ProyectoServicioRepository(
         if aprobado is not None:
             statement = statement.where(ProyectoServicio.aprobado == aprobado)
         if search:
-            pattern = f"%{search}%"
             statement = statement.where(
-                or_(
-                    ProyectoServicio.codigo_proyecto.ilike(pattern),
-                    ProyectoServicio.codigo_solicitud.ilike(pattern),
-                    ProyectoServicio.descripcion.ilike(pattern),
-                )
+                ProyectoServicio.id_cliente.in_(_cliente_ids_por_nombre(search))
             )
         statement = (
             statement.offset(skip)
