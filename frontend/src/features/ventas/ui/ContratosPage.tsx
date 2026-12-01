@@ -28,8 +28,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialClienteId = searchParams.get('cliente');
-  const solicitudParam = searchParams.get('solicitud');
-  const [view, setView] = useState<View>(searchParams.get('solicitud') ? 'form' : 'list');
+  const [view, setView] = useState<View>('list');
   
   const [monedas, setMonedas] = useState<Moneda[]>([]);
   const [tiposContrato, setTiposContrato] = useState<{id_tipo_contrato: number, nombre: string}[]>([]);
@@ -271,14 +270,6 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
         toast.success('Actualizado');
       } else {
         const nuevoContrato = await casosUso.crearContrato(data);
-        if (solicitudParam) {
-          try {
-            await casosUso.actualizarProyectoServicio(Number(solicitudParam), {
-              id_contrato: nuevoContrato.id_contrato,
-              id_cliente: Number(formData.id_cliente) || 0
-            });
-          } catch (e) { console.error('Error updating solicitud:', e); }
-        }
         toast.success('Creado');
       }
       setView('list');
@@ -763,18 +754,6 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
         size="xl"
         footer={
           <>
-            {solicitudParam && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => navigate('/proyectos/solicitudes')}
-                disabled={isSaving}
-                className="gap-2 mr-auto"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Volver a Solicitudes
-              </Button>
-            )}
             <Button
               type="button"
               variant="outline"
