@@ -355,7 +355,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const handleAsignarContrato = async (item: ProyectoServicio) => {
-        setPendingClientData(null);
+    setPendingClientData(null);
     await openAprobarModal(item);
   };
 
