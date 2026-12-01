@@ -1,7 +1,8 @@
 """Herramientas de lectura y evidencia estructurada; sin dependencias del ERP."""
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
 from enum import StrEnum
-from typing import Literal, Protocol
+from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -30,6 +31,10 @@ class ToolName(StrEnum):
     BUSCAR_CONTRATOS = "buscar_contratos"
     BUSCAR_PRODUCTOS = "buscar_productos"
     CONTRATOS_POR_VENCER = "contratos_por_vencer"
+    CONTAR_CLIENTES = "contar_clientes"
+    CONTAR_VENCIMIENTOS = "contar_contratos_por_vencer"
+    TOTAL_CONTRATOS = "total_contratos"
+    STOCK_PRODUCTO = "consultar_stock_producto"
 
 
 class RecordArguments(BaseModel):
@@ -76,7 +81,8 @@ class ContractSearchArguments(SearchLimit):
         return self
 
 
-class ExpirySearchArguments(SearchLimit):
+class DateRangeArguments(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
     desde: str = Field(min_length=10, max_length=10, pattern=r"^\d{4}-\d{2}-\d{2}$")
     hasta: str = Field(min_length=10, max_length=10, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
@@ -88,7 +94,44 @@ class ExpirySearchArguments(SearchLimit):
         return self
 
 
+class ExpirySearchArguments(DateRangeArguments):
+    limit: int = Field(default=5, ge=1, le=10)
+
+
+class ClientCountArguments(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    estado: Literal["ACTIVO", "INACTIVO", "TODOS"] = "ACTIVO"
+
+
+class ContractTotalArguments(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    id_moneda: int = Field(gt=0, le=2_147_483_647)
+    estado: str = Field(min_length=1, max_length=100)
+    en_fecha: str = Field(min_length=10, max_length=10, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+    @field_validator("estado")
+    @classmethod
+    def normalize_state(cls, value: str) -> str:
+        value = value.strip()
+        if not value or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+            raise ValueError("Estado inválido.")
+        return value
+
+    @field_validator("en_fecha")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        date.fromisoformat(value)
+        return value
+
+
+class StockArguments(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    id_producto: int = Field(gt=0, le=2_147_483_647)
+
+
 SearchArguments = TextSearchArguments | ContractSearchArguments | ExpirySearchArguments
+AggregateArguments = ClientCountArguments | DateRangeArguments | ContractTotalArguments | StockArguments
+
 
 
 class ToolSpec(BaseModel):
@@ -97,6 +140,10 @@ class ToolSpec(BaseModel):
     description: str
     permission: str
     table: str
+    additional_permissions: tuple[str, ...] = ()
+
+    def allowed_by(self, permissions: frozenset[str]) -> bool:
+        return {self.permission, *self.additional_permissions} <= permissions
 
 
 class ClientFacts(BaseModel):
@@ -142,6 +189,48 @@ class Evidence(BaseModel):
     facts: Facts
 
 
+DecimalText = Annotated[str, Field(max_length=100, pattern=r"^-?\d+(?:\.\d+)?$")]
+
+
+def decimal_text(value: Decimal | int) -> str:
+    # Nunca convertir por float, ni redondear según el contexto Decimal global.
+    if isinstance(value, bool) or not isinstance(value, (Decimal, int)):
+        raise ValueError("Valor decimal inválido.")
+    value = Decimal(value)
+    if not value.is_finite():
+        raise ValueError("Valor decimal inválido.")
+    return format(value, "f")
+
+
+class CountFacts(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    cantidad: int = Field(ge=0)
+
+
+class ContractTotalFacts(CountFacts):
+    id_moneda: int = Field(gt=0)
+    moneda: str = Field(max_length=100)
+    monto_total: DecimalText
+
+
+class StockFacts(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    id_producto: int = Field(gt=0)
+    stock_fisico: DecimalText
+
+
+class AggregateEvidence(BaseModel):
+    """Evidencia de una operación calculada, no un registro ficticio."""
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    reference: str
+    tool: ToolName
+    source_tables: tuple[str, ...]
+    filters: AggregateArguments
+    facts: ContractTotalFacts | StockFacts | CountFacts
+    observed_at: datetime
+    scope: Literal["tenant"] = "tenant"
+
+
 class ToolResult(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     tool: ToolName
@@ -149,6 +238,7 @@ class ToolResult(BaseModel):
     # Las consultas puntuales conservan evidence; las búsquedas usan matches.
     matches: tuple[Evidence, ...] = Field(default=(), max_length=10)
     truncated: bool = False
+    aggregate: AggregateEvidence | None = None
     # Sin registro visible: no inferir inexistencia fuera del ámbito autorizado.
 
 
@@ -172,5 +262,15 @@ class AuthorizedToolSource(Protocol):
 
         La fila adicional permite detectar resultados incompletos sin COUNT.
         No incluir la fila adicional en la evidencia remitida al modelo.
+        """
+        ...
+
+    async def aggregate_authorized(
+        self, tool: ToolSpec, arguments: AggregateArguments,
+    ) -> dict | None:
+        """Ejecutar una operación cerrada, revalidando permisos en la transacción.
+
+        None significa que no se pudo resolver un registro de referencia;
+        un conteo válido de cero debe devolverse explícitamente.
         """
         ...

@@ -89,3 +89,43 @@ Pruebas aisladas adicionales en tests/test_agent_search.py. Validar después
 la semántica y el plan de consultas sobre PostgreSQL sintético. Sin cambios
 de esquema ni dependencias. Los límites no son un presupuesto de tokens:
 la integración posterior debe acotar la evidencia para el contexto del LLM.
+
+
+## Incremento 2.4.4 — Operaciones deterministas
+
+| Herramienta | Argumentos | Permisos |
+|---|---|---|
+| contar_clientes | estado ACTIVO/INACTIVO/TODOS (ACTIVO por defecto) | clientes |
+| contar_contratos_por_vencer | desde, hasta (ISO, inclusivos, hasta 366 días) | contratos |
+| total_contratos | id_moneda, estado exacto, en_fecha ISO | contratos |
+| consultar_stock_producto | id_producto | productos + reporte_existencias |
+
+Los conteos abarcan todos los registros que satisfacen el filtro en el
+tenant, no la muestra de una búsqueda limitada. Los clientes proveedores
+puros se excluyen. El total contractual exige una moneda identificada por
+su ID, estado registrado (comparación sin distinguir mayúsculas) y una fecha
+comprendida entre fecha y vigencia del contrato. No se convierten monedas,
+no se suman facturas ni se deducen pagos; es monto contractual, no deuda.
+Se compara el estado **actual**, no su estado histórico en la fecha solicitada.
+Si la moneda no existe no se inventa evidencia; cero contratos es un resultado
+válido de una moneda existente. Los decimales se serializan sin float.
+
+El stock físico puntual reutiliza ExistenciaService.calcular_stock_producto:
+si existe ItemAnexo se usa consignación; de lo contrario movimientos
+confirmados con factor. No es stock disponible para venta ni stock por
+dependencia. La lista global de stock bajo y las consultas por dependencia
+quedan pendientes de reconciliar las reglas de existencia y autorización.
+No exponer este catálogo a usuarios reales hasta validar ese alcance.
+
+Las operaciones calculadas devuelven aggregate (filtros tipados, tablas fuente,
+resultado, momento observado y referencia aggregate:SHA256). La referencia
+identifica la evidencia obtenida y no pretende ser una prueba de integridad
+de la BD ni enlace directo a una fila. Debe guardarse el snapshot para
+evaluación reproducible; todavía no se persiste. No inventar IDs de registro
+para un total. Sin registros visibles: evidencia nula para referencia ausente;
+conteo cero explícito para conjunto vacío.
+
+Pruebas aisladas en tests/test_agent_aggregates.py. Se mantiene la transacción
+PostgreSQL de solo lectura y se comprueban TODOS los permisos requeridos
+antes de recuperar datos. Validación de SQL real y de los datos sintéticos
+pendiente en 2.4.7. Sin migraciones ni dependencias.

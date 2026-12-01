@@ -9,10 +9,12 @@ from datetime import date, datetime, timezone
 from sqlalchemy import func, text
 from sqlmodel import select
 
-from src.agent.application.tool_catalog import argument_model, tool_spec
+from src.agent.application.tool_catalog import argument_model, is_aggregate, tool_spec
 from src.agent.domain.tools import (
-    ContractSearchArguments, ExpirySearchArguments, RecordArguments, SearchArguments,
-    TextSearchArguments, ToolDenied, ToolName, ToolSpec, ToolUnavailable,
+    AggregateArguments, ClientCountArguments, ContractSearchArguments, ContractTotalArguments,
+    DateRangeArguments, ExpirySearchArguments, RecordArguments, SearchArguments,
+    StockArguments, TextSearchArguments, ToolDenied, ToolName, ToolSpec, ToolUnavailable,
+    decimal_text,
 )
 
 
@@ -82,7 +84,7 @@ class ErpToolSource:
                 or type(record_id) is not int or not 0 < record_id <= 2_147_483_647):
             raise ToolDenied("Consulta no autorizada.")
         async with self._authorized_transaction() as (db, permissions):
-            if canonical.permission not in permissions:
+            if not canonical.allowed_by(permissions):
                 raise ToolDenied("Consulta no autorizada.")
             return await self._read(db, canonical.name, record_id)
 
@@ -91,14 +93,28 @@ class ErpToolSource:
     ) -> list[tuple[int, dict]]:
         canonical = tool_spec(tool.name)
         model = argument_model(tool.name)
-        if canonical != tool or model is RecordArguments or type(arguments) is not model:
+        if (canonical != tool or model is RecordArguments or is_aggregate(tool.name)
+                or type(arguments) is not model):
             raise ToolDenied("Consulta no autorizada.")
         # Revalidar incluso si un llamador interno usó model_construct/model_copy.
         arguments = model.model_validate(arguments.model_dump())
         async with self._authorized_transaction() as (db, permissions):
-            if canonical.permission not in permissions:
+            if not canonical.allowed_by(permissions):
                 raise ToolDenied("Consulta no autorizada.")
             return await self._search(db, canonical.name, arguments)
+
+    async def aggregate_authorized(
+        self, tool: ToolSpec, arguments: AggregateArguments,
+    ) -> dict | None:
+        canonical = tool_spec(tool.name)
+        model = argument_model(tool.name)
+        if canonical != tool or not is_aggregate(tool.name) or type(arguments) is not model:
+            raise ToolDenied("Consulta no autorizada.")
+        arguments = model.model_validate(arguments.model_dump())
+        async with self._authorized_transaction() as (db, permissions):
+            if not canonical.allowed_by(permissions):
+                raise ToolDenied("Consulta no autorizada.")
+            return await self._aggregate(db, canonical.name, arguments)
 
     @staticmethod
     def _projection(tool: ToolName):
@@ -176,3 +192,52 @@ class ErpToolSource:
             stmt = stmt.order_by(pk)
         rows = (await db.exec(stmt.limit(args.limit + 1))).all()
         return [(row[0], cls._facts(keys, row)) for row in rows]
+
+    @staticmethod
+    async def _aggregate(db, tool: ToolName, args: AggregateArguments) -> dict | None:
+        from src.models import Cliente, Contrato, EstadoContrato, Moneda, Productos
+
+        if tool == ToolName.CONTAR_CLIENTES:
+            stmt = select(func.count(Cliente.id_cliente)).where(
+                Cliente.tipo_relacion.in_(["CLIENTE", "AMBAS"]),
+            )
+            if args.estado != "TODOS":
+                stmt = stmt.where(func.upper(Cliente.estado) == args.estado)
+            return {"cantidad": (await db.exec(stmt)).one()}
+        if tool == ToolName.CONTAR_VENCIMIENTOS:
+            stmt = select(func.count(Contrato.id_contrato)).where(
+                Contrato.vigencia >= date.fromisoformat(args.desde),
+                Contrato.vigencia <= date.fromisoformat(args.hasta),
+            )
+            return {"cantidad": (await db.exec(stmt)).one()}
+        if tool == ToolName.TOTAL_CONTRATOS:
+            # Identidad de moneda, no texto ambiguo ni suma entre monedas.
+            moneda = (await db.exec(select(Moneda.denominacion).where(
+                Moneda.id_moneda == args.id_moneda,
+            ))).one_or_none()
+            if moneda is None:
+                return None
+            fecha = date.fromisoformat(args.en_fecha)
+            stmt = (
+                select(func.count(Contrato.id_contrato), func.coalesce(func.sum(Contrato.monto), 0))
+                .join(EstadoContrato, EstadoContrato.id_estado_contrato == Contrato.id_estado)
+                .where(
+                    Contrato.id_moneda == args.id_moneda,
+                    func.lower(EstadoContrato.nombre) == args.estado.lower(),
+                    Contrato.fecha <= fecha, Contrato.vigencia >= fecha,
+                )
+            )
+            cantidad, monto = (await db.exec(stmt)).one()
+            return {"cantidad": cantidad, "id_moneda": args.id_moneda,
+                    "moneda": moneda, "monto_total": decimal_text(monto)}
+        if tool == ToolName.STOCK_PRODUCTO:
+            from src.services.existencia_service import ExistenciaService
+
+            producto = (await db.exec(select(Productos.id_producto).where(
+                Productos.id_producto == args.id_producto,
+            ))).one_or_none()
+            if producto is None:
+                return None
+            stock = await ExistenciaService.calcular_stock_producto(db, producto)
+            return {"id_producto": producto, "stock_fisico": decimal_text(stock)}
+        raise ToolDenied("Consulta no autorizada.")
