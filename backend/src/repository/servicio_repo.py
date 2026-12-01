@@ -54,6 +54,33 @@ servicio_repo = CRUDBase[Servicio, ServicioCreate, ServicioUpdate](Servicio)
 # ==========================================
 # PROYECTO DE SERVICIO
 # ==========================================
+def _cliente_ids_por_nombre(search: str):
+    """Busca por el nombre visible de clientes jurídicos, naturales y TCP."""
+    pattern = f"%{search}%"
+    return (
+        select(Cliente.id_cliente)
+        .outerjoin(ClienteNatural, ClienteNatural.id_cliente == Cliente.id_cliente)
+        .outerjoin(ClienteTCP, ClienteTCP.id_cliente == Cliente.id_cliente)
+        .where(
+            or_(
+                Cliente.nombre.ilike(pattern),
+                func.concat_ws(
+                    " ",
+                    ClienteNatural.nombre,
+                    ClienteNatural.primer_apellido,
+                    ClienteNatural.segundo_apellido,
+                ).ilike(pattern),
+                func.concat_ws(
+                    " ",
+                    ClienteTCP.nombre,
+                    ClienteTCP.primer_apellido,
+                    ClienteTCP.segundo_apellido,
+                ).ilike(pattern),
+            )
+        )
+    )
+
+
 class ProyectoServicioRepository(
     CRUDBase[ProyectoServicio, ProyectoServicioCreate, ProyectoServicioUpdate]
 ):
@@ -102,13 +129,8 @@ class ProyectoServicioRepository(
         if aprobado is not None:
             statement = statement.where(ProyectoServicio.aprobado == aprobado)
         if search:
-            pattern = f"%{search}%"
             statement = statement.where(
-                or_(
-                    ProyectoServicio.codigo_proyecto.ilike(pattern),
-                    ProyectoServicio.codigo_solicitud.ilike(pattern),
-                    ProyectoServicio.descripcion.ilike(pattern),
-                )
+                ProyectoServicio.id_cliente.in_(_cliente_ids_por_nombre(search))
             )
         result = await db.exec(statement)
         return result.one()
