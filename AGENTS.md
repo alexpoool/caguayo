@@ -43,3 +43,19 @@ Mantener la coherencia funcional, arquitectónica y de seguridad del ERP Caguayo
 - Valida autorización y permisos en el backend; ocultar controles en el frontend no es una medida de seguridad.
 - Valida entradas y evita consultas SQL inseguras, exposición de información y registros con datos sensibles.
 - Revisa dependencias y cambios de autenticación/autorización con especial cuidado.
+
+## Flujo obligatorio de Git y Pull Requests
+
+Estas reglas aplican a cualquier agente que modifique el repositorio:
+
+1. **Nunca trabajar directamente sobre `dev` ni `master`.** Crear una rama de trabajo descriptiva a partir de la base vigente.
+2. Toda funcionalidad, corrección, refactorización o cambio de documentación debe proponerse mediante un Pull Request.
+3. Los PR de trabajo se dirigen a `dev`. `master` se reserva para promociones estables desde `dev`.
+4. No hacer push directo a ramas protegidas ni intentar eludir sus reglas.
+5. Antes de abrir o actualizar un PR, revisar el diff, ejecutar las verificaciones pertinentes y documentar resultados y riesgos.
+6. Solicitar revisión. Resolver las conversaciones y esperar las aprobaciones y verificaciones requeridas por las reglas de GitHub.
+7. **Un agente no puede aprobar su propio PR ni fusionarlo por iniciativa propia.** La aprobación e integración final corresponden al responsable autorizado del repositorio.
+8. No cambiar el destino de un PR ni fusionarlo sin autorización explícita del usuario responsable.
+9. Si no se dispone de permisos para crear ramas o PR, entregar los comandos y el estado exacto; nunca simular que el PR fue creado.
+
+El procedimiento operativo completo está en `.agents/workflows/pull-request.md`.
