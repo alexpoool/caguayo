@@ -331,7 +331,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const loadEtapasBySolicitud = async (solicitudId: number) => {
     setCargandoEtapasSolicitud(true);
     try {
-      const etapasData = await casosUso.getEtapasBySolicitud(solicitudId);
+      const etapasData = await casosUso.getEtapasByProyecto(solicitudId);
       setEtapasSolicitud(etapasData);
     } catch (error) { console.error('Error:', error); setEtapasSolicitud([]); }
     finally { setCargandoEtapasSolicitud(false); }
