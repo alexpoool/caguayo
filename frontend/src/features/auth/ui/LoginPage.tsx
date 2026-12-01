@@ -45,21 +45,21 @@ export function LoginPage() {
         // El selector identifica cada base de datos por su nombre. Algunas
         // respuestas antiguas pueden traer id_conexion=null o repetir registros.
         const conexionesUnicas = Array.from(
-          new Map(
+          new Map<string, ConexionBaseDatos>(
             response
               .filter(
                 (conn) =>
                   typeof conn.nombre_database === "string" &&
                   conn.nombre_database.trim().length > 0,
               )
-              .map((conn) => {
+              .map((conn): [string, ConexionBaseDatos] => {
                 const nombre = conn.nombre_database.trim();
                 return [nombre, { ...conn, nombre_database: nombre }];
               }),
           ).values(),
         );
         setConexiones(conexionesUnicas);
-        if (response.length === 0) {
+        if (conexionesUnicas.length === 0) {
           toast.error(
             "No se encontraron bases de datos. Verifique que el servidor backend esté funcionando.",
             { duration: 6000 }
