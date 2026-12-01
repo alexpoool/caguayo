@@ -1,33 +1,32 @@
 # Documentación del frontend
 
-Esta carpeta contiene la documentación funcional y técnica del frontend de Caguayo. Debe mantenerse como **documentación espejo** de las funcionalidades, pantallas, rutas y flujos reales de la aplicación.
+La documentación del frontend se mantiene como espejo de las funcionalidades, pantallas, rutas y flujos reales. La arquitectura general está descrita en [Frontend.md](Frontend.md); este README funciona como índice para localizar la información.
 
-## Organización
+## Documentos principales
 
-La documentación se organiza por módulos y flujos de usuario. La estructura propuesta es orientativa: crear únicamente documentos útiles y correspondientes a funcionalidades existentes.
+- [Frontend.md](Frontend.md): stack, arquitectura de interfaz, organización, navegación, estado remoto, integración con backend, pruebas y convenciones.
+- [modulos/](modulos/): documentación funcional de módulos, pantallas y recorridos de usuario.
+- [arquitectura/](arquitectura/): documentación transversal de navegación, estado remoto y decisiones de arquitectura.
+- [componentes-compartidos/](componentes-compartidos/): documentación de componentes realmente reutilizados.
+
+## Organización por módulo
+
+Crear documentos solo para funcionalidades existentes y cuando aporten información útil. Como guía:
 
 ```
-doc/
-├── README.md
-├── arquitectura/
-│   ├── estructura-frontend.md
-│   ├── navegacion-y-rutas.md
-│   └── estado-remoto-y-cache.md
-├── componentes-compartidos/
-│   └── README.md
-└── modulos/
-    └── <modulo>/
-        ├── README.md
-        ├── pantallas-y-rutas.md
-        ├── flujos-de-usuario.md
-        └── integracion-api.md
+modulos/
+└── <modulo>/
+    ├── README.md
+    ├── pantallas-y-rutas.md
+    ├── flujos-de-usuario.md
+    └── integracion-api.md
 ```
 
-No copiar la estructura completa de `src/` ni crear documentos vacíos. La correspondencia debe ser funcional y fácil de navegar.
+No copiar la estructura completa de `src/`, crear documentos vacíos ni duplicar la especificación backend.
 
-## Qué debe documentarse
+## Qué documentar
 
-Por cada módulo/pantalla relevante:
+Por cada módulo o pantalla relevante:
 
 - Propósito y alcance funcional.
 - Rutas y navegación para acceder.
@@ -40,16 +39,17 @@ Por cada módulo/pantalla relevante:
 - Comportamiento de paginación, búsqueda y caché cuando sea relevante.
 - Pruebas asociadas y referencias relativas a archivos fuente.
 
-## Regla de espejo
+## Regla de documentación espejo
 
-1. Identificar la feature y sus páginas/componentes/servicios en `src/`.
-2. Localizar el documento funcional correspondiente en `doc/modulos/`.
-3. Si cambia una ruta, pantalla, formulario, selector, tabla, modal, permiso, flujo, contrato API o comportamiento visible, actualizar la documentación en el mismo PR.
+1. Revisar primero [Frontend.md](Frontend.md) y los documentos existentes del módulo.
+2. Identificar la feature y sus páginas, componentes, hooks y servicios en `src/`.
+3. Actualizar el documento funcional cuando cambie una ruta, pantalla, formulario, selector, tabla, modal, permiso, flujo, contrato API o comportamiento visible.
 4. Si cambia la integración con backend, describir el consumo frontend y enlazar la documentación backend; no duplicar toda su especificación.
-5. Actualizar este índice al añadir o renombrar documentos.
-6. Usar capturas solo cuando expliquen una interacción difícil de describir y puedan mantenerse actualizadas.
-7. Si una conducta depende de una regla no confirmada o de una función parcial, señalarlo expresamente.
-8. Si el cambio es interno y no afecta el comportamiento ni la comprensión de la funcionalidad, no crear documentación artificial; indicar en el PR que se revisó y no aplicaba.
+5. Actualizar este índice cuando se añada o renombre documentación.
+6. Actualizar [Frontend.md](Frontend.md) cuando cambie una convención transversal, el stack o la arquitectura general.
+7. Usar capturas solo cuando expliquen una interacción difícil de describir y puedan mantenerse actualizadas.
+8. Si una conducta depende de una regla no confirmada o de una función parcial, señalarlo expresamente.
+9. Si el cambio es interno y no afecta el comportamiento ni la comprensión de la funcionalidad, no crear documentación artificial; indicar en el PR que se revisó y no aplicaba.
 
 ## Plantilla mínima de un módulo
 
