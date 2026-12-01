@@ -308,17 +308,49 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     });
     setSuplementosPorContrato({});
     try {
-      const data = await fetchCatalogInBatches(queryClient, ['proyectos', 'contratos'], (skip, limit) => casosUso.getContratos(skip, limit));
-      const contratosDelCliente = pendingClientData
-        ? []  // Nuevo cliente: no puede tener contratos existentes
-        : proyecto.id_cliente
-          ? data.filter(c => c.id_cliente === proyecto.id_cliente)
-          : data;
-      setAprobarModal(prev => ({ ...prev, contratos: contratosDelCliente, loadingContratos: false }));
+      // El catálogo depende del cliente: evita descargar contratos de otros
+      // clientes y reutilizar una caché global que puede estar obsoleta.
+      const idCliente = Number(proyecto.id_cliente);
+      const tieneCliente = Number.isInteger(idCliente) && idCliente > 0;
+      const contratosQueryKey = [
+        'proyectos',
+        'contratos',
+        tieneCliente ? idCliente : 'todos',
+      ] as const;
+
+      // Al abrir el selector se fuerza una lectura actualizada del catálogo
+      // correspondiente, incluidas sus páginas y el resultado agregado.
+      await queryClient.invalidateQueries({ queryKey: contratosQueryKey });
+
+      const data = await fetchCatalogInBatches(
+        queryClient,
+        contratosQueryKey,
+        (skip, limit) =>
+          casosUso.getContratos(
+            skip,
+            limit,
+            tieneCliente ? idCliente : undefined,
+          ),
+      );
+
+      // Filtro defensivo para no mostrar contratos de otro cliente.
+      const contratosDelCliente = tieneCliente
+        ? data.filter((contrato) => Number(contrato.id_cliente) === idCliente)
+        : data;
+
+      setAprobarModal((prev) => ({
+        ...prev,
+        contratos: contratosDelCliente,
+        loadingContratos: false,
+      }));
     } catch {
       toast.error('Error al cargar contratos');
-      setAprobarModal(prev => ({ ...prev, isOpen: false, loadingContratos: false }));
-            setPendingClientData(null);
+      setAprobarModal((prev) => ({
+        ...prev,
+        isOpen: false,
+        loadingContratos: false,
+      }));
+      setPendingClientData(null);
     }
   };
 
