@@ -1,3 +1,4 @@
+import { formatCifra } from '@/utils/decimal';
 import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { TipoMovimiento } from '../domain/inventario';

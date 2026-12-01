@@ -1,3 +1,4 @@
+import { formatCifra } from '@/utils/decimal';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button, Input, Label, Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, FormModal, ConfirmModal, SearchSelect, IconButton, MobileRecordCard, ModalOverlay } from '@/shared/ui/components';

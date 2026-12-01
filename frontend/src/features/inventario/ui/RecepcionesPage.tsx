@@ -1,3 +1,4 @@
+import { formatCifra } from '@/utils/decimal';
 import { useDeferredValue, useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
