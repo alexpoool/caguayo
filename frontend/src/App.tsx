@@ -47,6 +47,7 @@ import { LoginPage } from './features/auth/ui/LoginPage';
 import { HomePage } from './app/layout/HomePage';
 import { AuthProvider } from './app/providers/AuthProvider';
 import { useAuth } from '@/shared/ui/auth';
+import { AgentLauncher } from './features/agent/ui/AgentLauncher';
 import { ConfirmModal, Modal, SkeletonPagina } from '@/shared/ui/components';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useEmpresa } from './config/branding';
@@ -2395,6 +2396,7 @@ function AppWrapper() {
               <Route path="/*" element={<App />} />
             </Routes>
             </Suspense>
+            <AgentLauncher />
           </ErrorBoundary>
         </AuthProvider>
       </Router>
