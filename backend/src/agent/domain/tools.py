@@ -35,6 +35,7 @@ class ToolName(StrEnum):
     CONTAR_VENCIMIENTOS = "contar_contratos_por_vencer"
     TOTAL_CONTRATOS = "total_contratos"
     STOCK_PRODUCTO = "consultar_stock_producto"
+    BUSCAR_DOCUMENTOS = "buscar_documentos"
 
 
 class RecordArguments(BaseModel):
@@ -57,6 +58,16 @@ def _clean_query(value: str) -> str:
 class TextSearchArguments(SearchLimit):
     query: str = Field(min_length=2, max_length=100)
     field: Literal["nombre", "codigo"] = "nombre"
+
+    @field_validator("query")
+    @classmethod
+    def normalize_query(cls, value: str) -> str:
+        return _clean_query(value)
+
+
+class DocumentSearchArguments(SearchLimit):
+    query: str = Field(min_length=2, max_length=100)
+    limit: int = Field(default=3, ge=1, le=5)
 
     @field_validator("query")
     @classmethod
@@ -129,7 +140,7 @@ class StockArguments(BaseModel):
     id_producto: int = Field(gt=0, le=2_147_483_647)
 
 
-SearchArguments = TextSearchArguments | ContractSearchArguments | ExpirySearchArguments
+SearchArguments = TextSearchArguments | ContractSearchArguments | ExpirySearchArguments | DocumentSearchArguments
 AggregateArguments = ClientCountArguments | DateRangeArguments | ContractTotalArguments | StockArguments
 
 
@@ -177,7 +188,16 @@ class ProductFacts(BaseModel):
     moneda: str = Field(max_length=100)
 
 
-Facts = ClientFacts | ContractFacts | ProductFacts
+class DocumentFacts(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    titulo: str = Field(min_length=1, max_length=150)
+    version: str = Field(min_length=1, max_length=64)
+    fragmento: int = Field(ge=1)
+    texto: str = Field(min_length=1, max_length=800)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+Facts = ClientFacts | ContractFacts | ProductFacts | DocumentFacts
 
 
 class Evidence(BaseModel):

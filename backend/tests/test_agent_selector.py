@@ -199,7 +199,7 @@ async def test_prompt_budget_rejected_before_inference():
 
 @pytest.mark.asyncio
 async def test_all_tools_fit_default_char_budget():
-    source = Source(["clientes", "contratos", "productos", "reporte_existencias"])
+    source = Source(["clientes", "contratos", "productos", "reporte_existencias", "agente_documentos"])
     llm = provider('{"action":"abstain","reason":"missing_arguments"}')
     result = await ToolSelector(provider=llm, catalog=ToolCatalog(source)).select(
         "¿Qué contratos vencen este mes?", reference_date=TODAY,

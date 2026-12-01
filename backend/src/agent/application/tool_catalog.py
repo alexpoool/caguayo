@@ -8,6 +8,7 @@ from src.agent.domain.tools import (
     AggregateEvidence, AuthorizedToolSource, ClientCountArguments, ClientFacts,
     ContractFacts, ContractSearchArguments, ContractTotalArguments, ContractTotalFacts,
     CountFacts, DateRangeArguments, StockArguments, StockFacts,
+    DocumentFacts, DocumentSearchArguments,
     Evidence, ExpirySearchArguments, ProductFacts, RecordArguments, TextSearchArguments,
     ToolDenied, ToolError, ToolInvalid, ToolName, ToolResult, ToolSpec, ToolUnavailable,
 )
@@ -58,6 +59,11 @@ _SPECS = {
         additional_permissions=("reporte_existencias",),
         description="Consulta stock físico de un producto en todo el tenant, no disponibilidad para venta ni stock por dependencia.",
     ),
+    ToolName.BUSCAR_DOCUMENTOS: ToolSpec(
+        name=ToolName.BUSCAR_DOCUMENTOS, permission="agente_documentos",
+        table="agent_document_chunks",
+        description="Busca fragmentos textuales autorizados de documentos por palabras, no archivos ni rutas.",
+    ),
 }
 _ARGUMENTS = {
     ToolName.CLIENTE: RecordArguments,
@@ -71,6 +77,7 @@ _ARGUMENTS = {
     ToolName.CONTAR_VENCIMIENTOS: DateRangeArguments,
     ToolName.TOTAL_CONTRATOS: ContractTotalArguments,
     ToolName.STOCK_PRODUCTO: StockArguments,
+    ToolName.BUSCAR_DOCUMENTOS: DocumentSearchArguments,
 }
 _FACTS = {
     ToolName.CLIENTE: ClientFacts,
@@ -80,6 +87,7 @@ _FACTS = {
     ToolName.BUSCAR_CONTRATOS: ContractFacts,
     ToolName.BUSCAR_PRODUCTOS: ProductFacts,
     ToolName.CONTRATOS_POR_VENCER: ContractFacts,
+    ToolName.BUSCAR_DOCUMENTOS: DocumentFacts,
 }
 
 

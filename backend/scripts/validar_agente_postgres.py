@@ -290,9 +290,9 @@ async def validate(url, a, b):
     try:
         async with source._authorized_transaction() as (db, permissions):
             assert "clientes" in permissions
-            assert (await db.execute(text("SHOW transaction_read_only"))).scalar_one() == "on"
-            assert (await db.execute(text("SHOW transaction_isolation"))).scalar_one() == "repeatable read"
-            await db.execute(text("UPDATE clientes SET nombre='ESCRITURA NO PERMITIDA' WHERE id_cliente=1"))
+            assert (await db.exec(text("SHOW transaction_read_only"))).scalar_one() == "on"
+            assert (await db.exec(text("SHOW transaction_isolation"))).scalar_one() == "repeatable read"
+            await db.exec(text("UPDATE clientes SET nombre='ESCRITURA NO PERMITIDA' WHERE id_cliente=1"))
     except DBAPIError as exc:
         assert getattr(exc.orig, "sqlstate", None) == "25006"
     else:

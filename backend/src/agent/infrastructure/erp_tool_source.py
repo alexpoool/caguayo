@@ -12,7 +12,7 @@ from sqlmodel import select
 from src.agent.application.tool_catalog import argument_model, is_aggregate, tool_spec
 from src.agent.domain.tools import (
     AggregateArguments, ClientCountArguments, ContractSearchArguments, ContractTotalArguments,
-    DateRangeArguments, ExpirySearchArguments, RecordArguments, SearchArguments,
+    DateRangeArguments, DocumentSearchArguments, ExpirySearchArguments, RecordArguments, SearchArguments,
     StockArguments, TextSearchArguments, ToolDenied, ToolName, ToolSpec, ToolUnavailable,
     decimal_text,
 )
@@ -101,6 +101,9 @@ class ErpToolSource:
         async with self._authorized_transaction() as (db, permissions):
             if not canonical.allowed_by(permissions):
                 raise ToolDenied("Consulta no autorizada.")
+            if canonical.name == ToolName.BUSCAR_DOCUMENTOS:
+                from src.agent.infrastructure.document_store import search_documents
+                return await search_documents(db, self._user_id, arguments)
             return await self._search(db, canonical.name, arguments)
 
     async def aggregate_authorized(

@@ -29,6 +29,7 @@ _SIGNATURES = {
     ToolName.CONTAR_VENCIMIENTOS: "desde:fecha; hasta:fecha; cuenta por fecha de vigencia, sin filtro de estado",
     ToolName.TOTAL_CONTRATOS: "id_moneda:int positivo; estado:texto exacto; en_fecha:fecha; suma monto contractual, no deuda; estado actual",
     ToolName.STOCK_PRODUCTO: "id_producto:int positivo; stock físico de todo el tenant, no disponibilidad ni dependencia",
+    ToolName.BUSCAR_DOCUMENTOS: "query:palabras clave en español; limit?:1..5; fragmentos de documentos, procedimientos y acuerdos",
 }
 
 _SYSTEM = (
