@@ -4,13 +4,16 @@ No se registra ninguna ruta pública. El token y el tenant esperado se obtienen
 del contexto autenticado del servidor, no del prompt ni de los argumentos.
 """
 from contextlib import aclosing, asynccontextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlmodel import select
 
-from src.agent.application.tool_catalog import tool_spec
-from src.agent.domain.tools import ToolDenied, ToolName, ToolSpec, ToolUnavailable
+from src.agent.application.tool_catalog import argument_model, tool_spec
+from src.agent.domain.tools import (
+    ContractSearchArguments, ExpirySearchArguments, RecordArguments, SearchArguments,
+    TextSearchArguments, ToolDenied, ToolName, ToolSpec, ToolUnavailable,
+)
 
 
 class ErpToolSource:
@@ -75,56 +78,101 @@ class ErpToolSource:
     async def read_authorized(self, tool: ToolSpec, record_id: int) -> dict | None:
         # La especificación no puede ampliar permisos ni elegir tablas.
         canonical = tool_spec(tool.name)
-        if canonical != tool or type(record_id) is not int or not 0 < record_id <= 2_147_483_647:
+        if (canonical != tool or argument_model(tool.name) is not RecordArguments
+                or type(record_id) is not int or not 0 < record_id <= 2_147_483_647):
             raise ToolDenied("Consulta no autorizada.")
         async with self._authorized_transaction() as (db, permissions):
             if canonical.permission not in permissions:
                 raise ToolDenied("Consulta no autorizada.")
             return await self._read(db, canonical.name, record_id)
 
+    async def search_authorized(
+        self, tool: ToolSpec, arguments: SearchArguments,
+    ) -> list[tuple[int, dict]]:
+        canonical = tool_spec(tool.name)
+        model = argument_model(tool.name)
+        if canonical != tool or model is RecordArguments or type(arguments) is not model:
+            raise ToolDenied("Consulta no autorizada.")
+        # Revalidar incluso si un llamador interno usó model_construct/model_copy.
+        arguments = model.model_validate(arguments.model_dump())
+        async with self._authorized_transaction() as (db, permissions):
+            if canonical.permission not in permissions:
+                raise ToolDenied("Consulta no autorizada.")
+            return await self._search(db, canonical.name, arguments)
+
     @staticmethod
-    async def _read(db, tool: ToolName, record_id: int) -> dict | None:
+    def _projection(tool: ToolName):
         from src.models import Cliente, Contrato, EstadoContrato, Moneda, Productos
 
-        # Proyecciones explícitas: no recuperar cuentas bancarias, CI, NIT,
-        # teléfonos, credenciales, texto contractual ni archivos.
-        if tool == ToolName.CLIENTE:
+        # Columnas mínimas, idénticas para consulta puntual y búsqueda.
+        if tool in (ToolName.CLIENTE, ToolName.BUSCAR_CLIENTES):
+            pk, nombre, codigo = Cliente.id_cliente, Cliente.nombre, Cliente.codigo
             stmt = select(
-                Cliente.codigo, Cliente.nombre, Cliente.tipo_persona,
-                Cliente.tipo_relacion, Cliente.estado, Cliente.valido,
-            ).where(
-                Cliente.id_cliente == record_id,
-                Cliente.tipo_relacion.in_(["CLIENTE", "AMBAS"]),
-            )
+                pk, codigo, nombre, Cliente.tipo_persona, Cliente.tipo_relacion,
+                Cliente.estado, Cliente.valido,
+            ).where(Cliente.tipo_relacion.in_(["CLIENTE", "AMBAS"]))
             keys = ("codigo", "nombre", "tipo_persona", "tipo_relacion", "estado", "valido")
-        elif tool == ToolName.CONTRATO:
+        elif tool in (ToolName.CONTRATO, ToolName.BUSCAR_CONTRATOS, ToolName.CONTRATOS_POR_VENCER):
+            pk, nombre, codigo = Contrato.id_contrato, Contrato.nombre, Contrato.codigo
             stmt = (
-                select(Contrato.codigo, Contrato.nombre, Contrato.id_cliente,
+                select(pk, codigo, nombre, Contrato.id_cliente,
                        EstadoContrato.nombre, Contrato.fecha, Contrato.vigencia,
                        Contrato.monto, Moneda.denominacion)
                 .join(EstadoContrato, EstadoContrato.id_estado_contrato == Contrato.id_estado)
                 .join(Moneda, Moneda.id_moneda == Contrato.id_moneda)
-                .where(Contrato.id_contrato == record_id)
             )
             keys = ("codigo", "nombre", "id_cliente", "estado", "fecha", "vigencia", "monto", "moneda")
-        elif tool == ToolName.PRODUCTO:
+        elif tool in (ToolName.PRODUCTO, ToolName.BUSCAR_PRODUCTOS):
+            pk, nombre, codigo = Productos.id_producto, Productos.nombre, Productos.codigo
             stmt = (
-                select(Productos.codigo, Productos.nombre, Productos.id_subcategoria,
+                select(pk, codigo, nombre, Productos.id_subcategoria,
                        Productos.precio_venta, Moneda.denominacion)
                 .join(Moneda, Moneda.id_moneda == Productos.moneda_venta)
-                .where(Productos.id_producto == record_id)
             )
             keys = ("codigo", "nombre", "id_subcategoria", "precio_venta", "moneda")
         else:
             raise ToolDenied("Consulta no autorizada.")
-        row = (await db.exec(stmt)).one_or_none()
-        if row is None:
-            return None
-        facts = dict(zip(keys, row, strict=True))
-        if tool == ToolName.CONTRATO:
+        return stmt, pk, nombre, codigo, keys
+
+    @staticmethod
+    def _facts(keys, row) -> dict:
+        facts = dict(zip(keys, row[1:], strict=True))
+        if "monto" in facts:
             facts["fecha"] = facts["fecha"].isoformat()
             facts["vigencia"] = facts["vigencia"].isoformat()
             facts["monto"] = str(facts["monto"])
-        if tool == ToolName.PRODUCTO:
+        if "precio_venta" in facts:
             facts["precio_venta"] = str(facts["precio_venta"])
         return facts
+
+    @classmethod
+    async def _read(cls, db, tool: ToolName, record_id: int) -> dict | None:
+        stmt, pk, _, _, keys = cls._projection(tool)
+        row = (await db.exec(stmt.where(pk == record_id))).one_or_none()
+        return None if row is None else cls._facts(keys, row)
+
+    @staticmethod
+    def _text_filter(nombre, codigo, query: str, field: str):
+        # Parámetros ligados; %, _ y el carácter de escape se tratan literalmente.
+        if field == "codigo":
+            return func.lower(codigo) == query.lower()
+        return func.lower(nombre).contains(query.lower(), autoescape=True)
+
+    @classmethod
+    async def _search(cls, db, tool: ToolName, args: SearchArguments) -> list[tuple[int, dict]]:
+        from src.models import Contrato
+
+        stmt, pk, nombre, codigo, keys = cls._projection(tool)
+        if isinstance(args, ExpirySearchArguments):
+            stmt = stmt.where(
+                Contrato.vigencia >= date.fromisoformat(args.desde),
+                Contrato.vigencia <= date.fromisoformat(args.hasta),
+            ).order_by(Contrato.vigencia, pk)
+        else:
+            if isinstance(args, ContractSearchArguments) and args.id_cliente is not None:
+                stmt = stmt.where(Contrato.id_cliente == args.id_cliente)
+            if args.query is not None:
+                stmt = stmt.where(cls._text_filter(nombre, codigo, args.query, args.field))
+            stmt = stmt.order_by(pk)
+        rows = (await db.exec(stmt.limit(args.limit + 1))).all()
+        return [(row[0], cls._facts(keys, row)) for row in rows]

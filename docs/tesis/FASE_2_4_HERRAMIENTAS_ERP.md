@@ -59,3 +59,33 @@ sensibles y errores sanitizados. No requieren una base activa. La comprobación
 de JWT, ACL, transacción real y consultas contra dos tenants ficticios queda
 pendiente de integración PostgreSQL aislada; no usar bases reales ni ejecutar
 upgrade head mientras exista la incompatibilidad upstream de proyectos.
+
+
+## Incremento 2.4.3 — Búsquedas acotadas
+
+| Herramienta | Argumentos | Permiso |
+|---|---|---|
+| buscar_clientes | query, field (nombre/codigo), limit | clientes |
+| buscar_contratos | query opcional, field, id_cliente opcional, limit | contratos |
+| buscar_productos | query, field (nombre/codigo), limit | productos |
+| contratos_por_vencer | desde, hasta (ISO YYYY-MM-DD), limit | contratos |
+
+Nombre parcial sin distinguir mayúsculas; código exacto sin distinguir
+mayúsculas. No se normalizan tildes ni se buscan apellidos separados del
+campo nombre de clientes. Los comodines se escapan y el SQL es parametrizado.
+No se permite una búsqueda de contratos sin filtro. Fechas inclusivas,
+máximo 366 días; el vencimiento se refiere a la fecha de vigencia registrada,
+no implica que el contrato esté activo. El orden es por ID, o por vigencia
+e ID para vencimientos. Se recupera limit + 1 (5 por defecto, máximo 10
+resultados entregados), sin COUNT; truncated indica que hay más coincidencias.
+No se deduce un total a partir de una lista truncada. Las búsquedas retornan
+matches y truncated, las consultas por ID conservan evidence. Cada referencia
+se construye a partir del ID real recuperado; no del término buscado.
+Se mantienen las proyecciones mínimas, autorización por funcionalidad,
+tenant y transacción de lectura. No se amplía el permiso contratos al módulo
+clientes (solo ID de cliente presente en el contrato).
+
+Pruebas aisladas adicionales en tests/test_agent_search.py. Validar después
+la semántica y el plan de consultas sobre PostgreSQL sintético. Sin cambios
+de esquema ni dependencias. Los límites no son un presupuesto de tokens:
+la integración posterior debe acotar la evidencia para el contexto del LLM.

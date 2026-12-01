@@ -28,6 +28,7 @@ class Source:
     def __init__(self, permissions=(), row=None):
         self.grants = frozenset(permissions)
         self.read_authorized = AsyncMock(return_value=row)
+        self.search_authorized = AsyncMock(return_value=[])
 
     async def permissions(self):
         return self.grants
@@ -37,7 +38,7 @@ class Source:
 async def test_catalog_only_lists_authorized_tools():
     source = Source(["productos"])
     specs = await ToolCatalog(source).available()
-    assert [s["name"] for s in specs] == ["consultar_producto"]
+    assert [s["name"] for s in specs] == ["consultar_producto", "buscar_productos"]
     assert specs[0]["parameters"]["additionalProperties"] is False
     assert list(specs[0]["parameters"]["properties"]) == ["id"]
 

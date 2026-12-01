@@ -1,8 +1,9 @@
 """Herramientas de lectura y evidencia estructurada; sin dependencias del ERP."""
+from datetime import date
 from enum import StrEnum
-from typing import Protocol
+from typing import Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class ToolError(RuntimeError):
@@ -25,11 +26,69 @@ class ToolName(StrEnum):
     CLIENTE = "consultar_cliente"
     CONTRATO = "consultar_contrato"
     PRODUCTO = "consultar_producto"
+    BUSCAR_CLIENTES = "buscar_clientes"
+    BUSCAR_CONTRATOS = "buscar_contratos"
+    BUSCAR_PRODUCTOS = "buscar_productos"
+    CONTRATOS_POR_VENCER = "contratos_por_vencer"
 
 
 class RecordArguments(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
     id: int = Field(gt=0, le=2_147_483_647)
+
+
+class SearchLimit(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    limit: int = Field(default=5, ge=1, le=10)
+
+
+def _clean_query(value: str) -> str:
+    value = value.strip()
+    if not 2 <= len(value) <= 100 or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise ValueError("Texto de búsqueda inválido.")
+    return value
+
+
+class TextSearchArguments(SearchLimit):
+    query: str = Field(min_length=2, max_length=100)
+    field: Literal["nombre", "codigo"] = "nombre"
+
+    @field_validator("query")
+    @classmethod
+    def normalize_query(cls, value: str) -> str:
+        return _clean_query(value)
+
+
+class ContractSearchArguments(SearchLimit):
+    query: str | None = Field(default=None, min_length=2, max_length=100)
+    field: Literal["nombre", "codigo"] = "nombre"
+    id_cliente: int | None = Field(default=None, gt=0, le=2_147_483_647)
+
+    @field_validator("query")
+    @classmethod
+    def normalize_query(cls, value: str | None) -> str | None:
+        return _clean_query(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def require_filter(self):
+        if self.query is None and self.id_cliente is None:
+            raise ValueError("Se requiere nombre, código o identificador del cliente.")
+        return self
+
+
+class ExpirySearchArguments(SearchLimit):
+    desde: str = Field(min_length=10, max_length=10, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    hasta: str = Field(min_length=10, max_length=10, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+    @model_validator(mode="after")
+    def valid_interval(self):
+        start, end = date.fromisoformat(self.desde), date.fromisoformat(self.hasta)
+        if not 0 <= (end - start).days <= 365:
+            raise ValueError("Intervalo inválido: máximo 366 días incluidos.")
+        return self
+
+
+SearchArguments = TextSearchArguments | ContractSearchArguments | ExpirySearchArguments
 
 
 class ToolSpec(BaseModel):
@@ -87,6 +146,9 @@ class ToolResult(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     tool: ToolName
     evidence: Evidence | None = None
+    # Las consultas puntuales conservan evidence; las búsquedas usan matches.
+    matches: tuple[Evidence, ...] = Field(default=(), max_length=10)
+    truncated: bool = False
     # Sin registro visible: no inferir inexistencia fuera del ámbito autorizado.
 
 
@@ -100,5 +162,15 @@ class AuthorizedToolSource(Protocol):
 
         Devolver exclusivamente los campos de la proyección aprobada.
         La identidad pertenece al adaptador, no a los argumentos del LLM.
+        """
+        ...
+
+    async def search_authorized(
+        self, tool: ToolSpec, arguments: SearchArguments,
+    ) -> list[tuple[int, dict]]:
+        """Revalidar permisos y devolver hasta limit + 1 registros ordenados.
+
+        La fila adicional permite detectar resultados incompletos sin COUNT.
+        No incluir la fila adicional en la evidencia remitida al modelo.
         """
         ...

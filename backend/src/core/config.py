@@ -1,6 +1,5 @@
-import os
 from pydantic import Field
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -31,10 +30,9 @@ class Settings(BaseSettings):
     LLM_TEMPERATURE: float = Field(default=0.2, ge=0, le=2, allow_inf_nan=False)
     LLM_MAX_TOKENS: int = Field(default=256, ge=1, le=2048)
 
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
-        extra = "ignore"
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore",
+    )
 
 
 settings = Settings()
