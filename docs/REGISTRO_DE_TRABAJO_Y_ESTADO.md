@@ -68,3 +68,23 @@ Resultado local: 123 pruebas unitarias en verde (incluye `test_dto_validations` 
 - La migración no se ha ejecutado contra PostgreSQL en esta sesión. Antes de aplicarla se requiere respaldo verificado y ensayo sobre una copia real.
 - `backend/schema.sql` es un snapshot; para garantizar paridad total con el estado de todos los modelos debe regenerarse desde SQLModel en el entorno de desarrollo y compararse con las migraciones.
 - No se afirma que las pruebas previas (123 unitarias y frontend con una excepción ajena) validen estos cambios nuevos.
+
+
+## 2026-12-01 — Corrección de presentación decimal por módulos
+
+### Criterio aplicado
+- Se uniformó la presentación de cantidades comerciales, existencias, precios, importes y saldos a dos decimales en las pantallas y documentos de Compras, Ventas, Inventario, Reportes y Proyectos.
+- Se mantuvieron los cálculos internos con Decimal/valores originales; los cambios de interfaz se limitaron al formato de presentación.
+- Se habilitó la entrada de cantidades fraccionarias con paso de 0.01 en formularios comerciales de anexos, liquidaciones, ventas y movimientos de inventario, sustituyendo parseos enteros por decimales donde correspondía.
+- Se mantuvo la exclusión total de Ficha de Costo; no se modificaron sus modelos, DTO, cálculos, migraciones ni componentes.
+
+### Archivos frontend actualizados
+- Compras: creación y consulta de liquidaciones, productos en liquidación y anexos.
+- Ventas: ventas en efectivo, selector de productos, facturas, ofertas y sus detalles/documentos.
+- Inventario: movimientos, recepciones, formularios de movimiento/ajuste y listado de productos.
+- Reportes: movimientos por dependencia y por producto.
+- Proyectos: tareas por etapa y documento de factura.
+
+### Validación
+- Cambios registrados en esta revisión de la rama `dev`.
+- Pendiente ejecutar los chequeos TypeScript/lint y las suites frontend/backend en un entorno con dependencias instaladas; no se considera validado por CI hasta que esos procesos finalicen.

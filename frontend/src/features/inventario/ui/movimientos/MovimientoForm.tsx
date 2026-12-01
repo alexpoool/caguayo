@@ -852,14 +852,14 @@ export function MovimientoRecepcionForm({
                       <Label className="text-sm font-medium">Cantidad *</Label>
                       <Input
                         type="number"
-                        min="1"
+                        min="0.01" step="0.01"
                         required
                         className="mt-1 focus:ring-2 focus:ring-brand-500 outline-none"
                         value={formData.cantidad || ""}
                         onChange={(e) =>
                           setFormData({
                             ...formData,
-                            cantidad: parseInt(e.target.value) || 0,
+                            cantidad: parseFloat(e.target.value) || 0,
                           })
                         }
                         placeholder="0"
@@ -1223,7 +1223,7 @@ export function MovimientoRecepcionForm({
                                     </span>
                                     <div className="flex items-center gap-3">
                                       <span className="text-gray-500 text-xs">
-                                        Stock: {p.cantidad}
+                                        Stock: {formatCifra(p.cantidad)}
                                       </span>
                                       {p.precio_compra && (
                                         <span className="text-green-600 text-xs font-medium">
@@ -1272,7 +1272,7 @@ export function MovimientoRecepcionForm({
                       <Label className="text-sm font-medium">Cantidad *</Label>
                       <Input
                         type="number"
-                        min="1"
+                        min="0.01" step="0.01"
                         max={selectedItemAnexo?.cantidad || undefined}
                         required
                         className="mt-1 focus:ring-2 focus:ring-brand-500 outline-none"
@@ -1280,7 +1280,7 @@ export function MovimientoRecepcionForm({
                         onChange={(e) =>
                           setFormData({
                             ...formData,
-                            cantidad: parseInt(e.target.value) || 0,
+                            cantidad: parseFloat(e.target.value) || 0,
                           })
                         }
                         placeholder="Cantidad"

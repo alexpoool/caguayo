@@ -261,7 +261,7 @@ const ReporteMovimientosProducto: React.FC<{ casosUso: CasosUsoReportes }> = ({ 
             { key: "fecha", label: "Fecha", render: (v: any) => formatFecha(v) || "—" },
             { key: "saldo_inicial", label: `Saldo inicial${monedaSimbolo ? ` (${monedaSimbolo})` : ""}`, className: "text-right", render: (v: any) => `${monedaSimbolo} ${Number(v ?? 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim() },
             { key: "tipo_movimiento", label: "Tipo de movimiento" },
-            { key: "cantidad", label: "Cantidad", className: "text-right" },
+            { key: "cantidad", label: "Cantidad", className: "text-right", render: (v: any) => Number(v ?? 0).toFixed(2) },
             { key: "saldo_final", label: `Saldo final${monedaSimbolo ? ` (${monedaSimbolo})` : ""}`, className: "text-right font-semibold", render: (v: any) => `${monedaSimbolo} ${Number(v ?? 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim() },
           ]}
           data={previewData}
@@ -276,7 +276,7 @@ const ReporteMovimientosProducto: React.FC<{ casosUso: CasosUsoReportes }> = ({ 
               {resumenPorTipo.map(item => (
                 <div key={item.tipo} className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2">
                   <span className="text-sm text-gray-700">{item.tipo}</span>
-                  <span className="text-sm font-semibold tabular-nums">{Number(item.cantidad_total ?? 0).toLocaleString("es-ES")}</span>
+                  <span className="text-sm font-semibold tabular-nums">{Number(item.cantidad_total ?? 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
               ))}
             </div>

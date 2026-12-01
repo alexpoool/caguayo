@@ -412,7 +412,7 @@ export function MovimientosPage({ casosUso }: { casosUso: CasosUsoInventario }) 
                       </>
                     }
                     fields={[
-                      { label: 'Cantidad', value: mov.cantidad },
+                      { label: 'Cantidad', value: formatCifra(mov.cantidad) },
                       {
                         label: 'Dependencia',
                         value: mov.dependencia?.nombre || 'Sin dependencia',
@@ -515,7 +515,7 @@ export function MovimientosPage({ casosUso }: { casosUso: CasosUsoInventario }) 
                         <TableCell>
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-gray-50 text-gray-700 rounded text-sm font-mono font-medium">
                             <Hash className="h-3 w-3" />
-                            {mov.cantidad}
+                            {formatCifra(mov.cantidad)}
                           </span>
                         </TableCell>
                         <TableCell className="text-gray-500">
@@ -658,7 +658,7 @@ export function MovimientosPage({ casosUso }: { casosUso: CasosUsoInventario }) 
                         <Hash className="h-3 w-3" />
                         Cantidad
                       </p>
-                      <p className="font-bold text-gray-900 text-lg">{detailModal.movimiento?.cantidad}</p>
+                      <p className="font-bold text-gray-900 text-lg">{formatCifra(detailModal.movimiento?.cantidad)}</p>
                     </div>
                     <div className="bg-gradient-to-br from-brand-50 to-pink-50 p-4 rounded-xl border border-brand-100">
                       <p className="flex items-center gap-2 text-xs text-brand-600 uppercase tracking-wider mb-1">

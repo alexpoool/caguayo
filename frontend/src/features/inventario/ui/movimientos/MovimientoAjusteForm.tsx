@@ -437,7 +437,7 @@ export function MovimientoAjusteForm({
                     <div className="flex justify-between items-center">
                       <span>{item.nombre}</span>
                       <span className="text-gray-500 text-xs">
-                        Stock: {item.cantidad}
+                        Stock: {formatCifra(item.cantidad)}
                       </span>
                     </div>
                   )}
@@ -507,14 +507,14 @@ export function MovimientoAjusteForm({
                       <Label className="text-sm font-medium">Cantidad</Label>
                       <Input
                         type="number"
-                        min="1"
+                        min="0.01" step="0.01"
                         max={stockOrigen}
                         value={destino.cantidad || ""}
                         onChange={(e) =>
                           handleDestinoChange(
                             destino.id,
                             "cantidad",
-                            parseInt(e.target.value) || 0,
+                            parseFloat(e.target.value) || 0,
                           )
                         }
                         placeholder="0"
@@ -554,12 +554,12 @@ export function MovimientoAjusteForm({
                     <span className="text-sm font-medium text-gray-700">
                       Total a transferir:
                       <span className="font-bold text-green-600 ml-2">
-                        {cantidadTotalDestinos} unidades
+                        {formatCifra(cantidadTotalDestinos)} unidades
                       </span>
                     </span>
                   </div>
                   <div className="text-sm text-gray-500">
-                    Stock origen: {stockOrigen} |
+                    Stock origen: {formatCifra(stockOrigen)} |
                     <span
                       className={
                         cantidadTotalDestinos > stockOrigen
@@ -568,7 +568,7 @@ export function MovimientoAjusteForm({
                       }
                     >
                       {" "}
-                      Restante: {stockOrigen - cantidadTotalDestinos}
+                      Restante: {formatCifra(stockOrigen - cantidadTotalDestinos)}
                     </span>
                   </div>
                 </div>
