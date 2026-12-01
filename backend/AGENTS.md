@@ -303,3 +303,21 @@ uv run alembic revision --autogenerate -m "descripcion_del_cambio"
 ```
 
 No asumir comandos npm, tsc, Jest ni scripts db:migrate que no estén definidos en este backend.
+
+## 16. Documentación espejo (`backend/doc/`)
+
+La documentación del backend debe mantenerse en `backend/doc/` y reflejar la estructura funcional y técnica real del código.
+
+- Antes de crear o modificar documentación, revisar el contenido existente de `backend/doc/` para actualizar el documento correcto y evitar duplicados.
+- Organizar la documentación por módulo/feature y mantener una correspondencia comprensible con las áreas de `src/routes/`, `src/services/`, `src/repository/`, `src/models/` y `src/dto/`. No inventar módulos ni forzar una estructura que no exista en el código.
+- Documentar por módulo: propósito y alcance, flujos principales, reglas de negocio confirmadas, endpoints, parámetros y respuestas, permisos, dependencias, persistencia/relaciones relevantes, errores conocidos y pruebas relacionadas.
+- Documentar los contratos API con ejemplos representativos y fieles a los esquemas reales. No incluir tokens, contraseñas, datos personales reales ni secretos.
+- Los cambios de endpoints, DTOs, estados, permisos, reglas de negocio, modelos, relaciones o migraciones deben actualizar la documentación correspondiente en el mismo PR.
+- Los cambios internos que no alteren comportamiento ni contratos no requieren documentación extensa; actualizar solo si mejora la comprensión o el mantenimiento.
+- Mantener enlaces relativos entre índice, módulos y documentos relacionados. Usar nombres claros y consistentes.
+- No copiar código fuente completo ni generar una segunda especificación que pueda divergir: la implementación y los esquemas vigentes son la fuente de verdad.
+- Si una regla funcional no está confirmada, marcarla como pendiente de definición; no presentarla como comportamiento garantizado.
+- Incluir en cada documento su alcance y, cuando sea útil, referencias a rutas/archivos del código fuente.
+- El índice de `backend/doc/README.md` debe permitir localizar la documentación por módulo y tipo de información.
+
+**Regla de cierre:** si un cambio del backend modifica un comportamiento observable, el agente debe revisar si corresponde actualizar `backend/doc/` y hacerlo antes de cerrar el PR. El PR debe mencionar la documentación actualizada o justificar por qué no aplica.
