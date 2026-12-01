@@ -42,7 +42,23 @@ export function LoginPage() {
     const fetchConexiones = async () => {
       try {
         const response = await listarConexiones();
-        setConexiones(response);
+        // El selector identifica cada base de datos por su nombre. Algunas
+        // respuestas antiguas pueden traer id_conexion=null o repetir registros.
+        const conexionesUnicas = Array.from(
+          new Map(
+            response
+              .filter(
+                (conn) =>
+                  typeof conn.nombre_database === "string" &&
+                  conn.nombre_database.trim().length > 0,
+              )
+              .map((conn) => {
+                const nombre = conn.nombre_database.trim();
+                return [nombre, { ...conn, nombre_database: nombre }];
+              }),
+          ).values(),
+        );
+        setConexiones(conexionesUnicas);
         if (response.length === 0) {
           toast.error(
             "No se encontraron bases de datos. Verifique que el servidor backend esté funcionando.",
@@ -184,7 +200,7 @@ export function LoginPage() {
                     </option>
                     {conexiones.map((conn) => (
                       <option
-                        key={`conn-${conn.id_conexion}`}
+                        key={`conn-${conn.nombre_database}`}
                         value={conn.nombre_database}
                       >
                         {conn.nombre_database}
