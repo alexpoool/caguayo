@@ -37,6 +37,9 @@ export function crearCasosUsoAuth(
      * devuelve `null` sin limpiar la sesión: el cierre por 401 lo maneja api.ts.
      */
     async sincronizarSesion(): Promise<Sesion | null> {
+      // No consultar /auth/me cuando todavía no existe una sesión local.
+      if (!repositorio.tokenActual()) return null;
+
       try {
         return await repositorio.sincronizarSesion();
       } catch {
