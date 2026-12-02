@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # Prototipo aislado; requiere un tenant de pruebas explícito.
     AGENT_ENABLED: bool = False
     AGENT_TEST_TENANT: str = ""
+    AGENT_STRUCTURED_OUTPUT: bool = False
+    AGENT_RETRY_INVALID: bool = False
+    AGENT_HYBRID_GENERATION: bool = False
 
     # llama.cpp can expose an OpenAI-compatible HTTP API.
     LLM_PROVIDER: str = "llama.cpp"
