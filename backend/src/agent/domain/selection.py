@@ -17,7 +17,10 @@ class SelectionInputError(SelectionError):
 
 
 class SelectionOutputError(SelectionError):
-    pass
+    def __init__(self, message: str, *, attempts: int = 0, usage: TokenUsage | None = None):
+        super().__init__(message)
+        self.attempts = attempts
+        self.usage = usage
 
 
 class AbstentionReason(StrEnum):
@@ -45,3 +48,4 @@ class SelectionResult:
     decision: SelectedTool | Abstention
     usage: TokenUsage | None = None
     latency_ms: float | None = None
+    attempts: int = 0
