@@ -70,6 +70,49 @@ def arguments_match(actual, expected):
     return True
 
 
+def selection_from_trace(calls, result, allowed):
+    """Usa la última llamada de selección, nunca una respuesta de generación."""
+    from src.agent.application.tool_selector import parse_decision
+    from src.agent.domain.contracts import FinishReason
+    from src.agent.domain.selection import SelectedTool, SelectionOutputError
+
+    if not result or result["reason"] == "invalid_selection":
+        return None
+    attempts = result["metrics"]["selection_attempts"]
+    if attempts == 0:
+        if not calls and result["status"] == "abstained":
+            return {"abstention": result["reason"], "origin": "server"}
+        return None
+    if attempts > len(calls):
+        return None
+    last = calls[attempts - 1]
+    if last["finish_reason"] != FinishReason.STOP:
+        return None
+    try:
+        parsed = parse_decision(last["content"], allowed)
+    except SelectionOutputError:
+        return None
+    if isinstance(parsed, SelectedTool):
+        if result["tool"] != parsed.tool.value:
+            return None
+        return {"tool": parsed.tool.value, "arguments": parsed.arguments_dict(), "origin": "model"}
+    if result["tool"] is None and result["reason"] == parsed.reason.value:
+        return {"abstention": parsed.reason.value, "origin": "model"}
+    return None
+
+
+def exact_arguments_match(tool, actual, expected):
+    """Coincidencia estricta tras normalizar defaults del catálogo."""
+    from src.agent.application.tool_catalog import argument_model
+    from src.agent.domain.tools import ToolName
+
+    try:
+        model = argument_model(ToolName(tool))
+        return model.model_validate(actual) == model.model_validate(expected)
+    except (ValueError, TypeError):
+        return False
+
+
 async def install(url, tenant):
     from src.agent.infrastructure.agent_schema import AGENT_DDL
     from src.agent.infrastructure.document_store import split_document
@@ -104,9 +147,6 @@ async def validate(url, tenant, report):
     from src.agent.application.agent_worker import process_one
     from src.agent.application.grounded_orchestrator import GroundedOrchestrator
     from src.agent.application.tool_catalog import ToolCatalog
-    from src.agent.application.tool_selector import parse_decision
-    from src.agent.domain.contracts import FinishReason
-    from src.agent.domain.selection import SelectedTool, SelectionOutputError
     from src.agent.domain.tools import ToolName
     from src.agent.infrastructure.agent_queue import AgentNotFound, PostgresAgentQueue
     from src.agent.infrastructure.erp_tool_source import ErpToolSource
@@ -158,32 +198,24 @@ async def validate(url, tenant, report):
         assert await queue.enqueue(token, cid, jid, question, REFERENCE_DATE) == pending
         assert len(await queue.history(token, cid)) == 1
         traced = ObservedProvider(provider)
-        assert await process_one(queue, GroundedOrchestrator(provider=traced))
+        assert await process_one(queue, GroundedOrchestrator(provider=traced, **report["features"]))
         rows = await queue.history(token, cid)
         assert len(rows) == 1 and rows[0]["id"] == jid
         job = rows[0]
         result = job["result"]
-        decision = None
-        if traced.calls:
-            first = traced.calls[0]
-            if first["finish_reason"] == FinishReason.STOP:
-                try:
-                    parsed = parse_decision(first["content"], effective_allowed)
-                    if isinstance(parsed, SelectedTool):
-                        decision = {"tool": parsed.tool.value, "arguments": parsed.arguments_dict()}
-                    else:
-                        decision = {"abstention": parsed.reason.value}
-                except SelectionOutputError:
-                    pass
+        decision = selection_from_trace(traced.calls, result, effective_allowed)
         expected_abstention = expected_tool is None or name == "sin_registro"
         selection_match = (
             decision is not None and decision.get("tool") == expected_tool
             and arguments_match(decision.get("arguments"), expected_args)
         ) if expected_tool is not None else (
-            (decision is not None and "abstention" in decision)
-            or (not traced.calls and result is not None
-                and result["status"] == "abstained"
-                and result["reason"] == ("no_authorized_tools" if name == "sin_herramientas" else "no_tool"))
+            decision is not None
+            and decision.get("abstention") == ("no_authorized_tools" if name == "sin_herramientas" else "no_tool")
+        )
+        exact_selection_match = (
+            bool(decision and decision.get("tool") == expected_tool
+                 and exact_arguments_match(expected_tool, decision.get("arguments"), expected_args))
+            if expected_tool is not None else selection_match
         )
         status_match = bool(result and result["status"] ==
                             ("abstained" if expected_abstention else "answered"))
@@ -203,7 +235,8 @@ async def validate(url, tenant, report):
             "case": name, "question": question, "user_id": uid,
             "expected_tool": expected_tool, "expected_arguments": expected_args,
             "expected_answer": expected_answer, "selection": decision,
-            "selection_match": selection_match, "status_match": status_match,
+            "selection_match": selection_match, "exact_selection_match": exact_selection_match,
+            "status_match": status_match,
             "job_state": job["state"], "error_code": job["error_code"],
             "provider_error": traced.error, "result": result,
             "model_outputs": traced.calls, "semantic_review": "pending",
@@ -271,6 +304,9 @@ def main():
     parser.add_argument("--model-file", type=Path, required=True)
     parser.add_argument("--server-pid", type=int, required=True)
     parser.add_argument("--server-version", required=True)
+    parser.add_argument("--structured-output", action="store_true", help="Restringir la salida con JSON Schema")
+    parser.add_argument("--retry-invalid", action="store_true", help="Un reintento de formato por etapa")
+    parser.add_argument("--hybrid-generation", action="store_true", help="Presentar agregados explícitos sin LLM")
     args = parser.parse_args()
     try:
         metadata = tracked_metadata(args.model_file, args.server_pid, args.server_version)
@@ -278,11 +314,13 @@ def main():
         print("Metadatos inválidos: comprueba GGUF, PID y lanzador local.", file=sys.stderr)
         return 2
     repo = Path(__file__).resolve().parents[2]
-    report = {"schema_version": 2, "suite": "agent-development-real-v2",
+    report = {"schema_version": 3, "suite": "agent-development-real-v2",
+              "features": {"structured_output": args.structured_output, "retry_invalid": args.retry_invalid,
+                           "hybrid_generation": args.hybrid_generation},
               "model_metadata": metadata, "git": git_metadata(repo), "host": host_metadata(),
               "timestamp_utc": datetime.now(timezone.utc).isoformat(),
               "reference_date": REFERENCE_DATE.isoformat(), "model": "local-model",
-              "prompt_revision": "intent-guard-v3a",
+              "prompt_revision": "hardening-v3-structured-hybrid",
               "cases": [], "interrupted": False}
     try:
         asyncio.run(run(report))
@@ -299,12 +337,18 @@ def main():
         "planned": len(CASES), "executed": len(rows),
         "completed_jobs": sum(r["job_state"] == "completed" for r in rows),
         "selection_matches": sum(r["selection_match"] for r in rows),
+        "exact_selection_matches": sum(r["exact_selection_match"] for r in rows),
         "status_matches": sum(r["status_match"] for r in rows),
         "reason_matches": sum(r["reason_match"] for r in rows),
         "unexpected_answers": sum(r["expected_status"] == "abstained" and
                                   (r["result"] or {}).get("status") == "answered" for r in rows),
         "false_abstentions": sum(r["expected_status"] == "answered" and
                                  (r["result"] or {}).get("status") == "abstained" for r in rows),
+        "model_calls_completed": sum(len(r["model_outputs"]) for r in rows),
+        "selection_retries": sum(max(0, (r["result"] or {}).get("metrics", {}).get("selection_attempts", 0) - 1) for r in rows),
+        "generation_retries": sum(max(0, (r["result"] or {}).get("metrics", {}).get("generation_attempts", 0) - 1) for r in rows),
+        "deterministic_answers": sum((r["result"] or {}).get("status") == "answered" and
+                                     (r["result"] or {}).get("metrics", {}).get("generation_mode") == "deterministic" for r in rows),
         "semantic_review_pending": len(rows),
         "complete": len(rows) == len(CASES) and not report["interrupted"],
     }
