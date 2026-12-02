@@ -8,6 +8,7 @@ fi
 
 # La ubicación se obtiene desde este propio script: no se copia el repositorio.
 APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+DEPLOY_USER="${SUDO_USER:-}"
 if [[ "$APP_ROOT" == "/" || "$APP_ROOT" == "/opt" ]]; then
   echo "La raíz detectada no parece ser el repositorio Caguayo: $APP_ROOT" >&2
   exit 1
@@ -48,6 +49,11 @@ id www-data >/dev/null 2>&1 || { echo "No se encuentra el usuario www-data de Ng
 install -d -o caguayo -g caguayo -m 0750 /var/backups/postgresql /var/log/caguayo
 chown root:caguayo "$APP_ROOT/.env" "$APP_ROOT/backend/.env"
 chmod 0640 "$APP_ROOT/.env" "$APP_ROOT/backend/.env"
+# El usuario que lanza deploy.sh necesita leer la configuración en futuras
+# actualizaciones; conserva los archivos root-owned y concede solo lectura.
+if [[ -n "$DEPLOY_USER" ]] && id "$DEPLOY_USER" >/dev/null 2>&1; then
+  setfacl -m "u:${DEPLOY_USER}:r" "$APP_ROOT/.env" "$APP_ROOT/backend/.env"
+fi
 
 # Permitir atravesar únicamente los directorios padres. No se concede listado
 # de los directorios personales ni permisos de escritura sobre el repositorio.
