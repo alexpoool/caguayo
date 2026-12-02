@@ -14,6 +14,19 @@ No hay streaming, edición o borrado de conversaciones, ni memoria semántica:
 cada pregunta se procesa por separado. No se muestra la evidencia interna
 no citada. Las respuestas son snapshots históricos.
 
+## Demostración visual (solo Vite dev)
+
+Desde frontend, con el ERP normal disponible para iniciar sesión:
+
+    env VITE_AGENT_DEMO=true pnpm dev
+
+Abrir el ERP e iniciar sesión. El icono aparece sin AGENT_ENABLED, permiso
+agente ni tenant experimental, porque el adaptador en memoria no usa la
+API real. Los ejemplos son ficticios; las nuevas preguntas simulan estados
+y una abstención fija. No se envían datos al backend ni a llama.cpp.
+No introducir información real. El modo no se activa en un build de producción.
+Para volver al modo normal, reiniciar Vite sin la variable.
+
 ## Validación
 
 Desde frontend:

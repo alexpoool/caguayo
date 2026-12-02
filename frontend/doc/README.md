@@ -6,6 +6,7 @@ La documentación del frontend se mantiene como espejo de las funcionalidades, p
 
 - [Frontend.md](Frontend.md): stack, arquitectura de interfaz, organización, navegación, estado remoto, integración con backend, pruebas y convenciones.
 - [modulos/](modulos/): documentación funcional de módulos, pantallas y recorridos de usuario.
+- [Asistente empresarial](modulos/agente/README.md): interfaz y demostración visual de desarrollo.
 - [arquitectura/](arquitectura/): documentación transversal de navegación, estado remoto y decisiones de arquitectura.
 - [componentes-compartidos/](componentes-compartidos/): documentación de componentes realmente reutilizados.
 

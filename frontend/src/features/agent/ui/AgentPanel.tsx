@@ -58,8 +58,9 @@ function Job({ job }: { job: AgentJob }) {
   );
 }
 
-export function AgentPanel({ api, onClose, onAccessLost }: {
+export function AgentPanel({ api, onClose, onAccessLost, demo = false }: {
   api: AgentApi;
+  demo?: boolean;
   onClose: () => void;
   onAccessLost: () => void;
 }) {
@@ -209,7 +210,9 @@ export function AgentPanel({ api, onClose, onAccessLost }: {
         </button>
         <button ref={closeButton} type="button" className="rounded p-2 hover:bg-gray-100" onClick={onClose} aria-label="Cerrar asistente"><X size={20} /></button>
       </header>
-      <p className="border-b border-gray-100 px-3 py-2 text-xs text-gray-500">Prototipo local · Solo lectura de fuentes empresariales · Cada pregunta es independiente.</p>
+      {demo
+        ? <p className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">Modo demostración · Datos ficticios · Sin IA ni consultas al ERP. No introduzcas información real.</p>
+        : <p className="border-b border-gray-100 px-3 py-2 text-xs text-gray-500">Prototipo local · Solo lectura de fuentes empresariales · Cada pregunta es independiente.</p>}
       <div className="flex items-center gap-2 border-b border-gray-200 p-3">
         <select aria-label="Conversación" className="min-w-0 flex-1 rounded-md border border-gray-300 p-2 text-sm"
           value={selected ?? ''} disabled={busy} onChange={e => select(e.target.value)}>

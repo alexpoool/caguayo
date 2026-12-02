@@ -4,10 +4,11 @@ import { Bot } from 'lucide-react';
 import { useAuth } from '@/shared/ui/auth';
 import { authHelpers } from '@/shared/infrastructure/http/api';
 import { createAgentApi } from '../infrastructure/agent-api';
+import { createAgentDemoApi } from '../infrastructure/agent-demo-api';
 import { AgentPanel } from './AgentPanel';
 
-function AgentSession({ token }: { token: string }) {
-  const api = useMemo(() => createAgentApi(token), [token]);
+function AgentSession({ token, demo }: { token: string; demo: boolean }) {
+  const api = useMemo(() => demo ? createAgentDemoApi() : createAgentApi(token), [token, demo]);
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -37,7 +38,7 @@ function AgentSession({ token }: { token: string }) {
       className={'fixed bottom-6 right-6 z-40 rounded-full bg-brand-600 p-4 text-white shadow-lg hover:bg-brand-700 ' + (open ? 'hidden' : '')}>
       <Bot size={26} />
     </button>
-    {open && <AgentPanel api={api} onAccessLost={disable}
+    {open && <AgentPanel api={api} demo={demo} onAccessLost={disable}
       onClose={() => { setOpen(false); requestAnimationFrame(() => trigger.current?.focus()); }} />}
   </>;
 }
@@ -50,7 +51,10 @@ export function AgentLauncher() {
   // Un cambio de sesión desmonta completamente el panel y cancela sus peticiones.
   const session = useRef({ token, epoch: 0 });
   if (session.current.token !== token) session.current = { token, epoch: session.current.epoch + 1 };
+  // Opt-in exclusivo del servidor de desarrollo Vite. Nunca habilita la API real.
+  const demo = import.meta.env.DEV && import.meta.env.VITE_AGENT_DEMO === 'true';
   if (isLoading || !isAuthenticated || !user || !baseDatos || !token ||
-      !hasFuncionalidad('agente') || pathname === '/login' || pathname === '/register') return null;
-  return <AgentSession key={baseDatos + ':' + user.id_usuario + ':' + session.current.epoch} token={token} />;
+      (!demo && !hasFuncionalidad('agente')) || pathname === '/login' || pathname === '/register') return null;
+  return <AgentSession key={baseDatos + ':' + user.id_usuario + ':' + session.current.epoch + ':' + demo}
+    token={token} demo={demo} />;
 }

@@ -26,6 +26,11 @@ function fakeApi(jobs: AgentJob[] = []): AgentApi {
 }
 
 describe('AgentPanel', () => {
+  it('identifica explícitamente el modo demostración', async () => {
+    render(<AgentPanel api={fakeApi()} demo onClose={vi.fn()} onAccessLost={vi.fn()} />);
+    expect(screen.getByText(/Modo demostración · Datos ficticios/)).toBeInTheDocument();
+    await screen.findByText('Consultas');
+  });
   it('muestra respuesta y referencias de evidencia', async () => {
     render(<AgentPanel api={fakeApi([completed])} onClose={vi.fn()} onAccessLost={vi.fn()} />);
     expect(await screen.findByText('Hay 3 clientes activos.')).toBeInTheDocument();
