@@ -30,7 +30,7 @@ Crea el directorio de paquetes:
 ```bash
 mkdir -p ~/caguayo-offline/nginx-debs
 sudo apt-get update
-sudo apt-get install --download-only --reinstall -y nginx openssl ca-certificates
+sudo apt-get install --download-only --reinstall -y nginx openssl ca-certificates acl
 ```
 
 Copia los paquetes descargados por APT:
