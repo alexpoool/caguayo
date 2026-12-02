@@ -198,7 +198,7 @@ export function AgentPanel({ api, onClose, onAccessLost, demo = false }: {
 
   return (
     <aside role="complementary" aria-label="Asistente empresarial"
-      className="fixed inset-y-0 right-0 z-50 flex max-w-full flex-col border-l border-gray-200 bg-white text-gray-900 shadow-xl"
+      className="fixed inset-y-0 right-0 z-50 flex min-w-0 max-w-full flex-col border-l border-gray-200 bg-white text-gray-900 shadow-xl xl:static xl:h-screen xl:h-[100dvh] xl:shrink-0 xl:max-w-[calc(100vw_-_800px)]"
       style={{ width: wide ? 'min(720px, 100vw)' : 'min(420px, 100vw)' }}
       onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
       <header className="flex items-center gap-2 border-b border-gray-200 p-3">

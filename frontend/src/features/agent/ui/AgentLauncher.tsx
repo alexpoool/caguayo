@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Bot } from 'lucide-react';
 import { useAuth } from '@/shared/ui/auth';
 import { authHelpers } from '@/shared/infrastructure/http/api';
 import { createAgentApi } from '../infrastructure/agent-api';
 import { createAgentDemoApi } from '../infrastructure/agent-demo-api';
 import { AgentPanel } from './AgentPanel';
+import { AgentBubble } from './AgentBubble';
 
 function AgentSession({ token, demo }: { token: string; demo: boolean }) {
   const api = useMemo(() => demo ? createAgentDemoApi() : createAgentApi(token), [token, demo]);
@@ -33,11 +33,7 @@ function AgentSession({ token, demo }: { token: string; demo: boolean }) {
 
   if (!enabled) return null;
   return <>
-    <button type="button" ref={trigger} aria-label="Abrir asistente empresarial" aria-expanded={open}
-      onClick={() => setOpen(true)}
-      className={'fixed bottom-6 right-6 z-40 rounded-full bg-brand-600 p-4 text-white shadow-lg hover:bg-brand-700 ' + (open ? 'hidden' : '')}>
-      <Bot size={26} />
-    </button>
+    <AgentBubble buttonRef={trigger} open={open} onOpen={() => setOpen(true)} />
     {open && <AgentPanel api={api} demo={demo} onAccessLost={disable}
       onClose={() => { setOpen(false); requestAnimationFrame(() => trigger.current?.focus()); }} />}
   </>;

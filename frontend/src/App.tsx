@@ -2362,6 +2362,8 @@ function AppWrapper() {
         />
         <AuthProvider>
           <ErrorBoundary>
+            <div className="flex w-full min-w-0 items-start">
+              <div className="min-w-0 flex-1">
             <Suspense
               fallback={
                 <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -2383,7 +2385,9 @@ function AppWrapper() {
               <Route path="/*" element={<App />} />
             </Routes>
             </Suspense>
-            <AgentLauncher />
+              </div>
+              <AgentLauncher />
+            </div>
           </ErrorBoundary>
         </AuthProvider>
       </Router>
