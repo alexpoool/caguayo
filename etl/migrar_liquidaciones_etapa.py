@@ -383,7 +383,6 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
             "tributario": _dinero(f.get("tributario")),
             "tributario_monto": _dinero("0.00"),
             "comision_bancaria": _dinero(f.get("comision_bancaria")),
-            "comision_admin_obra": _dinero("0.00"),
             "neto_pagar": neto,
             "id_tipo_concepto": None,
             # El `factura` del legacy es el número de factura del pago. Aquí sí
