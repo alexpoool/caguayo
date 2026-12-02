@@ -191,6 +191,7 @@ def test_el_payload_usa_las_columnas_agencia_del_destino():
     assert all("importe_agencia" in p for p in payloads)
     assert all("porcentaje_caguayo" not in p for p in payloads)
     assert all("importe_caguayo" not in p for p in payloads)
+    assert all("comision_admin_obra" not in p for p in payloads)
 
 
 # --------------------------------------------------------------------------
