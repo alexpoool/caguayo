@@ -6,7 +6,7 @@ Esta configuración instala Caguayo como servicios nativos de Debian:
 - FastAPI/Uvicorn se ejecuta mediante systemd, solo en 127.0.0.1:8000.
 - PostgreSQL es el servicio local de base de datos.
 - systemd inicia PostgreSQL, backend y Nginx al encender el servidor.
-- El dominio interno es caguayo.home.arpa.
+- El dominio interno predeterminado es `caguayo.erp` (configurable mediante `APP_DOMAIN`).
 - HTTPS utiliza una autoridad certificadora local. Los equipos cliente deben confiar en esa CA.
 - dnsmasq es opcional para resolver el nombre en toda la LAN. No se configura DHCP.
 
@@ -97,26 +97,65 @@ El script solicita sudo cuando lo necesita y realiza el proceso completo:
 6. Crea las bases configuradas si no existen.
 7. Ejecuta alembic upgrade heads e inicializa los datos de oficina de cada base.
 8. Instala/configura el servicio FastAPI de systemd y el sitio Nginx.
-9. Genera la CA local y el certificado HTTPS para caguayo.home.arpa.
+9. Genera la CA local y el certificado HTTPS para el dominio configurado (por defecto, `caguayo.erp`).
 10. Habilita y arranca PostgreSQL, backend y Nginx.
 
 El usuario PostgreSQL indicado en backend/.env debe poder crear bases de datos y aplicar migraciones. Haz un respaldo antes de actualizar una instalación que ya contenga información real.
 
 El comando no instala paquetes Debian, Node, Python, uv ni pnpm, no crea el rol PostgreSQL y no configura las cachés offline: esos requisitos deben estar preparados previamente. Tampoco configura DNS ni el firewall de la LAN.
 
-## 6. Acceso desde otros equipos de la LAN
+## 6. Resolución del dominio en el servidor y en la LAN
 
-Asigna al servidor una IP fija o una reserva DHCP, por ejemplo 192.168.1.100. Si instalaste dnsmasq:
+El instalador configura Nginx y el certificado, pero **no crea automáticamente el registro DNS**. Para el dominio predeterminado usa `caguayo.erp`. Si desplegaste con otro valor de `APP_DOMAIN`, sustituye ese nombre en todos los ejemplos de esta sección.
+
+### En el mismo servidor donde está instalado Caguayo
+
+Si también abres Firefox en el propio servidor, añade una entrada local en `/etc/hosts` que apunte al loopback:
+
+    echo "127.0.0.1 caguayo.erp" | sudo tee -a /etc/hosts
+
+Comprueba la resolución:
+
+    getent hosts caguayo.erp
+
+La salida debe mostrar `127.0.0.1`. Después podrás abrir `https://caguayo.erp` desde ese mismo equipo.
+
+### Desde otros equipos de la red local
+
+1. Asigna al servidor una IP fija o una reserva DHCP. En este ejemplo se usa `192.168.1.100`; reemplázala por la IP real del servidor.
+2. Elige una de estas alternativas para que los demás equipos resuelvan el nombre:
+
+**Opción A: DNS local para toda la LAN (recomendado).** Si instalaste dnsmasq en el servidor, ejecuta:
 
     sudo ./deploy/scripts/configure-dnsmasq.sh 192.168.1.100
 
-En el router configura el DHCP para entregar la IP del servidor como DNS a los equipos de la LAN. Este script no modifica ni habilita DHCP.
+En el router configura el DHCP para entregar `192.168.1.100` como servidor DNS a los equipos de la LAN. El script configura dnsmasq, pero no modifica ni habilita el servicio DHCP del router. Los clientes deben renovar su concesión DHCP o reconectar a la red para recibir el DNS nuevo.
 
-Si el router no permite indicar DNS propio, agrega en cada equipo:
+**Opción B: entrada manual en cada equipo.** Si no puedes configurar el DNS del router, añade esta línea al archivo `hosts` de cada dispositivo:
 
-    192.168.1.100 caguayo.home.arpa
+    192.168.1.100 caguayo.erp
 
-No uses .local: está reservado para mDNS. home.arpa está destinado a nombres privados de red doméstica/local.
+En Linux, edita `/etc/hosts` o ejecuta:
+
+    echo "192.168.1.100 caguayo.erp" | sudo tee -a /etc/hosts
+
+En Windows, edita como administrador:
+
+    C:\Windows\System32\drivers\etc\hosts
+
+En macOS, edita `/etc/hosts` con permisos de administrador.
+
+Verifica desde cada cliente:
+
+    getent hosts caguayo.erp
+
+En Windows puedes usar:
+
+    nslookup caguayo.erp
+
+La resolución debe devolver la IP LAN del servidor, no `127.0.0.1`.
+
+No uses `.local`, porque está reservado para mDNS. Usa el dominio configurado en el instalador y mantén el mismo nombre en DNS/hosts, Nginx y el certificado.
 
 ## 7. Confiar en el certificado HTTPS
 
@@ -137,7 +176,7 @@ No distribuyas la clave privada de la CA: /etc/caguayo/ca/caguayo-local-ca.key.
 
 Acceso de usuario:
 
-    https://caguayo.home.arpa
+    https://caguayo.erp
 
 Comandos:
 
