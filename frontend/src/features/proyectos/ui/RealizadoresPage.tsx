@@ -26,7 +26,7 @@ import type {
   PersonaEtapa,
   PersonaEtapaCreate,
   Etapa,
-  SolicitudServicio,
+  ProyectoServicio,
   PersonaLiquidacion,
 } from "../domain/proyectos";
 import type {
@@ -95,7 +95,7 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
   const busquedaPersonaDebounced = useDebounce(busquedaPersona, 300);
   const busquedaSolicitudDebounced = useDebounce(busquedaSolicitud, 300);
   const [solicitudSeleccionada, setSolicitudSeleccionada] =
-    useState<SolicitudServicio | null>(null);
+    useState<ProyectoServicio | null>(null);
   const [showDropdownPersona, setShowDropdownPersona] = useState(false);
   const [showDropdownSolicitud, setShowDropdownSolicitud] = useState(false);
   const [showNuevoClienteModal, setShowNuevoClienteModal] = useState(false);
@@ -151,7 +151,7 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
   });
   const { data: solicitudes = [] } = useQuery({
     queryKey: ["realizadores", "solicitudes", busquedaSolicitudDebounced],
-    queryFn: () => casosUso.getSolicitudes(0, 50, undefined, {
+    queryFn: () => casosUso.getProyectosServicio(0, 50, undefined, {
       search: busquedaSolicitudDebounced || undefined,
     }),
   });
@@ -250,11 +250,11 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
             const personas = await casosUso.getPersonasByEtapa(Number(etapaParam));
             allPersonas = personas.map((p) => ({ ...p }));
           } else {
-            const todasSolicitudes: SolicitudServicio[] = [];
+            const todasSolicitudes: ProyectoServicio[] = [];
             let totalSolicitudes: number | null = null;
             let skipSolicitudes = 0;
             while (totalSolicitudes === null || skipSolicitudes < totalSolicitudes) {
-              const pagina = await casosUso.getSolicitudes(skipSolicitudes, 100, (total) => { totalSolicitudes = total; });
+              const pagina = await casosUso.getProyectosServicio(skipSolicitudes, 100, (total) => { totalSolicitudes = total; });
               if (!pagina.length) break;
               todasSolicitudes.push(...pagina);
               skipSolicitudes += pagina.length;
@@ -262,7 +262,7 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
             }
             const etapasPorSolicitud = await mapConcurrent(
               todasSolicitudes, 8,
-              (solicitud) => casosUso.getEtapasBySolicitud(solicitud.id_solicitud_servicio).catch(() => []),
+              (solicitud) => casosUso.getEtapasByProyecto(solicitud.id_proyecto_servicio).catch(() => []),
             );
             etapasData = etapasPorSolicitud.flat();
             const results = await mapConcurrent(etapasData, 12,
@@ -428,8 +428,8 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
 
   const getSolicitudByEtapa = (idEtapa: number): number | undefined => {
     return (
-      etapasPorId.get(idEtapa)?.id_solicitud_servicio ??
-      currentEtapa?.id_solicitud_servicio
+      etapasPorId.get(idEtapa)?.id_proyecto_servicio ??
+      currentEtapa?.id_proyecto_servicio
     );
   };
 
@@ -503,15 +503,15 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
     setFormData((prev) => ({ ...prev, id_persona: c.id_cliente }));
   };
 
-  const handleSeleccionarSolicitud = async (s: SolicitudServicio) => {
+  const handleSeleccionarSolicitud = async (s: ProyectoServicio) => {
     setSolicitudSeleccionada(s);
     setBusquedaSolicitud(s.numero || s.codigo_solicitud || "");
     setShowDropdownSolicitud(false);
     setFormData((prev) => ({ ...prev, id_etapa: "" }));
     setEtapasSolicitud([]);
     try {
-      const etapas = await casosUso.getEtapasBySolicitud(
-        s.id_solicitud_servicio,
+      const etapas = await casosUso.getEtapasByProyecto(
+        s.id_proyecto_servicio,
       );
       setEtapasSolicitud(etapas);
     } catch {
@@ -914,7 +914,7 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
                     <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-auto">
                       {solicitudesFiltradas.map((s) => (
                         <button
-                          key={s.id_solicitud_servicio}
+                          key={s.id_proyecto_servicio}
                           type="button"
                           onClick={() => handleSeleccionarSolicitud(s)}
                           className="w-full text-left px-4 py-2 hover:bg-brand-50 transition-colors border-b border-gray-100 last:border-b-0"

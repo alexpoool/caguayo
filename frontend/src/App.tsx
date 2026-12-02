@@ -47,6 +47,7 @@ import { LoginPage } from './features/auth/ui/LoginPage';
 import { HomePage } from './app/layout/HomePage';
 import { AuthProvider } from './app/providers/AuthProvider';
 import { useAuth } from '@/shared/ui/auth';
+import { AgentLauncher } from './features/agent/ui/AgentLauncher';
 import { ConfirmModal, Modal, SkeletonPagina } from '@/shared/ui/components';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useEmpresa } from './config/branding';
@@ -76,7 +77,6 @@ import {
   cargarProyectosPreFacturas,
   cargarProyectosRealizadores,
   cargarProyectosServicios,
-  cargarProyectosSolicitudes,
   cargarProyectosTareasEtapa,
   cargarReportes,
   cargarRrhhAsistencia,
@@ -156,7 +156,6 @@ const OfertasTiendaPage = lazy(() => cargarVentas().then(m => ({ default: m.Ofer
 const PreFacturasTiendaPage = lazy(() => cargarVentas().then(m => ({ default: m.PreFacturasPageContainer })));
 const VentasEfectivoPage = lazy(() => cargarVentas().then(m => ({ default: m.VentasEfectivoPageContainer })));
 const ServiciosPage = lazy(() => cargarProyectosServicios().then(m => ({ default: m.ServiciosPageContainer })));
-const SolicitudesPage = lazy(() => cargarProyectosSolicitudes().then(m => ({ default: m.SolicitudesPageContainer })));
 const ProyectosPage = lazy(() => cargarProyectosListado().then(m => ({ default: m.ProyectosPageContainer })));
 const EtapasPage = lazy(() => cargarProyectosEtapas().then(m => ({ default: m.EtapasPageContainer })));
 const TareasEtapaPage = lazy(() => cargarProyectosTareasEtapa().then(m => ({ default: m.TareasEtapaPageContainer })));
@@ -1149,10 +1148,6 @@ function App() {
               )}
               {moduloActivo === 'proyecto' && (
                 <div className={`${slimSidebar ? 'px-0' : 'px-3'} space-y-1`}>
-                  <SidebarLink slim={slimSidebar} to="/proyectos/solicitudes" onClick={handleLinkClick} disabled={!hasFuncionalidad('solicitudes')}>
-                    <ClipboardList className="w-6 h-6" />
-                    Solicitudes
-                  </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/proyectos/proyectos" onClick={handleLinkClick} disabled={!hasFuncionalidad('proyectos')}>
                     <Layers className="w-6 h-6" />
                     Proyectos
@@ -1335,7 +1330,7 @@ function App() {
         </div>
         </aside>
         )}
-        <header className={`col-span-1 ${hideSidebar ? '' : 'lg:col-start-2 lg:col-end-3'} row-start-1 row-end-2 sticky top-0 z-30 min-w-0 bg-gradient-to-r from-panel-900 via-panel-700 to-panel-900 text-white shadow-md px-3 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] min-h-16 flex flex-wrap items-center justify-between gap-3 gap-2 md:px-6`}>
+        <header className={`col-span-1 ${hideSidebar ? '' : 'lg:col-start-2 lg:col-end-3'} row-start-1 row-end-2 sticky top-0 z-30 min-w-0 bg-gradient-to-r from-panel-900 via-panel-700 to-panel-900 text-white shadow-md px-3 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] min-h-16 flex flex-wrap items-center justify-between gap-3 gap-2 md:px-6 xl:h-[68px] xl:flex-nowrap`}>
           <div className="flex items-center gap-2">
             {!hideSidebar && (
               <button
@@ -1697,14 +1692,7 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/proyectos/solicitudes"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/proyectos/solicitudes">
-                      <SolicitudesPage />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/proyectos/solicitudes" element={<Navigate to="/proyectos/proyectos" replace />} />
                 <Route
                   path="/proyectos/proyectos"
                   element={
@@ -2374,6 +2362,8 @@ function AppWrapper() {
         />
         <AuthProvider>
           <ErrorBoundary>
+            <div className="flex w-full min-w-0 items-start">
+              <div className="min-w-0 flex-1">
             <Suspense
               fallback={
                 <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -2395,6 +2385,9 @@ function AppWrapper() {
               <Route path="/*" element={<App />} />
             </Routes>
             </Suspense>
+              </div>
+              <AgentLauncher />
+            </div>
           </ErrorBoundary>
         </AuthProvider>
       </Router>

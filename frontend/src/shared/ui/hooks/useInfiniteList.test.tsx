@@ -92,15 +92,19 @@ describe('useInfiniteList', () => {
 
   it('reinicia la página cuando cambian los filtros externos', async () => {
     const queryFn = vi.fn(async (skip, _limit, _search, onTotal) => {
-      onTotal?.(2);
+      onTotal?.(4);
       return skip === 0 ? [1, 2] : [3, 4];
+    });
+    const queryFnFiltrado = vi.fn(async (_skip, _limit, _search, onTotal) => {
+      onTotal?.(1);
+      return [10];
     });
 
     const { result, rerender } = renderHook(
       ({ filtro }: { filtro: number }) =>
         useInfiniteList<number>({
           queryKeyBase: 'test',
-          queryFn,
+          queryFn: filtro === 1 ? queryFn : queryFnFiltrado,
           limit: 2,
           extraQueryKeyParams: [filtro],
         }),
@@ -111,8 +115,13 @@ describe('useInfiniteList', () => {
     act(() => result.current.loadMore());
     await waitFor(() => expect(result.current.items).toEqual([1, 2, 3, 4]));
 
+    expect(queryFn).toHaveBeenLastCalledWith(2, 2, undefined, expect.any(Function));
+    expect(result.current.hasMore).toBe(false);
     rerender({ filtro: 2 });
-    await waitFor(() => expect(queryFn).toHaveBeenLastCalledWith(0, 2, undefined, expect.any(Function)));
+    await waitFor(() => expect(result.current.items).toEqual([10]));
+    expect(queryFnFiltrado).toHaveBeenCalledWith(0, 2, undefined, expect.any(Function));
+    expect(result.current.total).toBe(1);
+    expect(result.current.hasMore).toBe(false);
   });
 
   it('expone el error de la consulta', async () => {

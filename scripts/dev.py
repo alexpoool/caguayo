@@ -23,7 +23,7 @@ STATE = ROOT / ".dev"
 PID_FILE = STATE / "processes.json"
 COMPOSE = ROOT / "deploy" / "compose.kafka.tesis.yml"
 TABLES = {"conversaciones", "conversacion_participantes", "mensajes", "mensajeria_outbox"}
-HEAD = "add_mensajeria_outbox"
+HEAD = "hide_personal_chats_20261201"
 SERVICES = {"backend": (8000, "/health"), "frontend": (5173, "/")}
 HTTP = build_opener(ProxyHandler({}))
 

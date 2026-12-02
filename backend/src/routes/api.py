@@ -33,7 +33,7 @@ from .proyecto_router import router as proyecto_router
 from .reportes_router import router as reportes_router
 from .servicios import (
     servicios_router,
-    solicitudes_router,
+    proyectos_servicio_router,
     etapas_router,
     tareas_etapa_router,
     persona_etapa_router,
@@ -55,6 +55,7 @@ from .fichas_tarifas import router as fichas_tarifas_router
 from .dj08 import router as dj08_router
 from .mensajeria import router as mensajeria_router
 from .mensajeria_ws import router as mensajeria_ws_router
+from .agente import router as agente_router
 
 from .rrhh import rrhh_router
 from .rrhh_departamentos import rrhh_departamentos_router, rrhh_puestos_router
@@ -114,7 +115,7 @@ api_router.include_router(pagos_router)
 api_router.include_router(proyecto_router)
 api_router.include_router(reportes_router)
 api_router.include_router(servicios_router)
-api_router.include_router(solicitudes_router)
+api_router.include_router(proyectos_servicio_router)
 api_router.include_router(etapas_router)
 api_router.include_router(tareas_etapa_router)
 api_router.include_router(persona_etapa_router)
@@ -134,6 +135,7 @@ api_router.include_router(fichas_tarifas_router)
 api_router.include_router(dj08_router)
 api_router.include_router(mensajeria_router)
 api_router.include_router(mensajeria_ws_router)
+api_router.include_router(agente_router)
 
 api_router.include_router(rrhh_router)
 api_router.include_router(rrhh_departamentos_router)
@@ -181,7 +183,7 @@ async def api_info():
             "productos_en_liquidacion": "/api/v1/productos-en-liquidacion",
             "pagos": "/api/v1/pagos",
             "servicios": "/api/v1/servicios",
-            "solicitudes_servicio": "/api/v1/solicitudes-servicio",
+            "solicitudes_servicio": "/api/v1/proyectos-servicio",
             "etapas": "/api/v1/etapas",
             "tareas_etapa": "/api/v1/tareas-etapa",
             "persona_etapa": "/api/v1/persona-etapa",

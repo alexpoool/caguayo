@@ -42,7 +42,7 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const [isSaving, setIsSaving] = useState(false);
 
   // Moneda del contrato de la solicitud de la etapa: fija, no se puede cambiar
-  const { data: monedaContrato } = useMonedaContrato(casosUso, etapa?.id_solicitud_servicio);
+  const { data: monedaContrato } = useMonedaContrato(casosUso, etapa?.id_proyecto_servicio);
   useEffect(() => {
     if (monedaContrato) {
       setFormData(prev => ({ ...prev, id_moneda: monedaContrato }));

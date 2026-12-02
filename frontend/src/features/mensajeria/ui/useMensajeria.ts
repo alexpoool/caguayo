@@ -64,7 +64,7 @@ export function useMensajeria(
     try {
       const data = await casosUso.listarConversaciones();
       if (solicitud !== listaSolicitud.current) return;
-      setConversaciones(data);
+      setConversaciones(data.filter(c => c.canal === 'person_to_person'));
       bloqueoRef.current = false;
       setBandejaBloqueada(false);
       setErrorBandeja(null);
@@ -273,6 +273,21 @@ export function useMensajeria(
     };
   }, [cargarConversaciones]);
 
+  const ocultarConversacion = useCallback(async (id: string) => {
+    try {
+      await casosUso.ocultarConversacion(id);
+      // Invalidar una respuesta de bandeja que comenzó antes del borrado.
+      listaSolicitud.current += 1;
+      setConversaciones(prev => prev.filter(c => c.id !== id));
+      if (seleccionRef.current?.id === id) cerrarConversacion();
+      await cargarConversaciones(true);
+      return true;
+    } catch (e) {
+      setError(mensajeDeError(e));
+      return false;
+    }
+  }, [casosUso, cerrarConversacion, cargarConversaciones]);
+
   const crearConversacion = useCallback(
     async (titulo: string, participantes: number[]) => {
       const conversacion = await casosUso.crearConversacion(
@@ -299,6 +314,7 @@ export function useMensajeria(
     cargarConversaciones,
     abrirConversacion,
     cerrarConversacion,
+    ocultarConversacion,
     enviar,
     crearConversacion,
   };

@@ -1,6 +1,5 @@
 /** Barrel de compatibilidad. Las rutas importan cada contenedor por separado. */
 export { ServiciosPageContainer } from './proyectos/ServiciosPageContainer';
-export { SolicitudesPageContainer } from './proyectos/SolicitudesPageContainer';
 export { ProyectosPageContainer } from './proyectos/ProyectosPageContainer';
 export { EtapasPageContainer } from './proyectos/EtapasPageContainer';
 export { TareasEtapaPageContainer } from './proyectos/TareasEtapaPageContainer';

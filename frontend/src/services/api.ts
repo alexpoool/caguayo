@@ -87,7 +87,7 @@ import type {
 } from '../types/pago';
 import type {
   Servicio, ServicioCreate, ServicioUpdate,
-  SolicitudServicio, SolicitudServicioCreate, SolicitudServicioUpdate,
+  ProyectoServicio, ProyectoServicioCreate, ProyectoServicioUpdate,
   Etapa, EtapaCreate, EtapaUpdate,
   TareaEtapa, TareaEtapaCreate, TareaEtapaUpdate,
   PersonaEtapa, PersonaEtapaCreate,
@@ -744,41 +744,50 @@ export const serviciosProyectoService = {
   }
 };
 
-export const solicitudesService = {
-  async getSolicitudes(
+export const proyectosServicioService = {
+  async getProyectosServicio(
     skip = 0,
     limit = 100,
     onTotal?: (total: number | null) => void,
     filtros?: { estado?: string; search?: string; no_confirmadas?: boolean; aprobado?: boolean }
-  ): Promise<SolicitudServicio[]> {
+  ): Promise<ProyectoServicio[]> {
     const qs = new URLSearchParams({ skip: String(skip), limit: String(limit) });
     if (filtros?.estado) qs.set('estado', filtros.estado);
     if (filtros?.no_confirmadas !== undefined) qs.set('no_confirmadas', String(filtros.no_confirmadas));
     if (filtros?.aprobado !== undefined) qs.set('aprobado', String(filtros.aprobado));
     if (filtros?.search) qs.set('search', filtros.search);
-    return apiClient.get<SolicitudServicio[]>(
-      `/solicitudes-servicio?${qs.toString()}`,
+    return apiClient.get<ProyectoServicio[]>(
+      `/proyectos-servicio?${qs.toString()}`,
       undefined,
       captureTotal(onTotal),
     );
   },
-  async getSolicitud(id: number): Promise<SolicitudServicio> {
-    return apiClient.get<SolicitudServicio>(`/solicitudes-servicio/${id}`);
+  async getProyectoServicio(id: number): Promise<ProyectoServicio> {
+    return apiClient.get<ProyectoServicio>(`/proyectos-servicio/${id}`);
   },
-  async getSolicitudesByCliente(clienteId: number): Promise<SolicitudServicio[]> {
-    return apiClient.get<SolicitudServicio[]>(`/solicitudes-servicio/cliente/${clienteId}`);
+  async getProyectosServicioByCliente(clienteId: number): Promise<ProyectoServicio[]> {
+    return apiClient.get<ProyectoServicio[]>(`/proyectos-servicio/cliente/${clienteId}`);
   },
-  async getSolicitudesByContrato(contratoId: number): Promise<SolicitudServicio[]> {
-    return apiClient.get<SolicitudServicio[]>(`/solicitudes-servicio/contrato/${contratoId}`);
+  async getProyectosServicioByContrato(contratoId: number): Promise<ProyectoServicio[]> {
+    return apiClient.get<ProyectoServicio[]>(`/proyectos-servicio/contrato/${contratoId}`);
   },
-  async createSolicitud(data: SolicitudServicioCreate): Promise<SolicitudServicio> {
-    return apiClient.post<SolicitudServicio>('/solicitudes-servicio', data);
+  async createProyectoServicio(data: ProyectoServicioCreate): Promise<ProyectoServicio> {
+    return apiClient.post<ProyectoServicio>('/proyectos-servicio', data);
   },
-  async updateSolicitud(id: number, data: SolicitudServicioUpdate): Promise<SolicitudServicio> {
-    return apiClient.put<SolicitudServicio>(`/solicitudes-servicio/${id}`, data);
+  async updateProyectoServicio(id: number, data: ProyectoServicioUpdate): Promise<ProyectoServicio> {
+    return apiClient.put<ProyectoServicio>(`/proyectos-servicio/${id}`, data);
   },
-  async deleteSolicitud(id: number): Promise<void> {
-    return apiClient.delete<void>(`/solicitudes-servicio/${id}`);
+  async deleteProyectoServicio(id: number): Promise<void> {
+    return apiClient.delete<void>(`/proyectos-servicio/${id}`);
+  },
+  async confirmarProyectoServicio(id: number): Promise<ProyectoServicio> {
+    return apiClient.post<ProyectoServicio>(`/proyectos-servicio/${id}/confirmar`);
+  },
+  async asignarContratoProyectoServicio(
+    id: number,
+    data: { id_contrato: number; id_suplemento?: number },
+  ): Promise<ProyectoServicio> {
+    return apiClient.post<ProyectoServicio>(`/proyectos-servicio/${id}/asignar-contrato`, data);
   }
 };
 
@@ -786,13 +795,13 @@ export const etapasProyectoService = {
   async getAllEtapas(skip = 0, limit = 100): Promise<Etapa[]> {
     return apiClient.get<Etapa[]>(`/etapas?skip=${skip}&limit=${limit}`);
   },
-  async getEtapasBySolicitud(solicitudId: number): Promise<Etapa[]> {
-    return apiClient.get<Etapa[]>(`/etapas/solicitud/${solicitudId}`);
+  async getEtapasByProyecto(proyectoId: number): Promise<Etapa[]> {
+    return apiClient.get<Etapa[]>(`/etapas/proyecto/${proyectoId}`);
   },
-  async getEtapasBySolicitudPaginado(solicitudId: number, skip = 0, limit = 100, search?: string, onTotal?: (t: number | null) => void): Promise<Etapa[]> {
+  async getEtapasByProyectoPaginado(proyectoId: number, skip = 0, limit = 100, search?: string, onTotal?: (t: number | null) => void): Promise<Etapa[]> {
     const params = new URLSearchParams({ skip: String(skip), limit: String(limit) });
     if (search) params.set('search', search);
-    return apiClient.get<Etapa[]>(`/etapas/solicitud/${solicitudId}/paginado?${params.toString()}`, undefined, captureTotal(onTotal));
+    return apiClient.get<Etapa[]>(`/etapas/proyecto/${proyectoId}/paginado?${params.toString()}`, undefined, captureTotal(onTotal));
   },
   async getEtapa(id: number): Promise<Etapa> {
     return apiClient.get<Etapa>(`/etapas/${id}`);
@@ -1288,9 +1297,9 @@ export type {
   Servicio,
   ServicioCreate,
   ServicioUpdate,
-  SolicitudServicio,
-  SolicitudServicioCreate,
-  SolicitudServicioUpdate,
+  ProyectoServicio,
+  ProyectoServicioCreate,
+  ProyectoServicioUpdate,
   Etapa,
   EtapaCreate,
   EtapaUpdate,

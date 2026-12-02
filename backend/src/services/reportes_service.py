@@ -22,7 +22,7 @@ from src.models.servicio import (
     Etapa,
     PersonaEtapa,
     PersonaLiquidacion,
-    SolicitudServicio,
+    ProyectoServicio,
 )
 from src.utils.nombres import (
     componer_nombre_completo,
@@ -705,28 +705,28 @@ async def get_registro_proyectos(
     fecha_inicio: Optional[date] = None,
     fecha_fin: Optional[date] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    """Obtiene solicitudes de servicio (proyectos) con datos de cliente y moneda."""
+    """Obtiene proyectos_servicio de servicio (proyectos) con datos de cliente y moneda."""
     query = (
         select(
-            SolicitudServicio,
+            ProyectoServicio,
             Contrato.nombre.label("contrato_nombre"),
             Cliente.nombre.label("cliente_nombre"),
             Moneda.nombre.label("moneda_nombre"),
             Moneda.simbolo.label("moneda_simbolo"),
         )
-        .join(Cliente, SolicitudServicio.id_cliente == Cliente.id_cliente, isouter=True)
-        .outerjoin(Contrato, SolicitudServicio.id_contrato == Contrato.id_contrato)
+        .join(Cliente, ProyectoServicio.id_cliente == Cliente.id_cliente, isouter=True)
+        .outerjoin(Contrato, ProyectoServicio.id_contrato == Contrato.id_contrato)
         .join(Moneda, Moneda.id_moneda == Contrato.id_moneda, isouter=True)
         .order_by(
-            SolicitudServicio.fecha_solicitud.desc(),
-            SolicitudServicio.codigo_solicitud,
+            ProyectoServicio.fecha_solicitud.desc(),
+            ProyectoServicio.codigo_proyecto,
         )
     )
 
     if fecha_inicio:
-        query = query.filter(SolicitudServicio.fecha_solicitud >= fecha_inicio)
+        query = query.filter(ProyectoServicio.fecha_solicitud >= fecha_inicio)
     if fecha_fin:
-        query = query.filter(SolicitudServicio.fecha_solicitud <= fecha_fin)
+        query = query.filter(ProyectoServicio.fecha_solicitud <= fecha_fin)
 
     result = await db.execute(query)
     rows = result.all()
@@ -737,7 +737,7 @@ async def get_registro_proyectos(
 
     data = []
     for r in rows:
-        solicitud: SolicitudServicio = r[0]
+        proyecto: ProyectoServicio = r[0]
         moneda_str = ""
         if r.moneda_simbolo and r.moneda_nombre:
             moneda_str = f"{r.moneda_simbolo} ({r.moneda_nombre})"
@@ -745,14 +745,14 @@ async def get_registro_proyectos(
             moneda_str = r.moneda_nombre
         data.append(
             {
-                "id_solicitud": solicitud.id_solicitud_servicio,
-                "codigo": solicitud.codigo_solicitud or solicitud.codigo_proyecto or "",
-                "nombre": solicitud.descripcion or solicitud.codigo_solicitud or "",
+                "id_proyecto": proyecto.id_proyecto_servicio,
+                "codigo": proyecto.codigo_proyecto or proyecto.codigo_solicitud or "",
+                "nombre": proyecto.descripcion or proyecto.codigo_proyecto or "",
                 "contrato": r.contrato_nombre or "",
-                "cliente": nombres.get(solicitud.id_cliente)
+                "cliente": nombres.get(proyecto.id_cliente)
                 or r.cliente_nombre
                 or "",
-                "fecha": solicitud.fecha_solicitud,
+                "fecha": proyecto.fecha_solicitud,
                 "valor": float(0),
                 "moneda": moneda_str,
             }
