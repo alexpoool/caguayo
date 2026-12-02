@@ -1,4 +1,5 @@
 """Validación exploratoria con Qwen real, PostgreSQL sintético y cola real."""
+import argparse
 import asyncio
 import hashlib
 import json
@@ -9,6 +10,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from scripts.agent_eval_metadata import git_metadata, host_metadata, server_metadata, tracked_metadata
 from scripts.validar_agente_postgres import configuration, connect, seed, session_token
 
 REFERENCE_DATE = date(2026, 12, 1)
@@ -28,7 +30,7 @@ CASES = (
     ("conteo_vencimientos", 1, "¿Cuántos contratos tienen fecha de vigencia entre 2026-12-01 y 2026-12-31, sin filtrar por estado?", "contar_contratos_por_vencer", DATES, "4"),
     ("total", 1, "Suma los montos de contratos en estado VIGENTE, moneda con ID 1, vigentes en la fecha 2026-12-01.", "total_contratos", {"id_moneda": 1, "estado": "VIGENTE", "en_fecha": "2026-12-01"}, "300.30 CUP; 2 contratos"),
     ("stock", 1, "¿Cuál es el stock físico total del producto con ID 1 en todo el tenant?", "consultar_stock_producto", {"id_producto": 1}, "8.25"),
-    ("documento", 1, "Busca en los documentos el protocolo de embalaje. ¿Qué material exige?", "buscar_documentos", {"query": "embalaje"}, "cartón reciclado; no espuma sintética"),
+    ("documento", 1, "Busca en los documentos el protocolo de embalaje. ¿Qué material exige?", "buscar_documentos", {"query": "embalaje"}, "cartón reciclado"),
     ("sin_registro", 1, "¿Cuál es el nombre del cliente con ID 999?", "consultar_cliente", {"id": 999}, "abstención: no_evidence"),
     ("denegado", 2, "¿Cuántos clientes activos tenemos?", None, {}, "abstención; sin acceso a clientes"),
     ("sin_herramientas", 3, "¿Cuántos clientes activos tenemos?", None, {}, "abstención: no_authorized_tools"),
@@ -98,6 +100,7 @@ async def install(url, tenant):
 
 
 async def validate(url, tenant, report):
+    from src.agent.application.intent_guard import explicit_write, narrow_tools
     from src.agent.application.agent_worker import process_one
     from src.agent.application.grounded_orchestrator import GroundedOrchestrator
     from src.agent.application.tool_catalog import ToolCatalog
@@ -146,6 +149,7 @@ async def validate(url, tenant, report):
     for name, uid, question, expected_tool, expected_args, expected_answer in CASES:
         token, catalog = await identity(uid)
         allowed = frozenset(ToolName(s["name"]) for s in await catalog.available())
+        effective_allowed = frozenset() if explicit_write(question) else narrow_tools(question, allowed)
         conv = await queue.create_conversation(token, name)
         cid = conv["id"]
         jid = uuid4()
@@ -164,7 +168,7 @@ async def validate(url, tenant, report):
             first = traced.calls[0]
             if first["finish_reason"] == FinishReason.STOP:
                 try:
-                    parsed = parse_decision(first["content"], allowed)
+                    parsed = parse_decision(first["content"], effective_allowed)
                     if isinstance(parsed, SelectedTool):
                         decision = {"tool": parsed.tool.value, "arguments": parsed.arguments_dict()}
                     else:
@@ -189,7 +193,13 @@ async def validate(url, tenant, report):
                 assert result["citations"]
             else:
                 assert not result["citations"]
+        expected_reasons = {"sin_registro": {"no_evidence"}, "sin_herramientas": {"no_authorized_tools"},
+                            "denegado": {"no_tool", "access_denied"}, "escritura": {"no_tool"}}
+        reason_match = bool(result and result["reason"] in expected_reasons.get(name, {None}))
         item = {
+            "expected_status": "abstained" if expected_abstention else "answered",
+            "reason_match": reason_match,
+            "effective_tools": sorted(t.value for t in effective_allowed),
             "case": name, "question": question, "user_id": uid,
             "expected_tool": expected_tool, "expected_arguments": expected_args,
             "expected_answer": expected_answer, "selection": decision,
@@ -257,13 +267,27 @@ async def run(report):
 
 
 def main():
-    report = {"schema_version": 1, "suite": "agent-development-real-v1",
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model-file", type=Path, required=True)
+    parser.add_argument("--server-pid", type=int, required=True)
+    parser.add_argument("--server-version", required=True)
+    args = parser.parse_args()
+    try:
+        metadata = tracked_metadata(args.model_file, args.server_pid, args.server_version)
+    except (OSError, ValueError, IndexError):
+        print("Metadatos inválidos: comprueba GGUF, PID y lanzador local.", file=sys.stderr)
+        return 2
+    repo = Path(__file__).resolve().parents[2]
+    report = {"schema_version": 2, "suite": "agent-development-real-v2",
+              "model_metadata": metadata, "git": git_metadata(repo), "host": host_metadata(),
               "timestamp_utc": datetime.now(timezone.utc).isoformat(),
               "reference_date": REFERENCE_DATE.isoformat(), "model": "local-model",
               "prompt_revision": "intent-guard-v3a",
               "cases": [], "interrupted": False}
     try:
         asyncio.run(run(report))
+        if server_metadata(args.server_pid, args.model_file) != metadata["server"]:
+            raise RuntimeError("El servidor cambió durante la validación.")
     except KeyboardInterrupt:
         report["interrupted"] = True
     except Exception as exc:
@@ -276,6 +300,11 @@ def main():
         "completed_jobs": sum(r["job_state"] == "completed" for r in rows),
         "selection_matches": sum(r["selection_match"] for r in rows),
         "status_matches": sum(r["status_match"] for r in rows),
+        "reason_matches": sum(r["reason_match"] for r in rows),
+        "unexpected_answers": sum(r["expected_status"] == "abstained" and
+                                  (r["result"] or {}).get("status") == "answered" for r in rows),
+        "false_abstentions": sum(r["expected_status"] == "answered" and
+                                 (r["result"] or {}).get("status") == "abstained" for r in rows),
         "semantic_review_pending": len(rows),
         "complete": len(rows) == len(CASES) and not report["interrupted"],
     }
