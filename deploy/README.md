@@ -64,7 +64,7 @@ Crea el rol antes del despliegue, usando exactamente la contraseña que guardast
 
     sudo -u postgres psql -c "CREATE ROLE caguayo LOGIN CREATEDB PASSWORD 'CONTRASENA_ALEATORIA';"
 
-No conserves las contraseñas de ejemplo. El instalador protege ambos .env como root:caguayo, modo 0640.
+No conserves las contraseñas de ejemplo. El instalador protege ambos .env como root:caguayo, modo 0640, y concede lectura mediante ACL únicamente al usuario que ejecutó el despliegue. Así ese usuario puede ejecutar futuras actualizaciones sin hacer públicos los secretos.
 
 ## 4. Preparar las cachés offline
 
