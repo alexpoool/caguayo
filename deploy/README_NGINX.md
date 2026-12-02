@@ -94,10 +94,10 @@ Si APT informa que falta algún paquete, no continúes con la configuración: vu
 
 ## 4. Configurar Nginx para Caguayo
 
-Asegúrate de que el repositorio está instalado en `/opt/caguayo`, que el frontend ya fue compilado y que existen los dos archivos de entorno:
+Asegúrate de que el repositorio permanece en su ubicación definitiva (no hace falta copiarlo a `/opt`), que el frontend ya fue compilado y que existen los dos archivos de entorno. En los comandos, sustituye `/ruta/donde/esta/caguayo` por la ruta absoluta real:
 
 ```bash
-cd /opt/caguayo
+cd /ruta/donde/esta/caguayo
 test -s frontend/dist/index.html
 test -s .env
 test -s backend/.env
@@ -109,17 +109,17 @@ Ejecuta el instalador de producción:
 sudo ./deploy/scripts/install-production.sh
 ```
 
-El instalador realiza estas operaciones relacionadas con Nginx:
+El instalador requiere el paquete Debian `acl` (`setfacl`) y realiza estas operaciones relacionadas con Nginx:
 
 1. Genera la CA local y el certificado TLS de `caguayo.home.arpa`.
-2. Sustituye `@APP_ROOT@` por `/opt/caguayo` en `deploy/nginx/caguayo.conf`.
+2. Sustituye `@APP_ROOT@` por la ruta real detectada del repositorio en `deploy/nginx/caguayo.conf`.
 3. Instala el sitio como `/etc/nginx/sites-available/caguayo`.
 4. Crea el enlace en `/etc/nginx/sites-enabled/caguayo`.
 5. Deshabilita el sitio predeterminado de Debian.
 6. Ejecuta `nginx -t` antes de reiniciar Nginx.
 7. Habilita Nginx para que arranque automáticamente con Debian.
 
-No copies manualmente el archivo de configuración sin sustituir `@APP_ROOT@`: el instalador ya realiza esa sustitución y conserva una única fuente de configuración dentro del repositorio.
+No copies manualmente el archivo de configuración sin sustituir `@APP_ROOT@`: el instalador realiza la sustitución con la ruta detectada y conserva una única fuente de configuración dentro del repositorio. También configura ACL para que `www-data` pueda atravesar los directorios padres y leer los estáticos, y para que `caguayo` pueda leer/ejecutar el backend. No concede permisos de escritura a esos servicios sobre el código.
 
 ## 5. Qué configura el virtual host
 
@@ -127,7 +127,7 @@ El archivo `deploy/nginx/caguayo.conf` deja configurado:
 
 - HTTP (puerto 80) redirigido a HTTPS.
 - HTTPS (puerto 443) para `caguayo.home.arpa`.
-- Archivos estáticos del frontend desde `/opt/caguayo/frontend/dist`.
+- Archivos estáticos del frontend desde `frontend/dist` en la ubicación real del repositorio.
 - Proxy de `/api/` hacia FastAPI en `127.0.0.1:8000`.
 - Excepción para `/api/v1/logs/stream` con buffering desactivado, necesaria para Server-Sent Events.
 - Ruta `/health` hacia el backend.
