@@ -177,7 +177,9 @@ async def validate(url, tenant, report):
             and arguments_match(decision.get("arguments"), expected_args)
         ) if expected_tool is not None else (
             (decision is not None and "abstention" in decision)
-            or (name == "sin_herramientas" and not traced.calls)
+            or (not traced.calls and result is not None
+                and result["status"] == "abstained"
+                and result["reason"] == ("no_authorized_tools" if name == "sin_herramientas" else "no_tool"))
         )
         status_match = bool(result and result["status"] ==
                             ("abstained" if expected_abstention else "answered"))
@@ -258,7 +260,7 @@ def main():
     report = {"schema_version": 1, "suite": "agent-development-real-v1",
               "timestamp_utc": datetime.now(timezone.utc).isoformat(),
               "reference_date": REFERENCE_DATE.isoformat(), "model": "local-model",
-              "prompt_revision": "intent-and-citations-v2",
+              "prompt_revision": "intent-guard-v3a",
               "cases": [], "interrupted": False}
     try:
         asyncio.run(run(report))
