@@ -15,8 +15,7 @@ CREATE TABLE moneda (
 	denominacion VARCHAR(100) NOT NULL, 
 	simbolo VARCHAR(5) NOT NULL, 
 	PRIMARY KEY (id_moneda), 
-	UNIQUE (nombre), 
-	UNIQUE (simbolo)
+	UNIQUE (nombre)
 );
 
 CREATE TABLE categorias (
