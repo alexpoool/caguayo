@@ -77,7 +77,6 @@ import {
   cargarProyectosPreFacturas,
   cargarProyectosRealizadores,
   cargarProyectosServicios,
-  cargarProyectosSolicitudes,
   cargarProyectosTareasEtapa,
   cargarReportes,
   cargarRrhhAsistencia,
@@ -157,7 +156,6 @@ const OfertasTiendaPage = lazy(() => cargarVentas().then(m => ({ default: m.Ofer
 const PreFacturasTiendaPage = lazy(() => cargarVentas().then(m => ({ default: m.PreFacturasPageContainer })));
 const VentasEfectivoPage = lazy(() => cargarVentas().then(m => ({ default: m.VentasEfectivoPageContainer })));
 const ServiciosPage = lazy(() => cargarProyectosServicios().then(m => ({ default: m.ServiciosPageContainer })));
-const SolicitudesPage = lazy(() => cargarProyectosSolicitudes().then(m => ({ default: m.SolicitudesPageContainer })));
 const ProyectosPage = lazy(() => cargarProyectosListado().then(m => ({ default: m.ProyectosPageContainer })));
 const EtapasPage = lazy(() => cargarProyectosEtapas().then(m => ({ default: m.EtapasPageContainer })));
 const TareasEtapaPage = lazy(() => cargarProyectosTareasEtapa().then(m => ({ default: m.TareasEtapaPageContainer })));
@@ -1150,10 +1148,6 @@ function App() {
               )}
               {moduloActivo === 'proyecto' && (
                 <div className={`${slimSidebar ? 'px-0' : 'px-3'} space-y-1`}>
-                  <SidebarLink slim={slimSidebar} to="/proyectos/solicitudes" onClick={handleLinkClick} disabled={!hasFuncionalidad('solicitudes')}>
-                    <ClipboardList className="w-6 h-6" />
-                    Solicitudes
-                  </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/proyectos/proyectos" onClick={handleLinkClick} disabled={!hasFuncionalidad('proyectos')}>
                     <Layers className="w-6 h-6" />
                     Proyectos
@@ -1698,14 +1692,7 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/proyectos/solicitudes"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/proyectos/solicitudes">
-                      <SolicitudesPage />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/proyectos/solicitudes" element={<Navigate to="/proyectos/proyectos" replace />} />
                 <Route
                   path="/proyectos/proyectos"
                   element={

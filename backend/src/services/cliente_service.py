@@ -500,8 +500,8 @@ class ClienteService:
                 "SELECT COUNT(*) FROM productos_en_liquidacion WHERE id_cliente = :id",
             ),
             (
-                "solicitudes de servicio",
-                "SELECT COUNT(*) FROM solicitud_servicio WHERE id_cliente = :id",
+                "proyectos_servicio de servicio",
+                "SELECT COUNT(*) FROM proyectos_servicio WHERE id_cliente = :id",
             ),
             (
                 "personas en etapas",

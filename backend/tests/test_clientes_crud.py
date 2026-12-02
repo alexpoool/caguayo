@@ -135,11 +135,11 @@ def test_no_elimina_tercero_con_solicitudes(client):
     id_cliente = creado.json()["id_cliente"]
 
     solicitud = client.post(
-        "/api/v1/solicitudes-servicio",
+        "/api/v1/proyectos-servicio",
         json={"id_cliente": id_cliente, "fecha_solicitud": "2026-01-01"},
     )
     assert solicitud.status_code == 201, solicitud.text
-    id_solicitud = solicitud.json()["id_solicitud_servicio"]
+    id_solicitud = solicitud.json()["id_proyecto_servicio"]
 
     try:
         resp = client.delete(f"/api/v1/clientes/{id_cliente}")
@@ -150,7 +150,7 @@ def test_no_elimina_tercero_con_solicitudes(client):
         assert client.get(f"/api/v1/clientes/{id_cliente}").status_code == 200
     finally:
         _run_sql(
-            "DELETE FROM solicitud_servicio WHERE id_solicitud_servicio = :id",
+            "DELETE FROM proyectos_servicio WHERE id_proyecto_servicio = :id",
             {"id": id_solicitud},
         )
         client.delete(f"/api/v1/clientes/{id_cliente}")

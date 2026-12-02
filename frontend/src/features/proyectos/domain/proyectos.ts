@@ -26,9 +26,9 @@ import type {
   Servicio,
   ServicioCreate,
   ServicioUpdate,
-  SolicitudServicio,
-  SolicitudServicioCreate,
-  SolicitudServicioUpdate,
+  ProyectoServicio,
+  ProyectoServicioCreate,
+  ProyectoServicioUpdate,
   TareaEtapa,
   TareaEtapaCreate,
   TareaEtapaUpdate,
@@ -90,9 +90,9 @@ export type {
   Servicio,
   ServicioCreate,
   ServicioUpdate,
-  SolicitudServicio,
-  SolicitudServicioCreate,
-  SolicitudServicioUpdate,
+  ProyectoServicio,
+  ProyectoServicioCreate,
+  ProyectoServicioUpdate,
   SuplementoCreate,
   SuplementoWithDetails,
   TareaEtapa,
@@ -122,7 +122,7 @@ export interface ConfirmarLiquidacionInput {
   doc_pago_liquidacion?: string;
 }
 
-export interface FiltrosSolicitudes {
+export interface FiltrosProyectosServicio {
   estado?: string;
   search?: string;
   no_confirmadas?: boolean;
@@ -140,23 +140,28 @@ export interface ProyectosRepositorio {
   updateServicio(id: number, data: ServicioUpdate): Promise<Servicio>;
   deleteServicio(id: number): Promise<void>;
 
-  getSolicitudes(
+  getProyectosServicio(
     skip?: number,
     limit?: number,
     onTotal?: (total: number | null) => void,
-    filtros?: FiltrosSolicitudes,
-  ): Promise<SolicitudServicio[]>;
-  getSolicitud(id: number): Promise<SolicitudServicio>;
-  createSolicitud(data: SolicitudServicioCreate): Promise<SolicitudServicio>;
-  updateSolicitud(
+    filtros?: FiltrosProyectosServicio,
+  ): Promise<ProyectoServicio[]>;
+  getProyectoServicio(id: number): Promise<ProyectoServicio>;
+  createProyectoServicio(data: ProyectoServicioCreate): Promise<ProyectoServicio>;
+  updateProyectoServicio(
     id: number,
-    data: SolicitudServicioUpdate,
-  ): Promise<SolicitudServicio>;
-  deleteSolicitud(id: number): Promise<void>;
+    data: ProyectoServicioUpdate,
+  ): Promise<ProyectoServicio>;
+  deleteProyectoServicio(id: number): Promise<void>;
+  confirmarProyectoServicio(id: number): Promise<ProyectoServicio>;
+  asignarContratoProyectoServicio(
+    id: number,
+    data: { id_contrato: number; id_suplemento?: number },
+  ): Promise<ProyectoServicio>;
 
   getAllEtapas(skip?: number, limit?: number): Promise<Etapa[]>;
-  getEtapasBySolicitud(solicitudId: number): Promise<Etapa[]>;
-  getEtapasBySolicitudPaginado(solicitudId: number, skip?: number, limit?: number, search?: string, onTotal?: (total: number | null) => void): Promise<Etapa[]>;
+  getEtapasByProyecto(proyectoId: number): Promise<Etapa[]>;
+  getEtapasByProyectoPaginado(proyectoId: number, skip?: number, limit?: number, search?: string, onTotal?: (total: number | null) => void): Promise<Etapa[]>;
   getEtapa(id: number): Promise<Etapa>;
   createEtapa(data: EtapaCreate): Promise<Etapa>;
   updateEtapa(id: number, data: EtapaUpdate): Promise<Etapa>;
