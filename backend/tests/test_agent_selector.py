@@ -68,6 +68,7 @@ def test_every_tool_validates_arguments(tool, args):
     '[]',
     '{"action":"call","tool":"sql","arguments":{}}',
     '{"action":"call","tool":"consultar_cliente","arguments":{"id":"1"}}',
+    '{"action":"call","tool":"consultar_producto","arguments":{"id_producto":1,"precio_venta":null}}',
     '{"action":"call","tool":"consultar_cliente","arguments":{"id":true}}',
     '{"action":"call","tool":"consultar_cliente","arguments":{"id":1,"tenant_id":"otro"}}',
     '{"action":"call","tool":"consultar_cliente","arguments":{"id":1,"id":2}}',

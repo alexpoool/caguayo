@@ -66,6 +66,7 @@ async def test_complete_flow_aggregate_and_metrics():
     assert llm.generate.await_count == 2
     messages, options = llm.generate.await_args.args
     payload = json.loads(messages[1].content)
+    assert payload["cantidad_evidencias"] == 1
     assert payload["evidencias"][0]["data"]["facts"] == {"cantidad": 17}
     assert "reference" not in payload["evidencias"][0]["data"]
     assert options.temperature == 0
@@ -154,6 +155,8 @@ async def test_permission_revoked_after_generation_discards_answer_and_citations
 @pytest.mark.parametrize("answer", [
     '{"action":"answer","answer":"Dato inventado","citations":["E99"]}',
     '{"action":"answer","answer":"Dato","citations":[]}',
+    '{"action":"answer","answer":"Dato sin citas"}',
+    '{"action":"answer","answer":"Primera línea\nSegunda línea","citations":["E1"]}',
     '{"action":"answer","answer":"Dato","citations":["E1","E1"]}',
     '{"action":"answer","answer":"Dato","citations":[1]}',
     '{"action":"answer","answer":" ","citations":["E1"]}',

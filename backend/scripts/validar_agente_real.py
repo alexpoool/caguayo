@@ -258,6 +258,7 @@ def main():
     report = {"schema_version": 1, "suite": "agent-development-real-v1",
               "timestamp_utc": datetime.now(timezone.utc).isoformat(),
               "reference_date": REFERENCE_DATE.isoformat(), "model": "local-model",
+              "prompt_revision": "intent-and-citations-v2",
               "cases": [], "interrupted": False}
     try:
         asyncio.run(run(report))
