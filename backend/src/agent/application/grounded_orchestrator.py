@@ -4,6 +4,9 @@ import json
 from datetime import date
 from time import perf_counter
 
+from src.agent.application.generation_attempts import AttemptStats, retry_messages
+from src.agent.application.hybrid_answer import aggregate_answer
+from src.agent.application.output_schemas import answer_schema
 from src.agent.application.tool_catalog import ToolCatalog
 from src.agent.application.tool_selector import (
     ToolSelector, _reject_constant, _unique_object,
@@ -118,11 +121,16 @@ class GroundedOrchestrator:
     def __init__(
         self, *, provider: LLMProvider, max_input_chars: int = 4500,
         timeout_seconds: float = 260, max_output_tokens: int = 256,
+        structured_output: bool = False, retry_invalid: bool = False,
+        hybrid_generation: bool = False,
     ) -> None:
         if (type(max_input_chars) is not int or not 1 <= max_input_chars <= 8000
                 or not 1 <= timeout_seconds <= 660
                 or type(max_output_tokens) is not int or not 32 <= max_output_tokens <= 512):
             raise AgentExecutionError("Límites de ejecución inválidos.")
+        self._structured = structured_output
+        self._retry_invalid = retry_invalid
+        self._hybrid = hybrid_generation
         self._provider = provider
         self._budget = max_input_chars
         self._timeout = timeout_seconds
@@ -161,15 +169,19 @@ class GroundedOrchestrator:
         try:
             selection = await ToolSelector(
                 provider=self._provider, catalog=catalog,
-                max_input_chars=self._budget,
+                max_input_chars=self._budget, structured_output=self._structured,
+                retry_invalid=self._retry_invalid,
             ).select(question, reference_date=reference_date)
-        except SelectionOutputError:
+        except SelectionOutputError as exc:
+            measurements["selection_attempts"] = exc.attempts
+            measurements["selection_usage"] = exc.usage
             measurements["selection_ms"] = _ms(stage)
             return finish(GroundedReason.INVALID_SELECTION)
         except ToolDenied:
             measurements["selection_ms"] = _ms(stage)
             return finish(GroundedReason.ACCESS_DENIED)
         measurements["selection_ms"] = _ms(stage)
+        measurements["selection_attempts"] = selection.attempts
         measurements["selection_usage"] = selection.usage
         decision = selection.decision
         if isinstance(decision, Abstention):
@@ -190,23 +202,53 @@ class GroundedOrchestrator:
         if not items:
             return finish(GroundedReason.NO_EVIDENCE)
 
-        messages, citations, partial = _prompt(question, decision, result, items, self._budget)
-        measurements["context_count"] = len(citations)
-        if messages is None:
-            return finish(GroundedReason.CONTEXT_LIMIT)
-
         stage = perf_counter()
-        response = await self._provider.generate(messages, self._options)
-        measurements["generation_ms"] = _ms(stage)
-        if isinstance(response, LLMResponse):
-            measurements["generation_usage"] = response.usage
-        try:
-            parsed = _parse_answer(response, tuple(c.label for c in citations))
-        except (ValueError, TypeError, RecursionError, OverflowError):
-            return finish(GroundedReason.INVALID_ANSWER)
-        if parsed is None:
-            return finish(GroundedReason.MODEL_ABSTAINED)
-        answer, labels = parsed
+        deterministic = (aggregate_answer(question, result.aggregate)
+                         if self._hybrid and result.aggregate is not None else None)
+        if deterministic is not None:
+            citations = (Citation(label="E1", evidence=result.aggregate),)
+            partial = False
+            answer, labels = deterministic, ("E1",)
+            measurements["context_count"] = 1
+            measurements["generation_mode"] = "deterministic"
+            measurements["generation_ms"] = _ms(stage)
+        else:
+            messages, citations, partial = _prompt(question, decision, result, items, self._budget)
+            measurements["context_count"] = len(citations)
+            if messages is None:
+                return finish(GroundedReason.CONTEXT_LIMIT)
+            stage = perf_counter()
+            allowed_labels = tuple(c.label for c in citations)
+            options = self._options
+            if self._structured:
+                options = GenerationOptions(temperature=options.temperature, max_tokens=options.max_tokens,
+                                            output_schema=answer_schema(allowed_labels))
+            stats = AttemptStats()
+            measurements["generation_mode"] = "llm"
+            for attempt in range(2 if self._retry_invalid else 1):
+                response = await self._provider.generate(messages, options)
+                stats.add(response)
+                measurements["generation_ms"] = _ms(stage)
+                measurements["generation_attempts"] = stats.attempts
+                measurements["generation_usage"] = stats.usage
+                try:
+                    parsed = _parse_answer(response, allowed_labels)
+                except (ValueError, TypeError, RecursionError, OverflowError):
+                    if attempt or not self._retry_invalid:
+                        return finish(GroundedReason.INVALID_ANSWER)
+                    # No volver a enviar evidencia tras una revocación.
+                    try:
+                        permitted = {s["name"] for s in await catalog.available()}
+                    except ToolDenied:
+                        return finish(GroundedReason.ACCESS_DENIED)
+                    if tool.value not in permitted:
+                        return finish(GroundedReason.ACCESS_DENIED)
+                    messages = retry_messages(messages, self._budget)
+                    continue
+                if parsed is None:
+                    return finish(GroundedReason.MODEL_ABSTAINED)
+                answer, labels = parsed
+                break
 
         # Revocación entre recuperación e inferencia: no devolver evidencia ni
         # texto generado si el catálogo ya no permite la herramienta.
