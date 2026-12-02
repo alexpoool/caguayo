@@ -57,6 +57,7 @@ while [[ "$parent" != "/" ]]; do
   parent="$(dirname "$parent")"
 done
 setfacl -m u:caguayo:--x,u:www-data:--x "$APP_ROOT"
+setfacl -m u:www-data:--x "$APP_ROOT/frontend"
 
 # FastAPI necesita leer/ejecutar backend y su entorno virtual.
 setfacl -R -m u:caguayo:rX "$APP_ROOT/backend"
