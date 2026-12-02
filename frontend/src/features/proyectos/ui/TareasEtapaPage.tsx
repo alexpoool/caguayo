@@ -1,3 +1,4 @@
+import { formatCifra } from '@/utils/decimal';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { CasosUsoProyectos } from '../application/casos-uso';
 import { Button, Input, Label, Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, ConfirmModal, ModalOverlay, FormModal,
@@ -307,7 +308,7 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </span>
               }
               fields={[
-                { label: 'Cantidad', value: item.cantidad },
+                { label: 'Cantidad', value: formatCifra(item.cantidad) },
                 { label: 'Precio ajustado', value: `${getMonedaSymbol(item.id_moneda)} ${Number(item.precio_ajustado).toFixed(2)}` },
                 { label: 'Moneda', value: getMonedaDenominacion(item.id_moneda) || 'N/A' },
               ]}
@@ -380,7 +381,7 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     <TableCell>
                       <span className="font-medium text-gray-900">{item.concepto_modificado || 'Sin concepto'}</span>
                     </TableCell>
-                    <TableCell className="text-gray-700">{item.cantidad}</TableCell>
+                    <TableCell className="text-gray-700">{formatCifra(item.cantidad)}</TableCell>
                     <TableCell className="font-medium text-gray-900">
                       {getMonedaSymbol(item.id_moneda)} {Number(item.precio_ajustado).toFixed(2)}
                     </TableCell>
@@ -493,7 +494,7 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             </div>
             <div>
               <Label className="text-sm font-medium">Cantidad</Label>
-              <Input type="number" value={formData.cantidad || ''} onChange={(e: any) => setFormData({ ...formData, cantidad: e.target.value })} className="mt-1" placeholder="0" />
+              <Input type="number" min="0.01" step="0.01" value={formData.cantidad || ''} onChange={(e: any) => setFormData({ ...formData, cantidad: e.target.value })} className="mt-1" placeholder="0" />
             </div>
             <div>
               <Label className="text-sm font-medium">Precio Ajustado</Label>
@@ -594,7 +595,7 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </div>
                 <div className="bg-gradient-to-br from-brand-50 to-brand-50 p-4 rounded-xl border border-brand-100">
                   <p className="text-xs text-brand-600 uppercase tracking-wider mb-1">Cantidad</p>
-                  <p className="font-bold text-gray-900 text-xl">{detailModal.item.cantidad}</p>
+                  <p className="font-bold text-gray-900 text-xl">{formatCifra(detailModal.item.cantidad)}</p>
                 </div>
                 <div className="bg-gray-50 p-4 rounded-xl">
                   <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Unidad de Medida</p>

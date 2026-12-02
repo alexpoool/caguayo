@@ -68,7 +68,7 @@ export function getFacturaServicioDocument(
         <tr>
           <td>${item.concepto || item.codigo_extendido || 'N/A'}</td>
           <td>${item.unidad_medida || '-'}</td>
-          <td class="cantidad">${item.cantidad || 0}</td>
+          <td class="cantidad">${Number(item.cantidad || 0).toFixed(2)}</td>
           <td class="precio">${simboloMoneda} ${formatCifra(item.precio)}</td>
           <td class="importe">${simboloMoneda} ${formatCifra(importe)}</td>
         </tr>
