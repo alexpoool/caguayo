@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+# Dominio único para TLS y Nginx. Puede sobrescribirse al ejecutar el instalador.
+APP_DOMAIN="${APP_DOMAIN:-caguayo.erp}"
+if [[ ! "$APP_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]]; then
+  echo "APP_DOMAIN no es un nombre DNS válido: $APP_DOMAIN" >&2
+  exit 1
+fi
+
 if [[ $EUID -ne 0 ]]; then
   echo "Ejecuta: sudo ./deploy/scripts/install-production.sh" >&2
   exit 1
@@ -77,7 +84,7 @@ done < <(find "$APP_ROOT/backend" -type d -print0)
 # frontend/dist legible tras cada compilación.
 chmod -R a+rX "$APP_ROOT/frontend/dist"
 
-"$APP_ROOT/deploy/scripts/generate-local-tls.sh"
+APP_DOMAIN="$APP_DOMAIN" "$APP_ROOT/deploy/scripts/generate-local-tls.sh"
 
 # Detener cualquier unidad previa antes de sustituirla. Evita que una unidad
 # antigua (por ejemplo, instalada cuando el proyecto vivía en /opt/caguayo)
@@ -92,7 +99,9 @@ chmod 0644 /etc/systemd/system/caguayo-backend.service
 echo "Validando unidad systemd generada..."
 systemd-analyze verify /etc/systemd/system/caguayo-backend.service
 
-sed "s|@APP_ROOT@|$REPO_ESCAPED|g" \
+sed \
+  -e "s|@APP_ROOT@|$REPO_ESCAPED|g" \
+  -e "s|@APP_DOMAIN@|$APP_DOMAIN|g" \
   "$APP_ROOT/deploy/nginx/caguayo.conf" \
   > /etc/nginx/sites-available/caguayo
 ln -sfn /etc/nginx/sites-available/caguayo /etc/nginx/sites-enabled/caguayo
@@ -111,7 +120,7 @@ systemctl restart nginx
 echo
 echo "Caguayo quedó configurado para iniciar con Debian."
 echo "Repositorio: $APP_ROOT"
-echo "URL: https://caguayo.home.arpa"
+echo "URL: https://$APP_DOMAIN"
 echo "Comprueba: systemctl status caguayo-backend nginx postgresql"
 echo "CA pública para clientes: /usr/local/share/ca-certificates/caguayo-local-ca.crt"
 echo "No distribuyas la clave privada: /etc/caguayo/ca/caguayo-local-ca.key"
