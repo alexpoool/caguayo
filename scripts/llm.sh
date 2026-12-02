@@ -15,7 +15,7 @@ if [[ "$(head -c 4 -- "$model")" != GGUF ]]; then
   exit 2
 fi
 bin="${LLAMA_SERVER_BIN:-llama-server}"
-command -v "$bin" >/dev/null || { echo 'No se encontró llama-server; consulta docs/tesis/FASE_2_2_INFERENCIA_LOCAL.md.' >&2; exit 1; }
+command -v "$bin" >/dev/null || { echo 'No se encontró llama-server; configura LLAMA_SERVER_BIN con la ruta al ejecutable.' >&2; exit 1; }
 threads="${LLM_THREADS:-2}"
 context="${LLM_CONTEXT_SIZE:-2048}"
 [[ "$threads" =~ ^[1-4]$ ]] || { echo 'LLM_THREADS: 1 a 4.' >&2; exit 2; }
