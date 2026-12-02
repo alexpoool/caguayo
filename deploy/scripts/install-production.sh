@@ -13,9 +13,10 @@ if [[ "$APP_ROOT" == "/" || "$APP_ROOT" == "/opt" ]]; then
   echo "La raíz detectada no parece ser el repositorio Caguayo: $APP_ROOT" >&2
   exit 1
 fi
-# Evitar que caracteres especiales alteren las plantillas de Nginx/systemd.
-if [[ "$APP_ROOT" == *'"'* || "$APP_ROOT" == *'$'* || "$APP_ROOT" == *$'\n'* ]]; then
-  echo "La ruta del repositorio no puede contener comillas, '$' ni saltos de línea: $APP_ROOT" >&2
+# systemd no debe recibir comillas literales ni rutas con espacios en estas
+# directivas. Evitar también caracteres que alteren las plantillas.
+if [[ "$APP_ROOT" =~ [[:space:]] || "$APP_ROOT" == *'"'* || "$APP_ROOT" == *'$'* || "$APP_ROOT" == *$'\n'* ]]; then
+  echo "La ruta del repositorio no puede contener espacios, comillas, '$' ni saltos de línea: $APP_ROOT" >&2
   exit 1
 fi
 REPO_ESCAPED="$(printf '%s' "$APP_ROOT" | sed 's/[\\&|]/\\&/g')"
@@ -39,6 +40,7 @@ fi
 command -v nginx >/dev/null || { echo "Nginx no está instalado."; exit 1; }
 command -v openssl >/dev/null || { echo "openssl no está instalado."; exit 1; }
 command -v setfacl >/dev/null || { echo "Falta setfacl. Instala el paquete Debian 'acl' antes de continuar."; exit 1; }
+command -v systemd-analyze >/dev/null || { echo "Falta systemd-analyze; se necesita systemd para validar la unidad."; exit 1; }
 systemctl cat postgresql.service >/dev/null 2>&1 || { echo "No se encuentra postgresql.service."; exit 1; }
 
 if ! id caguayo >/dev/null 2>&1; then
@@ -77,10 +79,18 @@ chmod -R a+rX "$APP_ROOT/frontend/dist"
 
 "$APP_ROOT/deploy/scripts/generate-local-tls.sh"
 
+# Detener cualquier unidad previa antes de sustituirla. Evita que una unidad
+# antigua (por ejemplo, instalada cuando el proyecto vivía en /opt/caguayo)
+# siga intentando reiniciarse durante la actualización.
+systemctl stop caguayo-backend.service 2>/dev/null || true
+
 sed "s|@APP_ROOT@|$SYSTEMD_ROOT_ESCAPED|g" \
   "$APP_ROOT/deploy/systemd/caguayo-backend.service" \
   > /etc/systemd/system/caguayo-backend.service
 chmod 0644 /etc/systemd/system/caguayo-backend.service
+
+echo "Validando unidad systemd generada..."
+systemd-analyze verify /etc/systemd/system/caguayo-backend.service
 
 sed "s|@APP_ROOT@|$REPO_ESCAPED|g" \
   "$APP_ROOT/deploy/nginx/caguayo.conf" \
@@ -90,6 +100,7 @@ rm -f /etc/nginx/sites-enabled/default
 
 nginx -t
 systemctl daemon-reload
+systemctl reset-failed caguayo-backend.service 2>/dev/null || true
 systemctl enable postgresql
 systemctl enable nginx
 systemctl enable caguayo-backend
