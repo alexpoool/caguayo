@@ -35,8 +35,8 @@ async def process_one(queue, orchestrator):
     return True
 
 
-async def run_worker(queue, provider):
-    orchestrator = GroundedOrchestrator(provider=provider)
+async def run_worker(queue, provider, **orchestrator_options):
+    orchestrator = GroundedOrchestrator(provider=provider, **orchestrator_options)
     while True:
         if not await process_one(queue, orchestrator):
             await asyncio.sleep(1)
