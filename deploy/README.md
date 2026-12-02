@@ -23,7 +23,7 @@ Recomendado: Debian 13 (Trixie) x86_64, con:
 - uv instalado.
 - PostgreSQL instalado y habilitado.
 - Nginx y OpenSSL instalados.
-- curl, sudo, systemd, psql y createdb.
+- curl, sudo, systemd, psql, createdb y el paquete Debian `acl` (comando `setfacl`).
 - dnsmasq, solo si este servidor también prestará DNS local.
 
 Debian 12 no incluye Python 3.13 de forma predeterminada. Si se usa Debian 12, debe prepararse Python 3.13 por un medio compatible y probado antes del despliegue.
@@ -32,21 +32,23 @@ Debian 12 no incluye Python 3.13 de forma predeterminada. Si se usa Debian 12, d
 
 ## 2. Ubicación del proyecto
 
-Instala o copia el repositorio completo en:
+Mantén el repositorio en su ubicación definitiva; **no es necesario copiarlo a /opt ni duplicarlo**. El instalador detecta automáticamente la raíz a partir de `deploy/scripts/install-production.sh`.
 
-    /opt/caguayo
+Por ejemplo, puede permanecer en:
 
-Si se prepara desde otra máquina con Git, puede transferirse un bundle de Git o un archivo del repositorio. No es necesario que el servidor tenga acceso a GitHub.
+    /home/paris/Projects/caguayo
+
+La ruta debe ser absoluta y estable, y el disco debe estar montado antes de iniciar los servicios. Si se prepara desde otra máquina con Git, puede transferirse un bundle o un archivo del repositorio. No es necesario que el servidor tenga acceso a GitHub. En los comandos siguientes, sustituye `/ruta/donde/esta/caguayo` por la ubicación real.
 
 ## 3. Configuración de entorno
 
 Copia las plantillas:
 
-    cd /opt/caguayo
+    cd /ruta/donde/esta/caguayo
     cp .env.example .env
     cp backend/.env.example backend/.env
 
-Edita ambos archivos. En /opt/caguayo/.env configura como mínimo:
+Edita ambos archivos. En /ruta/donde/esta/caguayo/.env configura como mínimo:
 
     SECRET_KEY=VALOR_ALEATORIO_LARGO
     AUTH_DATABASE=caguayo
@@ -68,11 +70,11 @@ Protege ambos .env; el instalador los deja como root:caguayo, modo 0640.
 
 En la máquina de preparación, con el mismo checkout y versiones:
 
-    cd /opt/caguayo/backend
+    cd /ruta/donde/esta/caguayo/backend
     uv sync --frozen --no-dev
     uv cache dir
 
-    cd /opt/caguayo/frontend
+    cd /ruta/donde/esta/caguayo/frontend
     pnpm install --frozen-lockfile
     pnpm store path
 
@@ -86,7 +88,7 @@ Antes de ejecutar el bootstrap, inicia PostgreSQL:
 
 Con las dependencias disponibles localmente:
 
-    cd /opt/caguayo
+    cd /ruta/donde/esta/caguayo
     ./deploy/scripts/deploy.sh
 
 El script:
@@ -102,9 +104,9 @@ El usuario PostgreSQL indicado en backend/.env debe poder crear bases de datos y
 
 ## 6. Instalar los servicios de producción
 
-El repositorio debe estar en /opt/caguayo y el despliegue anterior debe haber generado .venv y frontend/dist.
+El repositorio debe permanecer en su ubicación definitiva y el despliegue anterior debe haber generado `.venv` y `frontend/dist`.
 
-    cd /opt/caguayo
+    cd /ruta/donde/esta/caguayo
     sudo ./deploy/scripts/install-production.sh
 
 El instalador:

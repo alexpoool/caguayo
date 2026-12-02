@@ -1,16 +1,26 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+
 if [[ $EUID -ne 0 ]]; then
   echo "Ejecuta: sudo ./deploy/scripts/install-production.sh" >&2
   exit 1
 fi
-APP_ROOT="/opt/caguayo"
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
-if [[ "$REPO_ROOT" != "$APP_ROOT" ]]; then
-  echo "El repositorio debe estar instalado en $APP_ROOT (actual: $REPO_ROOT)." >&2
-  echo "Copia el proyecto a $APP_ROOT y vuelve a ejecutar." >&2
+
+# La ubicación se obtiene desde este propio script: no se copia el repositorio.
+APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+if [[ "$APP_ROOT" == "/" || "$APP_ROOT" == "/opt" ]]; then
+  echo "La raíz detectada no parece ser el repositorio Caguayo: $APP_ROOT" >&2
   exit 1
 fi
+# Evitar que caracteres especiales alteren las plantillas de Nginx/systemd.
+if [[ "$APP_ROOT" == *'"'* || "$APP_ROOT" == *'$'* || "$APP_ROOT" == *$'\n'* ]]; then
+  echo "La ruta del repositorio no puede contener comillas, '$' ni saltos de línea: $APP_ROOT" >&2
+  exit 1
+fi
+REPO_ESCAPED="$(printf '%s' "$APP_ROOT" | sed 's/[\\&|]/\\&/g')"
+SYSTEMD_ROOT="${APP_ROOT//%/%%}"
+SYSTEMD_ROOT_ESCAPED="$(printf '%s' "$SYSTEMD_ROOT" | sed 's/[\\&|]/\\&/g')"
+
 for file in "$APP_ROOT/.env" "$APP_ROOT/backend/.env"; do
   [[ -s "$file" ]] || { echo "Falta configurar $file a partir de su .env.example." >&2; exit 1; }
 done
@@ -27,25 +37,51 @@ fi
 [[ -s "$APP_ROOT/frontend/dist/index.html" ]] || { echo "Falta frontend/dist. Ejecuta deploy/scripts/deploy.sh."; exit 1; }
 command -v nginx >/dev/null || { echo "Nginx no está instalado."; exit 1; }
 command -v openssl >/dev/null || { echo "openssl no está instalado."; exit 1; }
+command -v setfacl >/dev/null || { echo "Falta setfacl. Instala el paquete Debian 'acl' antes de continuar."; exit 1; }
 systemctl cat postgresql.service >/dev/null 2>&1 || { echo "No se encuentra postgresql.service."; exit 1; }
+
 if ! id caguayo >/dev/null 2>&1; then
   useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin caguayo
 fi
+id www-data >/dev/null 2>&1 || { echo "No se encuentra el usuario www-data de Nginx."; exit 1; }
+
 install -d -o caguayo -g caguayo -m 0750 /var/backups/postgresql /var/log/caguayo
 chown root:caguayo "$APP_ROOT/.env" "$APP_ROOT/backend/.env"
 chmod 0640 "$APP_ROOT/.env" "$APP_ROOT/backend/.env"
-chmod 0755 "$APP_ROOT" "$APP_ROOT/backend" "$APP_ROOT/frontend"
+
+# Permitir atravesar únicamente los directorios padres. No se concede listado
+# de los directorios personales ni permisos de escritura sobre el repositorio.
+parent="$(dirname "$APP_ROOT")"
+while [[ "$parent" != "/" ]]; do
+  setfacl -m u:caguayo:--x,u:www-data:--x "$parent"
+  parent="$(dirname "$parent")"
+done
+setfacl -m u:caguayo:--x,u:www-data:--x "$APP_ROOT"
+setfacl -m u:www-data:--x "$APP_ROOT/frontend"
+
+# FastAPI necesita leer/ejecutar backend y su entorno virtual.
+setfacl -R -m u:caguayo:rX "$APP_ROOT/backend"
+while IFS= read -r -d '' directory; do
+  setfacl -m d:u:caguayo:rX "$directory"
+done < <(find "$APP_ROOT/backend" -type d -print0)
+
+# Nginx solo necesita leer los archivos compilados. deploy.sh también mantiene
+# frontend/dist legible tras cada compilación.
 chmod -R a+rX "$APP_ROOT/frontend/dist"
+
 "$APP_ROOT/deploy/scripts/generate-local-tls.sh"
-sed "s|@APP_ROOT@|$APP_ROOT|g" \
+
+sed "s|@APP_ROOT@|$SYSTEMD_ROOT_ESCAPED|g" \
   "$APP_ROOT/deploy/systemd/caguayo-backend.service" \
   > /etc/systemd/system/caguayo-backend.service
 chmod 0644 /etc/systemd/system/caguayo-backend.service
-sed "s|@APP_ROOT@|$APP_ROOT|g" \
+
+sed "s|@APP_ROOT@|$REPO_ESCAPED|g" \
   "$APP_ROOT/deploy/nginx/caguayo.conf" \
   > /etc/nginx/sites-available/caguayo
 ln -sfn /etc/nginx/sites-available/caguayo /etc/nginx/sites-enabled/caguayo
 rm -f /etc/nginx/sites-enabled/default
+
 nginx -t
 systemctl daemon-reload
 systemctl enable postgresql
@@ -54,8 +90,10 @@ systemctl enable caguayo-backend
 systemctl start postgresql
 systemctl restart caguayo-backend
 systemctl restart nginx
+
 echo
 echo "Caguayo quedó configurado para iniciar con Debian."
+echo "Repositorio: $APP_ROOT"
 echo "URL: https://caguayo.home.arpa"
 echo "Comprueba: systemctl status caguayo-backend nginx postgresql"
 echo "CA pública para clientes: /usr/local/share/ca-certificates/caguayo-local-ca.crt"
