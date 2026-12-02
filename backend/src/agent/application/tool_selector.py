@@ -2,6 +2,7 @@
 import json
 from datetime import date
 
+from src.agent.application.intent_guard import explicit_write, narrow_tools
 from src.agent.application.tool_catalog import ToolCatalog, argument_model
 from src.agent.domain.contracts import (
     ChatMessage, ChatRole, FinishReason, GenerationOptions, LLMProvider,
@@ -118,6 +119,12 @@ class ToolSelector:
             raise SelectionInputError("Catálogo inválido.") from None
         if not allowed:
             return SelectionResult(Abstention(AbstentionReason.NO_AUTHORIZED_TOOLS))
+        # No se debe consultar otra entidad solo porque sea accesible.
+        if explicit_write(question):
+            return SelectionResult(Abstention(AbstentionReason.NO_TOOL))
+        allowed = narrow_tools(question, allowed)
+        if not allowed:
+            return SelectionResult(Abstention(AbstentionReason.NO_TOOL))
         signatures = "\n".join(
             f"{tool.value}: {_SIGNATURES[tool]}" for tool in ToolName if tool in allowed
         )
