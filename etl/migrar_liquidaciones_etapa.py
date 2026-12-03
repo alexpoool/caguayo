@@ -38,7 +38,7 @@ Los porcentajes del dump están expresados en escala porcentual (por ejemplo,
 `5.00` significa 5 %). Por tanto:
 - `importe_agencia = importe bruto * porcentaje_agencia / 100`.
 - `tributario_monto = devengado * tributario / 100`.
-- `comision_bancaria = importe bruto * porcentaje_comision_bancaria / 100`.
+- `comision_bancaria` se copia directamente: el dump ya trae un importe monetario, no un porcentaje.
 - `neto_pagar` se conserva directamente del dump; no se recalcula en ETL.
 
 `confirmado` va en True: son pagos hechos. `id_pago` queda en NULL porque
@@ -376,7 +376,7 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
         porcentaje_agencia = _dinero(f.get("porcientocaguayo"), "10.00")
         devengado = _dinero(f.get("devengado"))
         porcentaje_tributario = _dinero(f.get("tributario"))
-        porcentaje_comision_bancaria = _dinero(f.get("comision_bancaria"))
+        comision_bancaria = _dinero(f.get("comision_bancaria"))
         payload = {
             "numero": numero,
             "id_etapa": id_etapa,
@@ -389,14 +389,17 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
             # cheque se considera que el pago fue por cheque.
             "tipo_pago": "CHEQUE" if texto(f.get("cheque")) else "TRANSFERENCIA",
             "importe": importe_bruto,
-            "porcentaje_agencia": porcentaje_agencia,
-            "importe_agencia": _monto_porcentaje(importe_bruto, porcentaje_agencia),
-            "porciento_gestion": _dinero("0.00"),
+            # El porcentaje histórico de Caguayo corresponde a gestión.
+            # No se reutiliza en los campos independientes de agencia.
+            "porcentaje_agencia": _dinero("0.00"),
+            "importe_agencia": _dinero("0.00"),
+            "porciento_gestion": porcentaje_agencia,
             "porciento_empresa": _dinero("0.00"),
             "devengado": devengado,
             "tributario": porcentaje_tributario,
             "tributario_monto": _monto_porcentaje(devengado, porcentaje_tributario),
-            "comision_bancaria": _monto_porcentaje(importe_bruto, porcentaje_comision_bancaria),
+            # El dump ya guarda aquí el importe de la comisión bancaria.
+            "comision_bancaria": comision_bancaria,
             "neto_pagar": neto,
             "id_tipo_concepto": None,
             # El `factura` del legacy es el número de factura del pago. Aquí sí
