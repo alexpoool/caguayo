@@ -189,6 +189,9 @@ def test_el_payload_usa_las_columnas_agencia_del_destino():
     assert payloads
     assert all("porcentaje_agencia" in p for p in payloads)
     assert all("importe_agencia" in p for p in payloads)
+    assert all("porciento_gestion" in p for p in payloads)
+    assert all(p["porcentaje_agencia"] == mp._dinero("0.00") for p in payloads)
+    assert all(p["importe_agencia"] == mp._dinero("0.00") for p in payloads)
     assert all("porcentaje_caguayo" not in p for p in payloads)
     assert all("importe_caguayo" not in p for p in payloads)
     assert all("comision_admin_obra" not in p for p in payloads)
@@ -201,6 +204,40 @@ def test_el_porcentaje_se_convierte_a_importe_monetario():
     """Los porcentajes se interpretan en escala 0..100 y se redondean."""
     assert mp._monto_porcentaje(mp._dinero("1000.00"), mp._dinero("5.00")) == mp._dinero("50.00")
     assert mp._monto_porcentaje(mp._dinero("123.45"), mp._dinero("7.50")) == mp._dinero("9.26")
+
+
+@necesita_dump
+def test_caguayo_se_migra_a_gestion_y_comision_bancaria_es_importe_directo():
+    """El porcentaje Caguayo alimenta porciento_gestion y la comisión bancaria
+    se copia como importe, sin aplicarle una segunda operación porcentual."""
+    payloads, _ = _preparar()
+
+    filas = _leer("artista_liquidacion")
+    numeros = set()
+    origen_por_numero = {}
+    for fila in filas:
+        id_legacy = str(fila["id_liquidacion"])
+        numero = mp._numero(
+            mp.rl.fecha_con_respaldo(
+                fila.get("fecha_emision"),
+                mp._fechas_por_artista(filas).get(fila.get("id_artista"), []),
+            )[0],
+            fila.get("numero_liquidacion"),
+            id_legacy,
+        )
+        numero = mp._unico(numero, id_legacy, numeros)
+        numeros.add(numero)
+        origen_por_numero[numero] = fila
+
+    assert payloads
+    for payload in payloads:
+        origen = origen_por_numero[payload["numero"]]
+        assert payload["porciento_gestion"] == mp._dinero(
+            origen.get("porcientocaguayo"), "10.00"
+        )
+        assert payload["comision_bancaria"] == mp._dinero(
+            origen.get("comision_bancaria")
+        )
 
 
 @necesita_dump
