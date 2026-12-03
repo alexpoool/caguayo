@@ -190,6 +190,7 @@ def test_el_payload_usa_las_columnas_agencia_del_destino():
     assert all("porcentaje_agencia" in p for p in payloads)
     assert all("importe_agencia" in p for p in payloads)
     assert all("porciento_gestion" in p for p in payloads)
+    assert all("caguayo_monto" in p for p in payloads)
     assert all(p["porcentaje_agencia"] == mp._dinero("0.00") for p in payloads)
     assert all(p["importe_agencia"] == mp._dinero("0.00") for p in payloads)
     assert all("porcentaje_caguayo" not in p for p in payloads)
@@ -234,6 +235,9 @@ def test_caguayo_se_migra_a_gestion_y_comision_bancaria_es_importe_directo():
         origen = origen_por_numero[payload["numero"]]
         assert payload["porciento_gestion"] == mp._dinero(
             origen.get("porcientocaguayo"), "10.00"
+        )
+        assert payload["caguayo_monto"] == mp._monto_porcentaje(
+            payload["importe"], payload["porciento_gestion"]
         )
         assert payload["comision_bancaria"] == mp._dinero(
             origen.get("comision_bancaria")
