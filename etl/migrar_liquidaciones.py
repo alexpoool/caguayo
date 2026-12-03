@@ -145,13 +145,12 @@ def preparar(registro: Registro, codigos_cliente, ids_moneda, columnas_destino,
             avisos_concepto = []
 
         observaciones = texto(f.get("observacion"))
-        # El dump almacena los tres porcentajes como 5.00 = 5 %, no como
-        # fracción. Los importes derivados se calculan antes de insertarlos.
+        # Los porcentajes Caguayo y tributario vienen en escala 0..100.
+        # La comisión bancaria, en cambio, ya es un importe monetario.
         importe_bruto = rl.decimal_legacy(f.get("importe"))
         porcentaje_agencia = rl.decimal_legacy(f.get("porcientocaguayo"), "10.00")
         devengado = rl.decimal_legacy(f.get("devengado"))
         porcentaje_tributario = rl.decimal_legacy(f.get("tributario"))
-        porcentaje_comision_bancaria = rl.decimal_legacy(f.get("comision_bancaria"))
 
         def _monto_porcentaje(base, porcentaje):
             return (base * porcentaje / Decimal("100")).quantize(
@@ -167,7 +166,7 @@ def preparar(registro: Registro, codigos_cliente, ids_moneda, columnas_destino,
             "observaciones": observaciones,
             "devengado": devengado,
             "tributario": porcentaje_tributario,
-            "comision_bancaria": _monto_porcentaje(importe_bruto, porcentaje_comision_bancaria),
+            "comision_bancaria": rl.decimal_legacy(f.get("comision_bancaria")),
             "neto_pagar": rl.decimal_legacy(f.get("neto_pagar")),
             "importe": importe_bruto,
             "gasto_empresa": rl.decimal_legacy("0.00"),
