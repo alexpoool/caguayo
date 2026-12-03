@@ -658,12 +658,29 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     return moneda ? moneda.simbolo : '';
   };
 
-  const generatePersonaLiquidacionHTML = (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, etapaDocumento?: Etapa, solicitudDocumento?: SolicitudServicio) => {
+  const generatePersonaLiquidacionHTML = async (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, etapaDocumento?: Etapa, solicitudDocumento?: SolicitudServicio) => {
     const realizador = selectedPersonaItem?.id_cliente === liquidacion.id_persona ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
     const etapasAll = queryClient.getQueryData<Etapa[]>(['etapas-all']) || etapas;
     const etapa = etapaDocumento || etapasAll.find((e: Etapa) => e.id_etapa === liquidacion.id_etapa);
     const solicitud = solicitudDocumento || solicitudes.find((s: SolicitudServicio) => s.id_solicitud_servicio === etapa?.id_solicitud_servicio);
     const moneda = monedas.find((m: Moneda) => m.id_moneda === liquidacion.id_moneda);
+    let idContrato = solicitud?.id_contrato;
+    if (!idContrato && solicitud?.id_suplemento) {
+      const suplemento = await queryClient.fetchQuery({
+        queryKey: ['suplemento-documento', solicitud.id_suplemento],
+        queryFn: () => casosUso.getSuplemento(solicitud!.id_suplemento!),
+        staleTime: 5 * 60 * 1000,
+      }).catch(() => undefined);
+      idContrato = suplemento?.id_contrato;
+    }
+    const contrato = idContrato ? await queryClient.fetchQuery({
+      queryKey: ['contrato-documento', idContrato],
+      queryFn: () => casosUso.getContrato(idContrato!),
+      staleTime: 5 * 60 * 1000,
+    }).catch(() => undefined) : undefined;
+    const codigoContrato = contrato?.codigo || 'N/A';
+    const simboloContrato = contrato?.moneda?.simbolo || moneda?.simbolo || '';
+    const valorContrato = contrato ? `${formatCifra(contrato.monto)} ${simboloContrato}`.trim() : 'N/A';
     
     const confectionadoPor = user ? `${user.nombre || ''} ${user.primer_apellido || ''}`.trim() : '';
     const cargoUsuario = user?.cargo || '';
@@ -686,7 +703,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     
     const descripcionLiquidacion = liquidacion?.descripcion || '';
     const observacionLiquidacion = liquidacion?.observacion || '';
-    const docPagoLiquidacion = liquidacion?.doc_pago_liquidacion || '';
     const referenciaBancaria = liquidacion?.referencia_bancaria || '';
     const facturaLiquidacion = liquidacion?.factura || '';
     
@@ -702,11 +718,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     const subtotal = formatCifra(Number(devengado) - Number(tributarioMonto));
     const importe = formatCifra(liquidacion.importe);
     
-    if (!liquidacion.fecha_liquidacion && liquidacion.confirmado) {
-      liquidacion.fecha_liquidacion = toISODateLocal();
-    }
     const fechaEmision = formatFecha(liquidacion.fecha_emision) || 'N/A';
-    const fechaLiquidacion = formatFecha(liquidacion.fecha_liquidacion) || 'N/A';
     
     return `<!DOCTYPE html>
 <html lang="es">
@@ -779,6 +791,10 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
             <div class="header-box-title">Liquidación</div>
             <div class="header-box-row"><strong>Número:</strong> ${liquidacion.numero || 'N/A'}</div>
             <div class="header-box-row"><strong>Moneda:</strong> ${nombreMoneda || 'N/A'}</div>
+            <div class="header-box-row"><strong>Contrato:</strong> ${codigoContrato}</div>
+            <div class="header-box-row"><strong>Valor:</strong> ${valorContrato}</div>
+            <div class="header-box-row"><strong>Referencia:</strong> ${referenciaBancaria || 'N/A'}</div>
+            <div class="header-box-row"><strong>Factura:</strong> ${facturaLiquidacion || 'N/A'}</div>
             <div class="header-box-row" style="border-top: 1px solid black; padding-top: 4px; margin-top: 4px;"><strong>IMPORTE:</strong> ${importe}</div>
             <div class="header-box-row"><span style="color: #666;">Importe comisión (${porcentajeAgenciaLocal}%):</span> -${importeAgenciaLocal}</div>
             <div class="header-box-row" style="font-weight: bold; border-bottom: 1px solid #333; padding-bottom: 4px;"><strong>DEVENGADO:</strong> ${devengado}</div>
@@ -793,8 +809,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
     <div class="fila-fechas">
         <span class="bloque-fecha"><strong>Fecha Emisión:</strong> ${fechaEmision}</span>
-        <span class="bloque-fecha"><strong>Fecha Liquidación:</strong> ${fechaLiquidacion}</span>
-        ${docPagoLiquidacion ? `<span class="bloque-fecha"><strong>Referencia de liquidación:</strong> ${docPagoLiquidacion}</span>` : ''}
     </div>
 
     <div class="info-proyecto">
@@ -802,8 +816,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         <div class="proyecto-item" style="width: 100%;"><strong>Proyecto:</strong> ${codigoProyecto}, ${nombreTituloEtapa}</div>
         ${descripcionLiquidacion ? `<div class="proyecto-item" style="width: 100%;"><strong>Descripción:</strong> ${descripcionLiquidacion}</div>` : ''}
         ${observacionLiquidacion ? `<div class="proyecto-item" style="width: 100%;"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
-        ${referenciaBancaria ? `<div class="proyecto-item" style="width: 100%;"><strong>Referencia de pago:</strong> ${referenciaBancaria}</div>` : ''}
-        ${facturaLiquidacion ? `<div class="proyecto-item" style="width: 100%;"><strong>Factura:</strong> ${facturaLiquidacion}</div>` : ''}
     </div>
 
     
@@ -880,7 +892,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
       const certs = await casosUso.getCertificacionesByEtapa(etapaDocumento.id_etapa);
       if (certs.length > 0) nombreCertificacion = certs[0].nombre;
     }
-    const html = generatePersonaLiquidacionHTML(
+    const html = await generatePersonaLiquidacionHTML(
       printModal.liquidacion, 
       printModal.autorizado_por, 
       printModal.cargo_autorizado || '', 
@@ -924,7 +936,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
       const certs = await casosUso.getCertificacionesByEtapa(etapaDocumento.id_etapa);
       if (certs.length > 0) nombreCertificacion = certs[0].nombre;
     }
-    const html = generatePersonaLiquidacionHTML(liquidacion, '', '', '', nombreCertificacion, etapaDocumento, solicitudDocumento);
+    const html = await generatePersonaLiquidacionHTML(liquidacion, '', '', '', nombreCertificacion, etapaDocumento, solicitudDocumento);
     printWindow.document.open();
     printWindow.document.write(html);
     printWindow.document.close();
