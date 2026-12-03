@@ -9,7 +9,7 @@ from src.core.rounding import round_to_two_decimals
 BUSINESS_DECIMAL_FIELDS = {
     "precio", "valor", "cantidad", "precio_ajustado", "cobro", "por_cobrar",
     "importe", "pagado", "monto", "monto_disponible", "porcentaje_agencia",
-    "importe_agencia", "porciento_gestion", "porciento_empresa", "devengado",
+    "importe_agencia", "porciento_gestion", "caguayo_monto", "porciento_empresa", "devengado",
     "tributario", "tributario_monto", "comision_bancaria", "neto_pagar",
     "gasto_empresa", "a_cobrar", "impuesto_venta_onat", "ajuste_porciento",
     "ajuste_valor", "tasa", "salario", "horas_extras", "deducciones",
@@ -425,6 +425,7 @@ class PersonaLiquidacionBase(BusinessDecimalDTO):
     porcentaje_agencia: Decimal = Decimal("10.00")
     importe_agencia: Decimal = Decimal("0.00")
     porciento_gestion: Decimal = Decimal("0.00")
+    caguayo_monto: Decimal = Decimal("0.00")
     porciento_empresa: Decimal = Decimal("0.00")
     devengado: Decimal = Decimal("0.00")
     tributario: Decimal = Decimal("5.00")
@@ -533,6 +534,7 @@ class PersonaLiquidacionUpdate(BusinessDecimalDTO):
     porcentaje_agencia: Optional[Decimal] = None
     importe_agencia: Optional[Decimal] = None
     porciento_gestion: Optional[Decimal] = None
+    caguayo_monto: Optional[Decimal] = None
     porciento_empresa: Optional[Decimal] = None
     devengado: Optional[Decimal] = None
     tributario: Optional[Decimal] = None
