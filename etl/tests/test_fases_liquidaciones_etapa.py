@@ -200,7 +200,7 @@ def test_el_payload_usa_las_columnas_agencia_del_destino():
 # --------------------------------------------------------------------------
 # Las decisiones, sobre el volcado real
 # --------------------------------------------------------------------------
-def test_el_porcentaje_se_convierte_a_importe_monetario():
+def test_caguayo_monto_se_calcula_sobre_el_importe_bruto():\n    """El importe de Caguayo usa el importe bruto y el porcentaje de gestión."""\n    importe = mp._dinero("5200.00")\n    gestion = mp._dinero("17.00")\n\n    assert mp._monto_porcentaje(importe, gestion) == mp._dinero("884.00")\n    assert mp._monto_porcentaje(mp._dinero("123.45"), mp._dinero("7.50")) == mp._dinero("9.26")\n\n\ndef test_el_porcentaje_se_convierte_a_importe_monetario():
     """Los porcentajes se interpretan en escala 0..100 y se redondean."""
     assert mp._monto_porcentaje(mp._dinero("1000.00"), mp._dinero("5.00")) == mp._dinero("50.00")
     assert mp._monto_porcentaje(mp._dinero("123.45"), mp._dinero("7.50")) == mp._dinero("9.26")
