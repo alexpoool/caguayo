@@ -1,6 +1,6 @@
 from sqlmodel import SQLModel
 from pydantic import field_validator, model_validator
-from typing import Optional, List, Any
+from typing import Optional, List
 from datetime import date, datetime
 from .ventas_dto import VentaRead
 from .cuentas_dto import CuentaCreate, CuentaRead
@@ -193,9 +193,9 @@ class ClienteUpdate(SQLModel):
     campo: Optional[str] = None
     razon: Optional[str] = None
     cuentas: Optional[List[CuentaCreate]] = None
-    cliente_natural: Optional[Any] = None
-    cliente_juridica: Optional[Any] = None
-    cliente_tcp: Optional[Any] = None
+    cliente_natural: Optional[ClienteNaturalData] = None
+    cliente_juridica: Optional[ClienteJuridicaData] = None
+    cliente_tcp: Optional[ClienteTCPData] = None
 
     @field_validator("tipo_relacion")
     @classmethod

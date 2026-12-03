@@ -160,11 +160,11 @@ export function ProductListView({
               fields={[
                 {
                   label: 'Precio venta',
-                  value: `$${producto.precio_venta.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                  value: `$${producto.precio_venta.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
                 },
                 {
                   label: 'Precio mínimo',
-                  value: `$${producto.precio_minimo.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                  value: `$${producto.precio_minimo.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
                 },
               ]}
               actions={
@@ -231,10 +231,10 @@ export function ProductListView({
                       </div>
                     </TableCell>
                     <TableCell className="font-medium text-gray-900">
-                      ${producto.precio_venta.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      ${producto.precio_venta.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </TableCell>
                     <TableCell className="text-gray-500">
-                      ${producto.precio_minimo.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      ${producto.precio_minimo.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </TableCell>
                     <TableCell>
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-50 text-gray-800">

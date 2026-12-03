@@ -22,6 +22,7 @@ migra como CUP y CUC como CUC. El destino tiene ambas (las siembra el paso 0 de
 la migración, migrar_monedas), así que no se convierte ninguna.
 """
 import db
+from decimal import Decimal, ROUND_HALF_UP
 import reglas_legacy as rl
 from config import (
     DUMP_MARIADB,
@@ -144,6 +145,17 @@ def preparar(registro: Registro, codigos_cliente, ids_moneda, columnas_destino,
             avisos_concepto = []
 
         observaciones = texto(f.get("observacion"))
+        # Los porcentajes Caguayo y tributario vienen en escala 0..100.
+        # La comisión bancaria, en cambio, ya es un importe monetario.
+        importe_bruto = rl.decimal_legacy(f.get("importe"))
+        porcentaje_agencia = rl.decimal_legacy(f.get("porcientocaguayo"), "10.00")
+        devengado = rl.decimal_legacy(f.get("devengado"))
+        porcentaje_tributario = rl.decimal_legacy(f.get("tributario"))
+
+        def _monto_porcentaje(base, porcentaje):
+            return (base * porcentaje / Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP)
+
         payload = {
             "codigo": codigo,
             "id_cliente": id_cliente,
@@ -152,15 +164,15 @@ def preparar(registro: Registro, codigos_cliente, ids_moneda, columnas_destino,
             "fecha_emision": fecha_emision,
             "fecha_liquidacion": fecha_liquidacion,
             "observaciones": observaciones,
-            "devengado": rl.decimal_legacy(f.get("devengado")),
-            "tributario": rl.decimal_legacy(f.get("tributario")),
+            "devengado": devengado,
+            "tributario": porcentaje_tributario,
             "comision_bancaria": rl.decimal_legacy(f.get("comision_bancaria")),
             "neto_pagar": rl.decimal_legacy(f.get("neto_pagar")),
-            "importe": rl.decimal_legacy(f.get("importe")),
+            "importe": importe_bruto,
             "gasto_empresa": rl.decimal_legacy("0.00"),
-            "porcentaje_agencia": rl.decimal_legacy(f.get("porcientocaguayo"), "10.00"),
-            "importe_agencia": rl.decimal_legacy("0.00"),
-            "tributario_monto": rl.decimal_legacy("0.00"),
+            "comision_gestion_porcentaje": porcentaje_agencia,
+            "comision_gestion_importe": _monto_porcentaje(importe_bruto, porcentaje_agencia),
+            "tributario_monto": _monto_porcentaje(devengado, porcentaje_tributario),
             "tipo_pago": "CHEQUE" if texto(f.get("cheque")) else "TRANSFERENCIA",
         }
         if lleva_descripcion:
