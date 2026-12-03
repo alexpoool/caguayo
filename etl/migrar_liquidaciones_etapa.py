@@ -373,7 +373,7 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
 
         importe_bruto = _dinero(f.get("importe"))
         neto = _dinero(f.get("neto_pagar"))
-        porcentaje_agencia = _dinero(f.get("porcientocaguayo"), "10.00")
+        porcentaje_gestion = _dinero(f.get("porcientocaguayo"), "10.00")
         devengado = _dinero(f.get("devengado"))
         porcentaje_tributario = _dinero(f.get("tributario"))
         comision_bancaria = _dinero(f.get("comision_bancaria"))
@@ -393,7 +393,7 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
             # No se reutiliza en los campos independientes de agencia.
             "porcentaje_agencia": _dinero("0.00"),
             "importe_agencia": _dinero("0.00"),
-            "porciento_gestion": porcentaje_agencia,
+            "porciento_gestion": porcentaje_gestion,
             "porciento_empresa": _dinero("0.00"),
             "devengado": devengado,
             "tributario": porcentaje_tributario,
