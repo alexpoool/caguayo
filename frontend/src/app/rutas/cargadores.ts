@@ -25,6 +25,8 @@ export const cargarRrhhHome = () => import('../layout/RrhhHome');
 // Proyectos: un chunk por página.
 export const cargarProyectosServicios = () =>
   import('../container/proyectos/ServiciosPageContainer');
+export const cargarProyectosSolicitudes = () =>
+  import('../container/proyectos/SolicitudesPageContainer');
 export const cargarProyectosListado = () =>
   import('../container/proyectos/ProyectosPageContainer');
 export const cargarProyectosEtapas = () =>
@@ -147,6 +149,7 @@ const PRECARGA: EntradaPrecarga[] = [
 
   // Proyectos: cada página con su chunk
   { prefijo: '/proyectos/servicios', cargar: cargarProyectosServicios },
+  { prefijo: '/proyectos/solicitudes', cargar: cargarProyectosSolicitudes },
   { prefijo: '/proyectos/proyectos', cargar: cargarProyectosListado },
   { prefijo: '/proyectos/etapas', cargar: cargarProyectosEtapas },
   { prefijo: '/proyectos/tareas-etapa', cargar: cargarProyectosTareasEtapa },

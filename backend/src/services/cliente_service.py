@@ -386,29 +386,29 @@ class ClienteService:
                 )
 
             if tipo == "NATURAL":
-                from src.dto.clientes_dto import ClienteNaturalData
-
-                nat_dict = ClienteNaturalData.model_validate(
+                nat_dict = (
                     cliente_natural_data
-                ).model_dump()
+                    if isinstance(cliente_natural_data, dict)
+                    else cliente_natural_data.model_dump()
+                )
                 nat_dict["id_cliente"] = cliente_id
                 if nat_dict.get("id_especialidad") is None:
                     nat_dict["id_especialidad"] = especialidad_previa
                 db.add(ClienteNatural(**nat_dict))
             elif tipo == "JURIDICA":
-                from src.dto.clientes_dto import ClienteJuridicaData
-
-                jur_dict = ClienteJuridicaData.model_validate(
+                jur_dict = (
                     cliente_juridica_data
-                ).model_dump()
+                    if isinstance(cliente_juridica_data, dict)
+                    else cliente_juridica_data.model_dump()
+                )
                 jur_dict["id_cliente"] = cliente_id
                 db.add(ClienteJuridica(**jur_dict))
             elif tipo == "TCP":
-                from src.dto.clientes_dto import ClienteTCPData
-
-                tcp_dict = ClienteTCPData.model_validate(
+                tcp_dict = (
                     cliente_tcp_data
-                ).model_dump()
+                    if isinstance(cliente_tcp_data, dict)
+                    else cliente_tcp_data.model_dump()
+                )
                 tcp_dict["id_cliente"] = cliente_id
                 db.add(ClienteTCP(**tcp_dict))
 
@@ -500,8 +500,8 @@ class ClienteService:
                 "SELECT COUNT(*) FROM productos_en_liquidacion WHERE id_cliente = :id",
             ),
             (
-                "proyectos_servicio de servicio",
-                "SELECT COUNT(*) FROM proyectos_servicio WHERE id_cliente = :id",
+                "solicitudes de servicio",
+                "SELECT COUNT(*) FROM solicitud_servicio WHERE id_cliente = :id",
             ),
             (
                 "personas en etapas",

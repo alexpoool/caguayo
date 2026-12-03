@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { formatCifra } from '@/utils/decimal';
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useInfiniteList } from "@/shared/ui/hooks/useInfiniteList";
@@ -302,7 +301,7 @@ export function AnexosPage({ casosUso }: { casosUso: CasosUsoCompra }) {
       toast.error("Seleccione un producto");
       return;
     }
-    if (!cantidad || cantidad <= 0) {
+    if (!cantidad || cantidad < 1) {
       toast.error("Ingrese una cantidad válida");
       return;
     }
@@ -707,10 +706,10 @@ export function AnexosPage({ casosUso }: { casosUso: CasosUsoCompra }) {
                   <Label className="text-sm font-medium">Cantidad *</Label>
                   <Input
                     type="number"
-                    min="0.01" step="0.01"
+                    min="1"
                     className="mt-1 focus:ring-2 focus:ring-brand-500 outline-none"
                     value={cantidad || ""}
-                    onChange={(e) => setCantidad(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setCantidad(parseInt(e.target.value) || 0)}
                     placeholder="0"
                   />
                 </div>
@@ -1559,7 +1558,7 @@ export function AnexosPage({ casosUso }: { casosUso: CasosUsoCompra }) {
                             <td className="px-4 py-2.5 font-medium text-gray-800">{item.producto?.nombre || `Producto #${item.id_producto}`}</td>
                             <td className="px-4 py-2.5 text-center">
                               <span className="inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 bg-brand-50 text-brand-700 rounded-md text-xs font-bold">
-                                {formatCifra(item.entrada)}
+                                {item.entrada}
                               </span>
                             </td>
                             <td className="px-4 py-2.5 text-center">

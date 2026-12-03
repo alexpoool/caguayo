@@ -6,7 +6,7 @@ import type {
   EtapaUpdate,
   FacturaServicioCreate,
   FacturaServicioUpdate,
-  FiltrosProyectosServicio,
+  FiltrosSolicitudes,
   OfertaCreate,
   OfertaUpdate,
   PagoFacturaServicioCreate,
@@ -17,8 +17,8 @@ import type {
   ProyectosRepositorio,
   ServicioCreate,
   ServicioUpdate,
-  ProyectoServicioCreate,
-  ProyectoServicioUpdate,
+  SolicitudServicioCreate,
+  SolicitudServicioUpdate,
   TareaEtapaCreate,
   TareaEtapaUpdate,
 } from '../domain/proyectos';
@@ -38,28 +38,23 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
       repositorio.updateServicio(id, data),
     deleteServicio: (id: number) => repositorio.deleteServicio(id),
 
-    getProyectosServicio: (
+    getSolicitudes: (
       skip = 0,
       limit = 100,
       onTotal?: (total: number | null) => void,
-      filtros?: FiltrosProyectosServicio,
-    ) => repositorio.getProyectosServicio(skip, limit, onTotal, filtros),
-    getProyectoServicio: (id: number) => repositorio.getProyectoServicio(id),
-    createProyectoServicio: (data: ProyectoServicioCreate) =>
-      repositorio.createProyectoServicio(data),
-    updateProyectoServicio: (id: number, data: ProyectoServicioUpdate) =>
-      repositorio.updateProyectoServicio(id, data),
-    deleteProyectoServicio: (id: number) => repositorio.deleteProyectoServicio(id),
-    confirmarProyectoServicio: (id: number) => repositorio.confirmarProyectoServicio(id),
-    asignarContratoProyectoServicio: (
-      id: number,
-      data: { id_contrato: number; id_suplemento?: number },
-    ) => repositorio.asignarContratoProyectoServicio(id, data),
+      filtros?: FiltrosSolicitudes,
+    ) => repositorio.getSolicitudes(skip, limit, onTotal, filtros),
+    getSolicitud: (id: number) => repositorio.getSolicitud(id),
+    createSolicitud: (data: SolicitudServicioCreate) =>
+      repositorio.createSolicitud(data),
+    updateSolicitud: (id: number, data: SolicitudServicioUpdate) =>
+      repositorio.updateSolicitud(id, data),
+    deleteSolicitud: (id: number) => repositorio.deleteSolicitud(id),
 
     getAllEtapas: (skip = 0, limit = 100) => repositorio.getAllEtapas(skip, limit),
-    getEtapasByProyecto: (proyectoId: number) =>
-      repositorio.getEtapasByProyecto(proyectoId),
-    getEtapasByProyectoPaginado: (proyectoId: number, skip = 0, limit = 100, search?: string, onTotal?: (total: number | null) => void) => repositorio.getEtapasByProyectoPaginado(proyectoId, skip, limit, search, onTotal),
+    getEtapasBySolicitud: (solicitudId: number) =>
+      repositorio.getEtapasBySolicitud(solicitudId),
+    getEtapasBySolicitudPaginado: (solicitudId: number, skip = 0, limit = 100, search?: string, onTotal?: (total: number | null) => void) => repositorio.getEtapasBySolicitudPaginado(solicitudId, skip, limit, search, onTotal),
     getEtapa: (id: number) => repositorio.getEtapa(id),
     createEtapa: (data: EtapaCreate) => repositorio.createEtapa(data),
     updateEtapa: (id: number, data: EtapaUpdate) =>

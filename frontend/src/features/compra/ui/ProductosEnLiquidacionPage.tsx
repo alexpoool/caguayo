@@ -1,4 +1,3 @@
-import { formatCifra } from '@/utils/decimal';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button, Input, Label, Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, FormModal, ConfirmModal, SearchSelect, IconButton, MobileRecordCard, ModalOverlay } from '@/shared/ui/components';
@@ -151,7 +150,7 @@ export function ProductosEnLiquidacionPage({ casosUso }: { casosUso: CasosUsoCom
   const handleSave = async () => {
     const newErrors: Record<string, string> = {};
     if (!formData.id_producto) newErrors.id_producto = 'Seleccione un producto';
-    if (!formData.cantidad || formData.cantidad <= 0) newErrors.cantidad = 'La cantidad debe ser mayor que 0';
+    if (!formData.cantidad || formData.cantidad < 1) newErrors.cantidad = 'La cantidad debe ser mayor o igual a 1';
     if (formData.precio === undefined || formData.precio === null || formData.precio < 0) newErrors.precio = 'El precio no puede ser negativo';
     if (!formData.id_moneda) newErrors.id_moneda = 'Seleccione una moneda';
     if (!formData.tipo_compra) newErrors.tipo_compra = 'Seleccione un tipo de compra';
@@ -288,7 +287,7 @@ export function ProductosEnLiquidacionPage({ casosUso }: { casosUso: CasosUsoCom
             <MobileRecordCard
               key={item.id_producto_en_liquidacion}
               title={item.producto?.nombre || `${item.id_producto}`}
-              subtitle={`Cantidad: ${formatCifra(item.cantidad)}`}
+              subtitle={`Cantidad: ${item.cantidad}`}
               icon={<Package className="h-4 w-4" />}
               badges={
                 <>
@@ -400,7 +399,7 @@ export function ProductosEnLiquidacionPage({ casosUso }: { casosUso: CasosUsoCom
                       </div>
                     </TableCell>
                     <TableCell className="text-gray-500">
-                      {formatCifra(item.cantidad)}
+                      {item.cantidad}
                     </TableCell>
                     <TableCell className="font-medium text-green-700">
                       ${Number(item.precio).toFixed(2)}
@@ -491,7 +490,7 @@ export function ProductosEnLiquidacionPage({ casosUso }: { casosUso: CasosUsoCom
           <Label className="text-sm font-medium">Cantidad *</Label>
           <Input
             type="number"
-            min="0.01" step="0.01"
+            min="1"
             value={formData.cantidad || ''}
             onChange={(e: any) => { setFormData({...formData, cantidad: Number(e.target.value)}); setErrors(prev => ({...prev, cantidad: ''})); }}
           />
@@ -604,7 +603,7 @@ export function ProductosEnLiquidacionPage({ casosUso }: { casosUso: CasosUsoCom
                 </div>
                 <div className="bg-gradient-to-br from-orange-50 to-amber-50 p-4 rounded-xl border border-orange-100">
                   <p className="text-xs text-orange-600 uppercase tracking-wider mb-1">Cantidad</p>
-                  <p className="font-bold text-orange-900 text-xl">{formatCifra(detailModal.item.cantidad)}</p>
+                  <p className="font-bold text-orange-900 text-xl">{detailModal.item.cantidad}</p>
                 </div>
                 <div className="bg-gray-50 p-4 rounded-xl">
                   <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Tipo Compra</p>
