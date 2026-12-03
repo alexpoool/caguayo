@@ -189,6 +189,12 @@ def test_el_payload_usa_las_columnas_agencia_del_destino():
     assert payloads
     assert all("porcentaje_agencia" in p for p in payloads)
     assert all("importe_agencia" in p for p in payloads)
+    assert all(
+        p["importe_agencia"] == mp._dinero(
+            p["importe"] * p["porcentaje_agencia"] / 100)
+        for p in payloads
+    )
+    assert any(p["importe_agencia"] > 0 for p in payloads)
     assert all("porcentaje_caguayo" not in p for p in payloads)
     assert all("importe_caguayo" not in p for p in payloads)
 

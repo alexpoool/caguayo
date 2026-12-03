@@ -28,6 +28,8 @@ from config import (
     TABLA_LIQUIDACION,
     TAMANO_LOTE,
 )
+from decimal import Decimal
+
 from limpieza import fecha as fecha_legado
 from limpieza import texto
 from log import Registro
@@ -144,6 +146,10 @@ def preparar(registro: Registro, codigos_cliente, ids_moneda, columnas_destino,
             avisos_concepto = []
 
         observaciones = texto(f.get("observacion"))
+        importe = rl.decimal_legacy(f.get("importe"))
+        porcentaje_agencia = rl.decimal_legacy(f.get("porcientocaguayo"), "10.00")
+        importe_agencia = (importe * porcentaje_agencia / 100).quantize(
+            Decimal("0.01"))
         payload = {
             "codigo": codigo,
             "id_cliente": id_cliente,
@@ -156,10 +162,10 @@ def preparar(registro: Registro, codigos_cliente, ids_moneda, columnas_destino,
             "tributario": rl.decimal_legacy(f.get("tributario")),
             "comision_bancaria": rl.decimal_legacy(f.get("comision_bancaria")),
             "neto_pagar": rl.decimal_legacy(f.get("neto_pagar")),
-            "importe": rl.decimal_legacy(f.get("importe")),
+            "importe": importe,
             "gasto_empresa": rl.decimal_legacy("0.00"),
-            "porcentaje_agencia": rl.decimal_legacy(f.get("porcientocaguayo"), "10.00"),
-            "importe_agencia": rl.decimal_legacy("0.00"),
+            "porcentaje_agencia": porcentaje_agencia,
+            "importe_agencia": importe_agencia,
             "tributario_monto": rl.decimal_legacy("0.00"),
             "tipo_pago": "CHEQUE" if texto(f.get("cheque")) else "TRANSFERENCIA",
         }
