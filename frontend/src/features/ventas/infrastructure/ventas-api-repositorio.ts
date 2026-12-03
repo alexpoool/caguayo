@@ -10,7 +10,7 @@ import {
   ofertasTiendaService,
   pagosService,
   productosService,
-  proyectosServicioService,
+  solicitudesService,
   suplementosService,
   ventasEfectivoService,
 } from '@/services/api';
@@ -42,8 +42,8 @@ export const ventasApiRepositorio: VentasRepositorio = {
   actualizarContrato: (id: number, data: ContratoUpdate) =>
     contratosService.updateContrato(id, data),
   eliminarContrato: (id) => contratosService.deleteContrato(id),
-  actualizarProyectoServicio: (id, data) =>
-    proyectosServicioService.updateProyectoServicio(id, data),
+  actualizarSolicitud: (id, data) =>
+    solicitudesService.updateSolicitud(id, data),
 
   listarClientes: (skip, limit, tipoRelacion, search, onTotal) =>
     clientesService.getClientes(

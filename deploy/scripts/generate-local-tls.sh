@@ -5,14 +5,14 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 SERVER_IP="${1:-}"
-APP_DOMAIN="${APP_DOMAIN:-caguayo.erp}"
+APP_DOMAIN="caguayo.home.arpa"
 CA_DIR="/etc/caguayo/ca"
 TLS_DIR="/etc/ssl/private"
 CERT_DIR="/etc/ssl/certs"
 CA_KEY="$CA_DIR/caguayo-local-ca.key"
 CA_CERT="/usr/local/share/ca-certificates/caguayo-local-ca.crt"
-SERVER_KEY="$TLS_DIR/$APP_DOMAIN.key"
-SERVER_CERT="$CERT_DIR/$APP_DOMAIN.crt"
+SERVER_KEY="$TLS_DIR/caguayo.home.arpa.key"
+SERVER_CERT="$CERT_DIR/caguayo.home.arpa.crt"
 command -v openssl >/dev/null || { echo "Falta openssl."; exit 1; }
 command -v update-ca-certificates >/dev/null || { echo "Falta el paquete ca-certificates."; exit 1; }
 install -d -m 0700 "$CA_DIR"

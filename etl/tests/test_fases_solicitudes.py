@@ -210,7 +210,7 @@ def test_el_autodiagnostico_coge_los_repetidos():
     revisar = diagnostico.revisar_etapas
     # `ids_etapa` es el mapa {indice_del_payload: id_etapa}; sus valores son
     # los ids válidos, que es lo que se contrasta con el id de cada persona.
-    revisar(d, [{"id_proyecto_servicio": 1, "valor": 1, "nombre_etapa": "x"}],
+    revisar(d, [{"id_solicitud_servicio": 1, "valor": 1, "nombre_etapa": "x"}],
             {0: 7}, [], personas, None)
 
     fallos = [f[2] for f in d.fallos]
@@ -292,7 +292,7 @@ def test_el_mapeo_completo_no_tiene_duplicados_ni_huerfanos():
     assert solicitudes, "no entró ninguna solicitud"
     assert all(p["id_cliente"] for p in solicitudes)
     assert all(p["estado"] == "EN PROCESO" for p in solicitudes)
-    assert all(e["id_proyecto_servicio"] for e in etapas)
+    assert all(e["id_solicitud_servicio"] for e in etapas)
     assert all(p["valor"] is not None for p in etapas)
 
     pares = {(p["id_etapa"], p["id_persona"]) for p in personas}

@@ -10,13 +10,13 @@ function repoFalso(
     createServicio: vi.fn().mockResolvedValue({}),
     updateServicio: vi.fn().mockResolvedValue({}),
     deleteServicio: vi.fn().mockResolvedValue(undefined),
-    getProyectosServicio: vi.fn().mockResolvedValue([]),
-    getProyectoServicio: vi.fn().mockResolvedValue({}),
-    createProyectoServicio: vi.fn().mockResolvedValue({}),
-    updateProyectoServicio: vi.fn().mockResolvedValue({}),
-    deleteProyectoServicio: vi.fn().mockResolvedValue(undefined),
+    getSolicitudes: vi.fn().mockResolvedValue([]),
+    getSolicitud: vi.fn().mockResolvedValue({}),
+    createSolicitud: vi.fn().mockResolvedValue({}),
+    updateSolicitud: vi.fn().mockResolvedValue({}),
+    deleteSolicitud: vi.fn().mockResolvedValue(undefined),
     getAllEtapas: vi.fn().mockResolvedValue([]),
-    getEtapasByProyecto: vi.fn().mockResolvedValue([]),
+    getEtapasBySolicitud: vi.fn().mockResolvedValue([]),
     getEtapa: vi.fn().mockResolvedValue({}),
     createEtapa: vi.fn().mockResolvedValue({}),
     updateEtapa: vi.fn().mockResolvedValue({}),
@@ -92,14 +92,14 @@ describe('crearCasosUsoProyectos', () => {
     await casos.updateServicio(1, {} as never);
     await casos.deleteServicio(1);
 
-    await casos.getProyectosServicio(0, 50, onTotal, { search: 'x' });
-    await casos.getProyectoServicio(9);
-    await casos.createProyectoServicio({} as never);
-    await casos.updateProyectoServicio(9, {} as never);
-    await casos.deleteProyectoServicio(9);
+    await casos.getSolicitudes(0, 50, onTotal, { search: 'x' });
+    await casos.getSolicitud(9);
+    await casos.createSolicitud({} as never);
+    await casos.updateSolicitud(9, {} as never);
+    await casos.deleteSolicitud(9);
 
     await casos.getAllEtapas();
-    await casos.getEtapasByProyecto(9);
+    await casos.getEtapasBySolicitud(9);
     await casos.getEtapa(4);
     await casos.createEtapa({} as never);
     await casos.updateEtapa(4, {} as never);
@@ -111,10 +111,10 @@ describe('crearCasosUsoProyectos', () => {
     await casos.deleteTareaEtapa(2);
 
     expect(repo.getServicios).toHaveBeenCalledWith(0, 50, onTotal, 'abc');
-    expect(repo.getProyectosServicio).toHaveBeenCalledWith(0, 50, onTotal, {
+    expect(repo.getSolicitudes).toHaveBeenCalledWith(0, 50, onTotal, {
       search: 'x',
     });
-    expect(repo.getEtapasByProyecto).toHaveBeenCalledWith(9);
+    expect(repo.getEtapasBySolicitud).toHaveBeenCalledWith(9);
     expect(repo.deleteEtapa).toHaveBeenCalledWith(4);
     expect(repo.getTareasByEtapa).toHaveBeenCalledWith(4);
     expect(repo.deleteTareaEtapa).toHaveBeenCalledWith(2);

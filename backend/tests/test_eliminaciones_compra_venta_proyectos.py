@@ -286,14 +286,14 @@ def test_producto_liquidado_no_se_elimina(client, headers):
 def _crear_etapa_de_prueba() -> tuple[int, int]:
     """Crea solicitud + etapa y devuelve (id_solicitud, id_etapa)."""
     id_solicitud = _scalar(
-        "INSERT INTO proyectos_servicio (id_cliente, fecha_solicitud,"
+        "INSERT INTO solicitud_servicio (id_cliente, fecha_solicitud,"
         " estado, material_asumido_x, aprobado)"
         " VALUES (1, DATE '2026-01-01', 'PENDIENTE', false, false)"
-        " RETURNING id_proyecto_servicio",
+        " RETURNING id_solicitud_servicio",
         {},
     )
     id_etapa = _scalar(
-        "INSERT INTO etapas (id_proyecto_servicio, numero_etapa,"
+        "INSERT INTO etapas (id_solicitud_servicio, numero_etapa,"
         " nombre_etapa, valor, pagada)"
         " VALUES (:id_sol, 1, 'TEST etapa', 100, false)"
         " RETURNING id_etapa",
@@ -333,9 +333,9 @@ def test_etapa_con_personas_se_elimina_con_cascada(client, headers):
             "SELECT COUNT(*) FROM etapas WHERE id_etapa = :id",
             {"id": id_etapa}) == 0
     finally:
-        _sql("DELETE FROM etapas WHERE id_proyecto_servicio = :id",
+        _sql("DELETE FROM etapas WHERE id_solicitud_servicio = :id",
              {"id": id_solicitud})
-        _sql("DELETE FROM proyectos_servicio WHERE id_proyecto_servicio = :id",
+        _sql("DELETE FROM solicitud_servicio WHERE id_solicitud_servicio = :id",
              {"id": id_solicitud})
 
 
@@ -365,9 +365,9 @@ def test_etapa_con_factura_activa_no_se_elimina(client, headers):
         r = client.delete(f"/api/v1/etapas/{id_etapa}", headers=headers)
         assert r.status_code == 204, r.text
     finally:
-        _sql("DELETE FROM etapas WHERE id_proyecto_servicio = :id",
+        _sql("DELETE FROM etapas WHERE id_solicitud_servicio = :id",
              {"id": id_solicitud})
-        _sql("DELETE FROM proyectos_servicio WHERE id_proyecto_servicio = :id",
+        _sql("DELETE FROM solicitud_servicio WHERE id_solicitud_servicio = :id",
              {"id": id_solicitud})
 
 
@@ -392,9 +392,9 @@ def test_tarea_facturada_no_se_elimina(client, headers):
         assert r.status_code == 204, r.text
     finally:
         _sql("DELETE FROM tareas_etapa WHERE id_etapa = :id", {"id": id_etapa})
-        _sql("DELETE FROM etapas WHERE id_proyecto_servicio = :id",
+        _sql("DELETE FROM etapas WHERE id_solicitud_servicio = :id",
              {"id": id_solicitud})
-        _sql("DELETE FROM proyectos_servicio WHERE id_proyecto_servicio = :id",
+        _sql("DELETE FROM solicitud_servicio WHERE id_solicitud_servicio = :id",
              {"id": id_solicitud})
 
 
@@ -424,9 +424,9 @@ def test_persona_liquidacion_confirmada_no_se_elimina(client, headers):
     finally:
         _sql("DELETE FROM persona_liquidacion WHERE id_etapa = :id",
              {"id": id_etapa})
-        _sql("DELETE FROM etapas WHERE id_proyecto_servicio = :id",
+        _sql("DELETE FROM etapas WHERE id_solicitud_servicio = :id",
              {"id": id_solicitud})
-        _sql("DELETE FROM proyectos_servicio WHERE id_proyecto_servicio = :id",
+        _sql("DELETE FROM solicitud_servicio WHERE id_solicitud_servicio = :id",
              {"id": id_solicitud})
 
 
@@ -471,9 +471,9 @@ def test_factura_servicio_con_pagos_se_anula_y_conserva_pagos(client, headers):
              {"id": id_factura})
         _sql("DELETE FROM factura_servicio WHERE id_factura_servicio = :id",
              {"id": id_factura})
-        _sql("DELETE FROM etapas WHERE id_proyecto_servicio = :id",
+        _sql("DELETE FROM etapas WHERE id_solicitud_servicio = :id",
              {"id": id_solicitud})
-        _sql("DELETE FROM proyectos_servicio WHERE id_proyecto_servicio = :id",
+        _sql("DELETE FROM solicitud_servicio WHERE id_solicitud_servicio = :id",
              {"id": id_solicitud})
 
 

@@ -29,7 +29,7 @@ ENDPOINTS = [
     "/api/v1/ventas-efectivo",
     "/api/v1/productos",
     "/api/v1/clientes",
-    "/api/v1/proyectos-servicio",
+    "/api/v1/solicitudes-servicio",
 ]
 
 

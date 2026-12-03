@@ -2,7 +2,7 @@ from datetime import datetime, date
 from decimal import Decimal
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select, func
-from sqlalchemy import or_, text
+from sqlalchemy import or_
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from src.core.exceptions import BusinessLogicError
@@ -13,11 +13,9 @@ from src.utils.codigos_entidad import (
     siguiente_secuencia_anio,
 )
 from src.models.cliente import Cliente
-from src.models.contrato import Contrato, Suplemento
 from src.models.cliente_natural import ClienteNatural
 from src.models.cliente_tcp import ClienteTCP
 from src.models.servicio import (
-    ProyectoServicio,
     PersonaEtapa,
     Certificacion,
     FacturaServicio,
@@ -32,9 +30,9 @@ from src.dto.servicio_dto import (
     ServicioCreate,
     ServicioRead,
     ServicioUpdate,
-    ProyectoServicioCreate,
-    ProyectoServicioRead,
-    ProyectoServicioUpdate,
+    SolicitudServicioCreate,
+    SolicitudServicioRead,
+    SolicitudServicioUpdate,
     EtapaCreate,
     EtapaRead,
     EtapaUpdate,
@@ -73,7 +71,7 @@ from src.dto.servicio_dto import (
 )
 from src.repository.servicio_repo import (
     servicio_repo,
-    proyecto_servicio_repo,
+    solicitud_servicio_repo,
     etapa_repo,
     tarea_etapa_repo,
     persona_etapa_repo,
@@ -124,108 +122,30 @@ class ServicioService:
         return obj is not None
 
 
-class ProyectoServicioService:
-    @staticmethod
-    async def confirmar(db: AsyncSession, id: int) -> ProyectoServicioRead:
-        result = await db.exec(
-            select(ProyectoServicio)
-            .where(ProyectoServicio.id_proyecto_servicio == id)
-            .with_for_update()
-        )
-        proyecto = result.first()
-        if not proyecto:
-            return None
-        if proyecto.estado == "EN NEGOCIACION" and not proyecto.aprobado:
-            return ProyectoServicioRead(**proyecto.model_dump())
-        if proyecto.estado != "PENDIENTE":
-            raise BusinessLogicError(
-                f"Solo se puede confirmar un proyecto PENDIENTE; estado actual: {proyecto.estado}"
-            )
-        proyecto.estado = "EN NEGOCIACION"
-        proyecto.aprobado = False
-        proyecto.id_contrato = None
-        proyecto.id_suplemento = None
-        proyecto.codigo_proyecto = None
-        await db.commit()
-        await db.refresh(proyecto)
-        return ProyectoServicioRead(**proyecto.model_dump())
-
-    @staticmethod
-    async def asignar_contrato(
-        db: AsyncSession,
-        id: int,
-        id_contrato: int,
-        id_suplemento: Optional[int] = None,
-        denominacion: Optional[str] = None,
-    ) -> ProyectoServicioRead:
-        result = await db.exec(
-            select(ProyectoServicio)
-            .where(ProyectoServicio.id_proyecto_servicio == id)
-            .with_for_update()
-        )
-        proyecto = result.first()
-        if not proyecto:
-            return None
-        if proyecto.estado != "EN NEGOCIACION":
-            raise BusinessLogicError(
-                "Primero debe confirmar el proyecto para poder asignarle un contrato"
-            )
-
-        contrato = await db.get(Contrato, id_contrato)
-        if not contrato:
-            raise BusinessLogicError("El contrato seleccionado no existe")
-        if proyecto.id_cliente is not None and proyecto.id_cliente != contrato.id_cliente:
-            raise BusinessLogicError(
-                "El contrato debe pertenecer al mismo cliente del proyecto"
-            )
-
-        if id_suplemento is not None:
-            suplemento = await db.get(Suplemento, id_suplemento)
-            if not suplemento:
-                raise BusinessLogicError("El suplemento seleccionado no existe")
-            if suplemento.id_contrato != contrato.id_contrato:
-                raise BusinessLogicError(
-                    "El suplemento seleccionado no pertenece al contrato indicado"
-                )
-
-        proyecto.id_cliente = contrato.id_cliente
-        proyecto.id_contrato = contrato.id_contrato
-        proyecto.id_suplemento = id_suplemento
-        proyecto.aprobado = True
-        proyecto.estado = "EN PROCESO"
-        if not proyecto.codigo_proyecto:
-            año = (proyecto.fecha_solicitud or date.today()).year
-            # Serializa la asignación de códigos de ese año entre proyectos
-            # distintos; el lock de fila anterior sólo protege este proyecto.
-            await db.exec(
-                text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
-                params={"lock_key": f"proyectos_servicio.codigo_proyecto.{año}"},
-            )
-            secuencia = await siguiente_secuencia_anio(
-                db, "proyectos_servicio", "codigo_proyecto", año
-            )
-            proyecto.codigo_proyecto = generar_codigo_correlativo(
-                denominacion or "", año, secuencia
-            )
-        await db.commit()
-        await db.refresh(proyecto)
-        return ProyectoServicioRead(**proyecto.model_dump())
-
+class SolicitudServicioService:
     @staticmethod
     async def create(
-        db: AsyncSession, data: ProyectoServicioCreate, denominacion: Optional[str] = None
-    ) -> ProyectoServicioRead:
-        s = await proyecto_servicio_repo.create(db, obj_in=data)
-        # Un proyecto recién creado siempre queda como solicitud de proyecto:
-        # no tiene contrato, aprobación ni código definitivo.
-        s.id_contrato = None
-        s.id_suplemento = None
-        s.aprobado = False
-        s.codigo_proyecto = None
-        s.estado = "PENDIENTE"
+        db: AsyncSession, data: SolicitudServicioCreate, denominacion: Optional[str] = None
+    ) -> SolicitudServicioRead:
+        s = await solicitud_servicio_repo.create(db, obj_in=data)
+        año = (data.fecha_solicitud or date.today()).year
+        sec = await siguiente_secuencia_anio(
+            db, "solicitud_servicio", "codigo_solicitud", año
+        )
+        s.codigo_solicitud = generar_codigo_correlativo(denominacion or "", año, sec)
+
+        # Generar codigo_proyecto si viene aprobado con contrato
+        if data.aprobado and data.id_contrato:
+            sec_proy = await siguiente_secuencia_anio(
+                db, "solicitud_servicio", "codigo_proyecto", año
+            )
+            s.codigo_proyecto = generar_codigo_correlativo(denominacion or "", año, sec_proy)
+        else:
+            s.codigo_proyecto = None
+
         await db.commit()
         await db.refresh(s)
-        return ProyectoServicioRead(**s.model_dump())
+        return SolicitudServicioRead(**s.model_dump())
 
     @staticmethod
     async def get_all(
@@ -236,11 +156,11 @@ class ProyectoServicioService:
         search: Optional[str] = None,
         no_confirmadas: bool = False,
         aprobado: Optional[bool] = None,
-    ) -> List[ProyectoServicioRead]:
-        items = await proyecto_servicio_repo.get_all_with_details(
+    ) -> List[SolicitudServicioRead]:
+        items = await solicitud_servicio_repo.get_all_with_details(
             db, skip, limit, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado
         )
-        return [ProyectoServicioRead(**i.model_dump()) for i in items]
+        return [SolicitudServicioRead(**i.model_dump()) for i in items]
 
     @staticmethod
     async def count_all(
@@ -248,35 +168,35 @@ class ProyectoServicioService:
         no_confirmadas: bool = False,
         aprobado: Optional[bool] = None,
     ) -> int:
-        return await proyecto_servicio_repo.count_all(db, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado)
+        return await solicitud_servicio_repo.count_all(db, estado=estado, search=search, no_confirmadas=no_confirmadas, aprobado=aprobado)
 
     @staticmethod
-    async def get(db: AsyncSession, id: int) -> ProyectoServicioRead:
-        s = await proyecto_servicio_repo.get(db, id)
-        return ProyectoServicioRead(**s.model_dump()) if s else None
+    async def get(db: AsyncSession, id: int) -> SolicitudServicioRead:
+        s = await solicitud_servicio_repo.get(db, id)
+        return SolicitudServicioRead(**s.model_dump()) if s else None
 
     @staticmethod
     async def get_by_cliente(
         db: AsyncSession, id_cliente: int
-    ) -> List[ProyectoServicioRead]:
-        items = await proyecto_servicio_repo.get_by_cliente(db, id_cliente)
-        return [ProyectoServicioRead(**i.model_dump()) for i in items]
+    ) -> List[SolicitudServicioRead]:
+        items = await solicitud_servicio_repo.get_by_cliente(db, id_cliente)
+        return [SolicitudServicioRead(**i.model_dump()) for i in items]
 
     @staticmethod
     async def get_by_contrato(
         db: AsyncSession, id_contrato: int
-    ) -> List[ProyectoServicioRead]:
-        items = await proyecto_servicio_repo.get_by_contrato(db, id_contrato)
-        return [ProyectoServicioRead(**i.model_dump()) for i in items]
+    ) -> List[SolicitudServicioRead]:
+        items = await solicitud_servicio_repo.get_by_contrato(db, id_contrato)
+        return [SolicitudServicioRead(**i.model_dump()) for i in items]
 
     @staticmethod
     async def update(
         db: AsyncSession,
         id: int,
-        data: ProyectoServicioUpdate,
+        data: SolicitudServicioUpdate,
         denominacion: Optional[str] = None,
-    ) -> ProyectoServicioRead:
-        s = await proyecto_servicio_repo.get(db, id)
+    ) -> SolicitudServicioRead:
+        s = await solicitud_servicio_repo.get(db, id)
         if not s:
             return None
 
@@ -284,8 +204,8 @@ class ProyectoServicioService:
         if new_estado and s.estado != new_estado:
             TRANSICIONES_VALIDAS = {
                 None: ["PENDIENTE"],
-                "PENDIENTE": ["CANCELADA"],
-                "EN NEGOCIACION": ["CANCELADA"],
+                "PENDIENTE": ["EN NEGOCIACION", "CANCELADA"],
+                "EN NEGOCIACION": ["EN PROCESO", "CANCELADA"],
                 "EN PROCESO": ["TERMINADA", "CANCELADA"],
                 "TERMINADA": [],
                 "CANCELADA": [],
@@ -297,16 +217,25 @@ class ProyectoServicioService:
                     f"Transiciones permitidas desde '{s.estado}': {permitidos or 'ninguna'}"
                 )
 
-        updated = await proyecto_servicio_repo.update(db, db_obj=s, obj_in=data)
-        return ProyectoServicioRead(**updated.model_dump())
+        aprobado = getattr(data, "aprobado", None)
+        id_contrato = getattr(data, "id_contrato", None)
+        if aprobado and id_contrato and not s.codigo_proyecto:
+            año = (s.fecha_solicitud or date.today()).year
+            sec = await siguiente_secuencia_anio(
+                db, "solicitud_servicio", "codigo_proyecto", año
+            )
+            s.codigo_proyecto = generar_codigo_correlativo(denominacion or "", año, sec)
+
+        updated = await solicitud_servicio_repo.update(db, db_obj=s, obj_in=data)
+        return SolicitudServicioRead(**updated.model_dump())
 
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
-        s = await proyecto_servicio_repo.get(db, id)
+        s = await solicitud_servicio_repo.get(db, id)
         if not s:
             return False
 
-        etapas = await etapa_repo.get_by_proyecto(db, id)
+        etapas = await etapa_repo.get_by_solicitud(db, id)
         for etapa in etapas:
             facturas = await factura_servicio_repo.get_by_etapa(db, etapa.id_etapa)
             for factura in facturas:
@@ -316,7 +245,7 @@ class ProyectoServicioService:
                         f"tiene facturas activas. Cancele las facturas primero."
                     )
 
-        obj = await proyecto_servicio_repo.remove(db, id=id)
+        obj = await solicitud_servicio_repo.remove(db, id=id)
         return obj is not None
 
 
@@ -331,8 +260,8 @@ class EtapaService:
     @staticmethod
     async def create(db: AsyncSession, data: EtapaCreate) -> EtapaRead:
         if not data.numero_etapa:
-            existentes = await etapa_repo.get_by_proyecto(
-                db, data.id_proyecto_servicio
+            existentes = await etapa_repo.get_by_solicitud(
+                db, data.id_solicitud_servicio
             )
             data.numero_etapa = len(existentes) + 1
 
@@ -340,18 +269,18 @@ class EtapaService:
         return EtapaRead(**e.model_dump())
 
     @staticmethod
-    async def get_by_proyecto(db: AsyncSession, id_proyecto: int) -> List[EtapaRead]:
-        items = await etapa_repo.get_by_proyecto(db, id_proyecto, skip=0, limit=10000)
+    async def get_by_solicitud(db: AsyncSession, id_solicitud: int) -> List[EtapaRead]:
+        items = await etapa_repo.get_by_solicitud(db, id_solicitud, skip=0, limit=10000)
         return [EtapaRead(**i.model_dump()) for i in items]
 
     @staticmethod
-    async def get_by_proyecto_paginado(db: AsyncSession, id_proyecto: int, skip: int = 0, limit: int = 100, search: Optional[str] = None) -> List[EtapaRead]:
-        items = await etapa_repo.get_by_proyecto(db, id_proyecto, skip=skip, limit=limit, search=search)
+    async def get_by_solicitud_paginado(db: AsyncSession, id_solicitud: int, skip: int = 0, limit: int = 100, search: Optional[str] = None) -> List[EtapaRead]:
+        items = await etapa_repo.get_by_solicitud(db, id_solicitud, skip=skip, limit=limit, search=search)
         return [EtapaRead(**i.model_dump()) for i in items]
 
     @staticmethod
-    async def count_by_proyecto(db: AsyncSession, id_proyecto: int, search: Optional[str] = None) -> int:
-        return await etapa_repo.count_by_proyecto(db, id_proyecto, search=search)
+    async def count_by_solicitud(db: AsyncSession, id_solicitud: int, search: Optional[str] = None) -> int:
+        return await etapa_repo.count_by_solicitud(db, id_solicitud, search=search)
 
     @staticmethod
     async def get(db: AsyncSession, id: int) -> EtapaRead:
@@ -374,7 +303,7 @@ class EtapaService:
 
         # Facturas u ofertas activas de la etapa: con ellas la etapa no se
         # puede borrar físicamente (arraría la FK y bloquearía el borrado de
-        # la proyecto).
+        # la solicitud).
         for factura in await factura_servicio_repo.get_by_etapa(db, id):
             if factura.estado != "CANCELADA":
                 raise BusinessLogicError(
@@ -585,7 +514,7 @@ class PersonaEtapaService:
             return None
 
         pagado_result = await db.exec(
-            select(func.coalesce(func.sum(PersonaLiquidacion.neto_pagar), 0)).where(
+            select(func.coalesce(func.sum(PersonaLiquidacion.importe), 0)).where(
                 PersonaLiquidacion.id_etapa == id_etapa,
                 PersonaLiquidacion.id_persona == id_persona,
                 PersonaLiquidacion.id_moneda == id_moneda,
@@ -597,7 +526,7 @@ class PersonaEtapaService:
         nuevo_cobro = nuevos_datos.get("cobro", obj.cobro)
         if nuevo_cobro is not None and Decimal(str(nuevo_cobro)) < pagado:
             raise BusinessLogicError(
-                "El cobro no puede ser inferior al neto de las liquidaciones confirmadas."
+                "El cobro no puede ser inferior al importe de las liquidaciones confirmadas."
             )
 
         nuevo_id_persona = nuevos_datos.pop("id_persona", id_persona)

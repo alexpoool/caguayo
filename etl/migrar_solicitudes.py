@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Fase N: `solicitud_sc` -> `proyectos_servicio`.
+"""Fase N: `solicitud_sc` -> `solicitud_servicio`.
 
 En el proyecto la solicitud es el origen de todo lo demás: al aprobarla se crea
 o se elige el contrato, y de ahí salen las etapas. En el legacy es al revés —el
 contrato apunta a la solicitud con `id_solicitudsc`—, y por eso esta tabla se
 venía exportando sólo como puente para la Fase L. A partir de aquí se migra.
 
-La referencia es mutua: `proyectos_servicio.id_contrato` apunta al contrato, y el
+La referencia es mutua: `solicitud_servicio.id_contrato` apunta al contrato, y el
 contrato sabe su solicitud por el legacy. Por eso el `id_contrato` NO va en el
 INSERT: se inserta la solicitud sin él y se enlaza después con un UPDATE, que va
 en su propia transacción. Tirar la constraint y reponerla obligaría a saber su
@@ -38,7 +38,7 @@ from migrar_clientes import _codigo_de_rescate
 
 ORIGEN = "solicitud_sc"
 
-TABLA = "proyectos_servicio"
+TABLA = "solicitud_servicio"
 
 LARGO_CARGO = 100
 
@@ -377,9 +377,9 @@ def _enlazar(conn, enlaces, registro: Registro):
         return 0
 
     with conn.cursor() as cur:
-        cur.execute("SELECT codigo_solicitud, id_proyecto_servicio FROM %s"
+        cur.execute("SELECT codigo_solicitud, id_solicitud_servicio FROM %s"
                     % TABLA)
-        # codigo_solicitud -> id_proyecto_servicio. El orden de las columnas
+        # codigo_solicitud -> id_solicitud_servicio. El orden de las columnas
         # importa: invertido, el enlace sale 0 sin que ninguna fila proteste.
         ids_por_codigo = {codigo: id_sol for codigo, id_sol in cur.fetchall()
                           if codigo}
@@ -395,7 +395,7 @@ def _enlazar(conn, enlaces, registro: Registro):
             cur.execute(
                 "UPDATE %s SET id_contrato ="
                 " (SELECT id_contrato FROM contrato WHERE codigo = %%s)"
-                " WHERE id_proyecto_servicio = %%s AND id_contrato IS NULL" % TABLA,
+                " WHERE id_solicitud_servicio = %%s AND id_contrato IS NULL" % TABLA,
                 (codigo_contrato, id_solicitud),
             )
             enlazados += cur.rowcount

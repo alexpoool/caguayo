@@ -12,7 +12,7 @@ import {
   personaEtapaService,
   personaLiquidacionService,
   serviciosProyectoService,
-  proyectosServicioService,
+  solicitudesService,
   suplementosService,
   tareasEtapaService,
   tiposEntidadService,
@@ -29,20 +29,17 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
     serviciosProyectoService.updateServicio(id, data),
   deleteServicio: (id) => serviciosProyectoService.deleteServicio(id),
 
-  getProyectosServicio: (...args) => proyectosServicioService.getProyectosServicio(...args),
-  getProyectoServicio: (id) => proyectosServicioService.getProyectoServicio(id),
-  createProyectoServicio: (data) => proyectosServicioService.createProyectoServicio(data),
-  updateProyectoServicio: (id, data) =>
-    proyectosServicioService.updateProyectoServicio(id, data),
-  deleteProyectoServicio: (id) => proyectosServicioService.deleteProyectoServicio(id),
-  confirmarProyectoServicio: (id) => proyectosServicioService.confirmarProyectoServicio(id),
-  asignarContratoProyectoServicio: (id, data) =>
-    proyectosServicioService.asignarContratoProyectoServicio(id, data),
+  getSolicitudes: (...args) => solicitudesService.getSolicitudes(...args),
+  getSolicitud: (id) => solicitudesService.getSolicitud(id),
+  createSolicitud: (data) => solicitudesService.createSolicitud(data),
+  updateSolicitud: (id, data) =>
+    solicitudesService.updateSolicitud(id, data),
+  deleteSolicitud: (id) => solicitudesService.deleteSolicitud(id),
 
   getAllEtapas: (skip, limit) => etapasProyectoService.getAllEtapas(skip, limit),
-  getEtapasByProyecto: (proyectoId) =>
-    etapasProyectoService.getEtapasByProyecto(proyectoId),
-  getEtapasByProyectoPaginado: (...args) => etapasProyectoService.getEtapasByProyectoPaginado(...args),
+  getEtapasBySolicitud: (solicitudId) =>
+    etapasProyectoService.getEtapasBySolicitud(solicitudId),
+  getEtapasBySolicitudPaginado: (...args) => etapasProyectoService.getEtapasBySolicitudPaginado(...args),
   getEtapa: (id) => etapasProyectoService.getEtapa(id),
   createEtapa: (data) => etapasProyectoService.createEtapa(data),
   updateEtapa: (id, data) => etapasProyectoService.updateEtapa(id, data),
