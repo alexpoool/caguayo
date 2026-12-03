@@ -215,15 +215,15 @@ def test_caguayo_se_migra_a_gestion_y_comision_bancaria_es_importe_directo():
     filas = _leer("artista_liquidacion")
     numeros = set()
     origen_por_numero = {}
+    fechas_por_artista = mp._fechas_por_artista(filas)
     for fila in filas:
         id_legacy = str(fila["id_liquidacion"])
+        fecha_emision, _ = mp.rl.fecha_con_respaldo(
+            fila.get("fecha_emision"),
+            fechas_por_artista.get(fila.get("id_artista"), []),
+        )
         numero = mp._numero(
-            mp.rl.fecha_con_respaldo(
-                fila.get("fecha_emision"),
-                mp._fechas_por_artista(filas).get(fila.get("id_artista"), []),
-            )[0],
-            fila.get("numero_liquidacion"),
-            id_legacy,
+            fecha_emision, fila.get("numero_liquidacion"), id_legacy
         )
         numero = mp._unico(numero, id_legacy, numeros)
         numeros.add(numero)
