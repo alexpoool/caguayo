@@ -34,7 +34,7 @@ from src.models import (
     ItemAnexo,
     Convenio,
     ItemVentaEfectivo,
-    ProyectoServicio,
+    SolicitudServicio,
     OfertaTienda,
 )
 from src.dto import (
@@ -269,8 +269,8 @@ class ContratoService:
     async def delete(db: AsyncSession, id: int) -> bool:
         """Eliminar un contrato.
 
-        Si tiene facturas, proyectos de servicio, movimientos, ofertas de
-        tienda o suplementos con proyectos asociados, se anula (borrado
+        Si tiene facturas, solicitudes de servicio, movimientos, ofertas de
+        tienda o suplementos con solicitudes asociadas, se anula (borrado
         lógico) dejando la trazabilidad. Si está limpio, se borra físicamente
         junto con sus suplementos.
         """
@@ -282,8 +282,8 @@ class ContratoService:
             select(func.count()).select_from(Factura).where(Factura.id_contrato == id)
         )).one() or 0
         solicitudes = (await db.exec(
-            select(func.count()).select_from(ProyectoServicio).where(
-                ProyectoServicio.id_contrato == id
+            select(func.count()).select_from(SolicitudServicio).where(
+                SolicitudServicio.id_contrato == id
             )
         )).one() or 0
         movimientos = (await db.exec(
@@ -514,15 +514,15 @@ class SuplementoService:
         # miraba todas las facturas del contrato y bloqueaba de más. Las
         # facturas van al contrato, no al suplemento, así que no bloquean aquí.
         solicitudes = (await db.exec(
-            select(func.count()).select_from(ProyectoServicio).where(
-                ProyectoServicio.id_suplemento == id
+            select(func.count()).select_from(SolicitudServicio).where(
+                SolicitudServicio.id_suplemento == id
             )
         )).one() or 0
         if solicitudes:
             raise BusinessLogicError(
                 f"No se puede eliminar el suplemento: tiene "
                 f"{solicitudes} solicitud(es) de servicio asociada(s). "
-                "Elimine primero esos proyectos."
+                "Elimine primero esas solicitudes."
             )
 
         await suplemento_repo.remove(db, id=id)

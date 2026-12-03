@@ -574,9 +574,9 @@ El lanzador conserva el menú interactivo y permite automatizar comandos:
 ```
 
 `doctor` verifica autenticación PostgreSQL y las revisiones/tablas de mensajería
-en AUTH_DATABASE y CENTRAL_DATABASE. El arranque normal no aplica migraciones automáticamente. El menú clásico y
-los comandos start/restart permiten arrancar aunque falten migraciones de
-mensajería, mostrando el aviso de doctor. PostgreSQL debe estar accesible. Con el backend y demás escritores detenidos,
+en AUTH_DATABASE y CENTRAL_DATABASE. El arranque normal no aplica migraciones
+automáticamente. Para trabajar en otros módulos sin migrar, usar
+`start --allow-unmigrated`. Con el backend y demás escritores detenidos,
 `./scripts/dev.sh migrate caguayo` (o la base central configurada) crea un
 respaldo privado, verifica que su catálogo sea legible y solicita confirmación
 antes de actualizar. La lectura del catálogo no reemplaza una restauración de
@@ -584,11 +584,10 @@ prueba. No usar este comando sobre esquemas legacy sin revisar.
 
 Los logs, PIDs y respaldos se guardan en `.dev/` (ignorado por Git).
 Start y stop gestionan solo procesos de este checkout. Los servicios escuchan
-en localhost. Exit (opción 5) y Ctrl+C en el menú clásico detienen el ERP,
-pero no Kafka. Los comandos directos start/restart dejan el ERP en segundo plano. Si el script anterior dejó
+en localhost, y salir del menú no los detiene. Si el script anterior dejó
 procesos activos, detenerlos en su terminal original antes del primer start.
 
-Kafka es opcional e independiente (opciones 6–9 del menú clásico): `./scripts/dev.sh kafka start`,
+Kafka es opcional e independiente: `./scripts/dev.sh kafka start`,
 `kafka status`, `kafka logs` y `kafka stop` usan podman-compose y el proyecto
 local deploy existente. No eliminan volúmenes ni arrancan workers de outbox.
 El worker sigue siendo una operación explícita por tenant según la documentación
@@ -603,8 +602,3 @@ pnpm y PostgreSQL; para migrar también pg_dump/pg_restore.
 El antiguo `reset_y_migrar.sh` ya no ejecuta una cadena automática ni elimina datos: `./scripts/reset_y_migrar.sh migrate BASE` exige confirmación y respaldo; `./scripts/reset_y_migrar.sh etl BASE` simula el ETL y `--commit` exige confirmación, respaldo y destino CENTRAL_DATABASE. No hay reanudación automática de una importación parcialmente escrita. Revisa la simulación y detén escritores antes de aplicar cambios.
 
 `./scripts/watchdog_reset.sh --timeout 60` sólo espera una conexión local; no elimina archivos PID ni reinicia PostgreSQL. En Termux inicia tu cluster expresamente con pg_ctl y usa `./scripts/dev-termux.sh start` o `run`; se comparte el launcher sin --reload. Se retiraron el watchdog de reinicio y el comando try (usa curl explícitamente). La configuración anterior de credenciales en Git debe considerarse expuesta y rotarse; no basta con borrar el archivo actual.
-
-
-### Inferencia local (tesis, Fase 2.2)
-
-Consulta [la guía de inferencia local](docs/tesis/FASE_2_2_INFERENCIA_LOCAL.md) para iniciar llama.cpp con un GGUF externo y medir el proveedor en CPU. `scripts/llm.sh` no descarga modelos ni arranca el ERP. El benchmark usa exclusivamente preguntas ficticias y guarda sus informes en `.dev/llm/`.

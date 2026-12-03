@@ -15,7 +15,8 @@ CREATE TABLE moneda (
 	denominacion VARCHAR(100) NOT NULL, 
 	simbolo VARCHAR(5) NOT NULL, 
 	PRIMARY KEY (id_moneda), 
-	UNIQUE (nombre)
+	UNIQUE (nombre), 
+	UNIQUE (simbolo)
 );
 
 CREATE TABLE categorias (
@@ -791,8 +792,8 @@ CREATE TABLE pago (
 	FOREIGN KEY(id_moneda) REFERENCES moneda (id_moneda)
 );
 
-CREATE TABLE proyectos_servicio (
-	id_proyecto_servicio SERIAL NOT NULL, 
+CREATE TABLE solicitud_servicio (
+	id_solicitud_servicio SERIAL NOT NULL, 
 	id_cliente INTEGER, 
 	id_contrato INTEGER, 
 	id_suplemento INTEGER, 
@@ -812,7 +813,7 @@ CREATE TABLE proyectos_servicio (
 	id_usuario INTEGER, 
 	aprobado BOOLEAN NOT NULL, 
 	codigo_proyecto VARCHAR(50), 
-	PRIMARY KEY (id_proyecto_servicio), 
+	PRIMARY KEY (id_solicitud_servicio), 
 	FOREIGN KEY(id_cliente) REFERENCES clientes (id_cliente), 
 	FOREIGN KEY(id_contrato) REFERENCES contrato (id_contrato), 
 	FOREIGN KEY(id_suplemento) REFERENCES suplemento (id_suplemento), 
@@ -925,7 +926,7 @@ CREATE INDEX ix_precio_item_anexo_id_item_anexo ON precio_item_anexo (id_item_an
 
 CREATE TABLE etapas (
 	id_etapa SERIAL NOT NULL, 
-	id_proyecto_servicio INTEGER NOT NULL, 
+	id_solicitud_servicio INTEGER NOT NULL, 
 	numero_etapa INTEGER, 
 	nombre_etapa VARCHAR(150), 
 	fecha_entrega DATE, 
@@ -936,7 +937,7 @@ CREATE TABLE etapas (
 	pagada BOOLEAN NOT NULL, 
 	tipo_etapa VARCHAR(20), 
 	PRIMARY KEY (id_etapa), 
-	FOREIGN KEY(id_proyecto_servicio) REFERENCES proyectos_servicio (id_proyecto_servicio) ON DELETE CASCADE, 
+	FOREIGN KEY(id_solicitud_servicio) REFERENCES solicitud_servicio (id_solicitud_servicio) ON DELETE CASCADE, 
 	FOREIGN KEY(id_moneda) REFERENCES moneda (id_moneda)
 );
 
@@ -1097,7 +1098,6 @@ CREATE TABLE persona_liquidacion (
 	porcentaje_caguayo NUMERIC(38, 2) NOT NULL, 
 	importe_caguayo NUMERIC(38, 2) NOT NULL, 
 	porciento_gestion NUMERIC(38, 2) NOT NULL, 
-	caguayo_monto NUMERIC(38, 2) NOT NULL, 
 	porciento_empresa NUMERIC(38, 2) NOT NULL, 
 	devengado NUMERIC(38, 2) NOT NULL, 
 	tributario NUMERIC(38, 2) NOT NULL, 

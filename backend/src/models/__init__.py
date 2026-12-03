@@ -65,7 +65,7 @@ from .rrhh_nomina import RrhhNomina, RrhhNominaEmpleado
 from .rrhh_pago_resultado import RrhhPagoResultado, RrhhPagoResultadoEmpleado
 from .servicio import (
     Servicio,
-    ProyectoServicio,
+    SolicitudServicio,
     Etapa,
     TareaEtapa,
     PersonaEtapa,
@@ -145,7 +145,7 @@ __all__ = [
     "LogEntry",
     "Pago",
     "Servicio",
-    "ProyectoServicio",
+    "SolicitudServicio",
     "Etapa",
     "TareaEtapa",
     "PersonaEtapa",

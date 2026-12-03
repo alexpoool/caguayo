@@ -1,5 +1,4 @@
 import os
-from pydantic import Field
 from pydantic_settings import BaseSettings
 
 
@@ -26,10 +25,6 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "llama.cpp"
     LLM_BASE_URL: str = "http://127.0.0.1:8080/v1"
     LLM_MODEL: str = "local-model"
-    LLM_TIMEOUT_SECONDS: float = Field(default=120, ge=1, le=600)
-    LLM_MAX_INPUT_CHARS: int = Field(default=8000, ge=1, le=80000)
-    LLM_TEMPERATURE: float = Field(default=0.2, ge=0, le=2, allow_inf_nan=False)
-    LLM_MAX_TOKENS: int = Field(default=256, ge=1, le=2048)
 
     class Config:
         env_file = ".env"

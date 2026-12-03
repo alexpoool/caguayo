@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { formatCifra } from '@/utils/decimal';
 import {
   Button,
   Input,
@@ -795,7 +794,7 @@ const loadInitialData = async () => {
                                 {p.producto?.nombre || `Producto ${p.id_producto}`}
                               </td>
                               <td className="py-1 text-right text-gray-500">
-                                {formatCifra(p.cantidad)}
+                                {p.cantidad}
                               </td>
                               <td className="py-1 text-right text-gray-500">
                                 ${Number(p.precio_venta || 0).toFixed(2)}

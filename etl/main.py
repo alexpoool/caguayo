@@ -477,7 +477,7 @@ def main(argv=None):
     print()
 
     # N tiene que ir antes que O por los datos, no sólo por el orden: las etapas
-    # cuelgan de `proyectos_servicio`, y para llegar a la solicitud hay que pasar
+    # cuelgan de `solicitud_servicio`, y para llegar a la solicitud hay que pasar
     # por el contrato. La O resuelve ese camino leyendo el destino, que ya tiene
     # las solicitudes enlazadas y los contratos partidos por moneda.
     print("=== FASE N: SOLICITUDES DEL LEGACY ===")

@@ -1,4 +1,3 @@
-import { formatCifra } from '@/utils/decimal';
 import { useDeferredValue, useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -121,7 +120,7 @@ export function RecepcionesPage({
               icon={<Package className="h-4 w-4" />}
               badges={
                 <span className="inline-flex items-center rounded-full bg-green-100 px-3 py-1 text-sm font-bold text-green-800">
-                  {formatCifra(recepcion.cantidad)}
+                  {recepcion.cantidad}
                 </span>
               }
               fields={[
@@ -243,7 +242,7 @@ export function RecepcionesPage({
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-green-100 text-green-800">
-                        {formatCifra(recepcion.cantidad)}
+                        {recepcion.cantidad}
                       </span>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">

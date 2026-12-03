@@ -11,7 +11,7 @@ from config import (
     TABLA_LOG,
     TABLA_NATURAL,
     TABLA_PERSONA_ETAPA,
-    TABLA_PROYECTO_SERVICIO,
+    TABLA_SOLICITUD,
     TABLA_SUPLEMENTO,
     TABLA_TAREA_ETAPA,
     TABLA_TCP,
@@ -58,8 +58,8 @@ def _consultas(conn):
              _uno(cur, "SELECT count(*) FROM %s" % TABLA_CONTRATO)),
             ("suplemento: filas",
              _uno(cur, "SELECT count(*) FROM %s" % TABLA_SUPLEMENTO)),
-            ("proyectos_servicio: filas",
-             _uno(cur, "SELECT count(*) FROM %s" % TABLA_PROYECTO_SERVICIO)),
+            ("solicitud_servicio: filas",
+             _uno(cur, "SELECT count(*) FROM %s" % TABLA_SOLICITUD)),
             ("etapas: filas",
              _uno(cur, "SELECT count(*) FROM %s" % TABLA_ETAPA)),
             ("tareas_etapa: filas",
@@ -110,20 +110,20 @@ def _consultas(conn):
             ("suplemento: huérfanos",
              _uno(cur, "SELECT count(*) FROM %s s LEFT JOIN %s k USING (id_contrato)"
                        " WHERE k.id_contrato IS NULL" % (TABLA_SUPLEMENTO, TABLA_CONTRATO))),
-            ("proyectos_servicio: huérfanos",
+            ("solicitud_servicio: huérfanos",
              _uno(cur, "SELECT count(*) FROM %s s LEFT JOIN %s c USING (id_cliente)"
-                       " WHERE c.id_cliente IS NULL" % (TABLA_PROYECTO_SERVICIO, TABLA_CLIENTES))),
-            ("proyectos_servicio: contratos que no existen",
+                       " WHERE c.id_cliente IS NULL" % (TABLA_SOLICITUD, TABLA_CLIENTES))),
+            ("solicitud_servicio: contratos que no existen",
              _uno(cur, "SELECT count(*) FROM %s WHERE id_contrato IS NOT NULL"
                        " AND id_contrato NOT IN (SELECT id_contrato FROM %s)"
-                       % (TABLA_PROYECTO_SERVICIO, TABLA_CONTRATO))),
+                       % (TABLA_SOLICITUD, TABLA_CONTRATO))),
              # Sólo en esta dirección: la inversa no es un invariante, porque
              # después de que alguien enlace un contrato desde la aplicación más
              # filas cumplirán la regla y tendrán el código en NULL legítimamente.
-             ("proyectos_servicio: codigo_proyecto inconsistente",
+             ("solicitud_servicio: codigo_proyecto inconsistente",
               _uno(cur, "SELECT count(*) FROM %s WHERE codigo_proyecto IS NOT NULL"
                         " AND NOT (aprobado AND id_contrato IS NOT NULL)"
-                        % TABLA_PROYECTO_SERVICIO)),
+                        % TABLA_SOLICITUD)),
              # |n-1|: cero cuando hay exactamente una fila GEN, que es lo
              # correcto. Cero GEN significa que no se creó; más de una, que se
              # duplicó entre dos pasadas.
@@ -142,9 +142,9 @@ def _consultas(conn):
                         % TABLA_TAREA_ETAPA)),
             ("etapas: huérfanos",
              _uno(cur, "SELECT count(*) FROM %s e LEFT JOIN %s s"
-                       " USING (id_proyecto_servicio)"
-                       " WHERE s.id_proyecto_servicio IS NULL"
-                       % (TABLA_ETAPA, TABLA_PROYECTO_SERVICIO))),
+                       " USING (id_solicitud_servicio)"
+                       " WHERE s.id_solicitud_servicio IS NULL"
+                       % (TABLA_ETAPA, TABLA_SOLICITUD))),
             ("tareas_etapa: huérfanos",
              _uno(cur, "SELECT count(*) FROM %s t LEFT JOIN %s e USING (id_etapa)"
                        " WHERE e.id_etapa IS NULL" % (TABLA_TAREA_ETAPA, TABLA_ETAPA))),
@@ -162,9 +162,9 @@ def _consultas(conn):
                        % (TABLA_LIQUIDACION_PERSONA, TABLA_CLIENTES))),
             # La coherencia entre las dos mitades de la Fase O y la Fase P.
             # `por_cobrar` no es un dato propio de `persona_etapa`: la
-            # aplicación lo recalcula como `max(0, cobro - neto pagado)`
-            # sumando `neto_pagar` de las liquidaciones confirmadas de esa
-            # persona en esa etapa (`servicio_repo.py`). Es un `max`, no
+            # aplicación lo recalcula como `max(0, cobro - importe liquidado)`
+            # sumando el `importe` de las liquidaciones confirmadas de esa
+            # persona en esa etapa (`servicio_repo.py:358-371`). Es un `max`, no
             # una resta, y por eso la comprobación reproduce el `max`: si una
             # liquidación suma más que el cobro, `por_cobrar` se queda en 0 y un
             # `cobro - por_cobrar = importe` daría un falso positivo.
@@ -182,20 +182,20 @@ def _consultas(conn):
             # importe llega ya redondeado a la columna, de modo que la diferencia
             # llega a 0,0048 —medio céntimo— en los 18 pares afectados, y
             # ninguno pasa de ahí.
-            ("persona_liquidacion: neto_pagar descuadrado con por_cobrar",
+            ("persona_liquidacion: importe descuadrado con por_cobrar",
              _uno(cur,
                   "SELECT count(*) FROM ("
                   "  SELECT pe.por_cobrar,"
                   "         greatest(0, pe.cobro - coalesce("
-                  "           (SELECT sum(pl.neto_pagar) FROM %s pl"
+                  "           (SELECT sum(pl.importe) FROM %s pl"
                   "             WHERE pl.id_etapa = pe.id_etapa"
                   "               AND pl.id_persona = pe.id_persona"
                   "               AND pl.id_moneda = pe.id_moneda"
                   "               AND pl.confirmado), 0)) AS esperado"
                   "    FROM %s pe"
                   "    JOIN etapas e ON e.id_etapa = pe.id_etapa"
-                  "    JOIN proyectos_servicio s"
-                  "      ON s.id_proyecto_servicio = e.id_proyecto_servicio"
+                  "    JOIN solicitud_servicio s"
+                  "      ON s.id_solicitud_servicio = e.id_solicitud_servicio"
                   "   WHERE s.id_contrato IS NOT NULL"
                   ") d WHERE abs(d.por_cobrar - d.esperado) > 0.01"
                   % (TABLA_LIQUIDACION_PERSONA, TABLA_PERSONA_ETAPA))),

@@ -1,4 +1,3 @@
-import { formatCifra } from '@/utils/decimal';
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -438,7 +437,7 @@ export function MovimientoAjusteForm({
                     <div className="flex justify-between items-center">
                       <span>{item.nombre}</span>
                       <span className="text-gray-500 text-xs">
-                        Stock: {formatCifra(item.cantidad)}
+                        Stock: {item.cantidad}
                       </span>
                     </div>
                   )}
@@ -508,14 +507,14 @@ export function MovimientoAjusteForm({
                       <Label className="text-sm font-medium">Cantidad</Label>
                       <Input
                         type="number"
-                        min="0.01" step="0.01"
+                        min="1"
                         max={stockOrigen}
                         value={destino.cantidad || ""}
                         onChange={(e) =>
                           handleDestinoChange(
                             destino.id,
                             "cantidad",
-                            parseFloat(e.target.value) || 0,
+                            parseInt(e.target.value) || 0,
                           )
                         }
                         placeholder="0"
@@ -555,12 +554,12 @@ export function MovimientoAjusteForm({
                     <span className="text-sm font-medium text-gray-700">
                       Total a transferir:
                       <span className="font-bold text-green-600 ml-2">
-                        {formatCifra(cantidadTotalDestinos)} unidades
+                        {cantidadTotalDestinos} unidades
                       </span>
                     </span>
                   </div>
                   <div className="text-sm text-gray-500">
-                    Stock origen: {formatCifra(stockOrigen)} |
+                    Stock origen: {stockOrigen} |
                     <span
                       className={
                         cantidadTotalDestinos > stockOrigen
@@ -569,7 +568,7 @@ export function MovimientoAjusteForm({
                       }
                     >
                       {" "}
-                      Restante: {formatCifra(stockOrigen - cantidadTotalDestinos)}
+                      Restante: {stockOrigen - cantidadTotalDestinos}
                     </span>
                   </div>
                 </div>

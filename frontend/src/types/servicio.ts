@@ -26,8 +26,8 @@ export interface ServicioUpdate {
   observaciones?: string;
 }
 
-export interface ProyectoServicio {
-  id_proyecto_servicio: number;
+export interface SolicitudServicio {
+  id_solicitud_servicio: number;
   id_cliente?: number;
   id_contrato?: number;
   id_suplemento?: number;
@@ -49,15 +49,18 @@ export interface ProyectoServicio {
   aprobado: boolean;
   codigo_proyecto?: string;
   // Los escribe la migración del legacy, no la aplicación. Todas las
-  // proyectosServicio van en EN PROCESO para que aparezcan en la pantalla de
+  // solicitudes van en EN PROCESO para que aparezcan en la pantalla de
   // proyectos, y estas dos dicen cuáles de esas no lo tenían así.
   estado_por_revisar?: boolean;
   motivo_revision?: string;
 }
 
-export interface ProyectoServicioCreate {
+export interface SolicitudServicioCreate {
   id_cliente?: number;
+  id_contrato?: number;
+  id_suplemento?: number;
   codigo_solicitud?: string;
+  numero?: string;
   nombres_rep?: string;
   apellido1_rep?: string;
   apellido2_rep?: string;
@@ -71,13 +74,15 @@ export interface ProyectoServicioCreate {
   observaciones?: string;
   material_asumido_x?: boolean;
   id_usuario?: number;
+  aprobado?: boolean;
+  codigo_proyecto?: string;
 }
 
-export type ProyectoServicioUpdate = Partial<ProyectoServicioCreate>;
+export type SolicitudServicioUpdate = Partial<SolicitudServicioCreate>;
 
 export interface Etapa {
   id_etapa: number;
-  id_proyecto_servicio: number;
+  id_solicitud_servicio: number;
   numero_etapa?: number;
   nombre_etapa?: string;
   fecha_entrega?: string;
@@ -90,7 +95,7 @@ export interface Etapa {
 }
 
 export interface EtapaCreate {
-  id_proyecto_servicio: number;
+  id_solicitud_servicio: number;
   numero_etapa?: number;
   nombre_etapa?: string;
   fecha_entrega?: string;

@@ -1,6 +1,6 @@
 """Solicitudes de vacaciones y permisos (script v3, sección 8).
 
-Sin colisión con `proyectos_servicio` (módulo Proyecto).
+Sin colisión con `solicitud_servicio` (módulo Proyecto).
 """
 
 from datetime import date, datetime

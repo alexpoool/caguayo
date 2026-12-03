@@ -20,7 +20,7 @@ class Moneda(SQLModel, table=True):
     )
     nombre: str = Field(max_length=50, unique=True)
     denominacion: str = Field(max_length=100)
-    simbolo: str = Field(max_length=5)
+    simbolo: str = Field(max_length=5, unique=True)
 
     # Relaciones
     productos_compra: List["Productos"] = Relationship(

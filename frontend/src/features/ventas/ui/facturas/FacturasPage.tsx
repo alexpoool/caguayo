@@ -85,7 +85,7 @@ export function getFacturaDocument(
           <tr>
             <td>${item.producto?.codigo || "N/A"}</td>
             <td>${item.producto?.descripcion || item.producto?.nombre || "Producto"}</td>
-            <td class="cantidad">${Number(item.cantidad || 0).toFixed(2)}</td>
+            <td class="cantidad">${item.cantidad || 0}</td>
             <td class="precio">${simboloMoneda} ${Number(item.precio_venta || 0).toFixed(2)}</td>
             <td class="importe">${simboloMoneda} ${importe.toFixed(2)}</td>
           </tr>
