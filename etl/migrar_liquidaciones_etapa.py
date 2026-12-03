@@ -60,9 +60,10 @@ segunda pasada reconozca lo que escribió la primera.
   · **`id_tipoconcepto`**: el destino no tiene catálogo de conceptos, sólo el
     número, y los ids no viajan. El nombre que sí trae el catálogo del legacy se
     guarda al principio de `observacion`, que el legacy no usa.
-  · **`importe_agencia` y `tributario_monto`**: son columnas que la aplicación
-    deriva de las anteriores; el legacy no las guarda. Van en 0 y se recalculan
-    solas en la primera edición.
+  · **`importe_agencia` y `tributario_monto`**: el legacy guarda los porcentajes
+    (`porcientocaguayo` y `tributario`) pero no los importes. `importe_agencia`
+    se calcula aquí sobre el `importe` bruto del dump; `tributario_monto` queda
+    en 0 y la aplicación lo recalcula al editar.
 """
 import db
 import migrar_etapas as me
@@ -362,7 +363,9 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
             concepto = CONCEPTO_POR_DEFECTO
         observacion = texto(f.get("observacion")) or (PREFIJO_CONCEPTO + concepto)
 
+        importe_bruto = _dinero(f.get("importe"))
         neto = _dinero(f.get("neto_pagar"))
+        porcentaje_agencia = _dinero(f.get("porcientocaguayo"), "10.00")
         payload = {
             "numero": numero,
             "id_etapa": id_etapa,
@@ -375,8 +378,8 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
             # cheque se considera que el pago fue por cheque.
             "tipo_pago": "CHEQUE" if texto(f.get("cheque")) else "TRANSFERENCIA",
             "importe": neto,
-            "porcentaje_agencia": _dinero(f.get("porcientocaguayo"), "10.00"),
-            "importe_agencia": _dinero("0.00"),
+            "porcentaje_agencia": porcentaje_agencia,
+            "importe_agencia": _dinero(importe_bruto * porcentaje_agencia / 100),
             "porciento_gestion": _dinero("0.00"),
             "porciento_empresa": _dinero("0.00"),
             "devengado": _dinero(f.get("devengado")),

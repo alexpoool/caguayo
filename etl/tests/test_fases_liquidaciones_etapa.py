@@ -189,8 +189,47 @@ def test_el_payload_usa_las_columnas_agencia_del_destino():
     assert payloads
     assert all("porcentaje_agencia" in p for p in payloads)
     assert all("importe_agencia" in p for p in payloads)
+    assert any(p["importe_agencia"] > 0 for p in payloads)
     assert all("porcentaje_caguayo" not in p for p in payloads)
     assert all("importe_caguayo" not in p for p in payloads)
+
+
+@necesita_dump
+def test_importe_agencia_se_calcula_sobre_el_importe_bruto():
+    """`importe_agencia` sale del `importe` bruto del legacy y su porcentaje,
+    aunque la columna `importe` del destino conserve el neto."""
+    payloads, _ = _preparar()
+
+    filas = _leer("artista_liquidacion")
+    numeros = set()
+    origen_por_numero = {}
+    fechas_por_artista = mp._fechas_por_artista(filas)
+    for fila in filas:
+        id_legacy = str(fila["id_liquidacion"])
+        fecha_emision, _ = mp.rl.fecha_con_respaldo(
+            fila.get("fecha_emision"),
+            fechas_por_artista.get(fila.get("id_artista"), []),
+        )
+        numero = mp._numero(
+            fecha_emision, fila.get("numero_liquidacion"), id_legacy
+        )
+        numero = mp._unico(numero, id_legacy, numeros)
+        numeros.add(numero)
+        origen_por_numero[numero] = fila
+
+    assert payloads
+    for payload in payloads:
+        origen = origen_por_numero[payload["numero"]]
+        porcentaje = mp._dinero(origen.get("porcientocaguayo"), "10.00")
+        importe_bruto = mp._dinero(origen.get("importe"))
+        assert payload["porcentaje_agencia"] == porcentaje
+        assert payload["importe_agencia"] == mp._dinero(
+            importe_bruto * porcentaje / 100)
+        assert payload["importe"] == payload["neto_pagar"]
+    assert any(
+        mp._dinero(origen_por_numero[p["numero"]].get("importe")) != p["importe"]
+        for p in payloads
+    )
 
 
 # --------------------------------------------------------------------------
