@@ -466,8 +466,9 @@ class PersonaLiquidacionRepository(
     ) -> Decimal:
         from sqlalchemy import func
 
+        # `importe` es bruto; el saldo pendiente se reduce por el neto realmente pagado.
         statement = select(
-            func.coalesce(func.sum(PersonaLiquidacion.importe), Decimal("0"))
+            func.coalesce(func.sum(PersonaLiquidacion.neto_pagar), Decimal("0"))
         ).where(
             PersonaLiquidacion.id_etapa == id_etapa,
             PersonaLiquidacion.id_persona == id_persona,

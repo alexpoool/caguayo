@@ -269,6 +269,7 @@ class PersonaLiquidacion(SQLModel, table=True):
     porcentaje_agencia: Decimal = Field(default=Decimal("10.00"), decimal_places=2, max_digits=38)
     importe_agencia: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     porciento_gestion: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    caguayo_monto: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     porciento_empresa: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     devengado: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     tributario: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)

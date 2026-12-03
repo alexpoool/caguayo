@@ -1097,6 +1097,7 @@ CREATE TABLE persona_liquidacion (
 	porcentaje_caguayo NUMERIC(38, 2) NOT NULL, 
 	importe_caguayo NUMERIC(38, 2) NOT NULL, 
 	porciento_gestion NUMERIC(38, 2) NOT NULL, 
+	caguayo_monto NUMERIC(38, 2) NOT NULL, 
 	porciento_empresa NUMERIC(38, 2) NOT NULL, 
 	devengado NUMERIC(38, 2) NOT NULL, 
 	tributario NUMERIC(38, 2) NOT NULL, 

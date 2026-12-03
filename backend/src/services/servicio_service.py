@@ -585,7 +585,7 @@ class PersonaEtapaService:
             return None
 
         pagado_result = await db.exec(
-            select(func.coalesce(func.sum(PersonaLiquidacion.importe), 0)).where(
+            select(func.coalesce(func.sum(PersonaLiquidacion.neto_pagar), 0)).where(
                 PersonaLiquidacion.id_etapa == id_etapa,
                 PersonaLiquidacion.id_persona == id_persona,
                 PersonaLiquidacion.id_moneda == id_moneda,
@@ -597,7 +597,7 @@ class PersonaEtapaService:
         nuevo_cobro = nuevos_datos.get("cobro", obj.cobro)
         if nuevo_cobro is not None and Decimal(str(nuevo_cobro)) < pagado:
             raise BusinessLogicError(
-                "El cobro no puede ser inferior al importe de las liquidaciones confirmadas."
+                "El cobro no puede ser inferior al neto de las liquidaciones confirmadas."
             )
 
         nuevo_id_persona = nuevos_datos.pop("id_persona", id_persona)
