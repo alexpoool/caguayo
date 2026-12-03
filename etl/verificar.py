@@ -162,9 +162,9 @@ def _consultas(conn):
                        % (TABLA_LIQUIDACION_PERSONA, TABLA_CLIENTES))),
             # La coherencia entre las dos mitades de la Fase O y la Fase P.
             # `por_cobrar` no es un dato propio de `persona_etapa`: la
-            # aplicación lo recalcula como `max(0, cobro - importe liquidado)`
-            # sumando el `importe` de las liquidaciones confirmadas de esa
-            # persona en esa etapa (`servicio_repo.py:358-371`). Es un `max`, no
+            # aplicación lo recalcula como `max(0, cobro - neto pagado)`
+            # sumando `neto_pagar` de las liquidaciones confirmadas de esa
+            # persona en esa etapa (`servicio_repo.py`). Es un `max`, no
             # una resta, y por eso la comprobación reproduce el `max`: si una
             # liquidación suma más que el cobro, `por_cobrar` se queda en 0 y un
             # `cobro - por_cobrar = importe` daría un falso positivo.
@@ -182,12 +182,12 @@ def _consultas(conn):
             # importe llega ya redondeado a la columna, de modo que la diferencia
             # llega a 0,0048 —medio céntimo— en los 18 pares afectados, y
             # ninguno pasa de ahí.
-            ("persona_liquidacion: importe descuadrado con por_cobrar",
+            ("persona_liquidacion: neto_pagar descuadrado con por_cobrar",
              _uno(cur,
                   "SELECT count(*) FROM ("
                   "  SELECT pe.por_cobrar,"
                   "         greatest(0, pe.cobro - coalesce("
-                  "           (SELECT sum(pl.importe) FROM %s pl"
+                  "           (SELECT sum(pl.neto_pagar) FROM %s pl"
                   "             WHERE pl.id_etapa = pe.id_etapa"
                   "               AND pl.id_persona = pe.id_persona"
                   "               AND pl.id_moneda = pe.id_moneda"

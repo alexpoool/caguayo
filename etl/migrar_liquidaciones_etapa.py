@@ -27,16 +27,19 @@ Las tres apuntan a una etapa real de un contrato migrado, así que ninguna inven
 una fila. Cuando el contrato no existe en el destino —o no tiene ninguna etapa—
 la liquidación no tiene dónde ir y se descarta con su motivo.
 
-## Lo que se decide aquí y no se deduce
+## Criterio financiero aplicado
 
-`importe` se lleva el `neto_pagar` del legacy, no su `importe` bruto. No es por
-capricho del dato, sino por coherencia: `persona_etapa.liquidada` y `por_cobrar` no
-son un dato propio sino una caché que la aplicación recalcula desde
-`persona_liquidacion` en cada confirmación o edición, sumando el `importe` de
-las filas confirmadas (`servicio_repo.py:358-371`). La Fase O calculó esa caché
-con `neto_pagar` porque la tabla estaba vacía; poner aquí el bruto haría que
-`por_cobrar` se moviera solo en la próxima edición de cada liquidación. Con
-`importe = neto_pagar` el recálculo reproduce exactamente lo que la Fase O dejó.
+`persona_liquidacion.importe` conserva el importe bruto del dump. `neto_pagar`
+se copia por separado y es el valor que reduce `persona_etapa.por_cobrar`.
+El servicio suma `neto_pagar` de las liquidaciones confirmadas, nunca el bruto
+de `importe`; así se mantiene la misma base neta que utiliza la Fase O.
+
+Los porcentajes del dump están expresados en escala porcentual (por ejemplo,
+`5.00` significa 5 %). Por tanto:
+- `importe_agencia = importe bruto * porcentaje_agencia / 100`.
+- `tributario_monto = devengado * tributario / 100`.
+- `comision_bancaria = importe bruto * porcentaje_comision_bancaria / 100`.
+- `neto_pagar` se conserva directamente del dump; no se recalcula en ETL.
 
 `confirmado` va en True: son pagos hechos. `id_pago` queda en NULL porque
 `pago_factura_servicio` no se migra —no hay facturas de etapa que paguen— y es
@@ -72,7 +75,7 @@ from config import (
     TABLA_LIQUIDACION_PERSONA,
     TAMANO_LOTE,
 )
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from limpieza import texto
 from log import Registro
 
@@ -163,7 +166,13 @@ def _dinero(valor, defecto="0.00"):
     aquí se recorta a la misma precisión para que las dos mitades den el mismo
     número y el control de coherencia no falle por céntimos.
     """
-    return rl.decimal_legacy(valor, defecto).quantize(Decimal("0.01"))
+    return rl.decimal_legacy(valor, defecto).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _monto_porcentaje(base, porcentaje):
+    """Convierte un porcentaje del dump en importe monetario a dos decimales."""
+    return _dinero(base * porcentaje / Decimal("100"))
 
 
 # --------------------------------------------------------------------------
@@ -362,7 +371,12 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
             concepto = CONCEPTO_POR_DEFECTO
         observacion = texto(f.get("observacion")) or (PREFIJO_CONCEPTO + concepto)
 
+        importe_bruto = _dinero(f.get("importe"))
         neto = _dinero(f.get("neto_pagar"))
+        porcentaje_agencia = _dinero(f.get("porcientocaguayo"), "10.00")
+        devengado = _dinero(f.get("devengado"))
+        porcentaje_tributario = _dinero(f.get("tributario"))
+        porcentaje_comision_bancaria = _dinero(f.get("comision_bancaria"))
         payload = {
             "numero": numero,
             "id_etapa": id_etapa,
@@ -374,15 +388,15 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
             # El legacy usa el mismo criterio que la Fase K: con número de
             # cheque se considera que el pago fue por cheque.
             "tipo_pago": "CHEQUE" if texto(f.get("cheque")) else "TRANSFERENCIA",
-            "importe": neto,
-            "porcentaje_agencia": _dinero(f.get("porcientocaguayo"), "10.00"),
-            "importe_agencia": _dinero("0.00"),
+            "importe": importe_bruto,
+            "porcentaje_agencia": porcentaje_agencia,
+            "importe_agencia": _monto_porcentaje(importe_bruto, porcentaje_agencia),
             "porciento_gestion": _dinero("0.00"),
             "porciento_empresa": _dinero("0.00"),
-            "devengado": _dinero(f.get("devengado")),
-            "tributario": _dinero(f.get("tributario")),
-            "tributario_monto": _dinero("0.00"),
-            "comision_bancaria": _dinero(f.get("comision_bancaria")),
+            "devengado": devengado,
+            "tributario": porcentaje_tributario,
+            "tributario_monto": _monto_porcentaje(devengado, porcentaje_tributario),
+            "comision_bancaria": _monto_porcentaje(importe_bruto, porcentaje_comision_bancaria),
             "neto_pagar": neto,
             "id_tipo_concepto": None,
             # El `factura` del legacy es el número de factura del pago. Aquí sí

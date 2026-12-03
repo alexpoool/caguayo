@@ -197,17 +197,28 @@ def test_el_payload_usa_las_columnas_agencia_del_destino():
 # --------------------------------------------------------------------------
 # Las decisiones, sobre el volcado real
 # --------------------------------------------------------------------------
+def test_el_porcentaje_se_convierte_a_importe_monetario():
+    """Los porcentajes se interpretan en escala 0..100 y se redondean."""
+    assert mp._monto_porcentaje(mp._dinero("1000.00"), mp._dinero("5.00")) == mp._dinero("50.00")
+    assert mp._monto_porcentaje(mp._dinero("123.45"), mp._dinero("7.50")) == mp._dinero("9.26")
+
+
 @necesita_dump
-def test_el_importe_es_el_neto_del_legacy_no_el_bruto():
-    """La decisión de `#6`, y la razón está en el docstring del módulo: es lo que
-    hace que `por_cobrar` siga cuadrando con lo que calculó la Fase O. En el
-    legacy `importe` y `neto_pagar` son distintos, así que el test verifica que
-    no se han colado el bruto en las dos columnas."""
+def test_el_importe_conserva_el_bruto_y_el_neto_se_guarda_aparte():
+    """El bruto queda en importe; neto_pagar conserva el efectivo pagado."""
     payloads, _ = _preparar()
 
     assert payloads
-    for p in payloads:
-        assert p["importe"] == p["neto_pagar"]
+    assert all(p["importe"] >= p["neto_pagar"] for p in payloads)
+    assert any(p["importe"] != p["neto_pagar"] for p in payloads)
+    assert all(
+        p["importe_agencia"] == mp._monto_porcentaje(p["importe"], p["porcentaje_agencia"])
+        for p in payloads
+    )
+    assert all(
+        p["tributario_monto"] == mp._monto_porcentaje(p["devengado"], p["tributario"])
+        for p in payloads
+    )
 
 
 @necesita_dump
