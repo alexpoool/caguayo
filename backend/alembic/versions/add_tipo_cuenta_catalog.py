@@ -26,8 +26,8 @@ def upgrade() -> None:
     op.add_column("cuenta_dependencias", sa.Column("id_tipo_cuenta", sa.Integer(), nullable=True))
     op.create_index("ix_cuenta_id_tipo_cuenta", "cuenta", ["id_tipo_cuenta"])
     op.create_index("ix_cuenta_dependencias_id_tipo_cuenta", "cuenta_dependencias", ["id_tipo_cuenta"])
-    op.create_foreign_key("fk_cuenta_tipo_cuenta", "cuenta", "tipo_cuenta", ["id_tipo_cuenta"], ["id_tipo_cuenta"], ondelete="SET NULL")
-    op.create_foreign_key("fk_cuenta_dependencias_tipo_cuenta", "cuenta_dependencias", "tipo_cuenta", ["id_tipo_cuenta"], ["id_tipo_cuenta"], ondelete="SET NULL")
+    op.create_foreign_key("fk_cuenta_tipo_cuenta", "cuenta", "tipo_cuenta", ["id_tipo_cuenta"], ["id_tipo_cuenta"], ondelete="RESTRICT")
+    op.create_foreign_key("fk_cuenta_dependencias_tipo_cuenta", "cuenta_dependencias", "tipo_cuenta", ["id_tipo_cuenta"], ["id_tipo_cuenta"], ondelete="RESTRICT")
 
 
 def downgrade() -> None:
