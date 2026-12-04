@@ -77,6 +77,7 @@ export function ClientesList({
   const navigate = useNavigate();
   const [opcionesAbiertas, setOpcionesAbiertas] = useState<number | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [draftFiltroTipo, setDraftFiltroTipo] = useState<FiltroTipoPersona>(filtroTipo);
   const location = useLocation();
   const rutaProveedor = (segmento: string) =>
     `${location.pathname.startsWith("/terceros") ? "/terceros" : "/compra"}/${segmento}`;
@@ -101,9 +102,7 @@ export function ClientesList({
     return cliente.tipo_persona || "NATURAL";
   };
 
-  const hayFiltros = searchTerm.trim() !== "" || filtroTipo !== "TODOS";
-
-  const limpiarFiltros = () => setFiltroTipo("TODOS");
+  const limpiarFiltros = () => setDraftFiltroTipo("TODOS");
 
   return (
     <div className="space-y-4">
@@ -124,7 +123,7 @@ export function ClientesList({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <FilterButton onClick={() => setFilterOpen(true)} active={filtroTipo !== "TODOS"} />
+          <FilterButton onClick={() => { setDraftFiltroTipo(filtroTipo); setFilterOpen(true); }} active={filtroTipo !== "TODOS"} />
           <CreateButton
             label={isProveedorView ? "Nuevo Proveedor" : "Nuevo Cliente"}
             onClick={onNew}
@@ -164,15 +163,15 @@ export function ClientesList({
       <FilterModal
         isOpen={filterOpen}
         onClose={() => setFilterOpen(false)}
-        onApply={() => setFilterOpen(false)}
+        onApply={() => { setFiltroTipo(draftFiltroTipo); setFilterOpen(false); }}
         onClear={limpiarFiltros}
         title={`Filtros de ${isProveedorView ? "proveedores" : "clientes"}`}
       >
         <div>
           <label className="mb-1.5 block text-sm font-medium text-gray-700">Tipo de persona</label>
           <Select
-            value={filtroTipo}
-            onChange={(e) => setFiltroTipo(e.target.value as FiltroTipoPersona)}
+            value={draftFiltroTipo}
+            onChange={(e) => setDraftFiltroTipo(e.target.value as FiltroTipoPersona)}
             aria-label="Filtrar por tipo de persona"
             className="h-10 w-full border-gray-200 bg-white text-sm"
           >
