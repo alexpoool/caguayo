@@ -40,6 +40,8 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
+  FilterButton,
+  FilterModal,
 } from '@/shared/ui/components';
 
 /** Filas del formulario según el catálogo seleccionado. */
@@ -92,6 +94,8 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
   const [editing, setEditing] = useState<RrhhCatalogo | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filtroEstado, setFiltroEstado] = useState<'todos' | 'activo' | 'inactivo'>('todos');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftFiltroEstado, setDraftFiltroEstado] = useState<'todos' | 'activo' | 'inactivo'>('todos');
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     item: RrhhCatalogo | null;
@@ -137,6 +141,8 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
     setEditing(null);
     setSearchTerm('');
     setFiltroEstado('todos');
+    setDraftFiltroEstado('todos');
+    setFilterOpen(false);
     setFormErrors({});
   };
 
@@ -287,20 +293,36 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
             />
           </div>
           {config.tieneActivo && (
+            <FilterButton
+              onClick={() => { setDraftFiltroEstado(filtroEstado); setFilterOpen(true); }}
+              active={filtroEstado !== 'todos'}
+            />
+          )}
+          <CreateButton label="Nuevo" onClick={handleNuevo} size="sm" className="ml-auto" />
+        </div>
+      )}
+      {!config.custom && config.tieneActivo && (
+        <FilterModal
+          isOpen={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          onApply={() => { setFiltroEstado(draftFiltroEstado); setFilterOpen(false); }}
+          onClear={() => setDraftFiltroEstado('todos')}
+          title={`Filtros de ${config.nombre.toLowerCase()}`}
+        >
+          <div>
+            <Label htmlFor="catalogos-estado-filtro">Estado</Label>
             <select
-              value={filtroEstado}
-              onChange={(e) =>
-                setFiltroEstado(e.target.value as typeof filtroEstado)
-              }
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              id="catalogos-estado-filtro"
+              value={draftFiltroEstado}
+              onChange={(e) => setDraftFiltroEstado(e.target.value as typeof draftFiltroEstado)}
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
             >
               <option value="todos">Todos</option>
               <option value="activo">Activos</option>
               <option value="inactivo">Inactivos</option>
             </select>
-          )}
-          <CreateButton label="Nuevo" onClick={handleNuevo} size="sm" className="ml-auto" />
-        </div>
+          </div>
+        </FilterModal>
       )}
 
       {/* Contenido: pestañas con UI propia o CRUD genérico */}
