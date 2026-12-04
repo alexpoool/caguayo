@@ -27,6 +27,7 @@ class CuentaUpdate(SQLModel):
     id_cliente: Optional[int] = None
     id_dependencia: Optional[int] = None
     id_moneda: Optional[int] = None
+    id_tipo_cuenta: Optional[int] = None
     titular: Optional[str] = None
     banco: Optional[str] = None
     sucursal: Optional[int] = None
@@ -37,6 +38,7 @@ class CuentaUpdate(SQLModel):
 class CuentaDependenciaBase(SQLModel):
     id_dependencia: int
     id_moneda: Optional[int] = None
+    id_tipo_cuenta: Optional[int] = None
     titular: str
     banco: str
     sucursal: Optional[int] = None
@@ -57,6 +59,7 @@ class CuentaDependenciaRead(CuentaDependenciaBase):
 class CuentaDependenciaUpdate(SQLModel):
     id_dependencia: Optional[int] = None
     id_moneda: Optional[int] = None
+    id_tipo_cuenta: Optional[int] = None
     titular: Optional[str] = None
     banco: Optional[str] = None
     sucursal: Optional[int] = None
