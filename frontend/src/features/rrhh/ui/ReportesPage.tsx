@@ -37,6 +37,8 @@ import {
   TableRow,
   TableHead,
   TableCell,
+  FilterButton,
+  FilterModal,
 } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
 
@@ -303,6 +305,31 @@ function PestanaEvaluaciones() {
   const [empleadoId, setEmpleadoId] = useState<number | ''>('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftDepartamentoId, setDraftDepartamentoId] = useState<number | ''>('');
+  const [draftEmpleadoId, setDraftEmpleadoId] = useState<number | ''>('');
+  const [draftDesde, setDraftDesde] = useState('');
+  const [draftHasta, setDraftHasta] = useState('');
+  const abrirFiltros = () => {
+    setDraftDepartamentoId(departamentoId);
+    setDraftEmpleadoId(empleadoId);
+    setDraftDesde(desde);
+    setDraftHasta(hasta);
+    setFilterOpen(true);
+  };
+  const aplicarFiltros = () => {
+    setDepartamentoId(draftDepartamentoId);
+    setEmpleadoId(draftEmpleadoId);
+    setDesde(draftDesde);
+    setHasta(draftHasta);
+    setFilterOpen(false);
+  };
+  const limpiarFiltros = () => {
+    setDraftDepartamentoId('');
+    setDraftEmpleadoId('');
+    setDraftDesde('');
+    setDraftHasta('');
+  };
 
   const { data: departamentos = [] } = useQuery({
     queryKey: ['rrhh', 'departamentos', 'para-reporte'],
@@ -364,46 +391,7 @@ function PestanaEvaluaciones() {
     <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={departamentoId}
-            onChange={(e) =>
-              setDepartamentoId(e.target.value === '' ? '' : Number(e.target.value))
-            }
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-          >
-            <option value="">Todos los departamentos</option>
-            {departamentos.map((d) => (
-              <option key={d.id_departamento} value={d.id_departamento}>
-                {d.nombre}
-              </option>
-            ))}
-          </select>
-          <select
-            value={empleadoId}
-            onChange={(e) =>
-              setEmpleadoId(e.target.value === '' ? '' : Number(e.target.value))
-            }
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-          >
-            <option value="">Todos los empleados</option>
-            {empleados.map((emp) => (
-              <option key={emp.id} value={emp.id}>
-                {emp.nombre} {emp.apellido}
-              </option>
-            ))}
-          </select>
-          <DateInput
-            value={desde}
-            onChange={(iso) => setDesde(iso)}
-            title="Desde"
-            wrapperClassName="w-44"
-          />
-          <DateInput
-            value={hasta}
-            onChange={(iso) => setHasta(iso)}
-            title="Hasta"
-            wrapperClassName="w-44"
-          />
+          <FilterButton onClick={abrirFiltros} active={departamentoId !== '' || empleadoId !== '' || desde !== '' || hasta !== ''} />
           <Button
             variant="outline"
             size="sm"
@@ -416,6 +404,38 @@ function PestanaEvaluaciones() {
           </Button>
         </div>
       </CardHeader>
+        <FilterModal
+          isOpen={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          onApply={aplicarFiltros}
+          onClear={limpiarFiltros}
+          title="Filtros de evaluaciones"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Departamento</label>
+              <select value={draftDepartamentoId} onChange={(e) => setDraftDepartamentoId(e.target.value === '' ? '' : Number(e.target.value))} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                <option value="">Todos los departamentos</option>
+                {departamentos.map((d) => <option key={d.id_departamento} value={d.id_departamento}>{d.nombre}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Empleado</label>
+              <select value={draftEmpleadoId} onChange={(e) => setDraftEmpleadoId(e.target.value === '' ? '' : Number(e.target.value))} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                <option value="">Todos los empleados</option>
+                {empleados.map((emp) => <option key={emp.id} value={emp.id}>{emp.nombre} {emp.apellido}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Desde</label>
+              <DateInput value={draftDesde} onChange={setDraftDesde} title="Desde" wrapperClassName="w-full" />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Hasta</label>
+              <DateInput value={draftHasta} onChange={setDraftHasta} title="Hasta" wrapperClassName="w-full" />
+            </div>
+          </div>
+        </FilterModal>
       <CardContent>
         {isLoading ? (
           <LoadingRows />
@@ -483,6 +503,27 @@ function PestanaNomina() {
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const [departamentoId, setDepartamentoId] = useState<number | ''>('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftDesde, setDraftDesde] = useState('');
+  const [draftHasta, setDraftHasta] = useState('');
+  const [draftDepartamentoId, setDraftDepartamentoId] = useState<number | ''>('');
+  const abrirFiltros = () => {
+    setDraftDesde(desde);
+    setDraftHasta(hasta);
+    setDraftDepartamentoId(departamentoId);
+    setFilterOpen(true);
+  };
+  const aplicarFiltros = () => {
+    setDesde(draftDesde);
+    setHasta(draftHasta);
+    setDepartamentoId(draftDepartamentoId);
+    setFilterOpen(false);
+  };
+  const limpiarFiltros = () => {
+    setDraftDesde('');
+    setDraftHasta('');
+    setDraftDepartamentoId('');
+  };
 
   const { data: departamentos = [] } = useQuery({
     queryKey: ['rrhh', 'departamentos', 'para-reporte'],
@@ -534,32 +575,7 @@ function PestanaNomina() {
     <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center gap-3">
-          <DateInput
-            value={desde}
-            onChange={(iso) => setDesde(iso)}
-            title="Desde"
-            wrapperClassName="w-44"
-          />
-          <DateInput
-            value={hasta}
-            onChange={(iso) => setHasta(iso)}
-            title="Hasta"
-            wrapperClassName="w-44"
-          />
-          <select
-            value={departamentoId}
-            onChange={(e) =>
-              setDepartamentoId(e.target.value === '' ? '' : Number(e.target.value))
-            }
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-          >
-            <option value="">Todos los departamentos</option>
-            {departamentos.map((d) => (
-              <option key={d.id_departamento} value={d.id_departamento}>
-                {d.nombre}
-              </option>
-            ))}
-          </select>
+          <FilterButton onClick={abrirFiltros} active={desde !== '' || hasta !== '' || departamentoId !== ''} />
           <p className="text-xs text-gray-400">
             Excluye las nóminas anuladas. Sin fechas se incluye todo.
           </p>
@@ -575,6 +591,31 @@ function PestanaNomina() {
           </Button>
         </div>
       </CardHeader>
+        <FilterModal
+          isOpen={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          onApply={aplicarFiltros}
+          onClear={limpiarFiltros}
+          title="Filtros de nómina"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Desde</label>
+              <DateInput value={draftDesde} onChange={setDraftDesde} title="Desde" wrapperClassName="w-full" />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Hasta</label>
+              <DateInput value={draftHasta} onChange={setDraftHasta} title="Hasta" wrapperClassName="w-full" />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Departamento</label>
+              <select value={draftDepartamentoId} onChange={(e) => setDraftDepartamentoId(e.target.value === '' ? '' : Number(e.target.value))} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                <option value="">Todos los departamentos</option>
+                {departamentos.map((d) => <option key={d.id_departamento} value={d.id_departamento}>{d.nombre}</option>)}
+              </select>
+            </div>
+          </div>
+        </FilterModal>
       <CardContent>
         {isLoading ? (
           <LoadingRows />
@@ -651,6 +692,31 @@ function PestanaAsistencia() {
   const [hasta, setHasta] = useState(ultimoDiaMesISO);
   const [estado, setEstado] = useState<RrhhEstadoAsistencia | ''>('');
   const [departamentoId, setDepartamentoId] = useState<number | ''>('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftDesde, setDraftDesde] = useState(primerDiaMesISO);
+  const [draftHasta, setDraftHasta] = useState(ultimoDiaMesISO);
+  const [draftEstado, setDraftEstado] = useState<RrhhEstadoAsistencia | ''>('');
+  const [draftDepartamentoId, setDraftDepartamentoId] = useState<number | ''>('');
+  const abrirFiltros = () => {
+    setDraftDesde(desde);
+    setDraftHasta(hasta);
+    setDraftEstado(estado);
+    setDraftDepartamentoId(departamentoId);
+    setFilterOpen(true);
+  };
+  const aplicarFiltros = () => {
+    setDesde(draftDesde);
+    setHasta(draftHasta);
+    setEstado(draftEstado);
+    setDepartamentoId(draftDepartamentoId);
+    setFilterOpen(false);
+  };
+  const limpiarFiltros = () => {
+    setDraftDesde(primerDiaMesISO());
+    setDraftHasta(ultimoDiaMesISO());
+    setDraftEstado('');
+    setDraftDepartamentoId('');
+  };
 
   const { data: departamentos = [] } = useQuery({
     queryKey: ['rrhh', 'departamentos', 'para-reporte'],
@@ -706,46 +772,7 @@ function PestanaAsistencia() {
     <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center gap-3">
-          <DateInput
-            value={desde}
-            onChange={(iso) => setDesde(iso)}
-            title="Desde"
-            wrapperClassName="w-44"
-          />
-          <DateInput
-            value={hasta}
-            onChange={(iso) => setHasta(iso)}
-            title="Hasta"
-            wrapperClassName="w-44"
-          />
-          <select
-            value={estado}
-            onChange={(e) =>
-              setEstado(e.target.value as RrhhEstadoAsistencia | '')
-            }
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-          >
-            <option value="">Todos los estados</option>
-            {RRHH_ESTADOS_ASISTENCIA.map((op) => (
-              <option key={op.valor} value={op.valor}>
-                {op.etiqueta}
-              </option>
-            ))}
-          </select>
-          <select
-            value={departamentoId}
-            onChange={(e) =>
-              setDepartamentoId(e.target.value === '' ? '' : Number(e.target.value))
-            }
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-          >
-            <option value="">Todos los departamentos</option>
-            {departamentos.map((d) => (
-              <option key={d.id_departamento} value={d.id_departamento}>
-                {d.nombre}
-              </option>
-            ))}
-          </select>
+          <FilterButton onClick={abrirFiltros} active={desde !== primerDiaMesISO() || hasta !== ultimoDiaMesISO() || estado !== '' || departamentoId !== ''} />
           <Button
             variant="outline"
             size="sm"
@@ -758,6 +785,38 @@ function PestanaAsistencia() {
           </Button>
         </div>
       </CardHeader>
+        <FilterModal
+          isOpen={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          onApply={aplicarFiltros}
+          onClear={limpiarFiltros}
+          title="Filtros de asistencia"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Desde</label>
+              <DateInput value={draftDesde} onChange={setDraftDesde} title="Desde" wrapperClassName="w-full" />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Hasta</label>
+              <DateInput value={draftHasta} onChange={setDraftHasta} title="Hasta" wrapperClassName="w-full" />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Estado</label>
+              <select value={draftEstado} onChange={(e) => setDraftEstado(e.target.value as RrhhEstadoAsistencia | '')} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                <option value="">Todos los estados</option>
+                {RRHH_ESTADOS_ASISTENCIA.map((op) => <option key={op.valor} value={op.valor}>{op.etiqueta}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Departamento</label>
+              <select value={draftDepartamentoId} onChange={(e) => setDraftDepartamentoId(e.target.value === '' ? '' : Number(e.target.value))} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                <option value="">Todos los departamentos</option>
+                {departamentos.map((d) => <option key={d.id_departamento} value={d.id_departamento}>{d.nombre}</option>)}
+              </select>
+            </div>
+          </div>
+        </FilterModal>
       <CardContent>
         {isLoading ? (
           <LoadingRows />
@@ -850,6 +909,27 @@ function PestanaSolicitudes() {
   const [estado, setEstado] = useState<RrhhEstadoSolicitud | ''>('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftEstado, setDraftEstado] = useState<RrhhEstadoSolicitud | ''>('');
+  const [draftDesde, setDraftDesde] = useState('');
+  const [draftHasta, setDraftHasta] = useState('');
+  const abrirFiltros = () => {
+    setDraftEstado(estado);
+    setDraftDesde(desde);
+    setDraftHasta(hasta);
+    setFilterOpen(true);
+  };
+  const aplicarFiltros = () => {
+    setEstado(draftEstado);
+    setDesde(draftDesde);
+    setHasta(draftHasta);
+    setFilterOpen(false);
+  };
+  const limpiarFiltros = () => {
+    setDraftEstado('');
+    setDraftDesde('');
+    setDraftHasta('');
+  };
 
   // El resumen es global por estado (el servicio solo admite empleado_id).
   const {
@@ -906,6 +986,31 @@ function PestanaSolicitudes() {
             <p className="text-xs text-gray-400">Global, sin filtros de fecha</p>
           </div>
         </CardHeader>
+        <FilterModal
+          isOpen={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          onApply={aplicarFiltros}
+          onClear={limpiarFiltros}
+          title="Filtros de solicitudes"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Estado</label>
+              <select value={draftEstado} onChange={(e) => setDraftEstado(e.target.value as RrhhEstadoSolicitud | '')} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                <option value="">Todos los estados</option>
+                {ESTADOS_SOLICITUD.map((e) => <option key={e} value={e}>{capital(e)}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Desde</label>
+              <DateInput value={draftDesde} onChange={setDraftDesde} title="Desde" wrapperClassName="w-full" />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Hasta</label>
+              <DateInput value={draftHasta} onChange={setDraftHasta} title="Hasta" wrapperClassName="w-full" />
+            </div>
+          </div>
+        </FilterModal>
         <CardContent>
           {cargandoResumen ? (
             <LoadingRows />
@@ -948,32 +1053,7 @@ function PestanaSolicitudes() {
             <h2 className="text-sm font-semibold text-gray-700">
               Últimas solicitudes
             </h2>
-            <select
-              value={estado}
-              onChange={(e) =>
-                setEstado(e.target.value as RrhhEstadoSolicitud | '')
-              }
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-            >
-              <option value="">Todos los estados</option>
-              {ESTADOS_SOLICITUD.map((e) => (
-                <option key={e} value={e}>
-                  {capital(e)}
-                </option>
-              ))}
-            </select>
-            <DateInput
-              value={desde}
-              onChange={(iso) => setDesde(iso)}
-              title="Desde"
-              wrapperClassName="w-44"
-            />
-            <DateInput
-              value={hasta}
-              onChange={(iso) => setHasta(iso)}
-              title="Hasta"
-              wrapperClassName="w-44"
-            />
+            <FilterButton onClick={abrirFiltros} active={estado !== '' || desde !== '' || hasta !== ''} />
             <Button
               variant="outline"
               size="sm"
