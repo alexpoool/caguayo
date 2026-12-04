@@ -14,6 +14,7 @@ import type {
   Provincia,
   TercerosRepositorio,
   TipoEntidad,
+  TipoCuenta,
 } from '../domain/terceros';
 import {
   clienteJuridicaService,
@@ -76,6 +77,8 @@ export function crearTercerosApiRepositorio(): TercerosRepositorio {
 
     listarTiposEntidad: (): Promise<TipoEntidad[]> =>
       tiposEntidadService.getTiposEntidad(),
+
+    listarTiposCuenta: (): Promise<TipoCuenta[]> => configuracionService.getTiposCuenta(),
 
     listarProvincias: (): Promise<Provincia[]> =>
       dependenciasService.getProvincias(),

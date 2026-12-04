@@ -15,6 +15,7 @@ from .administracion import router as administracion_router
 from .auth import router as auth_router
 from .conexiones import router as conexiones_router
 from .tipos_entidad import router as tipos_entidad_router
+from .tipos_cuenta import router as tipos_cuenta_router
 from .clientes_naturales import router as clientes_naturales_router
 from .clientes_juridicas import router as clientes_juridicas_router
 from .clientes_tcp import router as clientes_tcp_router
@@ -99,6 +100,7 @@ api_router.include_router(dependencias_router)
 api_router.include_router(configuracion_router)
 api_router.include_router(administracion_router)
 api_router.include_router(tipos_entidad_router)
+api_router.include_router(tipos_cuenta_router)
 api_router.include_router(clientes_naturales_router)
 api_router.include_router(clientes_juridicas_router)
 api_router.include_router(clientes_tcp_router)

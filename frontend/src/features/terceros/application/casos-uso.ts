@@ -14,6 +14,7 @@ import type {
   Provincia,
   TercerosRepositorio,
   TipoEntidad,
+  TipoCuenta,
 } from '../domain/terceros';
 
 /** Casos de uso de terceros. Sin React ni HTTP. */
@@ -63,6 +64,8 @@ export function crearCasosUsoTerceros(repositorio: TercerosRepositorio) {
 
     listarTiposEntidad: (): Promise<TipoEntidad[]> =>
       repositorio.listarTiposEntidad(),
+
+    listarTiposCuenta: (): Promise<TipoCuenta[]> => repositorio.listarTiposCuenta(),
 
     listarProvincias: (): Promise<Provincia[]> => repositorio.listarProvincias(),
 

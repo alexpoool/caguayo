@@ -226,7 +226,7 @@ const {
     refetch: refetchTiposCuenta,
   } = useQuery({
     queryKey: ["tiposCuenta"],
-    queryFn: () => Promise.resolve([]),
+    queryFn: () => casosUso.getTiposCuenta(),
     staleTime: 1000 * 60 * 5,
   });
 
@@ -482,6 +482,37 @@ const {
       refetchTiposDependencia();
       toast.success("Tipo de dependencia eliminado");
     },
+  });
+
+  // Mutations para tipos de cuenta
+  const createTipoCuenta = useMutation({
+    mutationFn: casosUso.createTipoCuenta,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tiposCuenta"] });
+      refetchTiposCuenta();
+      toast.success("Tipo de cuenta creado");
+      closeModal();
+    },
+  });
+
+  const updateTipoCuenta = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: any }) => casosUso.updateTipoCuenta(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tiposCuenta"] });
+      refetchTiposCuenta();
+      toast.success("Tipo de cuenta actualizado");
+      closeModal();
+    },
+  });
+
+  const deleteTipoCuenta = useMutation({
+    mutationFn: casosUso.deleteTipoCuenta,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tiposCuenta"] });
+      refetchTiposCuenta();
+      toast.success("Tipo de cuenta eliminado");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo eliminar el tipo de cuenta"),
   });
 
   // Mutations para tipos de entidad
@@ -802,6 +833,13 @@ const {
           createTipoDependencia.mutate(formData);
         }
         break;
+      case "tipo-cuenta":
+        if (editingItem) {
+          updateTipoCuenta.mutate({ id: editingItem.id_tipo_cuenta, data: formData });
+        } else {
+          createTipoCuenta.mutate(formData);
+        }
+        break;
       case "tipo-entidad":
         if (editingItem) {
           updateTipoEntidad.mutate({
@@ -909,6 +947,7 @@ const {
         deleteTipoDependencia.mutate(item.id_tipo_dependencia);
         break;
       case "tipo-cuenta":
+        deleteTipoCuenta.mutate(item.id_tipo_cuenta);
         break;
       case "tipo-entidad":
         deleteTipoEntidad.mutate(item.id_tipo_entidad);
