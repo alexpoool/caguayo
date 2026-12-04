@@ -42,7 +42,7 @@ import type {
   PersonaLiquidacion,
   PersonaEtapa,
   Etapa,
-  SolicitudServicio,
+  ProyectoServicio,
   Moneda,
   Cliente
 } from '../domain/proyectos';
@@ -128,7 +128,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
   const [selectedSolicitud, setSelectedSolicitud] = useState<number | null>(
     solicitudParam ? Number(solicitudParam) : null
   );
-  const [selectedSolicitudItem, setSelectedSolicitudItem] = useState<SolicitudServicio | null>(null);
+  const [selectedSolicitudItem, setSelectedSolicitudItem] = useState<ProyectoServicio | null>(null);
   const [selectedEtapa, setSelectedEtapa] = useState<number | null>(
     etapaParam ? Number(etapaParam) : null
   );
@@ -257,7 +257,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
   const { data: solicitudes = [] } = useQuery({
     queryKey: ['solicitudes-documentos'],
-    queryFn: () => casosUso.getSolicitudes(0, 1000),
+    queryFn: () => casosUso.getProyectosServicio(0, 1000),
     enabled: printModal.isOpen,
     staleTime: 5 * 60 * 1000,
   });
@@ -271,7 +271,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
   const { data: etapas = [] } = useQuery({
     queryKey: ['etapas-documentos', selectedSolicitud],
-    queryFn: () => selectedSolicitud ? casosUso.getEtapasBySolicitud(selectedSolicitud) : casosUso.getAllEtapas(0, 1000),
+    queryFn: () => selectedSolicitud ? casosUso.getEtapasByProyecto(selectedSolicitud) : casosUso.getAllEtapas(0, 1000),
     enabled: printModal.isOpen,
     staleTime: 5 * 60 * 1000,
   });
@@ -289,7 +289,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
   useEffect(() => {
     if (selectedSolicitud && !selectedSolicitudItem) {
-      void queryClient.fetchQuery({ queryKey: ['solicitud-documento', selectedSolicitud], queryFn: () => casosUso.getSolicitud(selectedSolicitud!), staleTime: 5 * 60 * 1000 }).then(setSelectedSolicitudItem).catch(console.error);
+      void queryClient.fetchQuery({ queryKey: ['solicitud-documento', selectedSolicitud], queryFn: () => casosUso.getProyectoServicio(selectedSolicitud!), staleTime: 5 * 60 * 1000 }).then(setSelectedSolicitudItem).catch(console.error);
     }
   }, [selectedSolicitud, selectedSolicitudItem, queryClient, casosUso]);
 
@@ -297,7 +297,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     if (selectedEtapa && !selectedEtapaItem) {
       void queryClient.fetchQuery({ queryKey: ['etapa-documento', selectedEtapa], queryFn: () => casosUso.getEtapa(selectedEtapa!), staleTime: 5 * 60 * 1000 }).then(etapa => {
         setSelectedEtapaItem(etapa);
-        if (etapa?.id_solicitud_servicio && !selectedSolicitud) setSelectedSolicitud(etapa.id_solicitud_servicio);
+        if (etapa?.id_proyecto_servicio && !selectedSolicitud) setSelectedSolicitud(etapa.id_proyecto_servicio);
       }).catch(console.error);
     }
   }, [selectedEtapa, selectedEtapaItem, selectedSolicitud, queryClient, casosUso]);
@@ -498,8 +498,8 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     }
   };
 
-  const handleSolicitudChange = (solicitud: SolicitudServicio) => {
-    setSelectedSolicitud(solicitud.id_solicitud_servicio);
+  const handleSolicitudChange = (solicitud: ProyectoServicio) => {
+    setSelectedSolicitud(solicitud.id_proyecto_servicio);
     setSelectedSolicitudItem(solicitud);
     setSelectedEtapa(null); setSelectedEtapaItem(null);
     setSelectedPersona(null); setSelectedPersonaItem(null);
@@ -658,11 +658,11 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     return moneda ? moneda.simbolo : '';
   };
 
-  const generatePersonaLiquidacionHTML = async (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, etapaDocumento?: Etapa, solicitudDocumento?: SolicitudServicio) => {
+  const generatePersonaLiquidacionHTML = async (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, etapaDocumento?: Etapa, solicitudDocumento?: ProyectoServicio) => {
     const realizador = selectedPersonaItem?.id_cliente === liquidacion.id_persona ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
     const etapasAll = queryClient.getQueryData<Etapa[]>(['etapas-all']) || etapas;
     const etapa = etapaDocumento || etapasAll.find((e: Etapa) => e.id_etapa === liquidacion.id_etapa);
-    const solicitud = solicitudDocumento || solicitudes.find((s: SolicitudServicio) => s.id_solicitud_servicio === etapa?.id_solicitud_servicio);
+    const solicitud = solicitudDocumento || solicitudes.find((s: ProyectoServicio) => s.id_proyecto_servicio === etapa?.id_proyecto_servicio);
     const moneda = monedas.find((m: Moneda) => m.id_moneda === liquidacion.id_moneda);
     let idContrato = solicitud?.id_contrato;
     if (!idContrato && solicitud?.id_suplemento) {
@@ -872,7 +872,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
     let nombreCertificacion: string | undefined;
     let etapaDocumento: Etapa | undefined;
-    let solicitudDocumento: SolicitudServicio | undefined;
+    let solicitudDocumento: ProyectoServicio | undefined;
     const liquidacion = printModal.liquidacion;
     if (liquidacion.id_etapa) {
       etapaDocumento = await queryClient.fetchQuery({
@@ -881,10 +881,10 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         staleTime: 5 * 60 * 1000,
       }).catch(() => undefined);
     }
-    if (etapaDocumento?.id_solicitud_servicio) {
+    if (etapaDocumento?.id_proyecto_servicio) {
       solicitudDocumento = await queryClient.fetchQuery({
-        queryKey: ['solicitud-documento', etapaDocumento.id_solicitud_servicio],
-        queryFn: () => casosUso.getSolicitud(etapaDocumento!.id_solicitud_servicio),
+        queryKey: ['solicitud-documento', etapaDocumento.id_proyecto_servicio],
+        queryFn: () => casosUso.getProyectoServicio(etapaDocumento!.id_proyecto_servicio),
         staleTime: 5 * 60 * 1000,
       }).catch(() => undefined);
     }
@@ -917,7 +917,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
     let nombreCertificacion: string | undefined;
     let etapaDocumento: Etapa | undefined;
-    let solicitudDocumento: SolicitudServicio | undefined;
+    let solicitudDocumento: ProyectoServicio | undefined;
     if (liquidacion.id_etapa) {
       etapaDocumento = await queryClient.fetchQuery({
         queryKey: ['etapa-documento', liquidacion.id_etapa],
@@ -925,10 +925,10 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         staleTime: 5 * 60 * 1000,
       }).catch(() => undefined);
     }
-    if (etapaDocumento?.id_solicitud_servicio) {
+    if (etapaDocumento?.id_proyecto_servicio) {
       solicitudDocumento = await queryClient.fetchQuery({
-        queryKey: ['solicitud-documento', etapaDocumento.id_solicitud_servicio],
-        queryFn: () => casosUso.getSolicitud(etapaDocumento!.id_solicitud_servicio),
+        queryKey: ['solicitud-documento', etapaDocumento.id_proyecto_servicio],
+        queryFn: () => casosUso.getProyectoServicio(etapaDocumento!.id_proyecto_servicio),
         staleTime: 5 * 60 * 1000,
       }).catch(() => undefined);
     }
@@ -1274,14 +1274,14 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <Label>Proyecto</Label>
-                  <PagedSearchSelect<SolicitudServicio>
+                  <PagedSearchSelect<ProyectoServicio>
                     queryKeyBase="liquidaciones-proyectos-aprobados"
-                    queryFn={(skip, limit, search, onTotal) => casosUso.getSolicitudes(skip, limit, onTotal, { search, aprobado: true })}
+                    queryFn={(skip, limit, search, onTotal) => casosUso.getProyectosServicio(skip, limit, onTotal, { search, aprobado: true })}
                     value={selectedSolicitud}
-                    selectedLabel={selectedSolicitudItem ? (selectedSolicitudItem.codigo_proyecto || selectedSolicitudItem.codigo_solicitud || selectedSolicitudItem.numero || 'Proyecto #' + selectedSolicitudItem.id_solicitud_servicio) : undefined}
+                    selectedLabel={selectedSolicitudItem ? (selectedSolicitudItem.codigo_proyecto || selectedSolicitudItem.codigo_solicitud || selectedSolicitudItem.numero || 'Proyecto #' + selectedSolicitudItem.id_proyecto_servicio) : undefined}
                     placeholder="Buscar proyecto aprobado..."
-                    getId={item => item.id_solicitud_servicio}
-                    getLabel={item => (item.codigo_proyecto || item.codigo_solicitud || item.numero || 'Proyecto #' + item.id_solicitud_servicio) + (item.descripcion ? ' · ' + item.descripcion : '')}
+                    getId={item => item.id_proyecto_servicio}
+                    getLabel={item => (item.codigo_proyecto || item.codigo_solicitud || item.numero || 'Proyecto #' + item.id_proyecto_servicio) + (item.descripcion ? ' · ' + item.descripcion : '')}
                     onSelect={handleSolicitudChange}
                   />
                 </div>
@@ -1291,7 +1291,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
                   {selectedSolicitud ? <PagedSearchSelect<Etapa>
                     queryKeyBase="liquidaciones-etapas-proyecto"
                     extraQueryKeyParams={[selectedSolicitud]}
-                    queryFn={(skip, limit, search, onTotal) => casosUso.getEtapasBySolicitudPaginado(selectedSolicitud!, skip, limit, search, onTotal)}
+                    queryFn={(skip, limit, search, onTotal) => casosUso.getEtapasByProyectoPaginado(selectedSolicitud!, skip, limit, search, onTotal)}
                     value={selectedEtapa}
                     selectedLabel={selectedEtapaItem ? (selectedEtapaItem.nombre_etapa || 'Etapa ' + selectedEtapaItem.numero_etapa) : undefined}
                     placeholder="Buscar etapa..."
