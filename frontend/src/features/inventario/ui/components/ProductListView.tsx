@@ -1,5 +1,5 @@
 
-import { Package, Edit, Trash2, Search, Plus, RefreshCw, Loader2 } from 'lucide-react';
+import { Package, Edit, Trash2, Search, RefreshCw, Loader2 } from 'lucide-react';
 import type { Producto } from '../../domain/inventario';
 import { 
   Button, 
@@ -115,13 +115,7 @@ export function ProductListView({
             </p>
           </div>
         </div>
-        <Button
-          onClick={onCreateNew}
-          className="gap-2 bg-gradient-to-r from-brand-500 to-brand-600 hover:from-brand-600 hover:to-brand-700 text-white shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-300"
-        >
-          <Plus className="h-4 w-4" />
-          Nuevo Producto
-        </Button>
+        <CreateButton label="Nuevo" onClick={onCreateNew} />
       </div>
 
       <div className="flex gap-2">
