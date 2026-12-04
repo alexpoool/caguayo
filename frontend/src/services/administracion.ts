@@ -22,6 +22,14 @@ import type { Provincia, Municipio } from '../types/ubicacion';
 import type { Moneda } from '../types/moneda';
 
 export const configuracionService = {
+  getTiposCuenta: async (): Promise<import('../types/cuenta').TipoCuenta[]> => apiClient.get('/tipos-cuenta'),
+
+  createTipoCuenta: async (data: import('../types/cuenta').TipoCuentaCreate): Promise<import('../types/cuenta').TipoCuenta> => apiClient.post('/tipos-cuenta', data),
+
+  updateTipoCuenta: async (id: number, data: import('../types/cuenta').TipoCuentaUpdate): Promise<import('../types/cuenta').TipoCuenta> => apiClient.put(`/tipos-cuenta/${id}`, data),
+
+  deleteTipoCuenta: async (id: number): Promise<void> => { await apiClient.delete(`/tipos-cuenta/${id}`); },
+
   getTiposContrato: async (): Promise<TipoContrato[]> => {
     return await apiClient.get('/configuracion/tipos-contrato');
   },
