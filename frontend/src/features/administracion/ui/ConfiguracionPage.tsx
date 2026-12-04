@@ -493,6 +493,7 @@ const {
       toast.success("Tipo de cuenta creado");
       closeModal();
     },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo crear el tipo de cuenta"),
   });
 
   const updateTipoCuenta = useMutation({
@@ -503,6 +504,7 @@ const {
       toast.success("Tipo de cuenta actualizado");
       closeModal();
     },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo actualizar el tipo de cuenta"),
   });
 
   const deleteTipoCuenta = useMutation({
@@ -833,13 +835,23 @@ const {
           createTipoDependencia.mutate(formData);
         }
         break;
-      case "tipo-cuenta":
+      case "tipo-cuenta": {
+        const nombre = String(formData.nombre ?? "").trim();
+        if (!nombre) {
+          toast.error("El nombre del tipo de cuenta es obligatorio");
+          return;
+        }
+        const data = {
+          nombre,
+          descripcion: String(formData.descripcion ?? "").trim() || undefined,
+        };
         if (editingItem) {
-          updateTipoCuenta.mutate({ id: editingItem.id_tipo_cuenta, data: formData });
+          updateTipoCuenta.mutate({ id: editingItem.id_tipo_cuenta, data });
         } else {
-          createTipoCuenta.mutate(formData);
+          createTipoCuenta.mutate(data);
         }
         break;
+      }
       case "tipo-entidad":
         if (editingItem) {
           updateTipoEntidad.mutate({
