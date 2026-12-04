@@ -10,8 +10,6 @@ import {
   Trash2,
   Loader2,
   AlertTriangle,
-  SlidersHorizontal,
-  ChevronDown,
   X,
   Menu,
 } from "lucide-react";
@@ -29,6 +27,8 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
+  FilterButton,
+  FilterModal,
 } from "@/shared/ui/components";
 import { ClienteDetailModal } from "../modals/ClienteDetailModal";
 import { nombreMostrado } from "@/utils/nombre";
@@ -76,6 +76,8 @@ export function ClientesList({
 }: ClientesListProps) {
   const navigate = useNavigate();
   const [opcionesAbiertas, setOpcionesAbiertas] = useState<number | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftFiltroTipo, setDraftFiltroTipo] = useState<FiltroTipoPersona>(filtroTipo);
   const location = useLocation();
   const rutaProveedor = (segmento: string) =>
     `${location.pathname.startsWith("/terceros") ? "/terceros" : "/compra"}/${segmento}`;
@@ -100,12 +102,7 @@ export function ClientesList({
     return cliente.tipo_persona || "NATURAL";
   };
 
-  const hayFiltros = searchTerm.trim() !== "" || filtroTipo !== "TODOS";
-
-  const limpiarFiltros = () => {
-    setSearchTerm("");
-    setFiltroTipo("TODOS");
-  };
+  const limpiarFiltros = () => setDraftFiltroTipo("TODOS");
 
   return (
     <div className="space-y-4">
@@ -125,37 +122,19 @@ export function ClientesList({
             </p>
           </div>
         </div>
-        <CreateButton
-          label={isProveedorView ? "Nuevo Proveedor" : "Nuevo Cliente"}
-          onClick={onNew}
-          className="shadow-lg hover:shadow-xl"
-        />
+        <div className="flex items-center gap-2">
+          <FilterButton onClick={() => { setDraftFiltroTipo(filtroTipo); setFilterOpen(true); }} active={filtroTipo !== "TODOS"} />
+          <CreateButton
+            label={isProveedorView ? "Nuevo Proveedor" : "Nuevo Cliente"}
+            onClick={onNew}
+            className="shadow-lg hover:shadow-xl"
+          />
+        </div>
       </div>
 
-      {/* Filtros */}
+      {/* La búsqueda permanece visible; la clasificación se configura en el modal. */}
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 p-3 sm:p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-              </span>
-              <span className="text-[11px] font-bold uppercase tracking-widest text-gray-500">
-                Filtros
-              </span>
-            </div>
-            {hayFiltros && (
-              <button
-                type="button"
-                onClick={limpiarFiltros}
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
-              >
-                <X className="h-3.5 w-3.5" />
-                Limpiar
-              </button>
-            )}
-          </div>
-
+        <div className="p-3 sm:p-4">
           <div className="flex flex-col gap-2 md:flex-row md:items-center">
             <div className="relative flex-1 md:max-w-md">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -166,52 +145,44 @@ export function ClientesList({
                 className="h-10 border-gray-200 bg-gray-50 pl-10 pr-10 focus:bg-white"
               />
               {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm("")}
-                  aria-label="Limpiar búsqueda"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-600"
-                >
+                <button type="button" onClick={() => setSearchTerm("")} aria-label="Limpiar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-600">
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
-
-            <div className="relative w-full md:w-64">
-              <SlidersHorizontal className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-600" />
-              <Select
-                value={filtroTipo}
-                onChange={(e) =>
-                  setFiltroTipo(e.target.value as FiltroTipoPersona)
-                }
-                aria-label="Filtrar por tipo de persona"
-                title="Filtrar por tipo de persona"
-                className="h-10 cursor-pointer appearance-none !border-gray-200 bg-gray-50 !pl-9 !pr-9 text-sm font-medium text-gray-700 hover:!border-brand-300 focus:bg-white"
-              >
-                <option value="TODOS">Todos los tipos</option>
-                <optgroup label="Tipo de persona">
-                  <option value="NATURAL">Creador</option>
-                  <option value="TCP">TCP</option>
-                  <option value="JURIDICA">Entidades</option>
-                </optgroup>
-                {tiposEntidad.length > 0 && (
-                  <optgroup label="Tipo de entidades">
-                    {tiposEntidad.map((tipo) => (
-                      <option
-                        key={tipo.id_tipo_entidad}
-                        value={`ENTIDAD:${tipo.id_tipo_entidad}`}
-                      >
-                        {tipo.nombre}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </Select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            </div>
           </div>
         </div>
       </div>
+
+      <FilterModal
+        isOpen={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        onApply={() => { setFiltroTipo(draftFiltroTipo); setFilterOpen(false); }}
+        onClear={limpiarFiltros}
+        title={`Filtros de ${isProveedorView ? "proveedores" : "clientes"}`}
+      >
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-gray-700">Tipo de persona</label>
+          <Select
+            value={draftFiltroTipo}
+            onChange={(e) => setDraftFiltroTipo(e.target.value as FiltroTipoPersona)}
+            aria-label="Filtrar por tipo de persona"
+            className="h-10 w-full border-gray-200 bg-white text-sm"
+          >
+            <option value="TODOS">Todos los tipos</option>
+            <optgroup label="Tipo de persona">
+              <option value="NATURAL">Creador</option>
+              <option value="TCP">TCP</option>
+              <option value="JURIDICA">Entidades</option>
+            </optgroup>
+            {tiposEntidad.length > 0 && (
+              <optgroup label="Tipo de entidades">
+                {tiposEntidad.map((tipo) => <option key={tipo.id_tipo_entidad} value={`ENTIDAD:${tipo.id_tipo_entidad}`}>{tipo.nombre}</option>)}
+              </optgroup>
+            )}
+          </Select>
+        </div>
+      </FilterModal>
 
       {/* Listado móvil: tarjetas en lugar de tabla ancha */}
       <div className="space-y-3 md:hidden">
