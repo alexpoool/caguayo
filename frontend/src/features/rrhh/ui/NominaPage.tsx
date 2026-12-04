@@ -53,6 +53,8 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
+  FilterButton,
+  FilterModal,
 } from '@/shared/ui/components';
 import { ModalNuevoPeriodo } from './components/ModalNuevoPeriodo';
 import { getCachedNumberFormat } from '@/utils/formato';
@@ -164,6 +166,8 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
 
   const [buscar, setBuscar] = useState('');
   const [estado, setEstado] = useState<RrhhEstadoNomina | ''>('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftEstado, setDraftEstado] = useState<RrhhEstadoNomina | ''>('');
   const [aConfirmar, setAConfirmar] = useState<RrhhNominaListado | null>(null);
   const [aEliminar, setAEliminar] = useState<RrhhNominaListado | null>(null);
   const [descargando, setDescargando] = useState<number | null>(null);
@@ -343,20 +347,10 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                 className="pl-9"
               />
             </div>
-            <select
-              value={estado}
-              onChange={(e) =>
-                setEstado(e.target.value as RrhhEstadoNomina | '')
-              }
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-            >
-              <option value="">Todos los estados</option>
-              {ESTADOS_NOMINA.map((valor) => (
-                <option key={valor} value={valor}>
-                  {ETIQUETA_ESTADO_NOMINA[valor]}
-                </option>
-              ))}
-            </select>
+            <FilterButton
+              onClick={() => { setDraftEstado(estado); setFilterOpen(true); }}
+              active={estado !== ''}
+            />
             <Button
               variant="outline"
               size="sm"
@@ -368,6 +362,26 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                 className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`}
               />
             </Button>
+            <FilterModal
+              isOpen={filterOpen}
+              onClose={() => setFilterOpen(false)}
+              onApply={() => { setEstado(draftEstado); setFilterOpen(false); }}
+              onClear={() => setDraftEstado('')}
+              title="Filtros de nómina"
+            >
+              <div>
+                <Label htmlFor="nomina-estado-filtro">Estado</Label>
+                <select
+                  id="nomina-estado-filtro"
+                  value={draftEstado}
+                  onChange={(e) => setDraftEstado(e.target.value as RrhhEstadoNomina | '')}
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                >
+                  <option value="">Todos los estados</option>
+                  {ESTADOS_NOMINA.map((valor) => <option key={valor} value={valor}>{ETIQUETA_ESTADO_NOMINA[valor]}</option>)}
+                </select>
+              </div>
+            </FilterModal>
           </div>
         </CardHeader>
         <CardContent>
