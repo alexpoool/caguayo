@@ -684,17 +684,17 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     if (idContrato) {
       let skipSuplementos = 0;
       const limiteSuplementos = 100;
-      let suplementosContrato: SuplementoWithDetails[] = [];
+      let cantidadSuplementosPagina = 0;
       do {
         const pagina = await queryClient.fetchQuery({
           queryKey: ['suplementos-documento', idContrato, skipSuplementos],
           queryFn: () => casosUso.getSuplementosByContrato(idContrato!, skipSuplementos, limiteSuplementos),
           staleTime: 5 * 60 * 1000,
-        }).catch(() => []);
-        suplementosContrato = pagina;
+        });
+        cantidadSuplementosPagina = pagina.length;
         valorContratoTotal += pagina.reduce((total, suplemento) => total + Number(suplemento.monto || 0), 0);
         skipSuplementos += pagina.length;
-      } while (suplementosContrato.length === limiteSuplementos);
+      } while (cantidadSuplementosPagina === limiteSuplementos);
     }
     const valorContrato = contrato ? `${formatCifra(valorContratoTotal)} ${simboloContrato}`.trim() : 'N/A';
     
