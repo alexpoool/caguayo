@@ -1,10 +1,15 @@
 import type { Moneda } from './moneda';
 
+export interface TipoCuenta { id_tipo_cuenta: number; nombre: string; descripcion?: string; }
+export interface TipoCuentaCreate { nombre: string; descripcion?: string; }
+export interface TipoCuentaUpdate { nombre?: string; descripcion?: string; }
+
 export interface Cuenta {
   id_cuenta: number;
   id_cliente?: number;
   id_dependencia?: number;
   id_moneda?: number;
+  id_tipo_cuenta?: number;
   titular: string;
   banco: string;
   sucursal?: number;
