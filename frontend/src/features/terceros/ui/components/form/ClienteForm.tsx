@@ -466,6 +466,7 @@ export const ClienteForm: React.FC<ClienteFormProps> = ({
     if (!editingCliente || cuentasTouched) {
       payload.cuentas = cuentas.map((c) => ({
         id_moneda: c.id_moneda,
+        id_tipo_cuenta: c.id_tipo_cuenta,
         titular: c.titular,
         banco: c.banco,
         sucursal: c.sucursal,
