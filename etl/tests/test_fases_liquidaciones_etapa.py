@@ -189,24 +189,77 @@ def test_el_payload_usa_las_columnas_agencia_del_destino():
     assert payloads
     assert all("porcentaje_agencia" in p for p in payloads)
     assert all("importe_agencia" in p for p in payloads)
+    assert all("porciento_gestion" in p for p in payloads)
+    assert all("caguayo_monto" in p for p in payloads)
+    assert all(p["porcentaje_agencia"] == mp._dinero("0.00") for p in payloads)
+    assert all(p["importe_agencia"] == mp._dinero("0.00") for p in payloads)
     assert all("porcentaje_caguayo" not in p for p in payloads)
     assert all("importe_caguayo" not in p for p in payloads)
+    assert all("comision_admin_obra" not in p for p in payloads)
 
 
 # --------------------------------------------------------------------------
 # Las decisiones, sobre el volcado real
 # --------------------------------------------------------------------------
+def test_caguayo_monto_se_calcula_sobre_el_importe_bruto():\n    """El importe de Caguayo usa el importe bruto y el porcentaje de gestión."""\n    importe = mp._dinero("5200.00")\n    gestion = mp._dinero("17.00")\n\n    assert mp._monto_porcentaje(importe, gestion) == mp._dinero("884.00")\n    assert mp._monto_porcentaje(mp._dinero("123.45"), mp._dinero("7.50")) == mp._dinero("9.26")\n\n\ndef test_el_porcentaje_se_convierte_a_importe_monetario():
+    """Los porcentajes se interpretan en escala 0..100 y se redondean."""
+    assert mp._monto_porcentaje(mp._dinero("1000.00"), mp._dinero("5.00")) == mp._dinero("50.00")
+    assert mp._monto_porcentaje(mp._dinero("123.45"), mp._dinero("7.50")) == mp._dinero("9.26")
+
+
 @necesita_dump
-def test_el_importe_es_el_neto_del_legacy_no_el_bruto():
-    """La decisión de `#6`, y la razón está en el docstring del módulo: es lo que
-    hace que `por_cobrar` siga cuadrando con lo que calculó la Fase O. En el
-    legacy `importe` y `neto_pagar` son distintos, así que el test verifica que
-    no se han colado el bruto en las dos columnas."""
+def test_caguayo_se_migra_a_gestion_y_comision_bancaria_es_importe_directo():
+    """El porcentaje Caguayo alimenta porciento_gestion y la comisión bancaria
+    se copia como importe, sin aplicarle una segunda operación porcentual."""
+    payloads, _ = _preparar()
+
+    filas = _leer("artista_liquidacion")
+    numeros = set()
+    origen_por_numero = {}
+    fechas_por_artista = mp._fechas_por_artista(filas)
+    for fila in filas:
+        id_legacy = str(fila["id_liquidacion"])
+        fecha_emision, _ = mp.rl.fecha_con_respaldo(
+            fila.get("fecha_emision"),
+            fechas_por_artista.get(fila.get("id_artista"), []),
+        )
+        numero = mp._numero(
+            fecha_emision, fila.get("numero_liquidacion"), id_legacy
+        )
+        numero = mp._unico(numero, id_legacy, numeros)
+        numeros.add(numero)
+        origen_por_numero[numero] = fila
+
+    assert payloads
+    for payload in payloads:
+        origen = origen_por_numero[payload["numero"]]
+        assert payload["porciento_gestion"] == mp._dinero(
+            origen.get("porcientocaguayo"), "10.00"
+        )
+        assert payload["caguayo_monto"] == mp._monto_porcentaje(
+            payload["importe"], payload["porciento_gestion"]
+        )
+        assert payload["comision_bancaria"] == mp._dinero(
+            origen.get("comision_bancaria")
+        )
+
+
+@necesita_dump
+def test_el_importe_conserva_el_bruto_y_el_neto_se_guarda_aparte():
+    """El bruto queda en importe; neto_pagar conserva el efectivo pagado."""
     payloads, _ = _preparar()
 
     assert payloads
-    for p in payloads:
-        assert p["importe"] == p["neto_pagar"]
+    assert all(p["importe"] >= p["neto_pagar"] for p in payloads)
+    assert any(p["importe"] != p["neto_pagar"] for p in payloads)
+    assert all(
+        p["importe_agencia"] == mp._monto_porcentaje(p["importe"], p["porcentaje_agencia"])
+        for p in payloads
+    )
+    assert all(
+        p["tributario_monto"] == mp._monto_porcentaje(p["devengado"], p["tributario"])
+        for p in payloads
+    )
 
 
 @necesita_dump

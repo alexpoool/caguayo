@@ -69,6 +69,14 @@ describe('crearCasosUsoAuth', () => {
     expect(repo.obtenerSesion).not.toHaveBeenCalled();
   });
 
+  it('no consulta el backend cuando no existe un token local', async () => {
+    const repo = repoFalso({ tokenActual: vi.fn().mockReturnValue(null) });
+    const casos = crearCasosUsoAuth(repo);
+
+    await expect(casos.sincronizarSesion()).resolves.toBeNull();
+    expect(repo.sincronizarSesion).not.toHaveBeenCalled();
+  });
+
   it('sincroniza la sesión con el backend vía el repositorio', async () => {
     const repo = repoFalso();
     const casos = crearCasosUsoAuth(repo);

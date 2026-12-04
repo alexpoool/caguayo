@@ -206,7 +206,7 @@ export function OfertaDetailModal({
                         {item.producto?.nombre || `#${item.id_producto}`}
                       </td>
                       <td className="px-3 py-2 text-center text-gray-700">
-                        {item.cantidad}
+                        {formatCifra(item.cantidad)}
                       </td>
                       <td className="px-3 py-2 text-right text-gray-700">
                         {formatCifra(item.precio_venta)}

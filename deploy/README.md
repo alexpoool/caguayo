@@ -6,7 +6,7 @@ Esta configuración instala Caguayo como servicios nativos de Debian:
 - FastAPI/Uvicorn se ejecuta mediante systemd, solo en 127.0.0.1:8000.
 - PostgreSQL es el servicio local de base de datos.
 - systemd inicia PostgreSQL, backend y Nginx al encender el servidor.
-- El dominio interno es caguayo.home.arpa.
+- El dominio interno predeterminado es `caguayo.erp` (configurable mediante `APP_DOMAIN`).
 - HTTPS utiliza una autoridad certificadora local. Los equipos cliente deben confiar en esa CA.
 - dnsmasq es opcional para resolver el nombre en toda la LAN. No se configura DHCP.
 
@@ -21,8 +21,8 @@ Recomendado: Debian 13 (Trixie) x86_64, con:
 - Python 3.13 o superior.
 - Node.js 22.12 o superior y pnpm compatible con el lockfile v9.
 - uv instalado.
-- PostgreSQL instalado y habilitado.
-- Nginx y OpenSSL instalados.
+- PostgreSQL instalado.
+- Nginx, OpenSSL y el paquete Debian `acl` (comando `setfacl`).
 - curl, sudo, systemd, psql y createdb.
 - dnsmasq, solo si este servidor también prestará DNS local.
 
@@ -32,21 +32,23 @@ Debian 12 no incluye Python 3.13 de forma predeterminada. Si se usa Debian 12, d
 
 ## 2. Ubicación del proyecto
 
-Instala o copia el repositorio completo en:
+Mantén el repositorio en su ubicación definitiva; **no es necesario copiarlo a /opt ni duplicarlo**. El instalador detecta automáticamente la raíz a partir de su propia ubicación.
 
-    /opt/caguayo
+Por ejemplo, puede permanecer en:
 
-Si se prepara desde otra máquina con Git, puede transferirse un bundle de Git o un archivo del repositorio. No es necesario que el servidor tenga acceso a GitHub.
+    /home/paris/Projects/caguayo
 
-## 3. Configuración de entorno
+La ruta debe ser absoluta y estable, y el disco debe estar montado antes de iniciar los servicios. Si se prepara desde otra máquina con Git, puede transferirse un bundle o un archivo del repositorio. No es necesario que el servidor tenga acceso a GitHub. En los comandos siguientes, sustituye `/ruta/donde/esta/caguayo` por la ubicación real.
+
+## 3. Configuración de entorno y PostgreSQL
 
 Copia las plantillas:
 
-    cd /opt/caguayo
+    cd /ruta/donde/esta/caguayo
     cp .env.example .env
     cp backend/.env.example backend/.env
 
-Edita ambos archivos. En /opt/caguayo/.env configura como mínimo:
+Edita ambos archivos. En el .env raíz configura como mínimo:
 
     SECRET_KEY=VALOR_ALEATORIO_LARGO
     AUTH_DATABASE=caguayo
@@ -56,84 +58,108 @@ Genera la clave, por ejemplo:
 
     openssl rand -hex 32
 
-En backend/.env configura las credenciales reales de PostgreSQL. La base indicada al final de DATABASE_URL debe ser exactamente la misma que AUTH_DATABASE del .env raíz (por defecto, caguayo), porque esa URL es la conexión inicial del backend. POSTGRES_DB y CENTRAL_DATABASE deben coincidir (por defecto, caguayo_sa). La plantilla usa un rol dedicado llamado caguayo, no el superusuario postgres. Cambia change-me por una contraseña aleatoria en DATABASE_URL, POSTGRES_PASSWORD, ADMIN_DB_PASSWORD y LECTOR_PASSWORD (usa el mismo valor para las cuatro) y crea el rol antes del bootstrap:
+En backend/.env configura las credenciales reales de PostgreSQL. La base indicada al final de DATABASE_URL debe ser exactamente la misma que AUTH_DATABASE del .env raíz (por defecto, caguayo), porque esa URL es la conexión inicial del backend. POSTGRES_DB y CENTRAL_DATABASE deben coincidir (por defecto, caguayo_sa). La plantilla usa un rol dedicado llamado caguayo, no el superusuario postgres. Cambia los valores de ejemplo en DATABASE_URL, POSTGRES_PASSWORD, ADMIN_DB_PASSWORD y LECTOR_PASSWORD por contraseñas aleatorias (usa el mismo valor para las cuatro, si así lo define la plantilla).
 
-No conserves las contraseñas de ejemplo. En PostgreSQL ejecuta como administrador local, usando exactamente la contraseña que guardaste en backend/.env:
+Crea el rol antes del despliegue, usando exactamente la contraseña que guardaste en backend/.env:
 
     sudo -u postgres psql -c "CREATE ROLE caguayo LOGIN CREATEDB PASSWORD 'CONTRASENA_ALEATORIA';"
 
-Protege ambos .env; el instalador los deja como root:caguayo, modo 0640.
+No conserves las contraseñas de ejemplo. El instalador protege ambos .env como root:caguayo, modo 0640, y concede lectura mediante ACL únicamente al usuario que ejecutó el despliegue. Así ese usuario puede ejecutar futuras actualizaciones sin hacer públicos los secretos.
 
 ## 4. Preparar las cachés offline
 
 En la máquina de preparación, con el mismo checkout y versiones:
 
-    cd /opt/caguayo/backend
+    cd /ruta/donde/esta/caguayo/backend
     uv sync --frozen --no-dev
     uv cache dir
 
-    cd /opt/caguayo/frontend
+    cd /ruta/donde/esta/caguayo/frontend
     pnpm install --frozen-lockfile
     pnpm store path
 
-Transfiere las cachés de uv y pnpm al usuario que ejecutará el despliegue en el servidor. La caché de pnpm debe ser accesible por ese usuario. Alternativamente, prepara un artefacto de despliegue que ya contenga las dependencias y frontend/dist, respetando las versiones de Python/Node y la arquitectura.
+Transfiere las cachés de uv y pnpm al usuario que ejecutará el despliegue en el servidor. La caché de pnpm debe ser accesible por ese usuario. Alternativamente, prepara un artefacto de despliegue que ya contenga las dependencias, respetando las versiones de Python/Node y la arquitectura.
 
-## 5. Construir, migrar e inicializar
+## 5. Despliegue completo con un comando
 
-Antes de ejecutar el bootstrap, inicia PostgreSQL:
+Con las dependencias del sistema instaladas, las cachés offline preparadas y ambos archivos .env configurados, ejecuta:
 
-    sudo systemctl enable --now postgresql
-
-Con las dependencias disponibles localmente:
-
-    cd /opt/caguayo
+    cd /ruta/donde/esta/caguayo
     ./deploy/scripts/deploy.sh
 
-El script:
+El script solicita sudo cuando lo necesita y realiza el proceso completo:
 
-1. Sincroniza el entorno Python desde la caché offline.
-2. Instala dependencias frontend desde el store offline.
-3. Compila React con VITE_API_BASE_URL=/api/v1.
-4. Crea las bases configuradas si no existen.
-5. Ejecuta alembic upgrade heads e inicializa los datos de oficina de cada base.
-6. Reinicia el backend si ya estaba activo.
+1. Comprueba las dependencias del servidor, versiones y archivos de configuración.
+2. Habilita e inicia PostgreSQL.
+3. Sincroniza el entorno Python desde la caché offline.
+4. Instala las dependencias frontend desde el store offline.
+5. Compila React con VITE_API_BASE_URL=/api/v1.
+6. Crea las bases configuradas si no existen.
+7. Ejecuta alembic upgrade heads e inicializa los datos de oficina de cada base.
+8. Instala/configura el servicio FastAPI de systemd y el sitio Nginx.
+9. Genera la CA local y el certificado HTTPS para el dominio configurado (por defecto, `caguayo.erp`).
+10. Habilita y arranca PostgreSQL, backend y Nginx.
 
 El usuario PostgreSQL indicado en backend/.env debe poder crear bases de datos y aplicar migraciones. Haz un respaldo antes de actualizar una instalación que ya contenga información real.
 
-## 6. Instalar los servicios de producción
+El comando no instala paquetes Debian, Node, Python, uv ni pnpm, no crea el rol PostgreSQL y no configura las cachés offline: esos requisitos deben estar preparados previamente. Tampoco configura DNS ni el firewall de la LAN.
 
-El repositorio debe estar en /opt/caguayo y el despliegue anterior debe haber generado .venv y frontend/dist.
+## 6. Resolución del dominio en el servidor y en la LAN
 
-    cd /opt/caguayo
-    sudo ./deploy/scripts/install-production.sh
+El instalador configura Nginx y el certificado, pero **no crea automáticamente el registro DNS**. Para el dominio predeterminado usa `caguayo.erp`. Si desplegaste con otro valor de `APP_DOMAIN`, sustituye ese nombre en todos los ejemplos de esta sección.
 
-El instalador:
+### En el mismo servidor donde está instalado Caguayo
 
-- Crea el usuario de sistema sin login caguayo.
-- Instala la unidad caguayo-backend.service.
-- Configura Nginx para servir frontend/dist y enviar /api/ a FastAPI.
-- Genera una CA local y un certificado TLS para caguayo.home.arpa.
-- Habilita PostgreSQL, backend y Nginx en el arranque de Debian.
+Si también abres Firefox en el propio servidor, añade una entrada local en `/etc/hosts` que apunte al loopback:
 
-La API no queda expuesta directamente en la LAN: Uvicorn escucha solo en loopback. Publica únicamente HTTPS de Nginx.
+    echo "127.0.0.1 caguayo.erp" | sudo tee -a /etc/hosts
 
-## 7. Configurar nombre DNS offline
+Comprueba la resolución:
 
-Asigna al servidor una IP fija o una reserva DHCP, por ejemplo 192.168.1.100. Después, si instalaste dnsmasq:
+    getent hosts caguayo.erp
+
+La salida debe mostrar `127.0.0.1`. Después podrás abrir `https://caguayo.erp` desde ese mismo equipo.
+
+### Desde otros equipos de la red local
+
+1. Asigna al servidor una IP fija o una reserva DHCP. En este ejemplo se usa `192.168.1.100`; reemplázala por la IP real del servidor.
+2. Elige una de estas alternativas para que los demás equipos resuelvan el nombre:
+
+**Opción A: DNS local para toda la LAN (recomendado).** Si instalaste dnsmasq en el servidor, ejecuta:
 
     sudo ./deploy/scripts/configure-dnsmasq.sh 192.168.1.100
 
-En el router configura el DHCP para entregar 192.168.1.100 como servidor DNS a los equipos de la LAN. Este script no modifica ni habilita DHCP.
+En el router configura el DHCP para entregar `192.168.1.100` como servidor DNS a los equipos de la LAN. El script configura dnsmasq, pero no modifica ni habilita el servicio DHCP del router. Los clientes deben renovar su concesión DHCP o reconectar a la red para recibir el DNS nuevo.
 
-Si el router no permite indicar DNS propio, agrega en cada equipo:
+**Opción B: entrada manual en cada equipo.** Si no puedes configurar el DNS del router, añade esta línea al archivo `hosts` de cada dispositivo:
 
-    192.168.1.100 caguayo.home.arpa
+    192.168.1.100 caguayo.erp
 
-No uses .local: está reservado para mDNS. home.arpa está destinado a nombres privados de red doméstica/local.
+En Linux, edita `/etc/hosts` o ejecuta:
 
-## 8. Confiar en el certificado HTTPS
+    echo "192.168.1.100 caguayo.erp" | sudo tee -a /etc/hosts
 
-Copia este certificado público a cada equipo cliente:
+En Windows, edita como administrador:
+
+    C:\Windows\System32\drivers\etc\hosts
+
+En macOS, edita `/etc/hosts` con permisos de administrador.
+
+Verifica desde cada cliente:
+
+    getent hosts caguayo.erp
+
+En Windows puedes usar:
+
+    nslookup caguayo.erp
+
+La resolución debe devolver la IP LAN del servidor, no `127.0.0.1`.
+
+No uses `.local`, porque está reservado para mDNS. Usa el dominio configurado en el instalador y mantén el mismo nombre en DNS/hosts, Nginx y el certificado.
+
+## 7. Confiar en el certificado HTTPS
+
+Copia el certificado público generado en:
 
     /usr/local/share/ca-certificates/caguayo-local-ca.crt
 
@@ -146,11 +172,11 @@ En Windows, importa el certificado en Equipo local → Entidades de certificaci�
 
 No distribuyas la clave privada de la CA: /etc/caguayo/ca/caguayo-local-ca.key.
 
-## 9. Operación y diagnóstico
+## 8. Operación y diagnóstico
 
 Acceso de usuario:
 
-    https://caguayo.home.arpa
+    https://caguayo.erp
 
 Comandos:
 
@@ -168,7 +194,7 @@ Para que los clientes accedan, permite en el firewall solo desde la LAN:
 
 No abras a la LAN los puertos 8000 (FastAPI) ni 5432 (PostgreSQL).
 
-## 10. Consideraciones offline
+## 9. Consideraciones offline
 
 El funcionamiento normal de la aplicación no requiere Internet si todos sus recursos y servicios están en la LAN. Esta configuración no instala ni configura actualizaciones del sistema operativo, sincronización externa, correo, servicios de terceros ni respaldos fuera del servidor. Revisa las funcionalidades que dependan de servicios externos antes de declarar el entorno completamente aislado.
 

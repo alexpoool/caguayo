@@ -13,7 +13,7 @@ import type {
   ContratoWithDetails,
   Moneda,
 } from '../domain/ventas';
-import { Plus, Trash2, Edit, ArrowLeft, Search, FileText, User, Tag, X, Layers, Receipt, Menu } from 'lucide-react';
+import { Plus, Trash2, Edit, Search, FileText, User, Tag, X, Layers, Receipt, Menu } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { addYears, formatFecha, toISODateLocal} from '@/utils/fecha';
@@ -28,8 +28,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialClienteId = searchParams.get('cliente');
-  const solicitudParam = searchParams.get('solicitud');
-  const [view, setView] = useState<View>(searchParams.get('solicitud') ? 'form' : 'list');
+  const [view, setView] = useState<View>('list');
   
   const [monedas, setMonedas] = useState<Moneda[]>([]);
   const [tiposContrato, setTiposContrato] = useState<{id_tipo_contrato: number, nombre: string}[]>([]);
@@ -270,15 +269,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
         await casosUso.actualizarContrato(editingId, data);
         toast.success('Actualizado');
       } else {
-        const nuevoContrato = await casosUso.crearContrato(data);
-        if (solicitudParam) {
-          try {
-            await casosUso.actualizarSolicitud(Number(solicitudParam), {
-              id_contrato: nuevoContrato.id_contrato,
-              id_cliente: Number(formData.id_cliente) || 0
-            });
-          } catch (e) { console.error('Error updating solicitud:', e); }
-        }
+        await casosUso.crearContrato(data);
         toast.success('Creado');
       }
       setView('list');
@@ -763,18 +754,6 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoVentas }) {
         size="xl"
         footer={
           <>
-            {solicitudParam && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => navigate('/proyectos/solicitudes')}
-                disabled={isSaving}
-                className="gap-2 mr-auto"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Volver a Solicitudes
-              </Button>
-            )}
             <Button
               type="button"
               variant="outline"
