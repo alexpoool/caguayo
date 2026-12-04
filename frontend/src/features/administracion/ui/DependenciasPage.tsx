@@ -389,7 +389,7 @@ export function DependenciasPage({ casosUso }: { casosUso: CasosUsoAdministracio
       // Al crear, enviamos dependencia y cuentas separados
       const dependenciaData = {
         ...formData,
-        telefono: telefonoConPrefijo,
+        telefono: formData.telefono,
         codigo_padre: formData.codigo_padre,
       };
       
