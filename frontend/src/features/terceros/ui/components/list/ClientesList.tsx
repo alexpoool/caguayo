@@ -132,7 +132,7 @@ export function ClientesList({
         </div>
       </div>
 
-      {/* La búsqueda se mantiene visible; los filtros de clasificación se abren en modal. */}
+      {/* La búsqueda permanece visible; la clasificación se configura en el modal. */}
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="p-3 sm:p-4">
           <div className="flex flex-col gap-2 md:flex-row md:items-center">
@@ -145,17 +145,11 @@ export function ClientesList({
                 className="h-10 border-gray-200 bg-gray-50 pl-10 pr-10 focus:bg-white"
               />
               {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm("")}
-                  aria-label="Limpiar búsqueda"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-600"
-                >
+                <button type="button" onClick={() => setSearchTerm("")} aria-label="Limpiar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-600">
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
-
           </div>
         </div>
       </div>
@@ -183,11 +177,7 @@ export function ClientesList({
             </optgroup>
             {tiposEntidad.length > 0 && (
               <optgroup label="Tipo de entidades">
-                {tiposEntidad.map((tipo) => (
-                  <option key={tipo.id_tipo_entidad} value={`ENTIDAD:${tipo.id_tipo_entidad}`}>
-                    {tipo.nombre}
-                  </option>
-                ))}
+                {tiposEntidad.map((tipo) => <option key={tipo.id_tipo_entidad} value={`ENTIDAD:${tipo.id_tipo_entidad}`}>{tipo.nombre}</option>)}
               </optgroup>
             )}
           </Select>
