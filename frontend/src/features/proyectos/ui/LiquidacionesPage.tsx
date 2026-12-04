@@ -709,16 +709,12 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     const empresaReeup = empresa?.reeup || '';
     
     const nombreRealizador = nombreMostrado(realizador) || 'N/A';
-    const cedulaRealizador = realizador?.nit || 'N/A';
-    const direccionRealizador = realizador?.direccion || '';
     const realizadorNatural = realizador?.cliente_natural;
-    const nombreRealizadorCompleto = realizadorNatural
-      ? [realizadorNatural.nombre, realizadorNatural.primer_apellido, realizadorNatural.segundo_apellido].filter(Boolean).join(' ')
-      : nombreRealizador;
+    const nombreRealizadorBase = realizadorNatural?.nombre || realizador?.nombre || nombreRealizador;
     const apellidosRealizador = realizadorNatural
       ? [realizadorNatural.primer_apellido, realizadorNatural.segundo_apellido].filter(Boolean).join(' ')
       : '';
-    const cuentaRealizador = realizador?.cuentas?.[0]?.numero_cuenta || 'N/A';
+    const cuentaRealizador = realizador?.cuentas?.[0] ? [realizador.cuentas[0].banco, realizador.cuentas[0].numero_cuenta].filter(Boolean).join(' - ') : 'N/A';
 
     const clienteProyecto = solicitud?.id_cliente
       ? await queryClient.fetchQuery({
@@ -728,18 +724,12 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         }).catch(() => undefined)
       : undefined;
     const clienteNatural = clienteProyecto?.cliente_natural;
-    const nombreCliente = clienteNatural
-      ? [clienteNatural.nombre, clienteNatural.primer_apellido, clienteNatural.segundo_apellido].filter(Boolean).join(' ')
-      : (clienteProyecto?.nombre_completo || clienteProyecto?.nombre || 'N/A');
     const apellidosCliente = clienteNatural
       ? [clienteNatural.primer_apellido, clienteNatural.segundo_apellido].filter(Boolean).join(' ')
       : '';
     const codigoCliente = clienteProyecto?.codigo || 'N/A';
-    const cuentaCliente = clienteProyecto?.cuentas?.[0]?.numero_cuenta || 'N/A';
+    const cuentaCliente = clienteProyecto?.cuentas?.[0] ? [clienteProyecto.cuentas[0].banco, clienteProyecto.cuentas[0].numero_cuenta].filter(Boolean).join(' - ') : 'N/A';
     
-    const nombreEtapa = etapa?.nombre_etapa || `Etapa #${etapa?.numero_etapa || 'N/A'}`;
-    const codigoProyecto = solicitud?.codigo_proyecto || 'N/A';
-    const nombreTituloEtapa = (nombreCertificacion && etapa?.tipo_etapa === 'CERTIFICACIONES') ? nombreCertificacion : nombreEtapa;
     const nombreMoneda = moneda?.nombre || '';
     
     const descripcionLiquidacion = liquidacion?.descripcion || '';
@@ -759,7 +749,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     const subtotal = formatCifra(Number(devengado) - Number(tributarioMonto));
     const importe = formatCifra(liquidacion.importe);
     
-    const fechaEmision = formatFecha(liquidacion.fecha_emision) || 'N/A';
     const fechaLiquidacion = formatFecha(liquidacion.fecha_liquidacion) || 'N/A';
     
     return `<!DOCTYPE html>
@@ -850,14 +839,14 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     <div class="info-personas">
         <div class="info-proyecto">
             <div class="info-proyecto-title">Realizador</div>
-            <div class="info-proyecto-row"><strong>Nombre:</strong> ${nombreRealizadorCompleto || 'N/A'}</div>
+            <div class="info-proyecto-row"><strong>Nombre:</strong> ${nombreRealizadorBase || 'N/A'}</div>
             <div class="info-proyecto-row"><strong>Apellidos:</strong> ${apellidosRealizador || 'N/A'}</div>
             <div class="info-proyecto-row"><strong>Código:</strong> ${realizador?.codigo || 'N/A'}</div>
             <div class="info-proyecto-row"><strong>Cuenta bancaria:</strong> ${cuentaRealizador}</div>
         </div>
         <div class="info-proyecto">
-            <div class="info-proyecto-title">Proyecto / Cliente</div>
-            <div class="info-proyecto-row"><strong>Nombre:</strong> ${clienteNatural?.nombre || clienteProyecto?.nombre || 'N/A'}</div>
+            <div class="info-proyecto-title">Proyecto</div>
+            <div class="info-proyecto-row"><strong>Nombre:</strong> ${clienteNatural?.nombre || clienteProyecto?.nombre_completo || clienteProyecto?.nombre || 'N/A'}</div>
             <div class="info-proyecto-row"><strong>Apellidos:</strong> ${apellidosCliente || 'N/A'}</div>
             <div class="info-proyecto-row"><strong>Código:</strong> ${codigoCliente}</div>
             <div class="info-proyecto-row"><strong>Cuenta bancaria:</strong> ${cuentaCliente}</div>
