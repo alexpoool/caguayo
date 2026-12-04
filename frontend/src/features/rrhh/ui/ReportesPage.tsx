@@ -1041,6 +1041,8 @@ function PestanaSolicitudes() {
               Exportar CSV
             </Button>
           </div>
+
+        </CardHeader>
         <FilterModal
           isOpen={filterOpen}
           onClose={() => setFilterOpen(false)}
@@ -1066,7 +1068,6 @@ function PestanaSolicitudes() {
             </div>
           </div>
         </FilterModal>
-        </CardHeader>
         <CardContent>
           {isLoading ? (
             <LoadingRows />
