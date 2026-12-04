@@ -12,7 +12,6 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
-  X,
 } from 'lucide-react';
 import {
   Button,
