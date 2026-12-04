@@ -27,6 +27,8 @@ import {
   TableRow,
   TableHead,
   TableCell,
+  FilterButton,
+  FilterModal,
 } from '@/shared/ui/components';
 
 /** Timestamp ISO → fecha y hora legibles en local («16/10/2026, 09:15:33»). */
@@ -100,6 +102,11 @@ export function AuditoriaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const [tipo, setTipo] = useState('');
   const [nivel, setNivel] = useState('');
   const [buscar, setBuscar] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftDesde, setDraftDesde] = useState('');
+  const [draftHasta, setDraftHasta] = useState('');
+  const [draftTipo, setDraftTipo] = useState('');
+  const [draftNivel, setDraftNivel] = useState('');
   /** Fila expandida para ver el detalle (null = ninguna). */
   const [expandida, setExpandida] = useState<number | null>(null);
 
@@ -141,12 +148,29 @@ export function AuditoriaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     desde !== '' || hasta !== '' || tipo !== '' || nivel !== '' || buscar !== '';
 
   const limpiarFiltros = () => {
-    setDesde('');
-    setHasta('');
-    setTipo('');
-    setNivel('');
-    setBuscar('');
+    setDraftDesde('');
+    setDraftHasta('');
+    setDraftTipo('');
+    setDraftNivel('');
   };
+
+  const abrirFiltros = () => {
+    setDraftDesde(desde);
+    setDraftHasta(hasta);
+    setDraftTipo(tipo);
+    setDraftNivel(nivel);
+    setFilterOpen(true);
+  };
+
+  const aplicarFiltros = () => {
+    setDesde(draftDesde);
+    setHasta(draftHasta);
+    setTipo(draftTipo);
+    setNivel(draftNivel);
+    setFilterOpen(false);
+  };
+
+  const filtrosModalActivos = desde !== '' || hasta !== '' || tipo !== '' || nivel !== '';
 
   const exportar = () => {
     exportarCSV(
@@ -216,48 +240,7 @@ export function AuditoriaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 className="pl-9"
               />
             </div>
-            <DateInput
-              value={desde}
-              onChange={(iso) => setDesde(iso)}
-              title="Desde"
-              wrapperClassName="w-44"
-            />
-            <DateInput
-              value={hasta}
-              onChange={(iso) => setHasta(iso)}
-              title="Hasta"
-              wrapperClassName="w-44"
-            />
-            <select
-              value={tipo}
-              onChange={(e) => setTipo(e.target.value)}
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-            >
-              <option value="">Todos los tipos</option>
-              {tipos.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-            <select
-              value={nivel}
-              onChange={(e) => setNivel(e.target.value)}
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-            >
-              <option value="">Todos los niveles</option>
-              {niveles.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            {hayFiltros && (
-              <Button variant="ghost" size="sm" onClick={limpiarFiltros} className="gap-1">
-                <X className="h-4 w-4" />
-                Limpiar filtros
-              </Button>
-            )}
+            <FilterButton onClick={abrirFiltros} active={filtrosModalActivos} />
             <Button
               variant="outline"
               size="sm"
@@ -269,6 +252,38 @@ export function AuditoriaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
               Exportar CSV
             </Button>
           </div>
+          <FilterModal
+            isOpen={filterOpen}
+            onClose={() => setFilterOpen(false)}
+            onApply={aplicarFiltros}
+            onClear={limpiarFiltros}
+            title="Filtros de auditoría"
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">Desde</label>
+                <DateInput value={draftDesde} onChange={setDraftDesde} title="Desde" wrapperClassName="w-full" />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">Hasta</label>
+                <DateInput value={draftHasta} onChange={setDraftHasta} title="Hasta" wrapperClassName="w-full" />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">Tipo</label>
+                <select value={draftTipo} onChange={(e) => setDraftTipo(e.target.value)} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                  <option value="">Todos los tipos</option>
+                  {tipos.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">Nivel</label>
+                <select value={draftNivel} onChange={(e) => setDraftNivel(e.target.value)} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                  <option value="">Todos los niveles</option>
+                  {niveles.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </div>
+            </div>
+          </FilterModal>
         </CardHeader>
         <CardContent>
           {rangoInvertido ? (
