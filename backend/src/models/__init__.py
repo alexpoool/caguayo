@@ -33,6 +33,7 @@ from .contrato import (
 )
 from .cuenta import Cuenta
 from .tipo_entidad import TipoEntidad
+from .tipo_cuenta import TipoCuenta
 from .usuarios import Grupo, Usuario
 from .funcionalidades import Funcionalidad, GrupoFuncionalidad
 from .sesion import Sesion
@@ -126,6 +127,7 @@ __all__ = [
     "VentaEfectivo",
     "Cuenta",
     "TipoEntidad",
+    "TipoCuenta",
     "Grupo",
     "Usuario",
     "Funcionalidad",
