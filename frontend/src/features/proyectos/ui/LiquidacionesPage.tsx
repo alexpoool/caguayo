@@ -814,7 +814,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .header-box-row.total-final { font-weight: 800; font-size: 13px; border-top: 1px solid #000; margin-top: 6px; padding-top: 6px; }
         .fila-fechas { display: flex; justify-content: space-between; margin: 18px 0 12px 0; border-bottom: none; padding-bottom: 12px; }
         .bloque-fecha { font-weight: 600; font-size: 13px; }
-        .info-personas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .info-personas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
         .info-proyecto { background: white; padding: 10px 12px; border: 1px solid #111; border-radius: 3px; font-size: 12.5px; min-width: 0; box-sizing: border-box; }
         .info-proyecto-title { font-weight: 800; text-transform: uppercase; text-align: center; margin-bottom: 6px; }
         .info-proyecto-row { margin-bottom: 4px; }
@@ -822,6 +822,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .cuenta-persona { margin-top: 3px; }
         .descripcion-resumen { display: block; margin-top: 12px; margin-bottom: 20px; }
         .texto-descripcion { min-width: 0; }
+        .texto-observaciones { width: 250px; max-width: 100%; margin-left: auto; text-align: left; }
         .proyecto-item { min-width: 180px; margin-bottom: 8px; }
         .proyecto-item strong { font-weight: 800; }
         .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 12px; }
@@ -892,7 +893,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         <div class="texto-descripcion">
             ${descripcionLiquidacion ? `<div class="proyecto-item"><strong>Descripción:</strong> ${descripcionLiquidacion}</div>` : ''}
         </div>
-        ${observacionLiquidacion ? `<div class="texto-observaciones proyecto-item"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
         <div class="resumen-derecha">
             <div class="cuadro-totales">
                 <div class="header-box-title">Información de la liquidación</div>
@@ -906,6 +906,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
                 <div class="linea-total total-final"><span>Neto a pagar:</span><span>${netoPagar}</span></div>
             </div>
         </div>
+        ${observacionLiquidacion ? `<div class="texto-observaciones proyecto-item"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
     </div>
 
     <div class="print-footer">
