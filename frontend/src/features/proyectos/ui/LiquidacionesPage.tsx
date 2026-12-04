@@ -686,6 +686,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
       staleTime: 5 * 60 * 1000,
     }).catch(() => undefined) : undefined;
     const codigoContrato = contrato?.codigo || 'N/A';
+    const codigoProyecto = solicitud?.codigo_proyecto || solicitud?.codigo_solicitud || solicitud?.numero || '';
     const simboloContrato = contrato?.moneda?.simbolo || moneda?.simbolo || '';
     let valorContratoTotal = Number(contrato?.monto || 0);
     if (idContrato) {
@@ -816,7 +817,9 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .bloque-fecha { font-weight: 600; font-size: 13px; }
         .info-personas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; margin-bottom: 16px; }
         .info-proyecto { background: white; padding: 10px 12px; border: 1px solid #111; border-radius: 3px; font-size: 12.5px; min-width: 0; box-sizing: border-box; }
-        .info-proyecto-title { font-weight: 800; text-transform: uppercase; text-align: center; margin-bottom: 6px; }
+        .info-proyecto-title { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 8px; font-weight: 800; text-transform: uppercase; text-align: center; border-bottom: 1px solid #111; padding-bottom: 6px; margin-bottom: 8px; }
+        .info-proyecto-title > span:first-child { grid-column: 2; }
+        .info-proyecto-code { grid-column: 3; justify-self: end; font-size: 10.5px; font-weight: 700; text-transform: none; white-space: nowrap; }
         .info-proyecto-row { margin-bottom: 4px; }
         .datos-persona { line-height: 1.4; overflow-wrap: anywhere; }
         .cuenta-persona { margin-top: 3px; }
@@ -878,12 +881,12 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
     <div class="info-personas">
         <div class="info-proyecto">
-            <div class="info-proyecto-title">Realizador</div>
+            <div class="info-proyecto-title"><span>Realizador</span></div>
             <div class="info-proyecto-row datos-persona">${datosRealizador || 'N/A'}</div>
             <div class="info-proyecto-row cuenta-persona"><strong>Cuenta bancaria:</strong> ${cuentaRealizadorTexto}</div>
         </div>
         <div class="info-proyecto">
-            <div class="info-proyecto-title">Proyecto</div>
+            <div class="info-proyecto-title"><span>Proyecto</span>${codigoProyecto ? `<span class="info-proyecto-code">${codigoProyecto}</span>` : '<span></span>'}</div>
             <div class="info-proyecto-row datos-persona">${datosCliente || 'N/A'}</div>
             <div class="info-proyecto-row cuenta-persona"><strong>Cuenta bancaria:</strong> ${cuentaClienteTexto}</div>
         </div>
