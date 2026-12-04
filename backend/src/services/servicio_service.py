@@ -1334,6 +1334,12 @@ class PersonaLiquidacionService:
         if not liq:
             return None
 
+        # El código documental de una liquidación es inmutable después de creada.
+        if data.numero is not None and data.numero != liq.numero:
+            raise BusinessLogicError(
+                "No se puede modificar el código de una liquidación existente."
+            )
+
         old_importe = liq.importe or Decimal("0")
         old_id_pago = liq.id_pago
 
