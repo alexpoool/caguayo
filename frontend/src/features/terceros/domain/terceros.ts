@@ -10,7 +10,6 @@ import type {
   ClienteUpdate,
   Cuenta,
   TipoEntidad,
-  TipoCuenta,
 } from '@/types/ventas';
 
 export type {
@@ -26,6 +25,7 @@ export type {
   Municipio,
   Provincia,
   TipoEntidad,
+  TipoCuenta,
 };
 
 export type FiltroTipoPersona =
