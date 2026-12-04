@@ -769,20 +769,8 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     const subtotal = formatCifra(subtotalNumero);
     const netoPagar = formatCifra(netoPagarNumero);
 
-    const datosRealizador = [
-      nombreRealizadorCompleto,
-      realizador?.codigo,
-      realizador?.direccion,
-      realizador?.municipio?.nombre,
-      realizador?.provincia?.nombre,
-    ].filter(Boolean).join(', ');
-    const datosCliente = [
-      nombreClienteCompleto,
-      clienteProyecto?.codigo,
-      clienteProyecto?.direccion,
-      clienteProyecto?.municipio?.nombre,
-      clienteProyecto?.provincia?.nombre,
-    ].filter(Boolean).join(', ');
+    const direccionRealizador = [realizador?.direccion, realizador?.municipio?.nombre, realizador?.provincia?.nombre].filter(Boolean).join(', ');
+    const direccionCliente = [clienteProyecto?.direccion, clienteProyecto?.municipio?.nombre, clienteProyecto?.provincia?.nombre].filter(Boolean).join(', ');
     const cuentaRealizadorTexto = cuentaRealizador || 'N/A';
     const cuentaClienteTexto = cuentaCliente || 'N/A';
 
@@ -808,21 +796,24 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .direccion-contacto { font-size: 11.5px; margin-top: 6px; line-height: 1.2; }
         .telefonos { font-size: 12px; font-weight: 500; margin-top: 4px; }
         .email { font-size: 12px; color: black; }
-        .header-box { width: 250px; flex: 0 0 250px; border: 2px solid black; background: white; padding: 10px 15px; min-width: 0; border-radius: 4px; }
+        .header-box { width: 230px; flex: 0 0 230px; border: 2px solid black; background: white; padding: 10px 12px; min-width: 0; border-radius: 4px; }
         .header-box-title { font-size: 14px; font-weight: 800; text-transform: uppercase; color: black; margin-bottom: 6px; border-bottom: 1px solid black; padding-bottom: 4px; }
         .header-box-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 11px; margin-bottom: 3px; text-align: right; }
         .header-box-row strong { flex: 0 0 auto; font-weight: 700; text-align: left; }
         .header-box-row.total-final { font-weight: 800; font-size: 13px; border-top: 1px solid #000; margin-top: 6px; padding-top: 6px; }
         .fila-fechas { display: flex; justify-content: space-between; margin: 18px 0 12px 0; border-bottom: none; padding-bottom: 12px; }
         .bloque-fecha { font-weight: 600; font-size: 13px; }
-        .info-personas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; margin-bottom: 16px; }
+        .info-personas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; margin-bottom: 16px; }
         .info-proyecto { background: white; padding: 10px 12px; border: 1px solid #111; border-radius: 3px; font-size: 12.5px; min-width: 0; box-sizing: border-box; }
         .info-proyecto-title { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 8px; font-weight: 800; text-transform: uppercase; text-align: center; border-bottom: 1px solid #111; padding-bottom: 6px; margin-bottom: 8px; }
         .info-proyecto-title > span:first-child { grid-column: 2; }
         .info-proyecto-code { grid-column: 3; justify-self: end; font-size: 10.5px; font-weight: 700; text-transform: none; white-space: nowrap; }
         .info-proyecto-row { margin-bottom: 4px; }
-        .datos-persona { line-height: 1.4; overflow-wrap: anywhere; }
-        .cuenta-persona { margin-top: 3px; }
+        .datos-persona { line-height: 1.5; overflow-wrap: anywhere; }
+        .datos-persona > div { margin-bottom: 3px; }
+        .cuenta-persona { margin-top: 6px; }
+        .descripcion-header { flex: 1 1 150px; min-width: 130px; align-self: stretch; border: 1px solid #111; border-radius: 4px; padding: 10px 12px; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+        .descripcion-header strong { display: block; margin-bottom: 5px; text-transform: uppercase; }
         .descripcion-resumen { display: block; margin-top: 12px; margin-bottom: 20px; }
         .texto-descripcion { min-width: 0; }
         .texto-observaciones { width: 250px; max-width: 100%; margin-left: 0; text-align: left; }
@@ -841,7 +832,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .bloque-firma p { margin: 2px 0; }
         .cargo { font-size: 10px; color: #2c2c2c; }
         .nota-revisado { margin-top: 18px; font-size: 10px; text-align: right; border-top: 1px solid #ddd; padding-top: 8px; font-style: italic; }
-        @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .info-personas { grid-template-columns: 1fr; } }
+        @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .descripcion-header { width: 100%; flex-basis: auto; } .info-personas { grid-template-columns: 1fr; } }
         @page { margin: 0; }
         @media print {
           body { background: white; display: block; padding: 0; min-height: auto; align-items: flex-start; }
@@ -871,31 +862,37 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
             <div class="header-box-row"><strong>Número:</strong> ${liquidacion.numero || 'N/A'}</div>
             <div class="header-box-row"><strong>Moneda:</strong> ${nombreMoneda || 'N/A'}</div>
             <div class="header-box-row"><strong>Fecha:</strong> ${fechaLiquidacion}</div>
-            <div class="header-box-row" style="border-top: 1px solid black; padding-top: 4px; margin-top: 4px;"><strong>Contrato:</strong> ${codigoContrato}</div>
+            <div class="header-box-row" style="border-top: 1px solid black; padding-top: 4px; margin-top: 4px;"><strong>Código contrato:</strong> ${codigoContrato}</div>
             <div class="header-box-row"><strong>Valor:</strong> ${valorContrato}</div>
             <div class="header-box-row"><strong>Factura:</strong> ${facturaLiquidacion || 'N/A'}</div>
             <div class="header-box-row"><strong>Ref. pago:</strong> ${referenciaBancaria || 'N/A'}</div>
         </div>
+        ${descripcionLiquidacion ? `<div class="descripcion-header"><strong>Descripción</strong>${descripcionLiquidacion}</div>` : ''}
     </div>
     </div>
 
     <div class="info-personas">
         <div class="info-proyecto">
             <div class="info-proyecto-title"><span>Realizador</span></div>
-            <div class="info-proyecto-row datos-persona">${datosRealizador || 'N/A'}</div>
+            <div class="info-proyecto-row datos-persona">
+                <div><strong>Nombre:</strong> ${nombreRealizadorCompleto || 'N/A'}</div>
+                <div><strong>Código:</strong> ${realizador?.codigo || 'N/A'}</div>
+                <div><strong>Dirección:</strong> ${direccionRealizador || 'N/A'}</div>
+            </div>
             <div class="info-proyecto-row cuenta-persona"><strong>Cuenta bancaria:</strong> ${cuentaRealizadorTexto}</div>
         </div>
         <div class="info-proyecto">
-            <div class="info-proyecto-title"><span>Proyecto</span>${codigoProyecto ? `<span class="info-proyecto-code">${codigoProyecto}</span>` : '<span></span>'}</div>
-            <div class="info-proyecto-row datos-persona">${datosCliente || 'N/A'}</div>
+            <div class="info-proyecto-title"><span>Cliente</span><span class="info-proyecto-code"><strong>Código proyecto:</strong> ${codigoProyecto || 'N/A'}</span></div>
+            <div class="info-proyecto-row datos-persona">
+                <div><strong>Nombre:</strong> ${nombreClienteCompleto || 'N/A'}</div>
+                <div><strong>Código:</strong> ${clienteProyecto?.codigo || 'N/A'}</div>
+                <div><strong>Dirección:</strong> ${direccionCliente || 'N/A'}</div>
+            </div>
             <div class="info-proyecto-row cuenta-persona"><strong>Cuenta bancaria:</strong> ${cuentaClienteTexto}</div>
         </div>
     </div>
 
     <div class="descripcion-resumen">
-        <div class="texto-descripcion">
-            ${descripcionLiquidacion ? `<div class="proyecto-item"><strong>Descripción:</strong> ${descripcionLiquidacion}</div>` : ''}
-        </div>
         <div class="resumen-derecha">
             <div class="cuadro-totales">
                 <div class="linea-total"><span>Importe:</span><span>${importe}</span></div>
