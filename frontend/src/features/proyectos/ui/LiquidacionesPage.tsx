@@ -659,7 +659,14 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
   };
 
   const generatePersonaLiquidacionHTML = async (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, etapaDocumento?: Etapa, solicitudDocumento?: ProyectoServicio) => {
-    const realizador = selectedPersonaItem?.id_cliente === liquidacion.id_persona ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
+    const realizadorResumen = selectedPersonaItem?.id_cliente === liquidacion.id_persona ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
+    const realizador = liquidacion.id_persona
+      ? await queryClient.fetchQuery({
+          queryKey: ['cliente-documento-realizador', liquidacion.id_persona],
+          queryFn: () => casosUso.getCliente(liquidacion.id_persona!),
+          staleTime: 5 * 60 * 1000,
+        }).catch(() => realizadorResumen)
+      : realizadorResumen;
     const etapasAll = queryClient.getQueryData<Etapa[]>(['etapas-all']) || etapas;
     const etapa = etapaDocumento || etapasAll.find((e: Etapa) => e.id_etapa === liquidacion.id_etapa);
     const solicitud = solicitudDocumento || solicitudes.find((s: ProyectoServicio) => s.id_proyecto_servicio === etapa?.id_proyecto_servicio);
@@ -710,11 +717,12 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     
     const nombreRealizador = nombreMostrado(realizador) || 'N/A';
     const realizadorNatural = realizador?.cliente_natural;
-    const nombreRealizadorBase = realizadorNatural?.nombre || realizador?.nombre || nombreRealizador;
-    const apellidosRealizador = realizadorNatural
-      ? [realizadorNatural.primer_apellido, realizadorNatural.segundo_apellido].filter(Boolean).join(' ')
-      : '';
-    const cuentaRealizador = realizador?.cuentas?.[0] ? [realizador.cuentas[0].banco, realizador.cuentas[0].numero_cuenta].filter(Boolean).join(' - ') : 'N/A';
+    const nombreRealizadorCompleto = realizadorNatural
+      ? [realizadorNatural.nombre, realizadorNatural.primer_apellido, realizadorNatural.segundo_apellido].filter(Boolean).join(' ')
+      : nombreRealizador;
+    const cuentaRealizador = realizador?.cuentas?.[0]
+      ? [realizador.cuentas[0].banco, realizador.cuentas[0].numero_cuenta].filter(Boolean).join(' - ')
+      : 'N/A';
 
     const clienteProyecto = solicitud?.id_cliente
       ? await queryClient.fetchQuery({
@@ -724,26 +732,59 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         }).catch(() => undefined)
       : undefined;
     const clienteNatural = clienteProyecto?.cliente_natural;
-    
+    const nombreClienteCompleto = clienteProyecto
+      ? (clienteNatural
+          ? [clienteNatural.nombre, clienteNatural.primer_apellido, clienteNatural.segundo_apellido].filter(Boolean).join(' ')
+          : nombreMostrado(clienteProyecto))
+      : 'N/A';
+    const cuentaCliente = clienteProyecto?.cuentas?.[0]
+      ? [clienteProyecto.cuentas[0].banco, clienteProyecto.cuentas[0].numero_cuenta].filter(Boolean).join(' - ')
+      : 'N/A';
+
     const nombreMoneda = moneda?.nombre || '';
-    
+
     const descripcionLiquidacion = liquidacion?.descripcion || '';
     const observacionLiquidacion = liquidacion?.observacion || '';
     const referenciaBancaria = liquidacion?.referencia_bancaria || '';
     const facturaLiquidacion = liquidacion?.factura || '';
-    
+
+    // Mantener todos los cálculos en valores numéricos y formatear solo al imprimir.
+    const importeNumero = Number(liquidacion.importe || 0);
     const porcentajeAgenciaLocal = Number(liquidacion.porcentaje_agencia || 10);
-    const importeAgenciaLocal = formatCifra(liquidacion.importe_agencia || (liquidacion.importe * porcentajeAgenciaLocal / 100));
-    const devengado = formatCifra(liquidacion.devengado);
+    const importeAgenciaNumero = Number(liquidacion.importe_agencia ?? (importeNumero * porcentajeAgenciaLocal / 100));
+    const devengadoNumero = Number(liquidacion.devengado ?? (importeNumero - importeAgenciaNumero));
     const tributario = Number(liquidacion.tributario || 5);
-    const tributarioMonto = formatCifra(liquidacion.tributario_monto || (Number(devengado) * tributario / 100));
-    const comisionBancaria = formatCifra(liquidacion.comision_bancaria);
-    const gastoEmpresa = formatCifra(liquidacion.gasto_empresa);
-    const netoPagar = formatCifra(liquidacion.neto_pagar);
-    
-    const subtotal = formatCifra(Number(devengado) - Number(tributarioMonto));
-    const importe = formatCifra(liquidacion.importe);
-    
+    const tributarioMontoNumero = Number(liquidacion.tributario_monto ?? (devengadoNumero * tributario / 100));
+    const comisionBancariaNumero = Number(liquidacion.comision_bancaria || 0);
+    const gastoEmpresaNumero = Number(liquidacion.gasto_empresa || 0);
+    const subtotalNumero = devengadoNumero - tributarioMontoNumero;
+    const netoPagarNumero = Number(liquidacion.neto_pagar ?? (subtotalNumero - comisionBancariaNumero - gastoEmpresaNumero));
+    const importe = formatCifra(importeNumero);
+    const importeAgenciaLocal = formatCifra(importeAgenciaNumero);
+    const devengado = formatCifra(devengadoNumero);
+    const tributarioMonto = formatCifra(tributarioMontoNumero);
+    const comisionBancaria = formatCifra(comisionBancariaNumero);
+    const gastoEmpresa = formatCifra(gastoEmpresaNumero);
+    const subtotal = formatCifra(subtotalNumero);
+    const netoPagar = formatCifra(netoPagarNumero);
+
+    const datosRealizador = [
+      nombreRealizadorCompleto,
+      realizador?.codigo,
+      realizador?.direccion,
+      realizador?.municipio?.nombre,
+      realizador?.provincia?.nombre,
+    ].filter(Boolean).join(', ');
+    const datosCliente = [
+      nombreClienteCompleto,
+      clienteProyecto?.codigo,
+      clienteProyecto?.direccion,
+      clienteProyecto?.municipio?.nombre,
+      clienteProyecto?.provincia?.nombre,
+    ].filter(Boolean).join(', ');
+    const cuentaRealizadorTexto = cuentaRealizador || 'N/A';
+    const cuentaClienteTexto = cuentaCliente || 'N/A';
+
     const fechaLiquidacion = formatFecha(liquidacion.fecha_liquidacion) || 'N/A';
     
     return `<!DOCTYPE html>
@@ -773,16 +814,21 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .header-box-row.total-final { font-weight: 800; font-size: 13px; border-top: 1px solid #000; margin-top: 6px; padding-top: 6px; }
         .fila-fechas { display: flex; justify-content: space-between; margin: 18px 0 12px 0; border-bottom: none; padding-bottom: 12px; }
         .bloque-fecha { font-weight: 600; font-size: 13px; }
-        .info-personas { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 20px; }
-        .info-proyecto { background: white; padding: 12px; border: 1px solid black; font-size: 12.5px; min-width: 0; }
-        .info-proyecto-title { font-weight: 800; text-transform: uppercase; margin-bottom: 7px; border-bottom: 1px solid black; padding-bottom: 4px; }
+        .info-personas { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 16px; }
+        .info-proyecto { background: white; padding: 8px 0; border: 0; border-bottom: 1px solid #999; font-size: 12.5px; min-width: 0; }
+        .info-proyecto-title { font-weight: 800; text-transform: uppercase; text-align: center; margin-bottom: 6px; }
         .info-proyecto-row { margin-bottom: 4px; }
-        .proyecto-item { min-width: 180px; margin-bottom: 6px; }
+        .datos-persona { line-height: 1.4; overflow-wrap: anywhere; }
+        .cuenta-persona { margin-top: 3px; }
+        .descripcion-resumen { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; margin-top: 12px; margin-bottom: 20px; }
+        .texto-descripcion { min-width: 0; }
+        .proyecto-item { min-width: 180px; margin-bottom: 8px; }
         .proyecto-item strong { font-weight: 800; }
-        .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 8px; margin-bottom: 20px; }
-        .cuadro-totales { width: 280px; border: 1px solid #111; background: #fefcf5; padding: 12px 15px; font-size: 13px; font-family: monospace; }
-        .linea-total { display: flex; justify-content: space-between; margin-bottom: 6px; }
-        .total-final { font-weight: 800; font-size: 15px; border-top: 1px solid #000; margin-top: 8px; padding-top: 6px; }
+        .resumen-derecha { display: flex; justify-content: flex-end; }
+        .cuadro-totales { width: 100%; border: 1px solid #111; background: #fefcf5; padding: 12px 15px; font-size: 12px; font-family: monospace; }
+        .linea-total { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+        .linea-total span:last-child { text-align: right; white-space: nowrap; }
+        .total-final { font-weight: 800; font-size: 14px; border-top: 1px solid #000; margin-top: 8px; padding-top: 6px; }
         .devengado-total-row { font-weight: bold; border-top: 1px solid #333; margin-top: 6px; padding-top: 4px; }
         .firmas { display: flex; flex-direction: column; gap: 20px; margin-top: 32px; margin-bottom: 16px; }
         .fila-nombres { display: flex; justify-content: space-between; gap: 20px; }
@@ -791,7 +837,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .bloque-firma p { margin: 2px 0; }
         .cargo { font-size: 10px; color: #2c2c2c; }
         .nota-revisado { margin-top: 18px; font-size: 10px; text-align: right; border-top: 1px solid #ddd; padding-top: 8px; font-style: italic; }
-        @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; margin-top: 15px; } .info-personas { grid-template-columns: 1fr; } }
+        @media (max-width: 650px) { .documento { padding: 1rem; } .descripcion-resumen { grid-template-columns: 1fr; } .cuadro-totales { width: 100%; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; margin-top: 15px; } .info-personas { grid-template-columns: 1fr; } }
         @page { margin: 0; }
         @media print {
           body { background: white; display: block; padding: 0; min-height: auto; align-items: flex-start; }
@@ -832,20 +878,35 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     <div class="info-personas">
         <div class="info-proyecto">
             <div class="info-proyecto-title">Realizador</div>
-            <div class="info-proyecto-row"><strong>Nombre:</strong> ${nombreRealizadorBase || 'N/A'}</div>
-            <div class="info-proyecto-row"><strong>Apellidos:</strong> ${apellidosRealizador || 'N/A'}</div>
-            <div class="info-proyecto-row"><strong>Código:</strong> ${realizador?.codigo || 'N/A'}</div>
-            <div class="info-proyecto-row"><strong>Cuenta bancaria:</strong> ${cuentaRealizador}</div>
+            <div class="info-proyecto-row datos-persona">${datosRealizador || 'N/A'}</div>
+            <div class="info-proyecto-row cuenta-persona"><strong>Cuenta bancaria:</strong> ${cuentaRealizadorTexto}</div>
         </div>
         <div class="info-proyecto">
             <div class="info-proyecto-title">Proyecto</div>
-            <div class="info-proyecto-row"><strong>Nombre:</strong> ${clienteNatural?.nombre || clienteProyecto?.nombre || 'N/A'}</div>
+            <div class="info-proyecto-row datos-persona">${datosCliente || 'N/A'}</div>
+            <div class="info-proyecto-row cuenta-persona"><strong>Cuenta bancaria:</strong> ${cuentaClienteTexto}</div>
         </div>
     </div>
-    ${descripcionLiquidacion ? `<div class="proyecto-item"><strong>Descripción:</strong> ${descripcionLiquidacion}</div>` : ''}
-    ${observacionLiquidacion ? `<div class="proyecto-item"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
 
-    
+    <div class="descripcion-resumen">
+        <div class="texto-descripcion">
+            ${descripcionLiquidacion ? `<div class="proyecto-item"><strong>Descripción:</strong> ${descripcionLiquidacion}</div>` : ''}
+            ${observacionLiquidacion ? `<div class="proyecto-item"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
+        </div>
+        <div class="resumen-derecha">
+            <div class="cuadro-totales">
+                <div class="header-box-title">Información de la liquidación</div>
+                <div class="linea-total"><span>Importe:</span><span>${importe}</span></div>
+                <div class="linea-total"><span>Importe agencia (${porcentajeAgenciaLocal}%):</span><span>${importeAgenciaLocal}</span></div>
+                <div class="linea-total devengado-total-row"><span>Importe devengado:</span><span>${devengado}</span></div>
+                <div class="linea-total"><span>Tributario (${tributario}%):</span><span>${tributarioMonto}</span></div>
+                <div class="linea-total"><span>Subtotal:</span><span>${subtotal}</span></div>
+                <div class="linea-total"><span>Comisión bancaria:</span><span>${comisionBancaria}</span></div>
+                <div class="linea-total"><span>Gasto de empresa:</span><span>${gastoEmpresa}</span></div>
+                <div class="linea-total total-final"><span>Neto a pagar:</span><span>${netoPagar}</span></div>
+            </div>
+        </div>
+    </div>
 
     <div class="print-footer">
     <div class="firmas">
