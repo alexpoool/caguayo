@@ -7,6 +7,7 @@ class CuentaBase(SQLModel):
     id_cliente: Optional[int] = None
     id_dependencia: Optional[int] = None
     id_moneda: Optional[int] = None
+    id_tipo_cuenta: Optional[int] = None
     titular: Optional[str] = None
     banco: Optional[str] = None
     sucursal: Optional[int] = None
