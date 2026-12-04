@@ -11,6 +11,7 @@ export * from './MobileRecordCard';
 export * from './Table';
 export * from './ConfirmModal';
 export * from './Modal';
+export * from './FilterModal';
 export * from './FormModal';
 export * from './ModalShell';
 export * from './Skeleton';
