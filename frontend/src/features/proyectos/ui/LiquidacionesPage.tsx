@@ -807,15 +807,15 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .direccion-contacto { font-size: 11.5px; margin-top: 6px; line-height: 1.2; }
         .telefonos { font-size: 12px; font-weight: 500; margin-top: 4px; }
         .email { font-size: 12px; color: black; }
-        .header-box { border: 2px solid black; background: white; padding: 10px 15px; min-width: 180px; border-radius: 4px; }
+        .header-box { width: 250px; flex: 0 0 250px; border: 2px solid black; background: white; padding: 10px 15px; min-width: 0; border-radius: 4px; }
         .header-box-title { font-size: 14px; font-weight: 800; text-transform: uppercase; color: black; margin-bottom: 6px; border-bottom: 1px solid black; padding-bottom: 4px; }
         .header-box-row { font-size: 11px; margin-bottom: 3px; }
         .header-box-row strong { font-weight: 700; }
         .header-box-row.total-final { font-weight: 800; font-size: 13px; border-top: 1px solid #000; margin-top: 6px; padding-top: 6px; }
         .fila-fechas { display: flex; justify-content: space-between; margin: 18px 0 12px 0; border-bottom: none; padding-bottom: 12px; }
         .bloque-fecha { font-weight: 600; font-size: 13px; }
-        .info-personas { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 16px; }
-        .info-proyecto { background: white; padding: 8px 0; border: 0; border-bottom: 1px solid #999; font-size: 12.5px; min-width: 0; }
+        .info-personas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .info-proyecto { background: white; padding: 10px 12px; border: 1px solid #111; border-radius: 3px; font-size: 12.5px; min-width: 0; box-sizing: border-box; }
         .info-proyecto-title { font-weight: 800; text-transform: uppercase; text-align: center; margin-bottom: 6px; }
         .info-proyecto-row { margin-bottom: 4px; }
         .datos-persona { line-height: 1.4; overflow-wrap: anywhere; }
@@ -825,7 +825,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .proyecto-item { min-width: 180px; margin-bottom: 8px; }
         .proyecto-item strong { font-weight: 800; }
         .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 12px; }
-        .cuadro-totales { width: 100%; border: 1px solid #111; background: #fefcf5; padding: 12px 15px; font-size: 12px; font-family: monospace; }
+        .cuadro-totales { width: 250px; flex: 0 0 250px; border: 2px solid #111; border-radius: 4px; background: #fefcf5; padding: 12px 15px; font-size: 12px; font-family: monospace; box-sizing: border-box; }
         .linea-total { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
         .linea-total span:last-child { text-align: right; white-space: nowrap; }
         .total-final { font-weight: 800; font-size: 14px; border-top: 1px solid #000; margin-top: 8px; padding-top: 6px; }
@@ -837,7 +837,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .bloque-firma p { margin: 2px 0; }
         .cargo { font-size: 10px; color: #2c2c2c; }
         .nota-revisado { margin-top: 18px; font-size: 10px; text-align: right; border-top: 1px solid #ddd; padding-top: 8px; font-style: italic; }
-        @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; margin-top: 15px; } .info-personas { grid-template-columns: 1fr; } }
+        @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .info-personas { grid-template-columns: 1fr; } }
         @page { margin: 0; }
         @media print {
           body { background: white; display: block; padding: 0; min-height: auto; align-items: flex-start; }
@@ -891,8 +891,8 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     <div class="descripcion-resumen">
         <div class="texto-descripcion">
             ${descripcionLiquidacion ? `<div class="proyecto-item"><strong>Descripción:</strong> ${descripcionLiquidacion}</div>` : ''}
-            ${observacionLiquidacion ? `<div class="proyecto-item"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
         </div>
+        ${observacionLiquidacion ? `<div class="texto-observaciones proyecto-item"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
         <div class="resumen-derecha">
             <div class="cuadro-totales">
                 <div class="header-box-title">Información de la liquidación</div>
