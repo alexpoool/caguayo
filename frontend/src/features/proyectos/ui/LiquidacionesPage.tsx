@@ -820,11 +820,11 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .info-proyecto-row { margin-bottom: 4px; }
         .datos-persona { line-height: 1.4; overflow-wrap: anywhere; }
         .cuenta-persona { margin-top: 3px; }
-        .descripcion-resumen { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; margin-top: 12px; margin-bottom: 20px; }
+        .descripcion-resumen { display: block; margin-top: 12px; margin-bottom: 20px; }
         .texto-descripcion { min-width: 0; }
         .proyecto-item { min-width: 180px; margin-bottom: 8px; }
         .proyecto-item strong { font-weight: 800; }
-        .resumen-derecha { display: flex; justify-content: flex-end; }
+        .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 12px; }
         .cuadro-totales { width: 100%; border: 1px solid #111; background: #fefcf5; padding: 12px 15px; font-size: 12px; font-family: monospace; }
         .linea-total { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
         .linea-total span:last-child { text-align: right; white-space: nowrap; }
@@ -837,7 +837,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .bloque-firma p { margin: 2px 0; }
         .cargo { font-size: 10px; color: #2c2c2c; }
         .nota-revisado { margin-top: 18px; font-size: 10px; text-align: right; border-top: 1px solid #ddd; padding-top: 8px; font-style: italic; }
-        @media (max-width: 650px) { .documento { padding: 1rem; } .descripcion-resumen { grid-template-columns: 1fr; } .cuadro-totales { width: 100%; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; margin-top: 15px; } .info-personas { grid-template-columns: 1fr; } }
+        @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; margin-top: 15px; } .info-personas { grid-template-columns: 1fr; } }
         @page { margin: 0; }
         @media print {
           body { background: white; display: block; padding: 0; min-height: auto; align-items: flex-start; }
