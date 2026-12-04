@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import type { CasosUsoProyectos } from '../application/casos-uso';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label, DateInput, Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, ConfirmModal, ModalOverlay, FormModal,
-  CreateButton, IconButton, MobileRecordCard,
+  CreateButton, IconButton, MobileRecordCard, FilterButton, FilterModal,
 } from '@/shared/ui/components';
 import { ClienteFormContainer as ClienteForm } from '@/app/container/terceros-cliente-form';
 
@@ -33,6 +33,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const [isSaving, setIsSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>('TODAS');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftEstadoFiltro, setDraftEstadoFiltro] = useState<EstadoFiltro>('TODAS');
   const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: ProyectoServicio | null }>({ isOpen: false, item: null });
   const [detailContrato, setDetailContrato] = useState<ContratoWithDetails | null>(null);
   const [detailContratoLoading, setDetailContratoLoading] = useState(false);
@@ -593,24 +595,33 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             </p>
           </div>
         </div>
-        <CreateButton label="Nuevo Proyecto" onClick={() => openForm()} />
+        <div className="flex items-center gap-2">
+          <FilterButton onClick={() => { setDraftEstadoFiltro(estadoFiltro); setFilterOpen(true); }} active={estadoFiltro !== 'TODAS'} />
+          <CreateButton label="Nuevo Proyecto" onClick={() => openForm()} />
+        </div>
       </div>
 
-      <div className="flex gap-2 mb-4">
-        {(['PENDIENTE', 'EN NEGOCIACION', 'EN PROCESO', 'TERMINADA', 'CANCELADA', 'TODAS'] as EstadoFiltro[]).map((estado) => (
-          <button
-            key={estado}
-            onClick={() => setEstadoFiltro(estado)}
-            className={`px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-              estadoFiltro === estado
-                ? 'bg-brand-600 text-white'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            }`}
+      <FilterModal
+        isOpen={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        onApply={() => { setEstadoFiltro(draftEstadoFiltro); setFilterOpen(false); }}
+        onClear={() => setDraftEstadoFiltro('TODAS')}
+        title="Filtros de proyectos"
+      >
+        <div>
+          <Label htmlFor="proyectos-estado-filtro">Estado</Label>
+          <select
+            id="proyectos-estado-filtro"
+            value={draftEstadoFiltro}
+            onChange={(e) => setDraftEstadoFiltro(e.target.value as EstadoFiltro)}
+            className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
           >
-            {estado}
-          </button>
-        ))}
-      </div>
+            {(['TODAS', 'PENDIENTE', 'EN NEGOCIACION', 'EN PROCESO', 'TERMINADA', 'CANCELADA'] as EstadoFiltro[]).map((estado) => (
+              <option key={estado} value={estado}>{estado === 'TODAS' ? 'Todos los estados' : estado}</option>
+            ))}
+          </select>
+        </div>
+      </FilterModal>
 
       <div className="flex gap-2">
         <div className="flex-1 relative max-w-md">
