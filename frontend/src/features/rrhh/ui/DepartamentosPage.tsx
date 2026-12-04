@@ -37,6 +37,8 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
+  FilterButton,
+  FilterModal,
 } from '@/shared/ui/components';
 
 interface Props {
@@ -52,6 +54,8 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
   const [editing, setEditing] = useState<RrhhDepartamento | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filtroEstado, setFiltroEstado] = useState<'todos' | 'activo' | 'inactivo'>('todos');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftFiltroEstado, setDraftFiltroEstado] = useState<'todos' | 'activo' | 'inactivo'>('todos');
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     departamento: RrhhDepartamento | null;
@@ -192,17 +196,25 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
             className="pl-9"
           />
         </div>
-        <select
-          value={filtroEstado}
-          onChange={(e) => setFiltroEstado(e.target.value as any)}
-          className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-        >
-          <option value="todos">Todos</option>
-          <option value="activo">Activos</option>
-          <option value="inactivo">Inactivos</option>
-        </select>
+        <FilterButton onClick={() => { setDraftFiltroEstado(filtroEstado); setFilterOpen(true); }} active={filtroEstado !== 'todos'} />
         <CreateButton label="Nuevo departamento" onClick={handleNuevo} size="sm" />
       </div>
+      <FilterModal
+        isOpen={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        onApply={() => { setFiltroEstado(draftFiltroEstado); setFilterOpen(false); }}
+        onClear={() => setDraftFiltroEstado('todos')}
+        title="Filtros de departamentos"
+      >
+        <div>
+          <Label htmlFor="departamentos-estado-filtro">Estado</Label>
+          <select id="departamentos-estado-filtro" value={draftFiltroEstado} onChange={(e) => setDraftFiltroEstado(e.target.value as 'todos' | 'activo' | 'inactivo')} className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+            <option value="todos">Todos</option>
+            <option value="activo">Activos</option>
+            <option value="inactivo">Inactivos</option>
+          </select>
+        </div>
+      </FilterModal>
 
       {/* Contenido */}
       <Card>
