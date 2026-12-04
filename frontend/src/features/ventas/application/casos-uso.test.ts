@@ -11,7 +11,7 @@ function repoFalso(
     crearContrato: vi.fn().mockResolvedValue({}),
     actualizarContrato: vi.fn().mockResolvedValue({}),
     eliminarContrato: vi.fn().mockResolvedValue(undefined),
-    actualizarSolicitud: vi.fn().mockResolvedValue({}),
+    actualizarProyectoServicio: vi.fn().mockResolvedValue({}),
     listarClientes: vi.fn().mockResolvedValue([]),
     obtenerCliente: vi.fn().mockResolvedValue({}),
     crearCliente: vi.fn().mockResolvedValue({}),
@@ -64,7 +64,7 @@ describe('crearCasosUsoVentas', () => {
     await casos.crearContrato({ nombre: 'Contrato' } as never);
     await casos.actualizarContrato(3, { nombre: 'Editado' } as never);
     await casos.eliminarContrato(3);
-    await casos.actualizarSolicitud(9, { id_contrato: 3 });
+    await casos.actualizarProyectoServicio(9, { estado: 'EN NEGOCIACION' });
     await casos.listarClientes(0, 20, 'CLIENTE,AMBAS', 'cliente', onTotal);
     await casos.obtenerCliente(7);
     await casos.crearCliente({ nombre: 'Cliente' } as never);
@@ -79,7 +79,7 @@ describe('crearCasosUsoVentas', () => {
     expect(repo.obtenerContrato).toHaveBeenCalledWith(3);
     expect(repo.actualizarContrato).toHaveBeenCalledWith(3, { nombre: 'Editado' });
     expect(repo.eliminarContrato).toHaveBeenCalledWith(3);
-    expect(repo.actualizarSolicitud).toHaveBeenCalledWith(9, { id_contrato: 3 });
+    expect(repo.actualizarProyectoServicio).toHaveBeenCalledWith(9, { id_contrato: 3 });
     expect(repo.listarClientes).toHaveBeenCalledWith(
       0,
       20,

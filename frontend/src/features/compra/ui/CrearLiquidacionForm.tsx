@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { formatCifra } from '@/utils/decimal';
 import { useQuery } from '@tanstack/react-query';
 import { Input, Label } from '@/shared/ui/components';
 import type { CasosUsoCompra } from '../application/casos-uso';
@@ -511,10 +512,10 @@ if (!filtroCliente) {
                           </td>
                           <td className="px-3 py-2">{prod.producto_nombre || prod.producto?.nombre || `Producto ${prod.id_producto}`}</td>
                           <td className="px-3 py-2">{getMonedaNombre(prod.id_moneda)}</td>
-                          <td className="px-3 py-2 text-right">{prod.cantidad}</td>
-                          <td className="px-3 py-2 text-right">${prod.precio.toLocaleString()}</td>
+                          <td className="px-3 py-2 text-right">{formatCifra(prod.cantidad)}</td>
+                          <td className="px-3 py-2 text-right">${formatCifra(prod.precio)}</td>
                           <td className="px-3 py-2 text-right font-medium">
-                            ${(prod.precio * prod.cantidad).toLocaleString()}
+                            ${formatCifra(prod.precio * prod.cantidad)}
                           </td>
                         </tr>
                       ))}
@@ -533,7 +534,7 @@ if (!filtroCliente) {
                 <div className="flex gap-4 mb-4 text-sm">
                   <span><strong>{resumen.cantidadProductos}</strong> productos</span>
                   <span>|</span>
-                  <span>Cantidad a liquidar: <strong>{resumen.totalCantidad}</strong> unidades</span>
+                  <span>Cantidad a liquidar: <strong>{formatCifra(resumen.totalCantidad)}</strong> unidades</span>
                   <span>|</span>
                   <span>Total: <strong className="text-green-600">${resumen.totalMonto.toFixed(2)}</strong></span>
                 </div>
@@ -551,13 +552,13 @@ if (!filtroCliente) {
                     {resumen.productos.map((p, i) => (
                       <tr key={i}>
                         <td className="px-3 py-2">{p.nombre}</td>
-                        <td className="px-3 py-2 text-right">{p.cantidad}</td>
+                        <td className="px-3 py-2 text-right">{formatCifra(p.cantidad)}</td>
                         <td className="px-3 py-2 text-right">${p.importe.toFixed(2)}</td>
                       </tr>
                     ))}
                     <tr className="font-semibold bg-gray-50">
                       <td className="px-3 py-2">TOTAL</td>
-                      <td className="px-3 py-2 text-right">{resumen.totalCantidad}</td>
+                      <td className="px-3 py-2 text-right">{formatCifra(resumen.totalCantidad)}</td>
                       <td className="px-3 py-2 text-right">${resumen.totalMonto.toFixed(2)}</td>
                     </tr>
                   </tbody>
@@ -623,35 +624,35 @@ if (!filtroCliente) {
               <div className="space-y-1">
                 <div className="flex justify-between">
                   <span className="text-base font-bold text-gray-800">IMPORTE:</span>
-                  <span className="text-base font-bold text-gray-800">{calculateImporte().toLocaleString()}</span>
+                  <span className="text-base font-bold text-gray-800">{formatCifra(calculateImporte())}</span>
                 </div>
                 <div className="flex justify-between pl-4">
                     <span className="text-sm text-gray-500">Importe comisión ({Number(formData.comision_gestion_porcentaje ?? DEFAULTS.PORCENTAJE_COMISION)}%):</span>
-                  <span className="text-sm text-gray-500">- {calculateImporteGestion().toLocaleString()}</span>
+                  <span className="text-sm text-gray-500">- {formatCifra(calculateImporteGestion())}</span>
                 </div>
                 <div className="flex justify-between border-b border-gray-200 pb-1">
                   <span className="text-base font-semibold text-red-600">DEVENGADO:</span>
-                  <span className="text-base font-semibold text-red-600">{calculateDevengado().toLocaleString()}</span>
+                  <span className="text-base font-semibold text-red-600">{formatCifra(calculateDevengado())}</span>
                 </div>
                 <div className="flex justify-between pl-4">
                   <span className="text-sm text-gray-500">Tributario ({Number(formData.tributario || 0)}%):</span>
-                  <span className="text-sm text-gray-500">- {calculateTributarioMonto().toLocaleString()}</span>
+                  <span className="text-sm text-gray-500">- {formatCifra(calculateTributarioMonto())}</span>
                 </div>
                 <div className="flex justify-between border-b border-gray-200 pb-1">
                   <span className="text-base font-semibold text-gray-700">SUBTOTAL:</span>
-                  <span className="text-base font-semibold text-gray-700">{calculateSubtotal().toLocaleString()}</span>
+                  <span className="text-base font-semibold text-gray-700">{formatCifra(calculateSubtotal())}</span>
                 </div>
                 <div className="flex justify-between pl-4">
                   <span className="text-sm text-gray-500">Gasto Empresa:</span>
-                  <span className="text-sm text-gray-500">- {Number(formData.gasto_empresa || 0).toLocaleString()}</span>
+                  <span className="text-sm text-gray-500">- {formatCifra(Number(formData.gasto_empresa || 0))}</span>
                 </div>
                 <div className="flex justify-between pl-4">
                   <span className="text-sm text-gray-500">Comisión:</span>
-                  <span className="text-sm text-gray-500">- {Number(formData.comision_bancaria || 0).toLocaleString()}</span>
+                  <span className="text-sm text-gray-500">- {formatCifra(Number(formData.comision_bancaria || 0))}</span>
                 </div>
                 <div className="flex justify-between border-t-2 border-gray-300 pt-2 mt-1">
                   <span className="text-lg font-bold text-gray-800">NETO A PAGAR:</span>
-                  <span className="text-lg font-bold text-green-600">{calculateNetoPagar().toLocaleString()}</span>
+                  <span className="text-lg font-bold text-green-600">{formatCifra(calculateNetoPagar())}</span>
                 </div>
               </div>
             </div>
