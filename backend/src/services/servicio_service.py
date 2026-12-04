@@ -1389,7 +1389,10 @@ class PersonaLiquidacionService:
         )
 
         update_data = PersonaLiquidacionUpdate(
-            numero=data.numero,
+            # El número es un identificador documental: solo se genera al crear.
+            # Una actualización nunca debe renumerar la liquidación, aunque el
+            # cliente envíe un valor distinto o null.
+            numero=liq.numero,
             id_etapa=data.id_etapa,
             id_persona=data.id_persona,
             importe=importe,
