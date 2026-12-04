@@ -741,7 +741,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
       ? [clienteProyecto.cuentas[0].banco, clienteProyecto.cuentas[0].numero_cuenta].filter(Boolean).join(' - ')
       : 'N/A';
 
-    const nombreMoneda = moneda?.nombre || '';
+    const nombreMoneda = moneda?.denominacion || '';
 
     const descripcionLiquidacion = liquidacion?.descripcion || '';
     const observacionLiquidacion = liquidacion?.observacion || '';
@@ -800,7 +800,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .texto { font-family: 'Courier New', 'Monaco', monospace; font-size: 13px; line-height: 1.2; color: #111; }
         .header-tcp { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; gap: 15px; }
         .header-logo { display: flex; align-items: center; gap: 10px; min-width: 120px; }
-        .header-logo img { width: 160px; height: 160px; object-fit: contain; }
+        .header-logo img { width: 160px; height: 160px; object-fit: contain; background: transparent; mix-blend-mode: multiply; }
         .header-center { text-align: center; flex: 1; }
         .tcp-title { font-size: 26px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: black; }
         .nombre-titular { font-size: 15px; font-weight: bold; margin-top: 6px; }
@@ -809,8 +809,8 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .email { font-size: 12px; color: black; }
         .header-box { width: 250px; flex: 0 0 250px; border: 2px solid black; background: white; padding: 10px 15px; min-width: 0; border-radius: 4px; }
         .header-box-title { font-size: 14px; font-weight: 800; text-transform: uppercase; color: black; margin-bottom: 6px; border-bottom: 1px solid black; padding-bottom: 4px; }
-        .header-box-row { font-size: 11px; margin-bottom: 3px; }
-        .header-box-row strong { font-weight: 700; }
+        .header-box-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 11px; margin-bottom: 3px; text-align: right; }
+        .header-box-row strong { flex: 0 0 auto; font-weight: 700; text-align: left; }
         .header-box-row.total-final { font-weight: 800; font-size: 13px; border-top: 1px solid #000; margin-top: 6px; padding-top: 6px; }
         .fila-fechas { display: flex; justify-content: space-between; margin: 18px 0 12px 0; border-bottom: none; padding-bottom: 12px; }
         .bloque-fecha { font-weight: 600; font-size: 13px; }
@@ -826,7 +826,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .proyecto-item { min-width: 180px; margin-bottom: 8px; }
         .proyecto-item strong { font-weight: 800; }
         .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 12px; }
-        .cuadro-totales { width: 250px; flex: 0 0 250px; border: 2px solid #111; border-radius: 4px; background: #fefcf5; padding: 12px 15px; font-size: 12px; font-family: monospace; box-sizing: border-box; }
+        .cuadro-totales { width: 250px; flex: 0 0 250px; border: 2px solid #111; border-radius: 4px; background: white; padding: 12px 15px; font-size: 12px; font-family: monospace; box-sizing: border-box; }
         .linea-total { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
         .linea-total span:last-child { text-align: right; white-space: nowrap; }
         .total-final { font-weight: 800; font-size: 14px; border-top: 1px solid #000; margin-top: 8px; padding-top: 6px; }
@@ -895,7 +895,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         </div>
         <div class="resumen-derecha">
             <div class="cuadro-totales">
-                <div class="header-box-title">Información de la liquidación</div>
                 <div class="linea-total"><span>Importe:</span><span>${importe}</span></div>
                 <div class="linea-total"><span>Importe agencia (${porcentajeAgenciaLocal}%):</span><span>${importeAgenciaLocal}</span></div>
                 <div class="linea-total devengado-total-row"><span>Importe devengado:</span><span>${devengado}</span></div>
