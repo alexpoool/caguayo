@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 from src.database.connection import get_session
@@ -38,8 +38,8 @@ async def actualizar_tipo_cuenta(tipo_id: int, data: TipoCuentaUpdate, db: Async
 @router.delete("/{tipo_id}", status_code=204)
 async def eliminar_tipo_cuenta(tipo_id: int, db: AsyncSession = Depends(get_session)):
     try:
-        if not await tipo_cuenta_service.delete(db, tipo_id):
-            raise HTTPException(status_code=404, detail="Tipo de cuenta no encontrado")
+        # GenericService.delete lanza 404 si no existe y devuelve None si elimina correctamente.
+        await tipo_cuenta_service.delete(db, tipo_id)
     except IntegrityError:
         await db.rollback()
         raise HTTPException(status_code=409, detail="No se puede eliminar: hay cuentas que usan este tipo")
