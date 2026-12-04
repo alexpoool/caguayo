@@ -986,31 +986,7 @@ function PestanaSolicitudes() {
             <p className="text-xs text-gray-400">Global, sin filtros de fecha</p>
           </div>
         </CardHeader>
-        <FilterModal
-          isOpen={filterOpen}
-          onClose={() => setFilterOpen(false)}
-          onApply={aplicarFiltros}
-          onClear={limpiarFiltros}
-          title="Filtros de solicitudes"
-        >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Estado</label>
-              <select value={draftEstado} onChange={(e) => setDraftEstado(e.target.value as RrhhEstadoSolicitud | '')} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
-                <option value="">Todos los estados</option>
-                {ESTADOS_SOLICITUD.map((e) => <option key={e} value={e}>{capital(e)}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Desde</label>
-              <DateInput value={draftDesde} onChange={setDraftDesde} title="Desde" wrapperClassName="w-full" />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Hasta</label>
-              <DateInput value={draftHasta} onChange={setDraftHasta} title="Hasta" wrapperClassName="w-full" />
-            </div>
-          </div>
-        </FilterModal>
+
         <CardContent>
           {cargandoResumen ? (
             <LoadingRows />
@@ -1065,6 +1041,31 @@ function PestanaSolicitudes() {
               Exportar CSV
             </Button>
           </div>
+        <FilterModal
+          isOpen={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          onApply={aplicarFiltros}
+          onClear={limpiarFiltros}
+          title="Filtros de solicitudes"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Estado</label>
+              <select value={draftEstado} onChange={(e) => setDraftEstado(e.target.value as RrhhEstadoSolicitud | '')} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                <option value="">Todos los estados</option>
+                {ESTADOS_SOLICITUD.map((e) => <option key={e} value={e}>{capital(e)}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Desde</label>
+              <DateInput value={draftDesde} onChange={setDraftDesde} title="Desde" wrapperClassName="w-full" />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Hasta</label>
+              <DateInput value={draftHasta} onChange={setDraftHasta} title="Hasta" wrapperClassName="w-full" />
+            </div>
+          </div>
+        </FilterModal>
         </CardHeader>
         <CardContent>
           {isLoading ? (
