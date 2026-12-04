@@ -7,7 +7,6 @@ import {
   RefreshCw,
   Loader2,
   MessageCircle,
-  Plus,
   Send,
   Users,
   Wifi,
@@ -17,6 +16,7 @@ import { useAuth } from '@/shared/ui/auth';
 import type { CasosUsoMensajeria } from '../application/casos-uso';
 import type { ContactoMensajeria, Conversacion, Mensaje } from '../domain/mensajeria';
 import { useMensajeria } from './useMensajeria';
+import { CreateButton } from '@/shared/ui/components';
 
 function fechaCorta(valor: string | null): string {
   if (!valor) return '';
@@ -195,15 +195,12 @@ export function MensajeriaPage({ casosUso }: { casosUso: CasosUsoMensajeria }) {
               Conversaciones
               {totalNoLeidos > 0 && <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs text-brand-700" aria-label={`${totalNoLeidos} mensajes sin leer`}>{totalNoLeidos > 99 ? '99+' : totalNoLeidos}</span>}
             </h2>
-            <button
-              type="button"
-              disabled={bandejaBloqueada}
+            <CreateButton
+              label="Nueva conversación"
+              size="sm"
               onClick={() => setMostrarNueva((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Nueva
-            </button>
+              disabled={bandejaBloqueada}
+            />
           </div>
 
           <div className="flex gap-2 border-b border-gray-200 px-4 py-2">
