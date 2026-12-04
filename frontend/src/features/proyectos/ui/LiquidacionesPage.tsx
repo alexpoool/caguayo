@@ -855,10 +855,17 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
             <div class="email">${empresaEmail}</div>
             ${empresaReeup ? `<div class="direccion-contacto" style="margin-top: 2px;">Código: ${empresaReeup}</div>` : ''}
         </div>
+        <div class="header-box">
+            <div class="header-box-title">Liquidación</div>
+            <div class="header-box-row"><strong>Número:</strong> ${liquidacion.numero || 'N/A'}</div>
+            <div class="header-box-row"><strong>Moneda:</strong> ${nombreMoneda || 'N/A'}</div>
+            <div class="header-box-row"><strong>Fecha:</strong> ${fechaLiquidacion}</div>
+            <div class="header-box-row" style="border-top: 1px solid black; padding-top: 4px; margin-top: 4px;"><strong>Contrato:</strong> ${codigoContrato}</div>
+            <div class="header-box-row"><strong>Valor:</strong> ${valorContrato}</div>
+            <div class="header-box-row"><strong>Factura:</strong> ${facturaLiquidacion || 'N/A'}</div>
+            <div class="header-box-row"><strong>Ref. pago:</strong> ${referenciaBancaria || 'N/A'}</div>
+        </div>
     </div>
-
-    <div class="fila-fechas">
-        <div class="bloque-fecha">Fecha de liquidación: ${fechaLiquidacion}</div>
     </div>
 
     <div class="info-personas">
