@@ -816,7 +816,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .texto-descripcion { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
         .texto-descripcion strong { font-weight: 800; }
         .resumen-derecha { flex: 0 0 250px; margin-top: 0; }
-        .texto-observaciones { width: 250px; max-width: 100%; margin-left: 0; text-align: left; }
+        .texto-observaciones { width: 250px; max-width: 100%; margin-left: auto; text-align: left; }
         .proyecto-item { min-width: 180px; margin-bottom: 8px; }
         .proyecto-item strong { font-weight: 800; }
         .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 0; }
@@ -905,8 +905,8 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
                 <div class="linea-total total-final"><span>Neto a pagar:</span><span>${netoPagar}</span></div>
             </div>
         </div>
-        ${observacionLiquidacion ? `<div class="texto-observaciones proyecto-item"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
     </div>
+    ${observacionLiquidacion ? `<div class="texto-observaciones proyecto-item"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
 
     <div class="print-footer">
     <div class="firmas">
