@@ -13,6 +13,7 @@ import {
   TableCell,
   IconButton,
   MobileRecordCard,
+  CreateButton,
 } from '@/shared/ui/components';
 import { RefObject } from 'react';
 
