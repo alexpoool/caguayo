@@ -839,7 +839,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         </div>
         <div class="info-proyecto">
             <div class="info-proyecto-title">Proyecto</div>
-            <div class="info-proyecto-row"><strong>Nombre:</strong> ${clienteProyecto?.nombre_completo || clienteProyecto?.nombre || 'N/A'}</div>
+            <div class="info-proyecto-row"><strong>Nombre:</strong> ${clienteNatural?.nombre || clienteProyecto?.nombre || 'N/A'}</div>
         </div>
     </div>
     ${descripcionLiquidacion ? `<div class="proyecto-item"><strong>Descripción:</strong> ${descripcionLiquidacion}</div>` : ''}
