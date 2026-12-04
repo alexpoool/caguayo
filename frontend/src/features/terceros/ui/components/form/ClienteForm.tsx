@@ -92,6 +92,7 @@ export const ClienteForm: React.FC<ClienteFormProps> = ({
     queryFn: () => casosUso.listarMonedas(),
     enabled: !monedasProp?.length,
   });
+  const { data: tiposCuenta = [] } = useQuery({ queryKey: ["catalogos", "tipos-cuenta"], queryFn: () => casosUso.listarTiposCuenta() });
 
   const localProvincias = provincias?.length ? provincias : provinciasApi;
   const localTiposEntidad = tiposEntidad?.length ? tiposEntidad : tiposEntidadApi;
@@ -990,6 +991,7 @@ export const ClienteForm: React.FC<ClienteFormProps> = ({
               datos={cuentaDraft}
               setDatos={setCuentaDraft}
               monedas={localMonedas}
+              tiposCuenta={tiposCuenta}
               formErrors={cuentaErrors}
             />
           </div>
