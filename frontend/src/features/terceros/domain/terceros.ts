@@ -1,4 +1,5 @@
 import type { Especialidad, Moneda } from '@/types/index';
+import type { TipoCuenta } from '@/types/cuenta';
 import type { Municipio, Provincia } from '@/types/ubicacion';
 import type {
   Cliente,
@@ -9,6 +10,7 @@ import type {
   ClienteUpdate,
   Cuenta,
   TipoEntidad,
+  TipoCuenta,
 } from '@/types/ventas';
 
 export type {
@@ -70,6 +72,7 @@ export interface TercerosRepositorio {
   obtenerClienteJuridica(id: number): Promise<ClienteJuridica | null>;
   obtenerClienteTCP(id: number): Promise<ClienteTCP | null>;
   listarTiposEntidad(): Promise<TipoEntidad[]>;
+  listarTiposCuenta(): Promise<TipoCuenta[]>;
   listarProvincias(): Promise<Provincia[]>;
   listarMunicipios(provinciaId?: number): Promise<Municipio[]>;
   listarMonedas(): Promise<Moneda[]>;
