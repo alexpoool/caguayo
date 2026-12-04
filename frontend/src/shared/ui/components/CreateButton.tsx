@@ -43,7 +43,7 @@ export function CreateButton({
         className,
       )}
     >
-      {label}
+      {variant === 'solid' ? 'Nuevo' : label}
     </Button>
   );
 }
