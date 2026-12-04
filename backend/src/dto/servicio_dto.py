@@ -496,7 +496,6 @@ class PersonaLiquidacionCreate(PersonaLiquidacionBase):
 
 
 class PersonaLiquidacionUpdateInput(BusinessDecimalDTO):
-    numero: Optional[str] = None
     id_etapa: Optional[int] = None
     id_persona: Optional[int] = None
     id_pago: Optional[int] = None
@@ -521,7 +520,6 @@ class PersonaLiquidacionRead(PersonaLiquidacionBase):
 
 
 class PersonaLiquidacionUpdate(BusinessDecimalDTO):
-    numero: Optional[str] = None
     id_etapa: Optional[int] = None
     id_persona: Optional[int] = None
     id_pago: Optional[int] = None
