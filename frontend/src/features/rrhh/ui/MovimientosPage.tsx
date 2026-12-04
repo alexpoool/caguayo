@@ -47,6 +47,8 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
+  FilterButton,
+  FilterModal,
 } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
 import { addYears, toISODateLocal } from '@/utils/fecha';
@@ -262,6 +264,10 @@ function TablaMovimientos({
   const [filtroTipo, setFiltroTipo] = useState<number | ''>('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftFiltroTipo, setDraftFiltroTipo] = useState<number | ''>('');
+  const [draftDesde, setDraftDesde] = useState('');
+  const [draftHasta, setDraftHasta] = useState('');
   const [modalAbierto, setModalAbierto] = useState(false);
   const [editando, setEditando] = useState<FilaMovimiento | null>(null);
   const [aEliminar, setAEliminar] = useState<FilaMovimiento | null>(null);
@@ -504,6 +510,27 @@ function TablaMovimientos({
   };
 
   const hayFiltros = busqueda !== '' || filtroTipo !== '' || desde !== '' || hasta !== '';
+  const filtrosModalActivos = filtroTipo !== '' || desde !== '' || hasta !== '';
+
+  const abrirFiltros = () => {
+    setDraftFiltroTipo(filtroTipo);
+    setDraftDesde(desde);
+    setDraftHasta(hasta);
+    setFilterOpen(true);
+  };
+
+  const limpiarFiltros = () => {
+    setDraftFiltroTipo('');
+    setDraftDesde('');
+    setDraftHasta('');
+  };
+
+  const aplicarFiltros = () => {
+    setFiltroTipo(draftFiltroTipo);
+    setDesde(draftDesde);
+    setHasta(draftHasta);
+    setFilterOpen(false);
+  };
 
   return (
     <div className="space-y-4">
@@ -519,35 +546,37 @@ function TablaMovimientos({
                 className="pl-9"
               />
             </div>
-            <DateInput
-              value={desde}
-              onChange={(iso) => setDesde(iso)}
-              title="Desde"
-              wrapperClassName="w-44"
-            />
-            <DateInput
-              value={hasta}
-              onChange={(iso) => setHasta(iso)}
-              title="Hasta"
-              wrapperClassName="w-44"
-            />
-            <select
-              value={filtroTipo}
-              onChange={(e) => setFiltroTipo(e.target.value === '' ? '' : Number(e.target.value))}
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-            >
-              <option value="">Todos los tipos</option>
-              {opcionesTipo.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
+            <FilterButton onClick={abrirFiltros} active={filtrosModalActivos} />
             <CreateButton
               label={`Nueva ${cfg.etiqueta.toLowerCase()}`}
               onClick={abrirNuevo}
               size="sm"
             />
+            <FilterModal
+              isOpen={filterOpen}
+              onClose={() => setFilterOpen(false)}
+              onApply={aplicarFiltros}
+              onClear={limpiarFiltros}
+              title={`Filtros de ${cfg.plural.toLowerCase()}`}
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <Label>Desde</Label>
+                  <DateInput value={draftDesde} onChange={setDraftDesde} title="Desde" wrapperClassName="w-full" />
+                </div>
+                <div>
+                  <Label>Hasta</Label>
+                  <DateInput value={draftHasta} onChange={setDraftHasta} title="Hasta" wrapperClassName="w-full" />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label>Tipo</Label>
+                  <select value={draftFiltroTipo} onChange={(e) => setDraftFiltroTipo(e.target.value === '' ? '' : Number(e.target.value))} className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                    <option value="">Todos los tipos</option>
+                    {opcionesTipo.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                  </select>
+                </div>
+              </div>
+            </FilterModal>
             {empleadoFiltro !== null && (
               <span className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600 ring-1 ring-brand-100">
                 {empleadoPreseleccionado
