@@ -724,11 +724,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         }).catch(() => undefined)
       : undefined;
     const clienteNatural = clienteProyecto?.cliente_natural;
-    const apellidosCliente = clienteNatural
-      ? [clienteNatural.primer_apellido, clienteNatural.segundo_apellido].filter(Boolean).join(' ')
-      : '';
-    const codigoCliente = clienteProyecto?.codigo || 'N/A';
-    const cuentaCliente = clienteProyecto?.cuentas?.[0] ? [clienteProyecto.cuentas[0].banco, clienteProyecto.cuentas[0].numero_cuenta].filter(Boolean).join(' - ') : 'N/A';
     
     const nombreMoneda = moneda?.nombre || '';
     
@@ -778,12 +773,10 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .header-box-row.total-final { font-weight: 800; font-size: 13px; border-top: 1px solid #000; margin-top: 6px; padding-top: 6px; }
         .fila-fechas { display: flex; justify-content: space-between; margin: 18px 0 12px 0; border-bottom: none; padding-bottom: 12px; }
         .bloque-fecha { font-weight: 600; font-size: 13px; }
-        .info-personas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+        .info-personas { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 20px; }
         .info-proyecto { background: white; padding: 12px; border: 1px solid black; font-size: 12.5px; min-width: 0; }
         .info-proyecto-title { font-weight: 800; text-transform: uppercase; margin-bottom: 7px; border-bottom: 1px solid black; padding-bottom: 4px; }
         .info-proyecto-row { margin-bottom: 4px; }
-        .info-adicional { background: white; padding: 10px 12px; border: 1px solid black; margin-bottom: 20px; font-size: 12.5px; }
-        .info-adicional .proyecto-item { width: 100%; margin-bottom: 4px; }
         .proyecto-item { min-width: 180px; margin-bottom: 6px; }
         .proyecto-item strong { font-weight: 800; }
         .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 8px; margin-bottom: 20px; }
@@ -846,16 +839,11 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         </div>
         <div class="info-proyecto">
             <div class="info-proyecto-title">Proyecto</div>
-            <div class="info-proyecto-row"><strong>Nombre:</strong> ${clienteNatural?.nombre || clienteProyecto?.nombre_completo || clienteProyecto?.nombre || 'N/A'}</div>
-            <div class="info-proyecto-row"><strong>Apellidos:</strong> ${apellidosCliente || 'N/A'}</div>
-            <div class="info-proyecto-row"><strong>Código:</strong> ${codigoCliente}</div>
-            <div class="info-proyecto-row"><strong>Cuenta bancaria:</strong> ${cuentaCliente}</div>
+            <div class="info-proyecto-row"><strong>Nombre:</strong> ${clienteNatural?.nombre || clienteProyecto?.nombre || 'N/A'}</div>
         </div>
     </div>
-    ${descripcionLiquidacion || observacionLiquidacion ? `<div class="info-adicional">
-        ${descripcionLiquidacion ? `<div class="proyecto-item"><strong>Descripción:</strong> ${descripcionLiquidacion}</div>` : ''}
-        ${observacionLiquidacion ? `<div class="proyecto-item"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
-    </div>` : ''}
+    ${descripcionLiquidacion ? `<div class="proyecto-item"><strong>Descripción:</strong> ${descripcionLiquidacion}</div>` : ''}
+    ${observacionLiquidacion ? `<div class="proyecto-item"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
 
     
 
