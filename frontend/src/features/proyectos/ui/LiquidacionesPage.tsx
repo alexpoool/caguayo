@@ -809,7 +809,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .info-proyecto-title > span:first-child { grid-column: 2; }
         .info-proyecto-code { grid-column: 3; justify-self: end; font-size: 10.5px; font-weight: 700; text-transform: none; white-space: nowrap; }
         .info-proyecto-row { margin-bottom: 4px; }
-        .datos-persona { line-height: 1.5; overflow-wrap: anywhere; }
+        .datos-persona { line-height: 1.5; min-width: 0; overflow: visible; overflow-wrap: anywhere; } .datos-persona > div { display: block; max-width: 100%; min-width: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; word-break: normal; }
         .datos-persona > div { margin-bottom: 3px; }
         .cuenta-persona { margin-top: 6px; }
         .descripcion-resumen { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-top: 12px; margin-bottom: 20px; }
@@ -883,7 +883,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         <div class="info-proyecto">
             <div class="info-proyecto-title"><span>Proyecto</span>${codigoProyecto ? `<span class="info-proyecto-code">${codigoProyecto}</span>` : '<span></span>'}</div>
             <div class="info-proyecto-row datos-persona">
-                <div><strong>Nombre:</strong> ${nombreClienteCompleto || 'N/A'}</div>
+                <div class="nombre-cliente-documento"><strong>Nombre:</strong> ${nombreClienteCompleto || 'N/A'}</div>
                 <div><strong>Código:</strong> ${clienteProyecto?.codigo || 'N/A'}</div>
                 <div><strong>Dirección:</strong> ${direccionCliente || 'N/A'}</div>
             </div>
