@@ -680,7 +680,23 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     }).catch(() => undefined) : undefined;
     const codigoContrato = contrato?.codigo || 'N/A';
     const simboloContrato = contrato?.moneda?.simbolo || moneda?.simbolo || '';
-    const valorContrato = contrato ? `${formatCifra(contrato.monto)} ${simboloContrato}`.trim() : 'N/A';
+    let valorContratoTotal = Number(contrato?.monto || 0);
+    if (idContrato) {
+      let skipSuplementos = 0;
+      const limiteSuplementos = 100;
+      let suplementosContrato: SuplementoWithDetails[] = [];
+      do {
+        const pagina = await queryClient.fetchQuery({
+          queryKey: ['suplementos-documento', idContrato, skipSuplementos],
+          queryFn: () => casosUso.getSuplementosByContrato(idContrato!, skipSuplementos, limiteSuplementos),
+          staleTime: 5 * 60 * 1000,
+        }).catch(() => []);
+        suplementosContrato = pagina;
+        valorContratoTotal += pagina.reduce((total, suplemento) => total + Number(suplemento.monto || 0), 0);
+        skipSuplementos += pagina.length;
+      } while (suplementosContrato.length === limiteSuplementos);
+    }
+    const valorContrato = contrato ? `${formatCifra(valorContratoTotal)} ${simboloContrato}`.trim() : 'N/A';
     
     const confectionadoPor = user ? `${user.nombre || ''} ${user.primer_apellido || ''}`.trim() : '';
     const cargoUsuario = user?.cargo || '';
@@ -719,6 +735,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     const importe = formatCifra(liquidacion.importe);
     
     const fechaEmision = formatFecha(liquidacion.fecha_emision) || 'N/A';
+    const fechaLiquidacion = formatFecha(liquidacion.fecha_liquidacion) || 'N/A';
     
     return `<!DOCTYPE html>
 <html lang="es">
@@ -791,18 +808,11 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
             <div class="header-box-title">Liquidación</div>
             <div class="header-box-row"><strong>Número:</strong> ${liquidacion.numero || 'N/A'}</div>
             <div class="header-box-row"><strong>Moneda:</strong> ${nombreMoneda || 'N/A'}</div>
-            <div class="header-box-row"><strong>Contrato:</strong> ${codigoContrato}</div>
+            <div class="header-box-row"><strong>Fecha:</strong> ${fechaLiquidacion}</div>
+            <div class="header-box-row" style="border-top: 1px solid black; padding-top: 4px; margin-top: 4px;"><strong>Contrato:</strong> ${codigoContrato}</div>
             <div class="header-box-row"><strong>Valor:</strong> ${valorContrato}</div>
-            <div class="header-box-row"><strong>Referencia:</strong> ${referenciaBancaria || 'N/A'}</div>
             <div class="header-box-row"><strong>Factura:</strong> ${facturaLiquidacion || 'N/A'}</div>
-            <div class="header-box-row" style="border-top: 1px solid black; padding-top: 4px; margin-top: 4px;"><strong>IMPORTE:</strong> ${importe}</div>
-            <div class="header-box-row"><span style="color: #666;">Importe comisión (${porcentajeAgenciaLocal}%):</span> -${importeAgenciaLocal}</div>
-            <div class="header-box-row" style="font-weight: bold; border-bottom: 1px solid #333; padding-bottom: 4px;"><strong>DEVENGADO:</strong> ${devengado}</div>
-            <div class="header-box-row"><span style="color: #666;">Tributario(${tributario}%):</span> -${tributarioMonto}</div>
-            <div class="header-box-row" style="font-weight: bold; border-bottom: 1px solid #333; padding-bottom: 4px;"><strong>SUBTOTAL:</strong> ${subtotal}</div>
-            <div class="header-box-row"><span style="color: #666;">Gasto Empresa:</span> -${gastoEmpresa}</div>
-            <div class="header-box-row"><span style="color: #666;">Comisión:</span> -${comisionBancaria}</div>
-            <div class="header-box-row total-final"><strong>NETO A PAGAR:</strong> ${netoPagar}</div>
+            <div class="header-box-row"><strong>Ref. pago:</strong> ${referenciaBancaria || 'N/A'}</div>
         </div>
     </div>
     </div>
