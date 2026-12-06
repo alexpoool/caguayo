@@ -30,7 +30,11 @@ class LocalIdentityRepositoryImpl(
         require(firstName.isNotBlank() && firstSurname.isNotBlank()) { "El nombre y el primer apellido son obligatorios" }
         require(alias.isNotBlank()) { "El alias es obligatorio" }
 
-        val passwordHash = passwordHasher.hash(password)
+        val passwordHash = try {
+            passwordHasher.hash(password)
+        } finally {
+            password.fill('\u0000')
+        }
         database.withTransaction {
             check(dao.userCount() == 0) { "La configuración inicial ya fue completada" }
 
@@ -83,7 +87,12 @@ class LocalIdentityRepositoryImpl(
     override suspend fun authenticate(alias: String, password: CharArray): LocalLoginResult {
         val user = dao.findUserByAlias(alias.trim()) ?: return LocalLoginResult.InvalidCredentials
         if (!user.active) return LocalLoginResult.UserDisabled
-        if (!passwordHasher.verify(password, user.passwordHash)) return LocalLoginResult.InvalidCredentials
+        val passwordMatches = try {
+            passwordHasher.verify(password, user.passwordHash)
+        } finally {
+            password.fill('\u0000')
+        }
+        if (!passwordMatches) return LocalLoginResult.InvalidCredentials
 
         val group = dao.findGroup(user.groupId) ?: return LocalLoginResult.InvalidCredentials
         val now = System.currentTimeMillis()
