@@ -22,11 +22,11 @@ class LocalPasswordHasher(
             iterations.toString(),
             Base64.encodeToString(salt, Base64.NO_WRAP),
             Base64.encodeToString(derived, Base64.NO_WRAP),
-        ).joinToString("\\$")
+        ).joinToString("\$")
     }
 
     fun verify(password: CharArray, encoded: String): Boolean {
-        val parts = encoded.split("\\$")
+        val parts = encoded.split("\$")
         if (parts.size != 4 || parts[0] != ALGORITHM) return false
         val rounds = parts[1].toIntOrNull()?.takeIf { it in MIN_ITERATIONS..MAX_ITERATIONS } ?: return false
         return runCatching {
