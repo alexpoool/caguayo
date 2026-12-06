@@ -21,18 +21,14 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
-            // Red local en desarrollo: se permite HTTP de forma explícita.
-            // TODO: restringir cleartext cuando exista HTTPS en producción.
         }
         release {
-            // Seguridad: ofuscación + shrink + resource shrinking.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Firma: se define en gradle.properties / CI, nunca en el repo.
         }
     }
 
@@ -47,7 +43,6 @@ android {
 
     buildFeatures {
         compose = true
-        // Usamos BuildConfig.DEBUG en ApiClient/Settings/DeviceIntegrity.
         buildConfig = true
     }
 
@@ -77,6 +72,7 @@ dependencies {
 
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
+    implementation(libs.sqlcipher.android)
     ksp(libs.room.compiler)
 
     implementation(libs.retrofit.core)
