@@ -26,11 +26,10 @@ class LocalIdentityRepositoryImpl(
         alias: String,
         password: CharArray,
     ) {
-        require(identityNumber.isNotBlank()) { "El documento de identidad es obligatorio" }
-        require(firstName.isNotBlank() && firstSurname.isNotBlank()) { "El nombre y el primer apellido son obligatorios" }
-        require(alias.isNotBlank()) { "El alias es obligatorio" }
-
         val passwordHash = try {
+            require(identityNumber.isNotBlank()) { "El documento de identidad es obligatorio" }
+            require(firstName.isNotBlank() && firstSurname.isNotBlank()) { "El nombre y el primer apellido son obligatorios" }
+            require(alias.isNotBlank()) { "El alias es obligatorio" }
             passwordHasher.hash(password)
         } finally {
             password.fill('\u0000')
