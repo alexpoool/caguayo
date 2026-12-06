@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Transaction
 
 @Dao
 interface LocalIdentityDao {
@@ -53,7 +52,4 @@ interface LocalIdentityDao {
 
     @Query("SELECT * FROM local_users WHERE id = :userId LIMIT 1")
     suspend fun findUserById(userId: Long): LocalUserEntity?
-
-    @Transaction
-    suspend fun clearLocalSession() = clearSession()
 }
