@@ -3,6 +3,7 @@ package com.itemli.mobile
 import android.app.Application
 import android.util.Log
 import com.itemli.mobile.app.di.appModule
+import com.itemli.mobile.app.di.offlineSecurityModule
 import com.itemli.mobile.app.di.securityModule
 import com.itemli.mobile.shared.infrastructure.ApiClient
 import com.itemli.mobile.shared.infrastructure.DeviceIntegrity
@@ -24,19 +25,22 @@ class ItemliApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // SQLCipher requiere cargar su biblioteca nativa antes de abrir Room.
+        System.loadLibrary("sqlcipher")
+
         startKoin {
             androidContext(this@ItemliApplication)
-            modules(appModule, securityModule)
+            modules(appModule, securityModule, offlineSecurityModule)
         }
 
         // Integridad del dispositivo: solo señal, no bloqueo.
-        // El veredicto fuerte es Play Integrity validado en el backend.
         val integrity = DeviceIntegrity.summary(this)
         if (integrity["root_signals"]?.isNotEmpty() == true || integrity["debuggable"] == "true") {
             Log.w("ItemliSecurity", "Señales de integridad: $integrity")
         }
-        // Seguridad: un 401 del backend cierra la sesión limpiamente (token,
-        // cachés y vuelve al Login). El flujo lo observa AppRoot.
+
+        // Se mantiene temporalmente para la feature de reportes conectada que ya existe.
+        // Los flujos offline de identidad y administración no utilizan este cliente.
         val koin = GlobalContext.get()
         val apiClient = koin.get<ApiClient>()
         val sessionManager = koin.get<SessionManager>()
