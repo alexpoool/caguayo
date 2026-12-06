@@ -85,19 +85,18 @@ class LocalIdentityRepositoryImpl(
     }
 
     override suspend fun authenticate(alias: String, password: CharArray): LocalLoginResult {
-        val user = dao.findUserByAlias(alias.trim()) ?: return LocalLoginResult.InvalidCredentials
-        if (!user.active) return LocalLoginResult.UserDisabled
-        val passwordMatches = try {
-            passwordHasher.verify(password, user.passwordHash)
+        try {
+            val user = dao.findUserByAlias(alias.trim()) ?: return LocalLoginResult.InvalidCredentials
+            if (!user.active) return LocalLoginResult.UserDisabled
+            if (!passwordHasher.verify(password, user.passwordHash)) return LocalLoginResult.InvalidCredentials
+
+            val group = dao.findGroup(user.groupId) ?: return LocalLoginResult.InvalidCredentials
+            val now = System.currentTimeMillis()
+            dao.saveSession(LocalSessionEntity(userId = user.id, createdAt = now, lastAccessAt = now))
+            return LocalLoginResult.Authenticated(user.toDomain(group.name, dao.featureCodesForGroup(group.id).toSet()))
         } finally {
             password.fill('\u0000')
         }
-        if (!passwordMatches) return LocalLoginResult.InvalidCredentials
-
-        val group = dao.findGroup(user.groupId) ?: return LocalLoginResult.InvalidCredentials
-        val now = System.currentTimeMillis()
-        dao.saveSession(LocalSessionEntity(userId = user.id, createdAt = now, lastAccessAt = now))
-        return LocalLoginResult.Authenticated(user.toDomain(group.name, dao.featureCodesForGroup(group.id).toSet()))
     }
 
     override suspend fun restoreSession(): LocalUser? {
