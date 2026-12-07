@@ -170,10 +170,12 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const idsClientesPagina = useMemo(
-    () => [...new Set(proyectosServicio.map(p => p.id_cliente).filter((id): id is number => Number(id) > 0))],
-    [proyectosServicio],
-  );
+  const idsClientesPagina = useMemo(() => {
+    const conocidos = new Set(clientes.map(cliente => cliente.id_cliente));
+    return [...new Set(proyectosServicio
+      .map(proyecto => proyecto.id_cliente)
+      .filter((id): id is number => Number(id) > 0 && !conocidos.has(id)))];
+  }, [proyectosServicio, clientes]);
   const { data: clientesDeProyectos = [] } = useQuery({
     queryKey: ['proyectos', 'clientes-listado', idsClientesPagina],
     queryFn: () => casosUso.getClientesByIds(idsClientesPagina),
