@@ -52,13 +52,17 @@ def _client() -> Optional[Redis]:
     if not settings.REDIS_URL:
         return None
     if _redis_client is None:
-        _redis_client = Redis.from_url(
-            settings.REDIS_URL,
-            decode_responses=True,
-            socket_connect_timeout=0.5,
-            socket_timeout=0.5,
-            health_check_interval=30,
-        )
+        try:
+            _redis_client = Redis.from_url(
+                settings.REDIS_URL,
+                decode_responses=True,
+                socket_connect_timeout=0.5,
+                socket_timeout=0.5,
+                health_check_interval=30,
+            )
+        except (RedisError, OSError, ValueError) as exc:
+            logger.warning("REDIS_URL inválida; se desactiva la caché: %s", exc)
+            return None
     return _redis_client
 
 
