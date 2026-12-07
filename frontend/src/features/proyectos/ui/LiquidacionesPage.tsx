@@ -951,84 +951,108 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 </html>`;
   };
 
+  const cargarDatosDocumento = async (liquidacion: PersonaLiquidacion) => {
+    const etapaDocumento = liquidacion.id_etapa
+      ? await queryClient.fetchQuery({
+          queryKey: ['etapa-documento', liquidacion.id_etapa],
+          queryFn: () => casosUso.getEtapa(liquidacion.id_etapa!),
+          staleTime: 5 * 60 * 1000,
+        }).catch(() => undefined)
+      : undefined;
+    const [solicitudDocumento, certificaciones] = await Promise.all([
+      etapaDocumento?.id_proyecto_servicio
+        ? queryClient.fetchQuery({
+            queryKey: ['solicitud-documento', etapaDocumento.id_proyecto_servicio],
+            queryFn: () => casosUso.getProyectoServicio(etapaDocumento.id_proyecto_servicio),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => undefined)
+        : Promise.resolve(undefined),
+      etapaDocumento?.tipo_etapa === 'CERTIFICACIONES'
+        ? queryClient.fetchQuery({
+            queryKey: ['certificaciones-documento', etapaDocumento.id_etapa],
+            queryFn: () => casosUso.getCertificacionesByEtapa(etapaDocumento.id_etapa),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    return {
+      etapaDocumento,
+      solicitudDocumento,
+      nombreCertificacion: certificaciones[0]?.nombre,
+    };
+  };
+
+  const mostrarCargaDocumento = (ventana: Window) => {
+    ventana.document.open();
+    ventana.document.write(
+      '<!doctype html><html lang="es"><meta charset="utf-8"><title>Preparando liquidación</title><body style="font-family:Arial,sans-serif;padding:32px;color:#334155"><p>Preparando documento de liquidación...</p></body></html>',
+    );
+    ventana.document.close();
+  };
+
+  const mostrarErrorDocumento = (ventana: Window) => {
+    ventana.document.body.innerHTML =
+      '<main style="font-family:Arial,sans-serif;padding:32px;color:#991b1b"><h2>No se pudo preparar el documento</h2><p>Vuelva a intentarlo. Si el problema continúa, revise la conexión con el servidor.</p></main>';
+  };
+
   const handlePrint = async () => {
     if (!printModal.liquidacion) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
+    const ventana = window.open('', '_blank');
+    if (!ventana) {
       toast.error('Bloqueador de popups detectado. Permita ventanas emergentes para este sitio.');
       return;
     }
-
-    let nombreCertificacion: string | undefined;
-    let etapaDocumento: Etapa | undefined;
-    let solicitudDocumento: ProyectoServicio | undefined;
-    const liquidacion = printModal.liquidacion;
-    if (liquidacion.id_etapa) {
-      etapaDocumento = await queryClient.fetchQuery({
-        queryKey: ['etapa-documento', liquidacion.id_etapa],
-        queryFn: () => casosUso.getEtapa(liquidacion.id_etapa!),
-        staleTime: 5 * 60 * 1000,
-      }).catch(() => undefined);
+    mostrarCargaDocumento(ventana);
+    try {
+      const liquidacion = printModal.liquidacion;
+      const datos = await cargarDatosDocumento(liquidacion);
+      const html = await generatePersonaLiquidacionHTML(
+        liquidacion,
+        printModal.autorizado_por,
+        printModal.cargo_autorizado || '',
+        printModal.revisado_por,
+        datos.nombreCertificacion,
+        datos.etapaDocumento,
+        datos.solicitudDocumento,
+      );
+      ventana.document.open();
+      ventana.document.write(html);
+      ventana.document.close();
+      ventana.print();
+      setPrintModal({ isOpen: false, liquidacion: null, autorizado_por_id: null, autorizado_por: '', cargo_autorizado: '', revisado_por: '' });
+    } catch (error) {
+      mostrarErrorDocumento(ventana);
+      toast.error('No se pudo preparar el documento de liquidación');
+      console.error('Error al generar documento de liquidación:', error);
     }
-    if (etapaDocumento?.id_proyecto_servicio) {
-      solicitudDocumento = await queryClient.fetchQuery({
-        queryKey: ['solicitud-documento', etapaDocumento.id_proyecto_servicio],
-        queryFn: () => casosUso.getProyectoServicio(etapaDocumento!.id_proyecto_servicio),
-        staleTime: 5 * 60 * 1000,
-      }).catch(() => undefined);
-    }
-    if (etapaDocumento?.tipo_etapa === 'CERTIFICACIONES') {
-      const certs = await casosUso.getCertificacionesByEtapa(etapaDocumento.id_etapa);
-      if (certs.length > 0) nombreCertificacion = certs[0].nombre;
-    }
-    const html = await generatePersonaLiquidacionHTML(
-      printModal.liquidacion, 
-      printModal.autorizado_por, 
-      printModal.cargo_autorizado || '', 
-      printModal.revisado_por,
-      nombreCertificacion,
-      etapaDocumento,
-      solicitudDocumento
-    );
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
-    printWindow.print();
-    setPrintModal({ isOpen: false, liquidacion: null, autorizado_por_id: null, autorizado_por: '', cargo_autorizado: '', revisado_por: '' });
   };
 
   const handleViewDocument = async (liquidacion: PersonaLiquidacion) => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
+    const ventana = window.open('', '_blank');
+    if (!ventana) {
       toast.error('Bloqueador de popups detectado. Permita ventanas emergentes para este sitio.');
       return;
     }
-
-    let nombreCertificacion: string | undefined;
-    let etapaDocumento: Etapa | undefined;
-    let solicitudDocumento: ProyectoServicio | undefined;
-    if (liquidacion.id_etapa) {
-      etapaDocumento = await queryClient.fetchQuery({
-        queryKey: ['etapa-documento', liquidacion.id_etapa],
-        queryFn: () => casosUso.getEtapa(liquidacion.id_etapa!),
-        staleTime: 5 * 60 * 1000,
-      }).catch(() => undefined);
+    mostrarCargaDocumento(ventana);
+    try {
+      const datos = await cargarDatosDocumento(liquidacion);
+      const html = await generatePersonaLiquidacionHTML(
+        liquidacion,
+        '',
+        '',
+        '',
+        datos.nombreCertificacion,
+        datos.etapaDocumento,
+        datos.solicitudDocumento,
+      );
+      ventana.document.open();
+      ventana.document.write(html);
+      ventana.document.close();
+    } catch (error) {
+      mostrarErrorDocumento(ventana);
+      toast.error('No se pudo preparar el documento de liquidación');
+      console.error('Error al previsualizar documento de liquidación:', error);
     }
-    if (etapaDocumento?.id_proyecto_servicio) {
-      solicitudDocumento = await queryClient.fetchQuery({
-        queryKey: ['solicitud-documento', etapaDocumento.id_proyecto_servicio],
-        queryFn: () => casosUso.getProyectoServicio(etapaDocumento!.id_proyecto_servicio),
-        staleTime: 5 * 60 * 1000,
-      }).catch(() => undefined);
-    }
-    if (etapaDocumento?.tipo_etapa === 'CERTIFICACIONES') {
-      const certs = await casosUso.getCertificacionesByEtapa(etapaDocumento.id_etapa);
-      if (certs.length > 0) nombreCertificacion = certs[0].nombre;
-    }
-    const html = await generatePersonaLiquidacionHTML(liquidacion, '', '', '', nombreCertificacion, etapaDocumento, solicitudDocumento);
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
   };
 
   const filteredLiquidaciones = useMemo(
