@@ -659,51 +659,59 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
   };
 
   const generatePersonaLiquidacionHTML = async (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, etapaDocumento?: Etapa, solicitudDocumento?: ProyectoServicio) => {
-    const realizadorResumen = selectedPersonaItem?.id_cliente === liquidacion.id_persona ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
-    const realizador = liquidacion.id_persona
-      ? await queryClient.fetchQuery({
-          queryKey: ['cliente-documento-realizador', liquidacion.id_persona],
-          queryFn: () => casosUso.getCliente(liquidacion.id_persona!),
-          staleTime: 5 * 60 * 1000,
-        }).catch(() => realizadorResumen)
-      : realizadorResumen;
     const etapasAll = queryClient.getQueryData<Etapa[]>(['etapas-all']) || etapas;
     const etapa = etapaDocumento || etapasAll.find((e: Etapa) => e.id_etapa === liquidacion.id_etapa);
     const solicitud = solicitudDocumento || solicitudes.find((s: ProyectoServicio) => s.id_proyecto_servicio === etapa?.id_proyecto_servicio);
     const moneda = monedas.find((m: Moneda) => m.id_moneda === liquidacion.id_moneda);
+    const realizadorResumen = selectedPersonaItem?.id_cliente === liquidacion.id_persona ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
+    const [realizador, clienteProyecto] = await Promise.all([
+      liquidacion.id_persona
+        ? queryClient.fetchQuery({
+            queryKey: ['cliente-documento-realizador', liquidacion.id_persona],
+            queryFn: () => casosUso.getCliente(liquidacion.id_persona!),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => realizadorResumen)
+        : Promise.resolve(realizadorResumen),
+      solicitud?.id_cliente
+        ? queryClient.fetchQuery({
+            queryKey: ['cliente-documento-proyecto', solicitud.id_cliente],
+            queryFn: () => casosUso.getCliente(solicitud.id_cliente!),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => undefined)
+        : Promise.resolve(undefined),
+    ]);
     let idContrato = solicitud?.id_contrato;
     if (!idContrato && solicitud?.id_suplemento) {
       const suplemento = await queryClient.fetchQuery({
         queryKey: ['suplemento-documento', solicitud.id_suplemento],
-        queryFn: () => casosUso.getSuplemento(solicitud!.id_suplemento!),
+        queryFn: () => casosUso.getSuplemento(solicitud.id_suplemento!),
         staleTime: 5 * 60 * 1000,
       }).catch(() => undefined);
       idContrato = suplemento?.id_contrato;
     }
-    const contrato = idContrato ? await queryClient.fetchQuery({
-      queryKey: ['contrato-documento', idContrato],
-      queryFn: () => casosUso.getContrato(idContrato!),
-      staleTime: 5 * 60 * 1000,
-    }).catch(() => undefined) : undefined;
+    const [contrato, suplementosIniciales] = await Promise.all([
+      idContrato
+        ? queryClient.fetchQuery({
+            queryKey: ['contrato-documento', idContrato],
+            queryFn: () => casosUso.getContrato(idContrato!),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => undefined)
+        : Promise.resolve(undefined),
+      idContrato
+        ? queryClient.fetchQuery({
+            queryKey: ['suplementos-documento', idContrato, 0],
+            queryFn: () => casosUso.getSuplementosByContrato(idContrato!, 0, 100),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => [])
+        : Promise.resolve([]),
+    ]);
     const codigoContrato = contrato?.codigo || 'N/A';
     const codigoProyecto = solicitud?.codigo_proyecto || solicitud?.codigo_solicitud || solicitud?.numero || '';
     const simboloContrato = contrato?.moneda?.simbolo || moneda?.simbolo || '';
     let valorContratoTotal = Number(contrato?.monto || 0);
-    if (idContrato) {
-      let skipSuplementos = 0;
-      const limiteSuplementos = 100;
-      let cantidadSuplementosPagina = 0;
-      do {
-        const pagina = await queryClient.fetchQuery({
-          queryKey: ['suplementos-documento', idContrato, skipSuplementos],
-          queryFn: () => casosUso.getSuplementosByContrato(idContrato!, skipSuplementos, limiteSuplementos),
-          staleTime: 5 * 60 * 1000,
-        });
-        cantidadSuplementosPagina = pagina.length;
-        valorContratoTotal += pagina.reduce((total, suplemento) => total + Number(suplemento.monto || 0), 0);
-        skipSuplementos += pagina.length;
-      } while (cantidadSuplementosPagina === limiteSuplementos);
-    }
+    valorContratoTotal += suplementosIniciales.reduce(
+      (total, suplemento) => total + Number(suplemento.monto || 0), 0,
+    );
     const valorContrato = contrato ? `${formatCifra(valorContratoTotal)} ${simboloContrato}`.trim() : 'N/A';
     
     const confectionadoPor = user ? `${user.nombre || ''} ${user.primer_apellido || ''}`.trim() : '';
@@ -725,13 +733,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
       ? [realizador.cuentas[0].banco, realizador.cuentas[0].numero_cuenta].filter(Boolean).join(' - ')
       : 'N/A';
 
-    const clienteProyecto = solicitud?.id_cliente
-      ? await queryClient.fetchQuery({
-          queryKey: ['cliente-documento-proyecto', solicitud.id_cliente],
-          queryFn: () => casosUso.getCliente(solicitud.id_cliente!),
-          staleTime: 5 * 60 * 1000,
-        }).catch(() => undefined)
-      : undefined;
     const clienteNatural = clienteProyecto?.cliente_natural;
     const nombreClienteCompleto = clienteProyecto
       ? (clienteNatural
