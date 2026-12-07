@@ -347,6 +347,7 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     Código de tarea
                   </div>
                 </TableHead>
+                <TableHead>Código extendido</TableHead>
                 <TableHead>
                   <div className="flex items-center gap-2">
                     <FileText className="h-4 w-4 text-brand-600" />
@@ -377,8 +378,11 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     <TableCell>
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-brand-50 text-brand-700 rounded text-sm font-mono font-medium">
                         <Hash className="h-3 w-3" />
-                        {item.codigo_extendido || 'N/A'}
+                        {item.codigo_tarea || 'N/A'}
                       </span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm font-mono text-gray-600">{item.codigo_extendido || 'N/A'}</span>
                     </TableCell>
                     <TableCell>
                       <span className="font-medium text-gray-900">{item.concepto_modificado || 'Sin concepto'}</span>
