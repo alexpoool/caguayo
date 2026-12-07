@@ -16,30 +16,31 @@ export type Modulo =
  * Se mantiene aquí para que el sidebar y el guard de rutas usen la misma fuente.
  */
 export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
-  inventario: ['movimientos', 'pendientes', 'productos'],
-  terceros: ['clientes', 'contratos', 'proveedores', 'convenios', 'reporte_desempeno'],
-  compra: ['proveedores', 'anexos', 'liquidaciones', 'productos_liquidacion'],
-  venta: ['clientes', 'facturas', 'venta_efectivo', 'ofertas_tienda'],
+  // Cada lista representa las entradas reales del sidebar del módulo.
+  inventario: [
+    'movimientos', 'pendientes', 'productos',
+    'reporte_existencias', 'reporte_movimientos_dependencia', 'reporte_movimientos_producto',
+  ],
+  terceros: [
+    'clientes', 'contratos', 'proveedores', 'convenios',
+    'reporte_clientes', 'reporte_proveedores', 'reporte_creadores', 'reporte_desempeno',
+  ],
+  compra: [
+    'proveedores', 'anexos', 'liquidaciones', 'productos_liquidacion',
+    'reporte_proveedores', 'reporte_liquidaciones',
+  ],
+  venta: [
+    'clientes', 'venta_efectivo', 'ofertas_tienda', 'pre_facturas_tienda', 'facturas',
+    'reporte_clientes',
+  ],
   proyecto: [
-    'servicios',
-    'solicitudes',
-    'proyectos',
-    'facturas_servicio',
-    'ofertas',
-    'pre_facturas',
-    'liquidaciones_servicio',
+    'servicios', 'solicitudes', 'proyectos', 'liquidaciones_servicio',
+    'ofertas', 'pre_facturas', 'facturas_servicio', 'reporte_proyectos', 'reporte_creadores',
   ],
   reportes: [
-    'reporte_existencias',
-    'reporte_movimientos_dependencia',
-    'reporte_movimientos_producto',
-    'reporte_proveedores',
-    'reporte_clientes',
-    'reporte_proyectos',
-    'reporte_creadores',
-    'reporte_liquidaciones',
-    'reporte_onat',
-    'reporte_mincult',
+    'reporte_existencias', 'reporte_movimientos_dependencia', 'reporte_movimientos_producto',
+    'reporte_proveedores', 'reporte_clientes', 'reporte_proyectos', 'reporte_creadores',
+    'reporte_desempeno', 'reporte_liquidaciones', 'reporte_onat', 'reporte_mincult',
   ],
   administracion: [
     'configuracion',
@@ -68,6 +69,16 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'rrhh_auditoria',
   ],
 };
+
+/** Los módulos que aparecen en el headbar. Grupos y panel de accesos usan esta lista. */
+export const MODULOS_HEADBAR = [
+  { id: 'terceros', label: 'Terceros' },
+  { id: 'compra', label: 'Compra' },
+  { id: 'venta', label: 'Tienda' },
+  { id: 'proyecto', label: 'Proyectos' },
+  { id: 'inventario', label: 'Inventario' },
+  { id: 'reportes', label: 'Reportes' },
+] as const;
 
 export interface RutaConfig {
   path: string;
