@@ -186,6 +186,7 @@ class TareaEtapaCreate(TareaEtapaBase):
 
 
 class TareaEtapaRead(TareaEtapaBase):
+    codigo_tarea: Optional[str] = None
     id_tarea_etapa: int
     id_etapa: int
 

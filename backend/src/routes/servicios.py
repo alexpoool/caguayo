@@ -392,9 +392,12 @@ async def get_tareas_by_etapa(etapa_id: int, db: AsyncSession = Depends(get_sess
 
 @tareas_etapa_router.post("", response_model=TareaEtapaRead, status_code=201)
 async def create_tarea_etapa(
-    data: TareaEtapaCreate, db: AsyncSession = Depends(get_session)
+    data: TareaEtapaCreate,
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
 ):
-    return await TareaEtapaService.create(db, data)
+    denominacion = await _get_denominacion_from_token(authorization)
+    return await TareaEtapaService.create(db, data, denominacion=denominacion)
 
 
 @tareas_etapa_router.put("/{id}", response_model=TareaEtapaRead)

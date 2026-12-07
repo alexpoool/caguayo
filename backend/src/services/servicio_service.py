@@ -18,6 +18,7 @@ from src.models.cliente_natural import ClienteNatural
 from src.models.cliente_tcp import ClienteTCP
 from src.models.servicio import (
     ProyectoServicio,
+    TareaEtapa,
     PersonaEtapa,
     Certificacion,
     FacturaServicio,
@@ -410,14 +411,32 @@ class EtapaService:
 
 class TareaEtapaService:
     @staticmethod
-    async def create(db: AsyncSession, data: TareaEtapaCreate) -> TareaEtapaRead:
+    async def create(
+        db: AsyncSession,
+        data: TareaEtapaCreate,
+        denominacion: Optional[str] = None,
+    ) -> TareaEtapaRead:
         if not data.codigo_extendido and data.id_servicio:
             servicio = await servicio_repo.get(db, data.id_servicio)
             if servicio:
                 data.codigo_extendido = servicio.codigo_servicio
 
-        t = await tarea_etapa_repo.create(db, obj_in=data)
-        return TareaEtapaRead(**t.model_dump())
+        anio = datetime.now().year
+        await db.exec(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+            params={"lock_key": f"tareas_etapa.codigo_tarea.{anio}"},
+        )
+        secuencia = await siguiente_secuencia_anio(
+            db, "tareas_etapa", "codigo_tarea", anio
+        )
+        tarea = TareaEtapa(**data.model_dump())
+        tarea.codigo_tarea = generar_codigo_correlativo(
+            denominacion or "", anio, secuencia
+        )
+        db.add(tarea)
+        await db.commit()
+        await db.refresh(tarea)
+        return TareaEtapaRead(**tarea.model_dump())
 
     @staticmethod
     async def get_by_etapa(db: AsyncSession, id_etapa: int) -> List[TareaEtapaRead]:
