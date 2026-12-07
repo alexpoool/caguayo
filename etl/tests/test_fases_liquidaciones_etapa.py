@@ -191,8 +191,13 @@ def test_el_payload_usa_las_columnas_agencia_del_destino():
     assert all("importe_agencia" in p for p in payloads)
     assert all("porciento_gestion" in p for p in payloads)
     assert all("caguayo_monto" in p for p in payloads)
-    assert all(p["porcentaje_agencia"] == mp._dinero("0.00") for p in payloads)
-    assert all(p["importe_agencia"] == mp._dinero("0.00") for p in payloads)
+    assert all(p["porcentaje_agencia"] == p["porciento_gestion"] for p in payloads)
+    assert all(
+        p["importe_agencia"] == mp._monto_porcentaje(
+            p["importe"], p["porcentaje_agencia"])
+        for p in payloads
+    )
+    assert any(p["porcentaje_agencia"] > 0 for p in payloads)
     assert all("porcentaje_caguayo" not in p for p in payloads)
     assert all("importe_caguayo" not in p for p in payloads)
     assert all("comision_admin_obra" not in p for p in payloads)
@@ -201,16 +206,25 @@ def test_el_payload_usa_las_columnas_agencia_del_destino():
 # --------------------------------------------------------------------------
 # Las decisiones, sobre el volcado real
 # --------------------------------------------------------------------------
-def test_caguayo_monto_se_calcula_sobre_el_importe_bruto():\n    """El importe de Caguayo usa el importe bruto y el porcentaje de gestión."""\n    importe = mp._dinero("5200.00")\n    gestion = mp._dinero("17.00")\n\n    assert mp._monto_porcentaje(importe, gestion) == mp._dinero("884.00")\n    assert mp._monto_porcentaje(mp._dinero("123.45"), mp._dinero("7.50")) == mp._dinero("9.26")\n\n\ndef test_el_porcentaje_se_convierte_a_importe_monetario():
+def test_caguayo_monto_se_calcula_sobre_el_importe_bruto():
+    """El importe de Caguayo usa el importe bruto y el porcentaje de gestión."""
+    importe = mp._dinero("5200.00")
+    gestion = mp._dinero("17.00")
+
+    assert mp._monto_porcentaje(importe, gestion) == mp._dinero("884.00")
+    assert mp._monto_porcentaje(mp._dinero("123.45"), mp._dinero("7.50")) == mp._dinero("9.26")
+
+
+def test_el_porcentaje_se_convierte_a_importe_monetario():
     """Los porcentajes se interpretan en escala 0..100 y se redondean."""
     assert mp._monto_porcentaje(mp._dinero("1000.00"), mp._dinero("5.00")) == mp._dinero("50.00")
     assert mp._monto_porcentaje(mp._dinero("123.45"), mp._dinero("7.50")) == mp._dinero("9.26")
 
 
 @necesita_dump
-def test_caguayo_se_migra_a_gestion_y_comision_bancaria_es_importe_directo():
-    """El porcentaje Caguayo alimenta porciento_gestion y la comisión bancaria
-    se copia como importe, sin aplicarle una segunda operación porcentual."""
+def test_caguayo_se_migra_a_gestion_y_agencia_y_comision_bancaria_es_importe_directo():
+    """El porcentaje Caguayo alimenta porciento_gestion y porcentaje_agencia; la
+    comisión bancaria se copia como importe, sin una segunda operación porcentual."""
     payloads, _ = _preparar()
 
     filas = _leer("artista_liquidacion")
@@ -236,12 +250,27 @@ def test_caguayo_se_migra_a_gestion_y_comision_bancaria_es_importe_directo():
         assert payload["porciento_gestion"] == mp._dinero(
             origen.get("porcientocaguayo"), "10.00"
         )
+        assert payload["porcentaje_agencia"] == mp._dinero(
+            origen.get("porcientocaguayo"), "10.00"
+        )
         assert payload["caguayo_monto"] == mp._monto_porcentaje(
             payload["importe"], payload["porciento_gestion"]
+        )
+        assert payload["importe_agencia"] == mp._monto_porcentaje(
+            payload["importe"], payload["porcentaje_agencia"]
         )
         assert payload["comision_bancaria"] == mp._dinero(
             origen.get("comision_bancaria")
         )
+        referencia = (origen.get("cheque") or "").strip() or None
+        assert payload["referencia_bancaria"] == referencia
+        assert payload["tipo_pago"] == (
+            "CHEQUE" if referencia else "TRANSFERENCIA"
+        )
+        factura = (origen.get("factura") or "").strip() or None
+        assert payload["factura"] == factura
+        assert payload["doc_pago_liquidacion"] == factura
+    assert any(p["factura"] for p in payloads)
 
 
 @necesita_dump
