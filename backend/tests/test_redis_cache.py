@@ -21,6 +21,8 @@ def test_cache_key_changes_with_query_and_version():
 def test_only_business_catalog_and_list_routes_are_cacheable():
     assert is_cacheable_path("/api/v1/clientes")
     assert is_cacheable_path("/api/v1/proyectos/realizadores")
+    assert is_cacheable_path("/api/v1/persona-etapa")
+    assert is_cacheable_path("/api/v1/proyecto")
     assert not is_cacheable_path("/health")
     assert not is_cacheable_path("/auth/login")
 
