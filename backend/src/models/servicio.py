@@ -118,6 +118,7 @@ class TareaEtapa(SQLModel, table=True):
         default=None, foreign_key="servicios.id_servicio"
     )
     codigo_extendido: Optional[str] = Field(default=None, max_length=100)
+    codigo_tarea: Optional[str] = Field(default=None, max_length=100, index=True)
     concepto_modificado: Optional[str] = None
     unidad_medida: Optional[str] = Field(default=None, max_length=20)
     cantidad: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
