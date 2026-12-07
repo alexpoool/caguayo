@@ -44,6 +44,7 @@ async def test_siguiente_secuencia_anio_continua_la_serie(db_session):
             "INSERT INTO tmp_test_codigos_anio (codigo) VALUES "
             "('FT.2026.045'), ('1.FT.2026.045'), ('2.FT.2026.045'), "
             "('FT.2026.045-123'), ('FT.2025.999'), ('FT.26.3728'), "
+            "('CAGUAYO S.A..2026.046'), ('1.CAGUAYO S.A..2026.047'), "
             "('2014.006-CUC'), (''), (NULL)"
         )
     )
@@ -51,7 +52,7 @@ async def test_siguiente_secuencia_anio_continua_la_serie(db_session):
     sec = await siguiente_secuencia_anio(
         db_session, "tmp_test_codigos_anio", "codigo", 2026
     )
-    assert sec == 46
+    assert sec == 48
 
 
 @pytest.mark.asyncio
