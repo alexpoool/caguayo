@@ -15,6 +15,10 @@ done
   echo "Configura .env y backend/.env antes del despliegue." >&2
   exit 1
 }
+grep -q '^REDIS_URL=redis://' backend/.env || {
+  echo "Define REDIS_URL=redis://127.0.0.1:6379/0 en backend/.env." >&2
+  exit 1
+}
 sudo -v
 sudo systemctl cat redis-server.service >/dev/null 2>&1 || {
   echo "Redis no está instalado o no existe redis-server.service." >&2
