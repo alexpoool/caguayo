@@ -185,7 +185,8 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   useEffect(() => {
     if (clientesDeProyectos.length) {
       setClientes(prev => {
-        const merged = new Map(prev.map(cliente => [cliente.id_cliente, cliente]));
+        const merged = new Map<number, Cliente>();
+        prev.forEach(cliente => merged.set(cliente.id_cliente, cliente));
         clientesDeProyectos.forEach(cliente => merged.set(cliente.id_cliente, cliente));
         return [...merged.values()];
       });
