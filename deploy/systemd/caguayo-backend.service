@@ -1,8 +1,8 @@
 [Unit]
 Description=Caguayo ERP - FastAPI backend
 Wants=network-online.target
-After=network-online.target postgresql.service
-Requires=postgresql.service
+After=network-online.target postgresql.service redis-server.service
+Requires=postgresql.service redis-server.service
 
 [Service]
 Type=simple
