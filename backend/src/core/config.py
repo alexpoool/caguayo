@@ -1,4 +1,5 @@
 import os
+from typing import Optional
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
@@ -16,6 +17,10 @@ class Settings(BaseSettings):
     EMPRESA_RAZON_SOCIAL: str = "CAGUAYO S.A."
 
     SECRET_KEY: str = "change-me-in-production"
+
+    # Redis es opcional en desarrollo; producción lo configura en backend/.env.
+    REDIS_URL: Optional[str] = None
+    CACHE_TTL_SECONDS: int = Field(default=300, ge=1, le=3600)
 
     # Messaging / thesis prototype.
     KAFKA_ENABLED: bool = False

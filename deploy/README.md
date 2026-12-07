@@ -22,6 +22,7 @@ Recomendado: Debian 13 (Trixie) x86_64, con:
 - Node.js 22.12 o superior y pnpm compatible con el lockfile v9.
 - uv instalado.
 - PostgreSQL instalado.
+- Redis Server instalado (`redis-server`) y habilitado como servicio local.
 - Nginx, OpenSSL y el paquete Debian `acl` (comando `setfacl`).
 - curl, sudo, systemd, psql y createdb.
 - dnsmasq, solo si este servidor también prestará DNS local.
@@ -58,7 +59,7 @@ Genera la clave, por ejemplo:
 
     openssl rand -hex 32
 
-En backend/.env configura las credenciales reales de PostgreSQL. La base indicada al final de DATABASE_URL debe ser exactamente la misma que AUTH_DATABASE del .env raíz (por defecto, caguayo), porque esa URL es la conexión inicial del backend. POSTGRES_DB y CENTRAL_DATABASE deben coincidir (por defecto, caguayo_sa). La plantilla usa un rol dedicado llamado caguayo, no el superusuario postgres. Cambia los valores de ejemplo en DATABASE_URL, POSTGRES_PASSWORD, ADMIN_DB_PASSWORD y LECTOR_PASSWORD por contraseñas aleatorias (usa el mismo valor para las cuatro, si así lo define la plantilla).
+En backend/.env configura las credenciales reales de PostgreSQL y Redis. Mantén `REDIS_URL=redis://127.0.0.1:6379/0` salvo que Redis esté en otro host; `CACHE_TTL_SECONDS` controla la vigencia de las respuestas cacheadas. El backend sigue funcionando sin Redis si `REDIS_URL` se omite, pero no tendrá caché compartida. La base indicada al final de DATABASE_URL debe ser exactamente la misma que AUTH_DATABASE del .env raíz (por defecto, caguayo), porque esa URL es la conexión inicial del backend. POSTGRES_DB y CENTRAL_DATABASE deben coincidir (por defecto, caguayo_sa). La plantilla usa un rol dedicado llamado caguayo, no el superusuario postgres. Cambia los valores de ejemplo en DATABASE_URL, POSTGRES_PASSWORD, ADMIN_DB_PASSWORD y LECTOR_PASSWORD por contraseñas aleatorias (usa el mismo valor para las cuatro, si así lo define la plantilla).
 
 Crea el rol antes del despliegue, usando exactamente la contraseña que guardaste en backend/.env:
 

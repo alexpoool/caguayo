@@ -4,7 +4,7 @@ import logging
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import IntegrityError
 from src.routes import api_router
@@ -18,6 +18,14 @@ from src.core.exceptions import (
     BusinessLogicError,
 )
 from src.core.config import settings
+from src.core.redis_cache import (
+    close_redis_client,
+    get_cached_response,
+    get_response_cache_key,
+    invalidate_current_database_cache,
+    is_cacheable_path,
+    store_cached_response,
+)
 from src.models import (
     Anexo,
     Categorias,
@@ -117,6 +125,8 @@ app = FastAPI(
     version="1.0.0",
     redirect_slashes=False,
 )
+
+app.add_event_handler("shutdown", close_redis_client)
 
 default_origins = [
     "http://10.0.0.15:5173",
@@ -789,17 +799,17 @@ async def usuarios_lista_frontend():
 
 @app.middleware("http")
 async def database_middleware(request: Request, call_next):
-    """Set the database context from the JWT token in the Authorization header."""
+    """Resuelve el tenant y aplica caché Redis aislada por base de datos y sesión."""
+    auth = request.headers.get("Authorization", "")
     try:
-        auth = request.headers.get("Authorization", "")
         if auth.startswith("Bearer "):
             token = auth.replace("Bearer ", "")
             from jose import jwt
 
-            SECRET_KEY = os.getenv("SECRET_KEY")
-            if not SECRET_KEY:
+            secret_key = os.getenv("SECRET_KEY")
+            if not secret_key:
                 raise RuntimeError("SECRET_KEY environment variable is required")
-            payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+            payload = jwt.decode(token, secret_key, algorithms=["HS256"])
             base_datos = payload.get("base_datos")
             if base_datos:
                 from urllib.parse import urlparse
@@ -807,13 +817,40 @@ async def database_middleware(request: Request, call_next):
 
                 parsed = urlparse(os.getenv("DATABASE_URL", ""))
                 actual_db = parsed.path.lstrip("/")
-                if base_datos == actual_db:
-                    set_current_db(AUTH_DATABASE)
-                else:
-                    set_current_db(base_datos)
+                set_current_db(AUTH_DATABASE if base_datos == actual_db else base_datos)
     except Exception:
+        # La autenticación sigue siendo responsabilidad de las dependencias
+        # de cada ruta; este middleware solo selecciona el tenant.
         pass
+
+    cache_key = None
+    if request.method == "GET" and is_cacheable_path(request.url.path):
+        cache_key = await get_response_cache_key(auth, request.url.path, request.url.query)
+        if cache_key:
+            cached = await get_cached_response(cache_key)
+            if cached is not None:
+                body, headers = cached
+                return Response(content=body, status_code=200, headers=headers, media_type="application/json")
+
     response = await call_next(request)
+
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and response.status_code < 400:
+        await invalidate_current_database_cache()
+
+    content_type = response.headers.get("content-type", "")
+    if cache_key and response.status_code == 200 and content_type.startswith("application/json"):
+        body = b"".join(
+            chunk if isinstance(chunk, bytes) else chunk.encode("utf-8")
+            async for chunk in response.body_iterator
+        )
+        headers = {
+            key: value
+            for key, value in response.headers.items()
+            if key.lower() not in {"content-length", "content-type", "date", "server", "transfer-encoding"}
+        }
+        await store_cached_response(cache_key, body.decode("utf-8"), headers)
+        return Response(content=body, status_code=response.status_code, headers=headers, media_type="application/json", background=response.background)
+
     return response
 
 

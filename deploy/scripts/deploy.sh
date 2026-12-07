@@ -7,7 +7,7 @@ cd "$ROOT_DIR"
 for cmd in uv pnpm node sudo; do
   command -v "$cmd" >/dev/null || { echo "Falta el comando requerido: $cmd" >&2; exit 1; }
 done
-for cmd in nginx openssl setfacl; do
+for cmd in nginx openssl setfacl redis-server; do
   command -v "$cmd" >/dev/null || { echo "Falta el requisito del servidor: $cmd (paquetes nginx, openssl y acl)." >&2; exit 1; }
 done
 [[ -f uv.lock && -f frontend/pnpm-lock.yaml ]] || { echo "Faltan archivos lock." >&2; exit 1; }
@@ -16,6 +16,10 @@ done
   exit 1
 }
 sudo -v
+sudo systemctl cat redis-server.service >/dev/null 2>&1 || {
+  echo "Redis no está instalado o no existe redis-server.service." >&2
+  exit 1
+}
 sudo systemctl cat postgresql.service >/dev/null 2>&1 || {
   echo "PostgreSQL no está instalado o no existe postgresql.service." >&2
   exit 1
@@ -27,6 +31,7 @@ node -e 'const [a,b]=process.versions.node.split(".").map(Number); if(a<22 || (a
 
 echo "Iniciando PostgreSQL..."
 sudo systemctl enable --now postgresql
+sudo systemctl enable --now redis-server
 
 SERVICE_WAS_ACTIVE=0
 if sudo systemctl is-active --quiet caguayo-backend 2>/dev/null; then
@@ -67,4 +72,4 @@ trap - EXIT
 echo
 echo "Despliegue completado."
 echo "Caguayo: https://caguayo.home.arpa"
-echo "Servicios: sudo systemctl status postgresql caguayo-backend nginx"
+echo "Servicios: sudo systemctl status postgresql redis-server caguayo-backend nginx"
