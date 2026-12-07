@@ -142,7 +142,6 @@ const ReporteProveedores = lazy(() => cargarReportes().then(m => ({ default: m.R
 const ReporteClientes = lazy(() => cargarReportes().then(m => ({ default: m.ReporteClientesContainer })));
 const ReporteProyectos = lazy(() => cargarReportes().then(m => ({ default: m.ReporteProyectosContainer })));
 const ReporteCreadores = lazy(() => cargarReportes().then(m => ({ default: m.ReporteCreadoresContainer })));
-const ReporteMincult = lazy(() => cargarReportes().then(m => ({ default: m.ReporteMincultContainer })));
 const ReporteLiquidaciones = lazy(() => cargarReportes().then(m => ({ default: m.ReporteLiquidacionesContainer })));
 const CompraConveniosPage = lazy(() => cargarCompra().then(m => ({ default: m.ConveniosPageContainer })));
 const CompraAnexosPage = lazy(() => cargarCompra().then(m => ({ default: m.AnexosPageContainer })));
@@ -1251,9 +1250,6 @@ function App() {
                   <SidebarLink slim={slimSidebar} to="/reportes?report=onat" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_onat')}>
                     <FileText className="w-4 h-4" /> ONAT · Valoración de terceros
                   </SidebarLink>
-                  <SidebarLink slim={slimSidebar} to="/reportes?report=mincult" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_mincult')}>
-                    <ClipboardList className="w-4 h-4" /> MINCULT Ingresos
-                  </SidebarLink>
                 </div>
               )}
             </>
@@ -2231,14 +2227,6 @@ function App() {
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/reportes/proveedores">
                       <ReporteProveedores />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/reportes/mincult"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/reportes">
-                      <ReporteMincult />
                     </ProtectedRoute>
                   }
                 />

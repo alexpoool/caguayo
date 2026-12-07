@@ -23,7 +23,6 @@ import {
   Layers,
   Calculator,
   FileText,
-  ClipboardList,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -496,28 +495,7 @@ const REPORTS: ReportConfig[] = [
       { key: "neto_pagar", label: "Neto a pagar", className: "text-right font-semibold", render: (v: any) => Number(v ?? 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
     ],
   },
-  {
-    id: "mincult",
-    title: "MINCULT — Escala de Ingresos",
-    description: "Escala de ingresos para el Ministerio de Cultura.",
-    icon: <ClipboardList className="h-4 w-4" />,
-    color: "bg-fuchsia-50",
-    colorHex: CHART_COLORS[5],
-    module: "ministerios",
-    moduleLabel: "Ministerios",
-    previewEndpoint: "/reportes/mincult/preview",
-    buildPreviewParams: (f) => ({ fecha_inicio: f.fecha_inicio, fecha_fin: f.fecha_fin }),
-    transformChartData: (data) => {
-      const items = data?.items || [];
-      return items.slice(0, 7).map((item: any) => ({ name: (item.bracket || item.rango || "MINCULT").substring(0, 12), monto: Number(item.total_devengado || item.devengado || 0), cantidad: Number(item.liquidaciones || 1) }));
-    },
-    computeStats: (data) => { const items = data?.items || []; return computeBasicStats(items.map((i: any) => Number(i.total_devengado || i.devengado || 0))); },
-    pdfEndpoint: "/reportes/mincult",
-    pdfFilename: "reporte_mincult.pdf",
-    buildPdfParams: (f) => ({ fecha_inicio: f.fecha_inicio, fecha_fin: f.fecha_fin, aprobado_por_nombre: "", aprobado_por_cargo: "", notas: f.notas }),
-    needsDependencia: false,
-    needsFechas: true,
-  },
+
 ];
 
 
@@ -938,8 +916,9 @@ export function ReportesHome({ casosUso }: { casosUso: CasosUsoReportes }) {
             ))}
           </div>
 
-          {/* Center: Filter icon with dropdown */}
-          <div className="relative" ref={filterRef}>
+          {/* Right: Filter and report actions */}
+          <div className="flex items-center gap-1">
+            <div className="relative" ref={filterRef}>
             <button onClick={() => { setDraftFilters(filters); setFilterOpen((prev) => !prev); }} title="Filtros"
               className={`p-2.5 rounded-xl border transition-all duration-150 ${filterOpen ? "bg-brand-50 text-brand-600 border-brand-300 shadow-sm ring-2 ring-brand-100" : "bg-white text-gray-500 border-gray-200 shadow-sm hover:bg-gray-50 hover:text-gray-700 hover:border-gray-300"}`}>
               <SlidersHorizontal className="w-5 h-5" />
@@ -1045,9 +1024,7 @@ export function ReportesHome({ casosUso }: { casosUso: CasosUsoReportes }) {
               </div>
             )}
           </div>
-
-          {/* Right: Action icons */}
-          <div className="flex items-center gap-1">
+          </div>
             <button onClick={handlePreview} title="Vista previa" className="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-500 shadow-sm hover:bg-gray-50 hover:text-gray-700 hover:border-gray-300 transition-all duration-150">
               <Eye className="w-4 h-4" />
             </button>
