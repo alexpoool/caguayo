@@ -167,8 +167,25 @@ export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
       const newFuncionalidades = [...new Set([...current, ...funcsDelModulo])];
       setGrupoForm({ ...grupoForm, funcionalidades: newFuncionalidades });
     } else {
+      // Una misma funcionalidad puede aparecer en varios sidebars (por ejemplo,
+      // Proveedores en Terceros y Compra). Conservamos ese permiso compartido
+      // cuando el otro módulo mantiene seleccionadas funcionalidades propias.
+      const compartidasConOtrosModulos = new Set<number>();
+      for (const otro of MODULOS.filter((item) => item.nombre !== modulo.nombre)) {
+        const idsOtroModulo = funcionalidades
+          .filter((f) => otro.funcionalidades.includes(f.nombre))
+          .map((f) => f.id_funcionalidad);
+        const conservaAccesoPropio = idsOtroModulo.some(
+          (id) => current.includes(id) && !funcsDelModulo.includes(id),
+        );
+        if (conservaAccesoPropio) {
+          idsOtroModulo
+            .filter((id) => funcsDelModulo.includes(id) && current.includes(id))
+            .forEach((id) => compartidasConOtrosModulos.add(id));
+        }
+      }
       const newFuncionalidades = current.filter(
-        (id) => !funcsDelModulo.includes(id)
+        (id) => !funcsDelModulo.includes(id) || compartidasConOtrosModulos.has(id),
       );
       setGrupoForm({ ...grupoForm, funcionalidades: newFuncionalidades });
     }
