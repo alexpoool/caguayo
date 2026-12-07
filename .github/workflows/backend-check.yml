@@ -7,7 +7,6 @@ on:
       - "backend/**"
       - ".github/workflows/backend-check.yml"
   push:
-    branches: [dev]
     paths:
       - "backend/**"
       - ".github/workflows/backend-check.yml"
