@@ -848,7 +848,7 @@ async def database_middleware(request: Request, call_next):
         headers = {
             key: value
             for key, value in response.headers.items()
-            if key.lower() not in {"content-length", "content-type", "date", "server", "transfer-encoding"}
+            if key.lower() in {"x-total-count", "cache-control"}
         }
         await store_cached_response(cache_key, body.decode("utf-8"), headers)
         return Response(content=body, status_code=response.status_code, headers=headers, media_type="application/json", background=response.background)
