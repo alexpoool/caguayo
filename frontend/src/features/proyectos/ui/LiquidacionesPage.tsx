@@ -644,9 +644,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     return moneda ? moneda.simbolo : '';
   };
 
-  const generatePersonaLiquidacionHTML = async (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, etapaDocumento?: Etapa, solicitudDocumento?: ProyectoServicio) => {
-    const etapasAll = queryClient.getQueryData<Etapa[]>(['etapas-all']) || [];
-    const etapa = etapaDocumento || etapasAll.find((e: Etapa) => e.id_etapa === liquidacion.id_etapa);
+  const generatePersonaLiquidacionHTML = async (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, solicitudDocumento?: ProyectoServicio) => {
     const solicitud = solicitudDocumento;
     const moneda = monedas.find((m: Moneda) => m.id_moneda === liquidacion.id_moneda);
     const realizadorResumen = selectedPersonaItem?.id_cliente === liquidacion.id_persona ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
@@ -975,7 +973,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         : Promise.resolve([]),
     ]);
     return {
-      etapaDocumento,
       solicitudDocumento,
       nombreCertificacion: certificaciones[0]?.nombre,
     };
@@ -1011,7 +1008,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         printModal.cargo_autorizado || '',
         printModal.revisado_por,
         datos.nombreCertificacion,
-        datos.etapaDocumento,
         datos.solicitudDocumento,
       );
       ventana.document.open();
