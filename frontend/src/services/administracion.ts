@@ -143,6 +143,10 @@ export const administracionService = {
     return await apiClient.get('/administracion/funcionalidades');
   },
 
+  asegurarFuncionalidades: async (nombres: string[]): Promise<Funcionalidad[]> => {
+    return await apiClient.post('/administracion/funcionalidades/asegurar', nombres);
+  },
+
   getGrupos: async (): Promise<Grupo[]> => {
     return await apiClient.get('/administracion/grupos');
   },
