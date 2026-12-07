@@ -36,10 +36,20 @@ de `importe`; así se mantiene la misma base neta que utiliza la Fase O.
 
 Los porcentajes del dump están expresados en escala porcentual (por ejemplo,
 `5.00` significa 5 %). Por tanto:
+- `porcentaje_agencia` es `porcientocaguayo` (10,00 si faltara).
 - `importe_agencia = importe bruto * porcentaje_agencia / 100`.
 - `tributario_monto = devengado * tributario / 100`.
 - `comision_bancaria` se copia directamente: el dump ya trae un importe monetario, no un porcentaje.
 - `neto_pagar` se conserva directamente del dump; no se recalcula en ETL.
+
+`referencia_bancaria` conserva el texto de `cheque`, que en el legacy es la
+referencia del pago (cheque, transferencia, estado de cuenta), no siempre un
+número de cheque. `tipo_pago` se sigue decidiendo igual que en la Fase K.
+
+`factura` conserva el código histórico que el legacy anotó en la liquidación.
+Se guarda en `persona_liquidacion.factura` y, por compatibilidad con la UI que
+ya lo mostraba como referencia de liquidación, también en
+`doc_pago_liquidacion`. No es una FK: puede contener varios números.
 
 `confirmado` va en True: son pagos hechos. `id_pago` queda en NULL porque
 `pago_factura_servicio` no se migra —no hay facturas de etapa que paguen— y es
@@ -63,9 +73,9 @@ segunda pasada reconozca lo que escribió la primera.
   · **`id_tipoconcepto`**: el destino no tiene catálogo de conceptos, sólo el
     número, y los ids no viajan. El nombre que sí trae el catálogo del legacy se
     guarda al principio de `observacion`, que el legacy no usa.
-  · **`importe_agencia` y `tributario_monto`**: son columnas que la aplicación
-    deriva de las anteriores; el legacy no las guarda. Van en 0 y se recalculan
-    solas en la primera edición.
+  · **`importe_agencia` y `tributario_monto`**: el legacy guarda los porcentajes
+    (`porcientocaguayo` y `tributario`) pero no los importes. Aquí se calculan
+    sobre el bruto y el devengado del dump, y la aplicación los recalcula al editar.
 """
 import db
 import migrar_etapas as me
@@ -377,6 +387,7 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
         devengado = _dinero(f.get("devengado"))
         porcentaje_tributario = _dinero(f.get("tributario"))
         comision_bancaria = _dinero(f.get("comision_bancaria"))
+        referencia_bancaria = texto(f.get("cheque")) or None
         payload = {
             "numero": numero,
             "id_etapa": id_etapa,
@@ -385,14 +396,14 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
             "fecha_liquidacion": fecha_liquidacion,
             "descripcion": texto(f.get("descripcion")),
             "id_moneda": id_moneda_destino,
-            # El legacy usa el mismo criterio que la Fase K: con número de
-            # cheque se considera que el pago fue por cheque.
-            "tipo_pago": "CHEQUE" if texto(f.get("cheque")) else "TRANSFERENCIA",
+            # El legacy usa el mismo criterio que la Fase K: con referencia de
+            # pago se considera que el pago fue por cheque.
+            "tipo_pago": "CHEQUE" if referencia_bancaria else "TRANSFERENCIA",
             "importe": importe_bruto,
-            # El porcentaje histórico de Caguayo corresponde a gestión.
-            # No se reutiliza en los campos independientes de agencia.
-            "porcentaje_agencia": _dinero("0.00"),
-            "importe_agencia": _dinero("0.00"),
+            # El porcentaje histórico de Caguayo es también el de agencia: se
+            # calcula sobre el importe bruto, igual que hace la aplicación.
+            "porcentaje_agencia": porcentaje_gestion,
+            "importe_agencia": _monto_porcentaje(importe_bruto, porcentaje_gestion),
             "porciento_gestion": porcentaje_gestion,
             "caguayo_monto": _monto_porcentaje(importe_bruto, porcentaje_gestion),
             "porciento_empresa": _dinero("0.00"),
@@ -403,10 +414,12 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
             "comision_bancaria": comision_bancaria,
             "neto_pagar": neto,
             "id_tipo_concepto": None,
-            # El `factura` del legacy es el número de factura del pago. Aquí sí
-            # hay columna donde guardarlo; en `liquidacion` (Fase K) no la había
-            # y se perdió.
+            # El `factura` del legacy es el código histórico del pago. Se
+            # conserva en `factura` y, por compatibilidad, en
+            # `doc_pago_liquidacion`.
             "doc_pago_liquidacion": texto(f.get("factura")) or None,
+            "factura": texto(f.get("factura")) or None,
+            "referencia_bancaria": referencia_bancaria,
             "gasto_empresa": _dinero("0.00"),
             "observacion": observacion,
             "confirmado": True,

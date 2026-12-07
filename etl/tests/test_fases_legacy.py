@@ -252,6 +252,7 @@ def _liquidacion(**cambios):
         "neto_pagar": "4100.20",
         "importe": "5200.00",
         "cheque": "416",
+        "factura": "F-416",
         "observacion": "",
         "moneda": "CUC",
         "id_tipoconcepto": "3",
@@ -275,7 +276,7 @@ def test_la_liquidacion_mapea_las_columnas_que_son_suyas(monkeypatch):
     registro = Registro()
     payloads = migrar_liquidaciones.preparar(
         registro, {"ART-511": 42}, {"USD": 1, "CUP": 3, "CUC": 9},
-        {"descripcion", "tipo_concepto"})
+        {"descripcion", "tipo_concepto", "factura"})
 
     assert len(payloads) == 1
     p = payloads[0]
@@ -284,16 +285,111 @@ def test_la_liquidacion_mapea_las_columnas_que_son_suyas(monkeypatch):
     assert p["id_moneda"] == 9          # CUC
     assert p["liquidada"] is True
     assert p["fecha_emision"] == "2015-01-07"
-    assert p["tipo_pago"] == "CHEQUE"  # porque trae número de cheque
+    assert p["tipo_pago"] == "CHEQUE"  # porque trae referencia de pago
+    assert p["referencia_pago"] == "416"
+    assert p["factura"] == "F-416"
     assert p["tipo_concepto"] == "Por representación"
     assert p["descripcion"] == "Pago 100%"
     assert str(p["neto_pagar"]) == "4100.20"
     assert str(p["comision_bancaria"]) == "17.25"  # importe directo, no porcentaje
     # La comisión de gestión sustituye a los antiguos campos de agencia.
     assert str(p["comision_gestion_porcentaje"]) == "17.00"
-    assert str(p["comision_gestion_importe"]) == "0.00"
+    assert str(p["comision_gestion_importe"]) == "884.00"  # 5200.00 * 17 %
     assert "porcentaje_agencia" not in p
     assert "importe_agencia" not in p
+
+
+@pytest.mark.parametrize("cheque", ["", "   "])
+def test_liquidacion_sin_referencia_de_pago_no_la_inventa(monkeypatch, cheque):
+    fila = _liquidacion(cheque=cheque)
+    _origen(monkeypatch,
+            artista_liquidacion=(fila, [fila]),
+            tipo_concepto=(["id_tipoconcepto", "nombre_tipoconcepto"],
+                           [{"id_tipoconcepto": "3",
+                             "nombre_tipoconcepto": "Por representación"}]))
+    monkeypatch.setattr(migrar_liquidaciones, "_artista_por_codigo",
+                        lambda: {"511": "ART-511"})
+    monkeypatch.setattr(migrar_liquidaciones, "_fechas_por_artista",
+                        lambda filas: {})
+
+    payloads = migrar_liquidaciones.preparar(
+        Registro(), {"ART-511": 42}, {"USD": 1, "CUC": 9}, set())
+
+    assert payloads[0]["referencia_pago"] is None
+    assert payloads[0]["tipo_pago"] == "TRANSFERENCIA"
+
+
+def test_liquidacion_limpia_la_referencia_de_pago(monkeypatch):
+    fila = _liquidacion(cheque="  416  ")
+    _origen(monkeypatch,
+            artista_liquidacion=(fila, [fila]),
+            tipo_concepto=(["id_tipoconcepto", "nombre_tipoconcepto"],
+                           [{"id_tipoconcepto": "3",
+                             "nombre_tipoconcepto": "Por representación"}]))
+    monkeypatch.setattr(migrar_liquidaciones, "_artista_por_codigo",
+                        lambda: {"511": "ART-511"})
+    monkeypatch.setattr(migrar_liquidaciones, "_fechas_por_artista",
+                        lambda filas: {})
+
+    payloads = migrar_liquidaciones.preparar(
+        Registro(), {"ART-511": 42}, {"USD": 1, "CUC": 9}, set())
+
+    assert payloads[0]["referencia_pago"] == "416"
+
+
+@pytest.mark.parametrize("factura", ["", "   ", None])
+def test_liquidacion_sin_factura_no_la_inventa(monkeypatch, factura):
+    fila = _liquidacion(factura=factura)
+    _origen(monkeypatch,
+            artista_liquidacion=(fila, [fila]),
+            tipo_concepto=(["id_tipoconcepto", "nombre_tipoconcepto"],
+                           [{"id_tipoconcepto": "3",
+                             "nombre_tipoconcepto": "Por representación"}]))
+    monkeypatch.setattr(migrar_liquidaciones, "_artista_por_codigo",
+                        lambda: {"511": "ART-511"})
+    monkeypatch.setattr(migrar_liquidaciones, "_fechas_por_artista",
+                        lambda filas: {})
+
+    payloads = migrar_liquidaciones.preparar(
+        Registro(), {"ART-511": 42}, {"USD": 1, "CUC": 9}, {"factura"})
+
+    assert payloads[0]["factura"] is None
+
+
+def test_liquidacion_limpia_la_factura(monkeypatch):
+    fila = _liquidacion(factura="  F-416  ")
+    _origen(monkeypatch,
+            artista_liquidacion=(fila, [fila]),
+            tipo_concepto=(["id_tipoconcepto", "nombre_tipoconcepto"],
+                           [{"id_tipoconcepto": "3",
+                             "nombre_tipoconcepto": "Por representación"}]))
+    monkeypatch.setattr(migrar_liquidaciones, "_artista_por_codigo",
+                        lambda: {"511": "ART-511"})
+    monkeypatch.setattr(migrar_liquidaciones, "_fechas_por_artista",
+                        lambda filas: {})
+
+    payloads = migrar_liquidaciones.preparar(
+        Registro(), {"ART-511": 42}, {"USD": 1, "CUC": 9}, {"factura"})
+
+    assert payloads[0]["factura"] == "F-416"
+
+
+def test_liquidacion_no_envia_factura_si_el_destino_no_la_tiene(monkeypatch):
+    fila = _liquidacion()
+    _origen(monkeypatch,
+            artista_liquidacion=(fila, [fila]),
+            tipo_concepto=(["id_tipoconcepto", "nombre_tipoconcepto"],
+                           [{"id_tipoconcepto": "3",
+                             "nombre_tipoconcepto": "Por representación"}]))
+    monkeypatch.setattr(migrar_liquidaciones, "_artista_por_codigo",
+                        lambda: {"511": "ART-511"})
+    monkeypatch.setattr(migrar_liquidaciones, "_fechas_por_artista",
+                        lambda filas: {})
+
+    payloads = migrar_liquidaciones.preparar(
+        Registro(), {"ART-511": 42}, {"USD": 1, "CUC": 9}, set())
+
+    assert "factura" not in payloads[0]
 
 
 def test_liquidada_no_es_true(monkeypatch):

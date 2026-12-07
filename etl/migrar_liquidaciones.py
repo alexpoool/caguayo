@@ -14,8 +14,16 @@ Lo que no tiene destino y se pierde, dicho aquí para que no se busque después:
     db.columnas, no se supone).
   · `porcientoempresa`: no es un porcentaje sino un importe —llega a 3.206.710—,
     y `liquidacion` no tiene columna para él.
-  · `factura` (un varchar con el número del legacy) e `id_contrato`: el destino
-    numera las facturas con su propia serie y el contrato va por `id_anexo`.
+  · `id_contrato`: el destino lo lleva por `id_anexo` y la cabecera de la
+    liquidación no tiene cómo reconstruirlo.
+
+`factura` es el código histórico que el legacy anotó en la liquidación; puede
+traer varios números. No hay facturas migradas a las que enlazarlo, así que se
+copia tal cual en `liquidacion.factura`, sin tratarlo como una FK.
+
+`cheque` no es sólo un número de cheque: el legacy guarda ahí la referencia del
+pago (cheques, transferencias, estados de cuenta). Se conserva en
+`referencia_pago` y, con el mismo valor, decide `tipo_pago` como hasta ahora.
 
 Las dos monedas del legacy se traducen en `reglas_legacy.monto_y_moneda`: CUP se
 migra como CUP y CUC como CUC. El destino tiene ambas (las siembra el paso 0 de
@@ -99,6 +107,7 @@ def preparar(registro: Registro, codigos_cliente, ids_moneda, columnas_destino,
     fechas_por_artista = _fechas_por_artista(filas)
     lleva_descripcion = "descripcion" in columnas_destino
     lleva_concepto = "tipo_concepto" in columnas_destino
+    lleva_factura = "factura" in columnas_destino
 
     ya_usados = set(codigos_existentes)
     payloads = []
@@ -151,6 +160,7 @@ def preparar(registro: Registro, codigos_cliente, ids_moneda, columnas_destino,
         porcentaje_agencia = rl.decimal_legacy(f.get("porcientocaguayo"), "10.00")
         devengado = rl.decimal_legacy(f.get("devengado"))
         porcentaje_tributario = rl.decimal_legacy(f.get("tributario"))
+        referencia_pago = texto(f.get("cheque")) or None
 
         def _monto_porcentaje(base, porcentaje):
             return (base * porcentaje / Decimal("100")).quantize(
@@ -173,12 +183,15 @@ def preparar(registro: Registro, codigos_cliente, ids_moneda, columnas_destino,
             "comision_gestion_porcentaje": porcentaje_agencia,
             "comision_gestion_importe": _monto_porcentaje(importe_bruto, porcentaje_agencia),
             "tributario_monto": _monto_porcentaje(devengado, porcentaje_tributario),
-            "tipo_pago": "CHEQUE" if texto(f.get("cheque")) else "TRANSFERENCIA",
+            "tipo_pago": "CHEQUE" if referencia_pago else "TRANSFERENCIA",
+            "referencia_pago": referencia_pago,
         }
         if lleva_descripcion:
             descripcion = texto(f.get("descripcion"))
             if descripcion:
                 payload["descripcion"] = descripcion
+        if lleva_factura:
+            payload["factura"] = texto(f.get("factura")) or None
         if lleva_concepto:
             # `add_liquidacion_tables` creó esta columna como NOT NULL sin
             # default y el modelo actual ya no la expone. Si la base viva la
