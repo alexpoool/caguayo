@@ -112,6 +112,10 @@ def test_secuencia_de_codigo_entiende_legacy_y_app(codigo, esperado):
     assert secuencia_de_codigo(codigo) == esperado
 
 
+def test_generar_codigo_tarea_usa_denominacion_anio_y_secuencia():
+    assert generar_codigo_correlativo("CAG", 2026, 7) == "CAG.2026.007"
+
+
 def test_generar_numero_liquidacion_persona():
     assert generar_numero_liquidacion_persona("FT", 2026, 116) == "FT.26.116"
 
