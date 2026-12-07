@@ -196,14 +196,14 @@ const PRECARGA: EntradaPrecarga[] = [
   { prefijo: '/dashboard', cargar: cargarDashboard },
 ];
 
-/** Rutas que se precargan en tiempo muerto tras iniciar sesión. */
-export const RUTAS_PRECARGA_INICIAL = [
-  '/dashboard',
-  '/movimientos',
-  '/productos',
-  '/clientes',
-  '/ventas/facturas',
-];
+/**
+ * No descargar módulos ni solicitar sus datos al iniciar sesión.
+ * Cada pantalla carga su propio chunk y sus consultas al navegar; los chunks
+ * se adelantan únicamente al pasar el puntero/foco por un enlace del sidebar.
+ * React Query conserva los resultados durante 5 minutos y AuthProvider limpia
+ * la caché al cambiar de usuario o base de datos.
+ */
+export const RUTAS_PRECARGA_INICIAL: string[] = [];
 
 /** Devuelve el cargador de la página que sirve `pathname`, o `null` si no aplica. */
 export function cargarRuta(pathname: string): (() => Promise<unknown>) | null {
