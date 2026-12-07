@@ -1024,7 +1024,6 @@ export function ReportesHome({ casosUso }: { casosUso: CasosUsoReportes }) {
               </div>
             )}
           </div>
-          </div>
             <button onClick={handlePreview} title="Vista previa" className="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-500 shadow-sm hover:bg-gray-50 hover:text-gray-700 hover:border-gray-300 transition-all duration-150">
               <Eye className="w-4 h-4" />
             </button>
