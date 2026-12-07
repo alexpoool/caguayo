@@ -37,6 +37,7 @@ grep -q '^AUTH_DATABASE=.' "$APP_ROOT/.env" || { echo "Define AUTH_DATABASE en .
 grep -q '^CENTRAL_DATABASE=.' "$APP_ROOT/.env" || { echo "Define CENTRAL_DATABASE en .env"; exit 1; }
 grep -q '^SECRET_KEY=.' "$APP_ROOT/.env" || { echo "Define SECRET_KEY en .env"; exit 1; }
 grep -q '^DATABASE_URL=.' "$APP_ROOT/backend/.env" || { echo "Define DATABASE_URL en backend/.env"; exit 1; }
+grep -q '^REDIS_URL=redis://' "$APP_ROOT/backend/.env" || { echo "Define REDIS_URL=redis://127.0.0.1:6379/0 en backend/.env"; exit 1; }
 SECRET_VALUE="$(sed -n 's/^SECRET_KEY=//p' "$APP_ROOT/.env" | tail -n 1 | tr -d "\"'")"
 if [[ -z "$SECRET_VALUE" || "$SECRET_VALUE" == "change-me-to-a-random-64-char-string" || "$SECRET_VALUE" == "change-me-in-production" ]]; then
   echo "SECRET_KEY no puede conservar el valor de ejemplo." >&2
