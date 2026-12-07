@@ -191,6 +191,7 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const filteredTareas = useMemo(() => {
     if (!searchTerm) return tareas;
     return tareas.filter(t =>
+      t.codigo_tarea?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       t.codigo_extendido?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       t.concepto_modificado?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       t.observaciones_ajustadas?.toLowerCase().includes(searchTerm.toLowerCase())
@@ -298,16 +299,17 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           filteredTareas.map((item) => (
             <MobileRecordCard
               key={item.id_tarea_etapa}
-              title={item.codigo_extendido || 'Sin código'}
+              title={item.codigo_tarea || item.codigo_extendido || 'Sin código'}
               subtitle={item.concepto_modificado || 'Sin concepto'}
               icon={<FileText className="h-4 w-4" />}
               badges={
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-brand-50 text-brand-700 rounded text-xs font-mono font-medium">
                   <Hash className="h-3 w-3" />
-                  {item.codigo_extendido || 'N/A'}
+                  {item.codigo_tarea || item.codigo_extendido || 'N/A'}
                 </span>
               }
               fields={[
+                { label: 'Código extendido', value: item.codigo_extendido || 'N/A' },
                 { label: 'Cantidad', value: formatCifra(item.cantidad) },
                 { label: 'Precio ajustado', value: `${getMonedaSymbol(item.id_moneda)} ${Number(item.precio_ajustado).toFixed(2)}` },
                 { label: 'Moneda', value: getMonedaDenominacion(item.id_moneda) || 'N/A' },
@@ -342,7 +344,7 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 <TableHead>
                   <div className="flex items-center gap-2">
                     <Hash className="h-4 w-4 text-brand-600" />
-                    Código Extendido
+                    Código de tarea
                   </div>
                 </TableHead>
                 <TableHead>
@@ -365,7 +367,7 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             <TableBody>
               {filteredTareas.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-12 text-gray-500">
+                  <TableCell colSpan={7} className="text-center py-12 text-gray-500">
                     {searchTerm ? 'No se encontraron tareas que coincidan con la búsqueda' : 'No hay tareas registradas'}
                   </TableCell>
                 </TableRow>
@@ -579,7 +581,8 @@ export function TareasEtapaPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   </div>
                   <div>
                     <h3 className="text-2xl font-bold text-gray-900">{detailModal.item.concepto_modificado || 'Sin concepto'}</h3>
-                    <p className="text-sm text-gray-500 font-mono">{detailModal.item.codigo_extendido || 'Sin código'}</p>
+                    <p className="text-sm text-gray-500 font-mono">Código: {detailModal.item.codigo_tarea || 'Sin código'}</p>
+                    <p className="text-xs text-gray-400 font-mono">Código extendido: {detailModal.item.codigo_extendido || 'N/A'}</p>
                   </div>
                 </div>
                 <button onClick={() => setDetailModal({ isOpen: false, item: null })} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
