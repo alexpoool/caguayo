@@ -801,6 +801,7 @@ async def usuarios_lista_frontend():
 async def database_middleware(request: Request, call_next):
     """Resuelve el tenant y aplica caché Redis aislada por base de datos y sesión."""
     auth = request.headers.get("Authorization", "")
+    token_valid = False
     try:
         if auth.startswith("Bearer "):
             token = auth.replace("Bearer ", "")
@@ -810,6 +811,7 @@ async def database_middleware(request: Request, call_next):
             if not secret_key:
                 raise RuntimeError("SECRET_KEY environment variable is required")
             payload = jwt.decode(token, secret_key, algorithms=["HS256"])
+            token_valid = True
             base_datos = payload.get("base_datos")
             if base_datos:
                 from urllib.parse import urlparse
@@ -824,7 +826,7 @@ async def database_middleware(request: Request, call_next):
         pass
 
     cache_key = None
-    if request.method == "GET" and is_cacheable_path(request.url.path):
+    if request.method == "GET" and token_valid and is_cacheable_path(request.url.path):
         cache_key = await get_response_cache_key(auth, request.url.path, request.url.query)
         if cache_key:
             cached = await get_cached_response(cache_key)
