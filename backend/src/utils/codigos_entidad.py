@@ -217,7 +217,7 @@ async def siguiente_secuencia_anio(
     Ej: con FT.2026.045, 1.FT.2026.045 y FT.2026.045-123 devuelve 46.
     """
     patron = (
-        rf"^(?:[0-9]+\.)?[^.]+\.{anio}"
+        rf"^.*\.{anio}"
         rf"(?:\.[0-9]{{2}})?\.([0-9]+)(?:-[0-9]+)?$"
     )
     raw = text(
