@@ -31,6 +31,7 @@ import {
   MobileRecordCard,
 } from "@/shared/ui/components";
 import type { Grupo, GrupoCreate, GrupoUpdate } from "../domain/administracion";
+import { FUNCIONALIDADES_POR_MODULO } from "@/config/rutas";
 
 const GRUPO_FORM_ID = "grupo-form";
 
@@ -39,83 +40,23 @@ interface Modulo {
   funcionalidades: string[];
 }
 
-const MODULOS: Modulo[] = [
-  {
-    nombre: "Compra",
-    funcionalidades: [
-      "proveedores",
-      "convenios",
-      "anexos",
-      "productos_liquidacion",
-      "liquidaciones",
-    ],
-  },
-  {
-    nombre: "Venta",
-    funcionalidades: [
-      "clientes",
-      "contratos",
-      "suplementos",
-      "facturas",
-      "venta_efectivo",
-    ],
-  },
-  {
-    nombre: "Proyectos",
-    funcionalidades: [
-      "servicios",
-      "solicitudes",
-      "realizadores",
-      "proyectos",
-      "facturas_servicio",
-      "ofertas",
-      "pre_facturas",
-      "liquidaciones_servicio",
-    ],
-  },
-  {
-    nombre: "Inventario",
-    funcionalidades: ["movimientos", "pendientes", "productos"],
-  },
-  {
-    nombre: "Administración",
-    funcionalidades: ["usuarios", "grupos", "monedas", "dependencias", "configuracion", "cuentas", "backups"],
-  },
-  {
-    nombre: "Reportes",
-    funcionalidades: [
-      "reporte_existencias",
-      "reporte_movimientos_dependencia",
-      "reporte_movimientos_producto",
-      "reporte_proveedores",
-      "reporte_clientes",
-      "reporte_proyectos",
-      "reporte_creadores",
-      "reporte_desempeno",
-      "reporte_liquidaciones",
-      "reporte_onat",
-      "reporte_mincult",
-    ],
-  },
-  {
-    nombre: "RRHH",
-    funcionalidades: [
-      "rrhh_empleados",
-      "rrhh_departamentos",
-      "rrhh_puestos",
-      "rrhh_asistencia",
-      "rrhh_solicitudes",
-      "rrhh_deducciones",
-      "rrhh_bonificaciones",
-      "rrhh_nomina",
-      "rrhh_pagos",
-      "rrhh_evaluaciones",
-      "rrhh_catalogos",
-      "rrhh_reportes",
-      "rrhh_auditoria",
-    ],
-  },
-];
+const ETIQUETAS_MODULO: Record<string, string> = {
+  compra: "Compra",
+  venta: "Venta",
+  proyecto: "Proyectos",
+  inventario: "Inventario",
+  administracion: "Administración",
+  reportes: "Reportes",
+  terceros: "Terceros",
+  rrhh: "RRHH",
+};
+
+const MODULOS: Modulo[] = Object.entries(FUNCIONALIDADES_POR_MODULO)
+  .filter(([, funcionalidades]) => funcionalidades.length > 0)
+  .map(([clave, funcionalidades]) => ({
+    nombre: ETIQUETAS_MODULO[clave] ?? clave,
+    funcionalidades: [...new Set(funcionalidades)],
+  }));
 
 export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
   const queryClient = useQueryClient();
@@ -147,7 +88,9 @@ export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
 
   const { data: funcionalidades = [] } = useQuery({
     queryKey: ["funcionalidades"],
-    queryFn: () => casosUso.getFuncionalidades(),
+    queryFn: () => casosUso.asegurarFuncionalidades(
+      [...new Set(Object.values(FUNCIONALIDADES_POR_MODULO).flat())],
+    ),
   });
 
   const { data: usuarios = [] } = useQuery({

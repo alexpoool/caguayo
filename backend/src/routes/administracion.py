@@ -74,6 +74,36 @@ async def eliminar_cuenta(
         raise HTTPException(status_code=404, detail="Cuenta no encontrada")
 
 
+@router.post("/funcionalidades/asegurar", response_model=List[FuncionalidadRead])
+async def asegurar_funcionalidades(
+    nombres: List[str],
+    db: AsyncSession = Depends(get_session),
+):
+    """Registra de forma idempotente las funcionalidades declaradas por la aplicación."""
+    normalizados = list(dict.fromkeys(
+        nombre.strip() for nombre in nombres
+        if isinstance(nombre, str) and nombre.strip() and len(nombre.strip()) <= 100
+    ))
+    if len(normalizados) != len(nombres):
+        raise HTTPException(status_code=422, detail="Hay nombres de funcionalidades vacíos o inválidos")
+
+    existentes = {}
+    if normalizados:
+        result = await db.exec(select(Funcionalidad).where(Funcionalidad.nombre.in_(normalizados)))
+        existentes = {f.nombre: f for f in result.all()}
+
+    for nombre in normalizados:
+        if nombre not in existentes:
+            funcionalidad = Funcionalidad(nombre=nombre)
+            db.add(funcionalidad)
+            existentes[nombre] = funcionalidad
+
+    await db.commit()
+    for funcionalidad in existentes.values():
+        await db.refresh(funcionalidad)
+    return sorted(existentes.values(), key=lambda f: f.nombre)
+
+
 @router.get("/funcionalidades", response_model=List[FuncionalidadRead])
 async def listar_funcionalidades(
     db: AsyncSession = Depends(get_session),

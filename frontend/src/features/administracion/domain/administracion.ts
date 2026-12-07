@@ -40,6 +40,7 @@ export interface CredencialUsuario {
 /** Puerto de persistencia de Administración. Adaptador heredado transitorio. */
 export interface AdministracionRepositorio {
   getFuncionalidades: () => Promise<Funcionalidad[]>;
+  asegurarFuncionalidades: (nombres: string[]) => Promise<Funcionalidad[]>;
   getGrupos: () => Promise<Grupo[]>;
   createGrupo: (data: GrupoCreate) => Promise<Grupo>;
   updateGrupo: (id: number, data: GrupoUpdate) => Promise<Grupo>;
