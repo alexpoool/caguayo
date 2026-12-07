@@ -31,7 +31,7 @@ import {
   MobileRecordCard,
 } from "@/shared/ui/components";
 import type { Grupo, GrupoCreate, GrupoUpdate } from "../domain/administracion";
-import { FUNCIONALIDADES_POR_MODULO } from "@/config/rutas";
+import { FUNCIONALIDADES_POR_MODULO, MODULOS_HEADBAR } from "@/config/rutas";
 
 const GRUPO_FORM_ID = "grupo-form";
 
@@ -40,23 +40,10 @@ interface Modulo {
   funcionalidades: string[];
 }
 
-const ETIQUETAS_MODULO: Record<string, string> = {
-  compra: "Compra",
-  venta: "Venta",
-  proyecto: "Proyectos",
-  inventario: "Inventario",
-  administracion: "Administración",
-  reportes: "Reportes",
-  terceros: "Terceros",
-  rrhh: "RRHH",
-};
-
-const MODULOS: Modulo[] = Object.entries(FUNCIONALIDADES_POR_MODULO)
-  .filter(([, funcionalidades]) => funcionalidades.length > 0)
-  .map(([clave, funcionalidades]) => ({
-    nombre: ETIQUETAS_MODULO[clave] ?? clave,
-    funcionalidades: [...new Set(funcionalidades)],
-  }));
+const MODULOS: Modulo[] = MODULOS_HEADBAR.map(({ id, label }) => ({
+  nombre: label,
+  funcionalidades: [...new Set(FUNCIONALIDADES_POR_MODULO[id])],
+}));
 
 export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
   const queryClient = useQueryClient();
