@@ -119,6 +119,7 @@ export interface TareaEtapa {
   id_etapa: number;
   id_servicio?: number;
   codigo_extendido?: string;
+  codigo_tarea?: string;
   concepto_modificado?: string;
   unidad_medida?: string;
   cantidad: number;
