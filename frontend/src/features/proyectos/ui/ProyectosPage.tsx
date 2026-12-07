@@ -15,6 +15,7 @@ import { Plus, Trash2, Edit, Search, ClipboardList, Tag, X, Layers, CheckCircle,
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { useInfiniteList } from '@/shared/ui/hooks/useInfiniteList';
+import { fetchCatalogInBatches } from './utils/paginated-cache';
 import { addYears, formatFecha, toISODateLocal} from '@/utils/fecha';
 import { nombreMostrado } from '@/utils/nombre';
 
