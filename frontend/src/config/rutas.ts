@@ -34,7 +34,7 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'reporte_clientes',
   ],
   proyecto: [
-    'servicios', 'solicitudes', 'proyectos', 'liquidaciones_servicio',
+    'servicios', 'proyectos', 'liquidaciones_servicio',
     'ofertas', 'pre_facturas', 'facturas_servicio', 'reporte_proyectos', 'reporte_creadores',
   ],
   reportes: [
