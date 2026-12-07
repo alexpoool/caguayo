@@ -29,7 +29,7 @@ Recomendado: Debian 13 (Trixie) x86_64, con:
 
 Debian 12 no incluye Python 3.13 de forma predeterminada. Si se usa Debian 12, debe prepararse Python 3.13 por un medio compatible y probado antes del despliegue.
 
-**Preparación offline:** los paquetes Debian, Python y Node no se descargan desde estos scripts. En una máquina de preparación con la misma arquitectura y versiones, descarga los paquetes .deb y llena las cachés de uv y pnpm. Transfiere esos paquetes/cachés al servidor por USB, disco local o repositorio LAN. deploy.sh usa explícitamente los modos offline; fallará de forma visible si falta una dependencia en caché.
+**Preparación offline:** los paquetes Debian (incluido `redis-server`), Python y Node no se descargan desde estos scripts. En una máquina de preparación con la misma arquitectura y versiones, descarga los paquetes .deb y llena las cachés de uv y pnpm. Transfiere esos paquetes/cachés al servidor por USB, disco local o repositorio LAN. deploy.sh usa explícitamente los modos offline; fallará de forma visible si falta una dependencia en caché.
 
 ## 2. Ubicación del proyecto
 
