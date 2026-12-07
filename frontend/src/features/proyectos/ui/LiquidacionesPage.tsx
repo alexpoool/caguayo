@@ -1037,7 +1037,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         '',
         '',
         datos.nombreCertificacion,
-        datos.etapaDocumento,
         datos.solicitudDocumento,
       );
       ventana.document.open();
