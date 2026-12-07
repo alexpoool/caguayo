@@ -712,6 +712,19 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     valorContratoTotal += suplementosIniciales.reduce(
       (total, suplemento) => total + Number(suplemento.monto || 0), 0,
     );
+    let skipSuplementos = suplementosIniciales.length;
+    let paginaSuplementos = suplementosIniciales;
+    while (idContrato && paginaSuplementos.length === 100) {
+      paginaSuplementos = await queryClient.fetchQuery({
+        queryKey: ['suplementos-documento', idContrato, skipSuplementos],
+        queryFn: () => casosUso.getSuplementosByContrato(idContrato!, skipSuplementos, 100),
+        staleTime: 5 * 60 * 1000,
+      });
+      valorContratoTotal += paginaSuplementos.reduce(
+        (total, suplemento) => total + Number(suplemento.monto || 0), 0,
+      );
+      skipSuplementos += paginaSuplementos.length;
+    }
     const valorContrato = contrato ? `${formatCifra(valorContratoTotal)} ${simboloContrato}`.trim() : 'N/A';
     
     const confectionadoPor = user ? `${user.nombre || ''} ${user.primer_apellido || ''}`.trim() : '';
