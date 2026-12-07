@@ -126,6 +126,8 @@ app = FastAPI(
     redirect_slashes=False,
 )
 
+app.add_event_handler("shutdown", close_redis_client)
+
 default_origins = [
     "http://10.0.0.15:5173",
     "http://127.0.0.1:3000",
