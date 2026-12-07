@@ -255,23 +255,9 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: solicitudes = [] } = useQuery({
-    queryKey: ['solicitudes-documentos'],
-    queryFn: () => casosUso.getProyectosServicio(0, 1000),
-    enabled: printModal.isOpen,
-    staleTime: 5 * 60 * 1000,
-  });
-
   const { data: usuarios = [] } = useQuery({
     queryKey: ['usuarios'],
     queryFn: () => casosUso.getUsuarios(),
-    enabled: printModal.isOpen,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const { data: etapas = [] } = useQuery({
-    queryKey: ['etapas-documentos', selectedSolicitud],
-    queryFn: () => selectedSolicitud ? casosUso.getEtapasByProyecto(selectedSolicitud) : casosUso.getAllEtapas(0, 1000),
     enabled: printModal.isOpen,
     staleTime: 5 * 60 * 1000,
   });
@@ -659,9 +645,9 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
   };
 
   const generatePersonaLiquidacionHTML = async (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, etapaDocumento?: Etapa, solicitudDocumento?: ProyectoServicio) => {
-    const etapasAll = queryClient.getQueryData<Etapa[]>(['etapas-all']) || etapas;
+    const etapasAll = queryClient.getQueryData<Etapa[]>(['etapas-all']) || [];
     const etapa = etapaDocumento || etapasAll.find((e: Etapa) => e.id_etapa === liquidacion.id_etapa);
-    const solicitud = solicitudDocumento || solicitudes.find((s: ProyectoServicio) => s.id_proyecto_servicio === etapa?.id_proyecto_servicio);
+    const solicitud = solicitudDocumento;
     const moneda = monedas.find((m: Moneda) => m.id_moneda === liquidacion.id_moneda);
     const realizadorResumen = selectedPersonaItem?.id_cliente === liquidacion.id_persona ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
     const [realizador, clienteProyecto] = await Promise.all([
