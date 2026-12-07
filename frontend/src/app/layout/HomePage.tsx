@@ -1,5 +1,6 @@
 import { useAuth } from '@/shared/ui/auth';
 import { useEmpresa } from '@/config/branding';
+import { FUNCIONALIDADES_POR_MODULO, MODULOS_HEADBAR } from '@/config/rutas';
 import { useMemo, useState } from 'react';
 import { BarChart3, CalendarDays, ChevronDown, ChevronRight, Clock3 } from 'lucide-react';
 
@@ -15,97 +16,50 @@ type ModuleNode = {
   funcs: FuncItem[];
 };
 
-const MODULES: ModuleNode[] = [
-  {
-    key: 'terceros',
-    label: 'Terceros',
-    enabled: false,
-    funcs: [
-      { key: 'clientes', label: 'Clientes' },
-      { key: 'contratos', label: 'Contratos' },
-      { key: 'proveedores', label: 'Proveedores' },
-      { key: 'convenios', label: 'Convenios' },
-    ],
-  },
-  {
-    key: 'inventario',
-    label: 'Inventario',
-    enabled: false,
-    funcs: [
-      { key: 'movimientos', label: 'Movimientos' },
-      { key: 'pendientes', label: 'Pendientes' },
-      { key: 'productos', label: 'Productos' },
-    ],
-  },
-  {
-    key: 'compra',
-    label: 'Compra',
-    enabled: false,
-    funcs: [
-      { key: 'proveedores', label: 'Proveedores' },
-      { key: 'convenios', label: 'Convenios' },
-      { key: 'anexos', label: 'Anexos' },
-      { key: 'liquidaciones', label: 'Liquidaciones' },
-      { key: 'productos_liquidacion', label: 'Productos en Liquidación' },
-    ],
-  },
-  {
-    key: 'venta',
-    label: 'Tienda',
-    enabled: false,
-    funcs: [
-      { key: 'clientes', label: 'Clientes' },
-      { key: 'contratos', label: 'Contratos' },
-      { key: 'suplementos', label: 'Suplementos' },
-      { key: 'facturas', label: 'Facturas' },
-      { key: 'venta_efectivo', label: 'Venta en Efectivo' },
-    ],
-  },
-  {
-    key: 'proyecto',
-    label: 'Proyectos',
-    enabled: false,
-    funcs: [
-      { key: 'servicios', label: 'Servicios' },
-      { key: 'solicitudes', label: 'Solicitudes' },
-      { key: 'proyectos', label: 'Proyectos' },
-      { key: 'facturas_servicio', label: 'Facturas de Servicio' },
-      { key: 'ofertas', label: 'Ofertas' },
-      { key: 'pre_facturas', label: 'Pre-facturas' },
-      { key: 'liquidaciones_servicio', label: 'Liquidaciones de Servicio' },
-    ],
-  },
-  {
-    key: 'reportes',
-    label: 'Reportes',
-    enabled: false,
-    funcs: [
-      { key: 'reporte_existencias', label: 'Reporte de Existencias' },
-      { key: 'reporte_movimientos_dependencia', label: 'Mov. por Dependencia' },
-      { key: 'reporte_movimientos_producto', label: 'Mov. por Producto' },
-      { key: 'reporte_proveedores', label: 'Registro de Proveedores' },
-      { key: 'reporte_clientes', label: 'Registro de Clientes' },
-      { key: 'reporte_proyectos', label: 'Registro de Proyectos' },
-      { key: 'reporte_creadores', label: 'Registro de Realizadores' },
-      { key: 'reporte_desempeno', label: 'Informe de Desempeño' },
-      { key: 'reporte_liquidaciones', label: 'Resumen de Liquidaciones' },
-      { key: 'reporte_onat', label: 'ONAT - Retenciones' },
-      { key: 'reporte_mincult', label: 'MINCULT - Ingresos' },
-    ],
-  },
-  {
-    key: 'administracion',
-    label: 'Administración',
-    enabled: false,
-    funcs: [
-      { key: 'monedas', label: 'Monedas' },
-      { key: 'usuarios', label: 'Usuarios' },
-      { key: 'grupos', label: 'Grupos' },
-      { key: 'dependencias', label: 'Dependencias' },
-      { key: 'cuentas', label: 'Cuentas' },
-    ],
-  },
-];
+const ETIQUETAS_FUNCIONALIDAD: Record<string, string> = {
+  clientes: 'Clientes',
+  contratos: 'Contratos',
+  proveedores: 'Proveedores',
+  convenios: 'Convenios',
+  reporte_clientes: 'Registro de Clientes',
+  reporte_proveedores: 'Registro de Proveedores',
+  reporte_creadores: 'Registro de Realizadores',
+  reporte_desempeno: 'Informe de Desempeño',
+  anexos: 'Anexos',
+  liquidaciones: 'Liquidaciones',
+  productos_liquidacion: 'Productos en Liquidación',
+  movimientos: 'Movimientos',
+  pendientes: 'Pendientes',
+  productos: 'Productos',
+  reporte_existencias: 'Reporte de Existencias',
+  reporte_movimientos_dependencia: 'Mov. por Dependencia',
+  reporte_movimientos_producto: 'Mov. por Producto',
+  venta_efectivo: 'Venta en Efectivo',
+  ofertas_tienda: 'Ofertas',
+  pre_facturas_tienda: 'Pre-facturas',
+  facturas: 'Facturas',
+  servicios: 'Servicios',
+  solicitudes: 'Solicitudes',
+  proyectos: 'Proyectos',
+  liquidaciones_servicio: 'Liquidaciones de Servicio',
+  ofertas: 'Ofertas',
+  pre_facturas: 'Pre-facturas',
+  facturas_servicio: 'Facturas de Servicio',
+  reporte_proyectos: 'Registro de Proyectos',
+  reporte_liquidaciones: 'Resumen de Liquidaciones',
+  reporte_onat: 'ONAT - Retenciones',
+  reporte_mincult: 'MINCULT - Ingresos',
+};
+
+const MODULES: ModuleNode[] = MODULOS_HEADBAR.map(({ id, label }) => ({
+  key: id,
+  label,
+  enabled: false,
+  funcs: FUNCIONALIDADES_POR_MODULO[id].map(key => ({
+    key,
+    label: ETIQUETAS_FUNCIONALIDAD[key] ?? key,
+  })),
+}));
 
 const guideSteps = [
   {

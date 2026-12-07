@@ -52,6 +52,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { useEmpresa } from './config/branding';
 import {
   FUNCIONALIDADES_POR_MODULO,
+  MODULOS_HEADBAR,
   moduloDeRuta,
   obtenerRuta,
   puedeAccederRuta,
@@ -812,14 +813,19 @@ function App() {
 
   // Sidebar and header are always visible
 
-  const modulos: { id: Modulo; label: string; icon: React.ElementType }[] = [
-    { id: 'terceros', label: 'Terceros', icon: UserCircle },
-    { id: 'compra', label: 'Compra', icon: UserCircle },
-    { id: 'venta', label: 'Tienda', icon: Briefcase },
-    { id: 'proyecto', label: 'Proyectos', icon: Wrench },
-    { id: 'inventario', label: 'Inventario', icon: Boxes },
-    { id: 'reportes', label: 'Reportes', icon: BarChart3 },
-  ];
+  const ICONOS_MODULO: Record<(typeof MODULOS_HEADBAR)[number]['id'], React.ElementType> = {
+    terceros: UserCircle,
+    compra: UserCircle,
+    venta: Briefcase,
+    proyecto: Wrench,
+    inventario: Boxes,
+    reportes: BarChart3,
+  };
+  const modulos = MODULOS_HEADBAR.map(({ id, label }) => ({
+    id,
+    label,
+    icon: ICONOS_MODULO[id],
+  }));
 
   function handleToggleSlim(): void {
     setSlimSidebar(prev => !prev);
@@ -1249,6 +1255,9 @@ function App() {
                   )}
                   <SidebarLink slim={slimSidebar} to="/reportes?report=onat" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_onat')}>
                     <FileText className="w-4 h-4" /> ONAT · Valoración de terceros
+                  </SidebarLink>
+                  <SidebarLink slim={slimSidebar} to="/reportes/mincult" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_mincult')}>
+                    <FileText className="w-4 h-4" /> MINCULT · Ingresos
                   </SidebarLink>
                 </div>
               )}

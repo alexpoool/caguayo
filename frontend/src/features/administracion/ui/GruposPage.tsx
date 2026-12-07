@@ -31,7 +31,7 @@ import {
   MobileRecordCard,
 } from "@/shared/ui/components";
 import type { Grupo, GrupoCreate, GrupoUpdate } from "../domain/administracion";
-import { FUNCIONALIDADES_POR_MODULO } from "@/config/rutas";
+import { FUNCIONALIDADES_POR_MODULO, MODULOS_HEADBAR } from "@/config/rutas";
 
 const GRUPO_FORM_ID = "grupo-form";
 
@@ -40,23 +40,10 @@ interface Modulo {
   funcionalidades: string[];
 }
 
-const ETIQUETAS_MODULO: Record<string, string> = {
-  compra: "Compra",
-  venta: "Venta",
-  proyecto: "Proyectos",
-  inventario: "Inventario",
-  administracion: "Administración",
-  reportes: "Reportes",
-  terceros: "Terceros",
-  rrhh: "RRHH",
-};
-
-const MODULOS: Modulo[] = Object.entries(FUNCIONALIDADES_POR_MODULO)
-  .filter(([, funcionalidades]) => funcionalidades.length > 0)
-  .map(([clave, funcionalidades]) => ({
-    nombre: ETIQUETAS_MODULO[clave] ?? clave,
-    funcionalidades: [...new Set(funcionalidades)],
-  }));
+const MODULOS: Modulo[] = MODULOS_HEADBAR.map(({ id, label }) => ({
+  nombre: label,
+  funcionalidades: [...new Set(FUNCIONALIDADES_POR_MODULO[id])],
+}));
 
 export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
   const queryClient = useQueryClient();
@@ -180,8 +167,25 @@ export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
       const newFuncionalidades = [...new Set([...current, ...funcsDelModulo])];
       setGrupoForm({ ...grupoForm, funcionalidades: newFuncionalidades });
     } else {
+      // Una misma funcionalidad puede aparecer en varios sidebars (por ejemplo,
+      // Proveedores en Terceros y Compra). Conservamos ese permiso compartido
+      // cuando el otro módulo mantiene seleccionadas funcionalidades propias.
+      const compartidasConOtrosModulos = new Set<number>();
+      for (const otro of MODULOS.filter((item) => item.nombre !== modulo.nombre)) {
+        const idsOtroModulo = funcionalidades
+          .filter((f) => otro.funcionalidades.includes(f.nombre))
+          .map((f) => f.id_funcionalidad);
+        const conservaAccesoPropio = idsOtroModulo.some(
+          (id) => current.includes(id) && !funcsDelModulo.includes(id),
+        );
+        if (conservaAccesoPropio) {
+          idsOtroModulo
+            .filter((id) => funcsDelModulo.includes(id) && current.includes(id))
+            .forEach((id) => compartidasConOtrosModulos.add(id));
+        }
+      }
       const newFuncionalidades = current.filter(
-        (id) => !funcsDelModulo.includes(id)
+        (id) => !funcsDelModulo.includes(id) || compartidasConOtrosModulos.has(id),
       );
       setGrupoForm({ ...grupoForm, funcionalidades: newFuncionalidades });
     }
