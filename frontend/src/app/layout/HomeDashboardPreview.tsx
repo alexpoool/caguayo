@@ -3,7 +3,7 @@ import { BarChart3, BookOpen, Boxes, Briefcase, CalendarDays, Clock3, FileText, 
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useAuth } from '@/shared/ui/auth';
 import { useEmpresa } from '@/config/branding';
-import { FUNCIONALIDADES_POR_MODULO, MODULOS_HEADBAR } from '@/config/rutas';
+import { FUNCIONALIDADES_POR_MODULO } from '@/config/rutas';
 
 const MODULE_META = [
   { key: 'terceros', label: 'Terceros', icon: Users, color: '#2878F0' },
