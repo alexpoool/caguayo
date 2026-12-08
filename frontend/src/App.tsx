@@ -808,6 +808,7 @@ function App() {
     proyecto: Wrench,
     inventario: Boxes,
     reportes: BarChart3,
+    rrhh: Users,
   };
   const modulos = MODULOS_HEADBAR.map(({ id, label }) => ({
     id,
