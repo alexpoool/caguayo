@@ -23,6 +23,7 @@ from reportlab.platypus import (
     Paragraph,
     Spacer,
     Image,
+    KeepTogether,
 )
 
 try:  # Pillow llega transitivamente con ReportLab; se declara explícito en pyproject
@@ -482,15 +483,18 @@ class PDFTemplate:
             return
 
         self._has_content = True
-        self.elements.append(Spacer(1, 6))
-        self.elements.append(
-            Paragraph("<b>OBSERVACIONES</b>", self.styles["NoteHeader"])
+
+        # Mantener el título y el cuadro juntos: si no queda espacio suficiente
+        # al final de la página, ReportLab traslada el bloque completo a la
+        # siguiente. El pequeño margen superior separa las notas de la tabla.
+        note_header = Paragraph(
+            "<b>OBSERVACIONES</b>", self.styles["NoteHeader"]
         )
 
-        # Wrap in a bordered mini-table for visual grouping
         note_table = Table(
             [[Paragraph(self._escape(notes), self.styles["NoteText"])]],
             colWidths=[self.page_size[0] - 60],
+            splitByRow=0,
         )
         note_table.setStyle(
             TableStyle(
@@ -503,8 +507,9 @@ class PDFTemplate:
                 ]
             )
         )
-        self.elements.append(note_table)
-        self.elements.append(Spacer(1, 4))
+        self.elements.append(
+            KeepTogether([Spacer(1, 8), note_header, note_table, Spacer(1, 4)])
+        )
 
     def add_info_grid(
         self, rows: List[List[tuple[str, str]]]
