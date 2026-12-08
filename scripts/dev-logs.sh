@@ -15,6 +15,55 @@ RE_HTTP='"(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD) [^"]* HTTP/[0-9.]+'
 RE_STARTUP='hmr update|page reload|vite.*(error|warn)|compiled with|uvicorn running|application startup|application shutdown|vite v[0-9]|local:|ready in|started server process'
 RE_CONTINUATION='caused by:|during handling'
 
+# Colores ANSI. Se desactivan al redirigir la salida, con NO_COLOR o TERM=dumb.
+COLOR_RESET=''
+COLOR_BACKEND=''
+COLOR_FRONTEND=''
+COLOR_ERROR=''
+COLOR_WARNING=''
+COLOR_SUCCESS=''
+COLOR_INFO=''
+if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-}" != dumb ]]; then
+  COLOR_RESET=$'\033[0m'
+  COLOR_BACKEND=$'\033[36m'
+  COLOR_FRONTEND=$'\033[35m'
+  COLOR_ERROR=$'\033[31;1m'
+  COLOR_WARNING=$'\033[33;1m'
+  COLOR_SUCCESS=$'\033[32m'
+  COLOR_INFO=$'\033[34m'
+fi
+
+# Imprime cada línea inmediatamente con hora, servicio y color semántico.
+print_log() {
+  local source="$1" text="$2" source_color="$COLOR_BACKEND"
+  local text_color="$COLOR_RESET" timestamp
+  [[ "$source" == FRONTEND ]] && source_color="$COLOR_FRONTEND"
+
+  if [[ "$text" =~ error|exception|traceback|fatal|critical|failed|failure|panic|assertionerror ]]; then
+    text_color="$COLOR_ERROR"
+  elif [[ "$text" =~ warning|warn ]]; then
+    text_color="$COLOR_WARNING"
+  elif [[ "$text" =~ \"[[:space:]]([1-5][0-9][0-9])([[:space:]]|$) ]]; then
+    case "${BASH_REMATCH[1]:0:1}" in
+      2) text_color="$COLOR_SUCCESS" ;;
+      3) text_color="$COLOR_INFO" ;;
+      4) text_color="$COLOR_WARNING" ;;
+      5) text_color="$COLOR_ERROR" ;;
+    esac
+  elif [[ "$text" =~ success|created|updated|completed|ready|started|startup.complete|application.started ]]; then
+    text_color="$COLOR_SUCCESS"
+  elif [[ "$text" =~ ^info:|^INFO:|^DEBUG: ]]; then
+    text_color="$COLOR_INFO"
+  else
+    text_color="$COLOR_RESET"
+  fi
+
+  timestamp="$(date '+%H:%M:%S')"
+  printf '%b[%s] [%s]%b %b%s%b\n' \
+    "$source_color" "$timestamp" "$source" "$COLOR_RESET" \
+    "$text_color" "$text" "$COLOR_RESET"
+}
+
 while true; do
   clear 2>/dev/null || true
   printf '\n  CAGUAYO | VISOR DE LOGS\n'
@@ -35,7 +84,7 @@ while true; do
   [[ "$format" == 1 || "$format" == 2 ]] || continue
 
   clear 2>/dev/null || true
-  printf '\n  CAGUAYO | LOGS EN TIEMPO REAL\n  Servicios: '
+  printf '\n  CAGUAYO | LOGS EN TIEMPO REAL  \033[32m● LIVE\033[0m\n  Servicios: '
   case "$service" in 1) printf 'Todos';; 2) printf 'Backend';; 3) printf 'Frontend';; esac
   printf ' | Formato: '
   [[ "$format" == 1 ]] && printf 'Simple\n' || printf 'Crudo\n'
@@ -53,16 +102,16 @@ while true; do
     # fflush() y el panel se queda vacío mientras tail -F sigue leyendo.
     tail -n 100 -F "$file" 2>/dev/null | while IFS= read -r text; do
       if [[ "$format" != 1 ]]; then
-        printf '[%s] %s\n' "$source" "$text"
+        print_log "$source" "$text"
         continue
       fi
       if [[ "$text" =~ $RE_ACTIVITY || "$text" =~ $RE_HTTP ||
             "$text" =~ $RE_STARTUP || "$text" =~ ^info: || "$text" =~ ^\*\* ]]; then
-        printf '[%s] %s\n' "$source" "$text"
+        print_log "$source" "$text"
         showing=1
       elif [[ "$showing" == 1 && ( "$text" =~ ^[[:space:]] || -z "$text" ||
               "$text" =~ $RE_CONTINUATION ) ]]; then
-        printf '[%s] %s\n' "$source" "$text"
+        print_log "$source" "$text"
       else
         showing=0
       fi
