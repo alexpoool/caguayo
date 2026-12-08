@@ -84,7 +84,7 @@ while true; do
   [[ "$format" == 1 || "$format" == 2 ]] || continue
 
   clear 2>/dev/null || true
-  printf '\n  CAGUAYO | LOGS EN TIEMPO REAL  \033[32m● LIVE\033[0m\n  Servicios: '
+  printf '\n  CAGUAYO | LOGS EN TIEMPO REAL  %b● LIVE%b\n  Servicios: ' "$COLOR_SUCCESS" "$COLOR_RESET"
   case "$service" in 1) printf 'Todos';; 2) printf 'Backend';; 3) printf 'Frontend';; esac
   printf ' | Formato: '
   [[ "$format" == 1 ]] && printf 'Simple\n' || printf 'Crudo\n'
