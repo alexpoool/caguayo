@@ -110,9 +110,6 @@ const PRECARGA: EntradaPrecarga[] = [
   { prefijo: '/reportes', cargar: cargarReportes },
 
   // Terceros / clientes compartidos con compra y venta
-  { prefijo: '/compra/clientes', cargar: cargarTerceros },
-  { prefijo: '/compra/proveedores', cargar: cargarTerceros },
-  { prefijo: '/compra/cuentas', cargar: cargarTerceros },
   { prefijo: '/terceros/proveedores', cargar: cargarTerceros },
   { prefijo: '/terceros/cuentas', cargar: cargarTerceros },
   { prefijo: '/terceros/convenios', cargar: cargarCompra },
