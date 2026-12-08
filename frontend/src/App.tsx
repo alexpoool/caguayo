@@ -536,7 +536,6 @@ const REPORTES_COMPRA: SidebarSeccionDef[] = [
     id: 'reportes-compra',
     label: 'Reportes',
     items: [
-      { to: '/compra/reporte-proveedores?report=proveedores', label: 'Registro de Proveedores', icon: UserCircle, func: 'reporte_proveedores' },
       { to: '/compra/resumen-liquidaciones?report=liquidaciones', label: 'Resumen de Liquidaciones', icon: Calculator, func: 'reporte_liquidaciones' },
     ],
   },
@@ -548,7 +547,6 @@ const REPORTES_VENTA: SidebarSeccionDef[] = [
     id: 'reportes-venta',
     label: 'Reportes',
     items: [
-      { to: '/ventas/registro-clientes?report=clientes', label: 'Registro de Clientes', icon: Users, func: 'reporte_clientes' },
     ],
   },
 ];
@@ -1077,10 +1075,6 @@ function App() {
               )}
               {moduloActivo === 'compra' && (
                 <div className={`space-y-1 ${slimSidebar ? 'px-0' : 'px-3'}`}>
-                  <SidebarLink slim={slimSidebar} to="/compra/proveedores" onClick={handleLinkClick} disabled={!hasFuncionalidad('proveedores')}>
-                    <Briefcase className="w-6 h-6" />
-                    Proveedores
-                  </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/compra/anexos" onClick={handleLinkClick} disabled={!hasFuncionalidad('anexos')}>
                     <Boxes className="w-6 h-6" />
                     Anexos
@@ -1106,10 +1100,6 @@ function App() {
               )}
               {moduloActivo === 'venta' && (
                 <div className={`${slimSidebar ? 'px-0' : 'px-3'} space-y-1`}>
-                  <SidebarLink slim={slimSidebar} to="/venta/clientes" onClick={handleLinkClick} disabled={!hasFuncionalidad('clientes')}>
-                    <UserCircle className="w-6 h-6" />
-                    Clientes
-                  </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/ventas/efectivo" onClick={handleLinkClick} disabled={!hasFuncionalidad('venta_efectivo')}>
                     <DollarSign className="w-6 h-6" />
                     Efectivo
@@ -1139,15 +1129,6 @@ function App() {
                       />
                     );
                   })}
-                  <GrupoReportes
-                    secciones={REPORTES_VENTA}
-                    abiertas={reportesSeccionesAbiertas}
-                    setAbiertas={setReportesSeccionesAbiertas}
-                    slim={slimSidebar}
-                    onLinkClick={handleLinkClick}
-                    hasFuncionalidad={hasFuncionalidad}
-                    iconClassName="w-6 h-6"
-                  />
                 </div>
               )}
               {moduloActivo === 'proyecto' && (
