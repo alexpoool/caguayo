@@ -71,6 +71,15 @@ while true; do
     if [[ "$file" == "$BACKEND_LOG" ]]; then source="BACKEND"; else source="FRONTEND"; fi
     follow_log "$file" "$source" &
   done
+  stop_followers() {
+    local pids
+    pids="$(jobs -pr)"
+    [[ -z "$pids" ]] || kill $pids 2>/dev/null || true
+    wait 2>/dev/null || true
+  }
+  trap 'stop_followers' INT TERM
   wait
+  trap - INT TERM
+  stop_followers
   printf '\n  Seguimiento detenido.\n'
 done
