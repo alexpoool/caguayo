@@ -85,6 +85,13 @@ export const MODULOS_HEADBAR = [
   { id: 'reportes', label: 'Reportes' },
 ] as const;
 
+/** Todos los módulos que pueden conceder permisos desde Administración. */
+export const MODULOS_GESTION = [
+  { id: "administracion", label: "Administración" },
+  ...MODULOS_HEADBAR,
+  { id: "rrhh", label: "Recursos Humanos" },
+] as const;
+
 export interface RutaConfig {
   path: string;
   modulo: Modulo;
