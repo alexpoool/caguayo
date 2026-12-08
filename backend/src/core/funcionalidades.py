@@ -64,6 +64,7 @@ FUNCIONALIDADES_POR_MODULO = MappingProxyType({
     ),
     "administracion": (
         "configuracion",
+        "backups",
         "monedas",
         "usuarios",
         "grupos",
