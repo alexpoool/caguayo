@@ -26,12 +26,10 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'reporte_clientes', 'reporte_proveedores', 'reporte_creadores', 'reporte_desempeno',
   ],
   compra: [
-    'proveedores', 'anexos', 'liquidaciones', 'productos_liquidacion',
-    'reporte_proveedores', 'reporte_liquidaciones',
+    'anexos', 'liquidaciones', 'productos_liquidacion', 'reporte_liquidaciones',
   ],
   venta: [
-    'clientes', 'venta_efectivo', 'ofertas_tienda', 'pre_facturas_tienda', 'facturas',
-    'reporte_clientes',
+    'venta_efectivo', 'ofertas_tienda', 'pre_facturas_tienda', 'facturas',
   ],
   proyecto: [
     'servicios', 'proyectos', 'solicitudes', 'liquidaciones_servicio',
