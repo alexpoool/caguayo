@@ -31,7 +31,7 @@ import {
   MobileRecordCard,
 } from "@/shared/ui/components";
 import type { Grupo, GrupoCreate, GrupoUpdate } from "../domain/administracion";
-import { FUNCIONALIDADES_CATALOGO, FUNCIONALIDADES_POR_MODULO, MODULOS_HEADBAR } from "@/config/rutas";
+import { FUNCIONALIDADES_CATALOGO, FUNCIONALIDADES_POR_MODULO, MODULOS_GESTION } from "@/config/rutas";
 
 const GRUPO_FORM_ID = "grupo-form";
 
@@ -40,7 +40,7 @@ interface Modulo {
   funcionalidades: string[];
 }
 
-const MODULOS: Modulo[] = MODULOS_HEADBAR.map(({ id, label }) => ({
+const MODULOS: Modulo[] = MODULOS_GESTION.map(({ id, label }) => ({
   nombre: label,
   funcionalidades: [...new Set(FUNCIONALIDADES_POR_MODULO[id])],
 }));
