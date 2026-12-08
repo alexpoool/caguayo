@@ -31,7 +31,7 @@ import {
   MobileRecordCard,
 } from "@/shared/ui/components";
 import type { Grupo, GrupoCreate, GrupoUpdate } from "../domain/administracion";
-import { FUNCIONALIDADES_POR_MODULO, MODULOS_HEADBAR } from "@/config/rutas";
+import { FUNCIONALIDADES_CATALOGO, FUNCIONALIDADES_POR_MODULO, MODULOS_GESTION } from "@/config/rutas";
 
 const GRUPO_FORM_ID = "grupo-form";
 
@@ -40,7 +40,7 @@ interface Modulo {
   funcionalidades: string[];
 }
 
-const MODULOS: Modulo[] = MODULOS_HEADBAR.map(({ id, label }) => ({
+const MODULOS: Modulo[] = MODULOS_GESTION.map(({ id, label }) => ({
   nombre: label,
   funcionalidades: [...new Set(FUNCIONALIDADES_POR_MODULO[id])],
 }));
@@ -75,9 +75,20 @@ export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
 
   const { data: funcionalidades = [] } = useQuery({
     queryKey: ["funcionalidades"],
-    queryFn: () => casosUso.asegurarFuncionalidades(
-      [...new Set(Object.values(FUNCIONALIDADES_POR_MODULO).flat())],
-    ),
+    queryFn: async () => {
+      const catalogoBackend = await casosUso.getCatalogoFuncionalidades();
+      const frontend = [...FUNCIONALIDADES_CATALOGO].sort();
+      const backend = [...catalogoBackend].sort();
+      if (
+        frontend.length !== backend.length ||
+        frontend.some((nombre, index) => nombre !== backend[index])
+      ) {
+        throw new Error(
+          "El catálogo de funcionalidades del frontend no coincide con el backend",
+        );
+      }
+      return casosUso.asegurarFuncionalidades(frontend);
+    },
   });
 
   const { data: usuarios = [] } = useQuery({

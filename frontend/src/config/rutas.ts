@@ -34,7 +34,7 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'reporte_clientes',
   ],
   proyecto: [
-    'servicios', 'proyectos', 'liquidaciones_servicio',
+    'servicios', 'proyectos', 'solicitudes', 'liquidaciones_servicio',
     'ofertas', 'pre_facturas', 'facturas_servicio', 'reporte_proyectos', 'reporte_creadores',
   ],
   reportes: [
@@ -44,6 +44,7 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
   ],
   administracion: [
     'configuracion',
+    'backups',
     'monedas',
     'usuarios',
     'grupos',
@@ -70,6 +71,11 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
   ],
 };
 
+/** Lista única de claves técnicas declaradas por el frontend. */
+export const FUNCIONALIDADES_CATALOGO: string[] = [
+  ...new Set(Object.values(FUNCIONALIDADES_POR_MODULO).flat()),
+].sort();
+
 /** Los módulos que aparecen en el headbar. Grupos y panel de accesos usan esta lista. */
 export const MODULOS_HEADBAR = [
   { id: 'terceros', label: 'Terceros' },
@@ -78,6 +84,13 @@ export const MODULOS_HEADBAR = [
   { id: 'proyecto', label: 'Proyectos' },
   { id: 'inventario', label: 'Inventario' },
   { id: 'reportes', label: 'Reportes' },
+] as const;
+
+/** Todos los módulos que pueden conceder permisos desde Administración. */
+export const MODULOS_GESTION = [
+  { id: "administracion", label: "Administración" },
+  ...MODULOS_HEADBAR,
+  { id: "rrhh", label: "Recursos Humanos" },
 ] as const;
 
 export interface RutaConfig {
@@ -190,7 +203,7 @@ const RUTAS_BASE: RutaConfig[] = [
   { path: '/usuarios-credenciales', modulo: 'administracion', funcionalidades: ['usuarios'] },
   { path: '/grupos', modulo: 'administracion', funcionalidades: ['grupos'] },
   { path: '/dependencias', modulo: 'administracion', funcionalidades: ['dependencias'] },
-  { path: '/respaldos', modulo: 'administracion', funcionalidades: ['configuracion'] },
+  { path: '/respaldos', modulo: 'administracion', funcionalidades: ['backups'] },
   { path: '/cuentas', modulo: 'administracion', funcionalidades: ['cuentas'] },
 
   // RRHH
