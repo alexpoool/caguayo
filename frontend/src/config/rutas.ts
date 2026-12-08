@@ -155,7 +155,6 @@ const RUTAS_BASE: RutaConfig[] = [
   { path: '/ventas/ofertas', modulo: 'venta', funcionalidades: ['ofertas_tienda'] },
   { path: '/ventas/pre-facturas', modulo: 'venta', funcionalidades: ['pre_facturas_tienda'] },
   { path: '/ventas/efectivo', modulo: 'venta', funcionalidades: ['venta_efectivo'] },
-  { path: '/ventas/cuentas', modulo: 'venta', funcionalidades: ['clientes', 'facturas'] },
 
   // Proyectos
   { path: '/proyecto', modulo: 'proyecto', funcionalidades: FUNCIONALIDADES_POR_MODULO.proyecto, exact: true },
