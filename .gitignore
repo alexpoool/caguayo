@@ -76,3 +76,6 @@ etl/dumps/*
 # Documentación del frontend (presupuesto, responsive, acciones)
 !frontend/docs/
 !frontend/docs/**
+
+# Logs y estado de procesos del dashboard local
+.dev/
