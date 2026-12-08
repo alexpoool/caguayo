@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Interactive log viewer for the right-hand Caguayo dashboard pane.
 set -u
-ROOT_DIR="$(cd "\${1:-$(dirname "\${BASH_SOURCE[0]}")/..}" && pwd)"
+ROOT_DIR="$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" && pwd)"
 LOG_DIR="$ROOT_DIR/.dev/logs"
 BACKEND_LOG="$LOG_DIR/backend.log"
 FRONTEND_LOG="$LOG_DIR/frontend.log"
@@ -36,7 +36,7 @@ while true; do
   line
   if [[ "$format" == 1 ]]; then
     printf '  Solo errores, excepciones, fallos y trazas. Ctrl+C: cambiar filtros.\n\n'
-    tail -v -n 100 -F "\${files[@]}" 2>/dev/null | awk '
+    tail -v -n 100 -F "${files[@]}" 2>/dev/null | awk '
       /^==> .*backend\.log <==$/ { source="BACKEND"; next }
       /^==> .*frontend\.log <==$/ { source="FRONTEND"; next }
       {
@@ -50,7 +50,7 @@ while true; do
     '
   else
     printf '  Salida original completa. Ctrl+C: cambiar filtros.\n\n'
-    tail -v -n 100 -F "\${files[@]}" 2>/dev/null | awk '
+    tail -v -n 100 -F "${files[@]}" 2>/dev/null | awk '
       /^==> .*backend\.log <==$/ { source="BACKEND"; next }
       /^==> .*frontend\.log <==$/ { source="FRONTEND"; next }
       { print "[" source "] " $0; fflush() }
