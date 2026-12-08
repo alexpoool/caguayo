@@ -44,7 +44,12 @@ menu() {
         read -r database || database=""
         [[ -n "$database" ]] && run_action migrate "$database" || printf '  Operación cancelada.\n'
         ;;
-      11) tmux select-pane -t "$SESSION:dashboard.1" 2>/dev/null || true ;;
+      11)
+        # Salir de copy-mode: si el panel quedó congelado al hacer scroll, los
+        # logs seguirían sin verse aunque el visor esté activo.
+        tmux select-pane -t "$SESSION:dashboard.1" 2>/dev/null || true
+        tmux send-keys -t "$SESSION:dashboard.1" -X cancel 2>/dev/null || true
+        ;;
       0)
         printf '\n  Dashboard cerrado. Los servicios continúan activos.\n'
         tmux kill-session -t "$SESSION" 2>/dev/null || true
