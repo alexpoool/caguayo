@@ -288,6 +288,8 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
         .total-final { font-weight: 800; font-size: 15px; border-top: 1px solid #000; margin-top: 8px; padding-top: 6px; }
         .devengado-total-row { font-weight: bold; border-top: 1px solid #333; margin-top: 6px; padding-top: 4px; }
         .tabla-wrapper { margin: 14px 0; }
+        .observaciones-documento { margin-top: 8px; padding: 8px 12px; border: 1px solid #ccc; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+        @media print { .observaciones-documento { break-inside: avoid-page; page-break-inside: avoid; } }
         .tabla-productos { flex: 1; width: 100%; border-collapse: collapse; font-size: 12.5px; }
         .tabla-productos th, .tabla-productos td { border: 1px solid #222; padding: 8px 6px; vertical-align: top; }
         .tabla-productos th { background-color: #eae7db; font-weight: 700; text-align: center; }
@@ -379,7 +381,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
     </div>
 
     ${observacionLiquidacion ? `
-    <div style="margin-top: 14px; padding: 10px 12px; border: 1px solid #ccc; font-size: 12px;">
+    <div class="observaciones-documento">
         <strong>Observaciones:</strong> ${observacionLiquidacion}
     </div>` : ''}
 
