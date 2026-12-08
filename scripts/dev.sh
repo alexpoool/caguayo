@@ -61,7 +61,7 @@ launch_dashboard() {
     printf 'Ubuntu/Debian: sudo apt install tmux\nFedora: sudo dnf install tmux\nArch: sudo pacman -S tmux\n'
     exit 1
   }
-  [[ -z "$TMUX" ]] || { printf 'Ejecuta scripts/dev.sh desde una terminal fuera de tmux.\n'; exit 1; }
+  [[ -z "${TMUX:-}" ]] || { printf 'Ejecuta scripts/dev.sh desde una terminal fuera de tmux.\n'; exit 1; }
   if tmux has-session -t "$SESSION" 2>/dev/null; then exec tmux attach-session -t "$SESSION"; fi
 
   tmux new-session -d -s "$SESSION" -n dashboard "bash '$ROOT_DIR/scripts/dev.sh' --menu"
