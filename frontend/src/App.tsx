@@ -541,15 +541,6 @@ const REPORTES_COMPRA: SidebarSeccionDef[] = [
   },
 ];
 
-/** Reportes del módulo Tienda. */
-const REPORTES_VENTA: SidebarSeccionDef[] = [
-  {
-    id: 'reportes-venta',
-    label: 'Reportes',
-    items: [
-    ],
-  },
-];
 
 /** Reportes del módulo Proyectos. */
 const REPORTES_PROYECTO: SidebarSeccionDef[] = [
