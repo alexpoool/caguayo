@@ -6,7 +6,7 @@ import { Button, Input, Label, DateInput, Card, Table, TableHeader, TableBody, T
 } from '@/shared/ui/components';
 import { ClienteFormContainer as ClienteForm } from '@/app/container/terceros-cliente-form';
 
-import type { Etapa, Oferta, ProyectoServicio, ProyectoServicioCreate, ProyectoServicioUpdate } from '../domain/proyectos';
+import type { ProyectoServicio, ProyectoServicioCreate, ProyectoServicioUpdate } from '../domain/proyectos';
 import type { ContratoWithDetails, ContratoCreate, SuplementoWithDetails, SuplementoCreate } from '../domain/proyectos';
 import type { Cliente } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';
@@ -118,8 +118,6 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     return clientes.filter(c => nombreMostrado(c).toLowerCase().includes(term));
   }, [clientes, clienteSearch]);
   const [monedas, setMonedas] = useState<Moneda[]>([]);
-  const [allEtapas, setAllEtapas] = useState<Etapa[]>([]);
-  const [allOfertas, setAllOfertas] = useState<Oferta[]>([]);
   const { data: estadosContrato = [] } = useQuery({
     queryKey: ['estados-contrato'],
     queryFn: () => casosUso.getEstadosContrato(),
