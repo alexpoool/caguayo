@@ -174,7 +174,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     const conocidos = new Set(clientes.map(cliente => cliente.id_cliente));
     return [...new Set(proyectosServicio
       .map(proyecto => proyecto.id_cliente)
-      .filter((id): id is number => Number(id) > 0 && !conocidos.has(id)))];
+      .filter((id): id is number => typeof id === 'number' && id > 0 && !conocidos.has(id)))];
   }, [proyectosServicio, clientes]);
   const { data: clientesDeProyectos = [] } = useQuery({
     queryKey: ['proyectos', 'clientes-listado', idsClientesPagina],
