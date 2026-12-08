@@ -34,7 +34,7 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'reporte_clientes',
   ],
   proyecto: [
-    'servicios', 'proyectos', 'liquidaciones_servicio',
+    'servicios', 'proyectos', 'solicitudes', 'liquidaciones_servicio',
     'ofertas', 'pre_facturas', 'facturas_servicio', 'reporte_proyectos', 'reporte_creadores',
   ],
   reportes: [
@@ -69,6 +69,11 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'rrhh_auditoria',
   ],
 };
+
+/** Lista única de claves técnicas declaradas por el frontend. */
+export const FUNCIONALIDADES_CATALOGO: string[] = [
+  ...new Set(Object.values(FUNCIONALIDADES_POR_MODULO).flat()),
+].sort();
 
 /** Los módulos que aparecen en el headbar. Grupos y panel de accesos usan esta lista. */
 export const MODULOS_HEADBAR = [
