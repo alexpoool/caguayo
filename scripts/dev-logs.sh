@@ -35,7 +35,8 @@ while true; do
   [[ "$format" == 1 ]] && printf 'Simple\n' || printf 'Crudo\n'
   line
   if [[ "$format" == 1 ]]; then
-    printf '  Solo errores, excepciones, fallos y trazas. Ctrl+C: cambiar filtros.\n\n'
+    printf '  Solo errores, excepciones, fallos y trazas. Ctrl+C: cambiar filtros.\n'
+    printf '  Selecciona con el ratón para copiar; Ctrl+B y ] pega desde el buffer tmux.\n\n'
     tail -v -n 100 -F "${files[@]}" 2>/dev/null | awk '
       /^==> .*backend\.log <==$/ { source="BACKEND"; next }
       /^==> .*frontend\.log <==$/ { source="FRONTEND"; next }
@@ -49,7 +50,8 @@ while true; do
       }
     '
   else
-    printf '  Salida original completa. Ctrl+C: cambiar filtros.\n\n'
+    printf '  Salida original completa. Ctrl+C: cambiar filtros.\n'
+    printf '  Selecciona con el ratón para copiar; Ctrl+B y ] pega desde el buffer tmux.\n\n'
     tail -v -n 100 -F "${files[@]}" 2>/dev/null | awk '
       /^==> .*backend\.log <==$/ { source="BACKEND"; next }
       /^==> .*frontend\.log <==$/ { source="FRONTEND"; next }
