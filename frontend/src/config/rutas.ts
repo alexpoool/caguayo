@@ -144,7 +144,6 @@ const RUTAS_BASE: RutaConfig[] = [
   { path: '/compra/anexos', modulo: 'compra', funcionalidades: ['anexos'] },
   { path: '/compra/liquidaciones', modulo: 'compra', funcionalidades: ['liquidaciones'] },
   { path: '/compra/productos-liquidacion', modulo: 'compra', funcionalidades: ['productos_liquidacion'] },
-  { path: '/compra/cuentas', modulo: 'compra', funcionalidades: ['proveedores', 'liquidaciones'] },
   { path: '/compra/resumen-liquidaciones', modulo: 'compra', funcionalidades: ['reporte_liquidaciones'] },
 
   // Tienda / Ventas
