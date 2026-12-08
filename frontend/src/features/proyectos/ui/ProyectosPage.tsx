@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { useDebounce } from '@/shared/ui/hooks/useDebounce';
 import type { CasosUsoProyectos } from '../application/casos-uso';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label, DateInput, Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, ConfirmModal, ModalOverlay, FormModal,
@@ -31,7 +32,6 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSaving, setIsSaving] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>('TODAS');
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftEstadoFiltro, setDraftEstadoFiltro] = useState<EstadoFiltro>('TODAS');
@@ -58,39 +58,28 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   // Total real de proyectosServicio en la BD. Lo manda el backend en el header
   // X-Total-Count de cada GET paginado. null = aún no llegó (fallback al conteo cargado).
-  const [totalDB, setTotalDB] = useState<number | null>(null);
 
   const {
     items: proyectosServicio,
+    total: totalDB,
+    isLoading: isLoadingProyectos,
+    isError: isErrorProyectos,
+    error: errorProyectos,
     isFetchingMore,
     refresh,
     hasMore,
     loadMore,
-    reset,
+    searchTerm,
+    setSearch: setSearchTerm,
   } = useInfiniteList<ProyectoServicio>({
     queryKeyBase: 'proyectosServicio-proyecto',
-    // El servidor filtra por estado y busca: la lista (y el total del header)
-    // ya vienen filtrados. Las params van a la query key para que cambie de
-    // filtros refetchee.
-    queryFn: (skip, limit) =>
-      casosUso.getProyectosServicio(skip, limit, setTotalDB, {
+    queryFn: (skip, limit, search, onTotal) =>
+      casosUso.getProyectosServicio(skip, limit, onTotal, {
         estado: estadoFiltro === 'TODAS' ? undefined : estadoFiltro,
-        search: searchTerm || undefined,
+        search,
       }),
-    extraQueryKeyParams: [estadoFiltro, searchTerm],
+    extraQueryKeyParams: [estadoFiltro],
   });
-
-  // Cambio de pestaña o de búsqueda: la lista acumulada ya no corresponde
-  // (el hook anexaría páginas viejas sobre las nuevas). Empieza de cero.
-  const primerMontaje = useRef(true);
-  useEffect(() => {
-    if (primerMontaje.current) {
-      primerMontaje.current = false;
-      return;
-    }
-    setTotalDB(null);
-    reset();
-  }, [estadoFiltro, searchTerm, reset]);
 
   useEffect(() => {
     if (!hasMore || isFetchingMore) return;
@@ -125,6 +114,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const [nuevoClienteTarget, setNuevoClienteTarget] = useState<'form' | 'contrato'>('form');
   const clienteRef = useRef<HTMLDivElement | null>(null);
   const [clientes, setClientes] = useState<Cliente[]>([]);
+  const clienteSearchDebounced = useDebounce(clienteSearch, 300);
   const [pendingClientData, setPendingClientData] = useState<any>(null);
 
   const hoy = toISODateLocal();
@@ -143,11 +133,26 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     });
   };
 
+  const { data: clientesBusqueda = [] } = useQuery({
+    queryKey: ['proyectos', 'clientes-selector', clienteSearchDebounced],
+    queryFn: () => casosUso.getClientes(0, 50, undefined, clienteSearchDebounced || undefined),
+    enabled: view === 'form' || showClienteDropdown,
+    staleTime: 5 * 60 * 1000,
+  });
+  const idClienteSeleccionado = Number(formData.id_cliente);
+  const { data: clienteSeleccionado } = useQuery({
+    queryKey: ['proyectos', 'cliente-seleccionado', idClienteSeleccionado],
+    queryFn: () => casosUso.getCliente(idClienteSeleccionado),
+    enabled: view === 'form' && idClienteSeleccionado > 0,
+    staleTime: 5 * 60 * 1000,
+  });
   const filteredClientes = useMemo(() => {
-    if (!clienteSearch) return clientes;
-    const term = clienteSearch.toLowerCase();
-    return clientes.filter(c => nombreMostrado(c).toLowerCase().includes(term));
-  }, [clientes, clienteSearch]);
+    if (!clienteSeleccionado) return clientesBusqueda;
+    return [
+      clienteSeleccionado,
+      ...clientesBusqueda.filter(c => c.id_cliente !== clienteSeleccionado.id_cliente),
+    ];
+  }, [clientesBusqueda, clienteSeleccionado]);
   const [monedas, setMonedas] = useState<Moneda[]>([]);
   const { data: estadosContrato = [] } = useQuery({
     queryKey: ['estados-contrato'],
@@ -165,18 +170,30 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const idsClientesPagina = useMemo(() => {
+    const conocidos = new Set(clientes.map(cliente => cliente.id_cliente));
+    return [...new Set(proyectosServicio
+      .map(proyecto => proyecto.id_cliente)
+      .filter((id): id is number => Number(id) > 0 && !conocidos.has(id)))];
+  }, [proyectosServicio, clientes]);
+  const { data: clientesDeProyectos = [] } = useQuery({
+    queryKey: ['proyectos', 'clientes-listado', idsClientesPagina],
+    queryFn: () => casosUso.getClientesByIds(idsClientesPagina),
+    enabled: idsClientesPagina.length > 0,
+    staleTime: 5 * 60 * 1000,
+  });
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        const [clientesRes, monedasRes] = await Promise.all([
-          fetchCatalogInBatches(queryClient, ['proyectos', 'clientes'], (skip, limit) => casosUso.getClientes(skip, limit)),
-          fetchCatalogInBatches(queryClient, ['proyectos', 'monedas'], (skip, limit) => casosUso.getMonedas(skip, limit))
-        ]);
-        setClientes(clientesRes);
-        setMonedas(monedasRes);
-      } catch (error) { console.error('Error:', error); }
-    };
-    loadData();
+    if (clientesDeProyectos.length) {
+      setClientes(prev => {
+        const merged = new Map<number, Cliente>();
+        prev.forEach(cliente => merged.set(cliente.id_cliente, cliente));
+        clientesDeProyectos.forEach(cliente => merged.set(cliente.id_cliente, cliente));
+        return [...merged.values()];
+      });
+    }
+  }, [clientesDeProyectos]);
+  useEffect(() => {
+    casosUso.getMonedas(0, 100).then(setMonedas).catch(console.error);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -635,9 +652,22 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         </div>
       </div>
 
+      {isLoadingProyectos && proyectosServicio.length === 0 && (
+        <div className="rounded-xl border border-gray-200 bg-white px-4 py-10 text-center text-gray-500">
+          <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" />
+          Cargando proyectos...
+        </div>
+      )}
+      {isErrorProyectos && proyectosServicio.length === 0 && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-center text-red-700">
+          <p>No se pudieron cargar los proyectos: {errorProyectos?.message || 'Error de conexión'}</p>
+          <Button variant="outline" className="mt-3" onClick={() => refresh()}>Reintentar</Button>
+        </div>
+      )}
+
       {/* Listado móvil: tarjetas en lugar de tabla ancha */}
       <div className="space-y-3 md:hidden">
-        {proyectosServicio.length === 0 ? (
+        {proyectosServicio.length === 0 && !isLoadingProyectos && !isErrorProyectos ? (
           <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-gray-500">
             {searchTerm
               ? 'No se encontraron proyectos que coincidan con la búsqueda'
@@ -792,7 +822,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {proyectosServicio.length === 0 ? (
+              {proyectosServicio.length === 0 && !isLoadingProyectos && !isErrorProyectos ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center py-12 text-gray-500">
                     {searchTerm ? 'No se encontraron proyectos que coincidan con la búsqueda' : 'No hay proyectos'}
