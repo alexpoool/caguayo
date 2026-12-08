@@ -288,7 +288,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
         .total-final { font-weight: 800; font-size: 15px; border-top: 1px solid #000; margin-top: 8px; padding-top: 6px; }
         .devengado-total-row { font-weight: bold; border-top: 1px solid #333; margin-top: 6px; padding-top: 4px; }
         .tabla-wrapper { margin: 14px 0; }
-        .observaciones-documento { margin-top: 8px; padding: 8px 12px; border: 1px solid #ccc; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+        .observaciones-documento { display: block; width: 100%; margin: 8px 0 12px; padding: 8px 12px; border: 1px solid #ccc; font-size: 12px; line-height: 1.35; text-align: left; white-space: normal; overflow-wrap: break-word; word-break: normal; }
         @media print { .observaciones-documento { break-inside: avoid-page; page-break-inside: avoid; } }
         .tabla-productos { flex: 1; width: 100%; border-collapse: collapse; font-size: 12.5px; }
         .tabla-productos th, .tabla-productos td { border: 1px solid #222; padding: 8px 6px; vertical-align: top; }
@@ -341,6 +341,11 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
     </div>
     </div>
 
+    ${observacionLiquidacion ? `
+    <div class="observaciones-documento">
+        <strong>Observaciones:</strong> ${observacionLiquidacion}
+    </div>` : ''}
+
     <div class="fila-fechas">
         <span class="bloque-fecha"><strong>Fecha Emisión:</strong> ${fechaEmision}</span>
         <span class="bloque-fecha"><strong>Fecha Liquidación:</strong> ${fechaLiquidacion}</span>
@@ -379,11 +384,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
             </tbody>
         </table>
     </div>
-
-    ${observacionLiquidacion ? `
-    <div class="observaciones-documento">
-        <strong>Observaciones:</strong> ${observacionLiquidacion}
-    </div>` : ''}
 
     <div class="print-footer">
     <div class="firmas">
