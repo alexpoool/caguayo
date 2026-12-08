@@ -15,7 +15,7 @@ while true; do
   printf '\n  CAGUAYO | VISOR DE LOGS\n'
   line
   printf '\n  SERVICIOS\n    1. Todos los servicios\n    2. Solo Backend\n    3. Solo Frontend\n'
-  printf '\n  FORMATO\n    1. Simple: errores y trazas relevantes\n    2. Crudo: salida completa del proceso\n'
+  printf '\n  FORMATO\n    1. Simple: errores y actividad HTTP\n    2. Crudo: salida completa del proceso\n'
   line
   printf '\n  Selecciona servicio [1-3]: '
   read -r service || exit 0
@@ -35,23 +35,32 @@ while true; do
   printf ' | Formato: '
   [[ "$format" == 1 ]] && printf 'Simple\n' || printf 'Crudo\n'
   line
-  printf '  Selecciona texto con el ratón para copiar. Ctrl+C cambia los filtros.\n'
+  printf '  Simple muestra errores y peticiones HTTP; Crudo muestra todo.\n'
+  printf '  Selecciona texto con el ratón para copiar. Ctrl+C vuelve a los filtros.\n'
   printf '  En tmux: Ctrl+B y ] abre el buffer de copia.\n\n'
 
   if [[ "$format" == 1 ]]; then
     tail -v -n 100 -F "${files[@]}" 2>/dev/null | awk '
-      /^==> .*backend\.log <==$/ { source="BACKEND"; next }
-      /^==> .*frontend\.log <==$/ { source="FRONTEND"; next }
+      index($0, "backend.log") && /^==>/ { source="BACKEND"; next }
+      index($0, "frontend.log") && /^==>/ { source="FRONTEND"; next }
       {
         low=tolower($0)
-        if (low ~ /(error|exception|traceback|fatal|critical|failed|failure|panic|assertionerror)/) {
+        if (low ~ /(error|exception|traceback|fatal|critical|failed|failure|panic|assertionerror)/ ||
+            $0 ~ /"(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD) [^"]* HTTP\/[0-9.]+"/ ||
+            low ~ /(hmr update|page reload|vite.*(error|warn)|compiled with)/) {
           print "[" source "] " $0; fflush(); showing=1
         } else if (showing && ($0 ~ /^[[:space:]]/ || $0 == "" || low ~ /(caused by:|during handling)/)) {
           print "[" source "] " $0; fflush()
         } else { showing=0 }
       }'
   else
-    tail -v -n 100 -F "${files[@]}" 2>/dev/null | awk '{ /^==> .*backend\\.log <==$/ { source="BACKEND"; next } /^==> .*frontend\\.log <==$/ { source="FRONTEND"; next } { print "[" source "] " $0; fflush() } }'
+    tail -v -n 100 -F "${files[@]}" 2>/dev/null | awk '
+      /^==>/ {
+        if (index($0, "backend.log")) source="BACKEND"
+        else if (index($0, "frontend.log")) source="FRONTEND"
+        next
+      }
+      { print "[" source "] " $0; fflush() }'
   fi
   printf '\n  Seguimiento detenido.\n'
 done
