@@ -44,6 +44,7 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
   ],
   administracion: [
     'configuracion',
+    'backups',
     'monedas',
     'usuarios',
     'grupos',
@@ -202,7 +203,7 @@ const RUTAS_BASE: RutaConfig[] = [
   { path: '/usuarios-credenciales', modulo: 'administracion', funcionalidades: ['usuarios'] },
   { path: '/grupos', modulo: 'administracion', funcionalidades: ['grupos'] },
   { path: '/dependencias', modulo: 'administracion', funcionalidades: ['dependencias'] },
-  { path: '/respaldos', modulo: 'administracion', funcionalidades: ['configuracion'] },
+  { path: '/respaldos', modulo: 'administracion', funcionalidades: ['backups'] },
   { path: '/cuentas', modulo: 'administracion', funcionalidades: ['cuentas'] },
 
   // RRHH
