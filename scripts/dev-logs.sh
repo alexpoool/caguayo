@@ -2,7 +2,7 @@
 # Live log selector for scripts/dev.py output.
 set -u
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-[[ -n "$1" ]] && ROOT_DIR="$1"
+[[ -n "${1:-}" ]] && ROOT_DIR="$1"
 STATE_DIR="$ROOT_DIR/.dev"
 BACKEND_LOG="$STATE_DIR/backend.log"
 FRONTEND_LOG="$STATE_DIR/frontend.log"
@@ -39,17 +39,19 @@ while true; do
   printf '  En tmux: Ctrl+B y ] abre el buffer de copia.\n\n'
 
   if [[ "$format" == 1 ]]; then
-    tail -n 100 -F "${files[@]}" 2>/dev/null | awk '
+    tail -v -n 100 -F "${files[@]}" 2>/dev/null | awk '
+      /^==> .*backend\.log <==$/ { source="BACKEND"; next }
+      /^==> .*frontend\.log <==$/ { source="FRONTEND"; next }
       {
         low=tolower($0)
         if (low ~ /(error|exception|traceback|fatal|critical|failed|failure|panic|assertionerror)/) {
-          print $0; fflush(); showing=1
+          print "[" source "] " $0; fflush(); showing=1
         } else if (showing && ($0 ~ /^[[:space:]]/ || $0 == "" || low ~ /(caused by:|during handling)/)) {
-          print $0; fflush()
+          print "[" source "] " $0; fflush()
         } else { showing=0 }
       }'
   else
-    tail -n 100 -F "${files[@]}" 2>/dev/null
+    tail -v -n 100 -F "${files[@]}" 2>/dev/null | awk '{ /^==> .*backend\\.log <==$/ { source="BACKEND"; next } /^==> .*frontend\\.log <==$/ { source="FRONTEND"; next } { print "[" source "] " $0; fflush() } }'
   fi
   printf '\n  Seguimiento detenido.\n'
 done
