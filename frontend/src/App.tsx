@@ -541,16 +541,6 @@ const REPORTES_COMPRA: SidebarSeccionDef[] = [
   },
 ];
 
-/** Reportes del módulo Tienda. */
-const REPORTES_VENTA: SidebarSeccionDef[] = [
-  {
-    id: 'reportes-venta',
-    label: 'Reportes',
-    items: [
-    ],
-  },
-];
-
 /** Reportes del módulo Proyectos. */
 const REPORTES_PROYECTO: SidebarSeccionDef[] = [
   {
@@ -1129,15 +1119,6 @@ function App() {
                       />
                     );
                   })}
-                  <GrupoReportes
-                    secciones={REPORTES_VENTA}
-                    abiertas={reportesSeccionesAbiertas}
-                    setAbiertas={setReportesSeccionesAbiertas}
-                    slim={slimSidebar}
-                    onLinkClick={handleLinkClick}
-                    hasFuncionalidad={hasFuncionalidad}
-                    iconClassName="w-6 h-6"
-                  />
                 </div>
               )}
               {moduloActivo === 'proyecto' && (
