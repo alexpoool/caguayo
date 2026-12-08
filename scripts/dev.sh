@@ -105,7 +105,7 @@ menu() {
       5) stop_all; start_all ;;
       6) show_status ;;
       7) tmux select-pane -t "$SESSION:dashboard.1" 2>/dev/null || true ;;
-      8) printf '\n  Dashboard cerrado. Los servicios continúan activos.\n'; exit 0 ;;
+      8) printf '\n  Dashboard cerrado. Los servicios continúan activos.\n'; tmux kill-session -t "$SESSION" 2>/dev/null || true; exit 0 ;;
       *) printf '\n  Opción no válida.\n' ;;
     esac
     printf '\n  Pulsa Enter para continuar... '
