@@ -2043,14 +2043,7 @@ function App() {
                   }
                 />
 
-                <Route
-                  path="/compra/cuentas"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra/cuentas">
-                      <CuentasClientePage />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/compra/cuentas" element={<Navigate to="/terceros/cuentas" replace />} />
 
                 <Route
                   path="/inventario/existencias"
