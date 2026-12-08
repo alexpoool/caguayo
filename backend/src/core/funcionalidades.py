@@ -27,20 +27,16 @@ FUNCIONALIDADES_POR_MODULO = MappingProxyType({
         "reporte_desempeno",
     ),
     "compra": (
-        "proveedores",
         "anexos",
         "liquidaciones",
         "productos_liquidacion",
-        "reporte_proveedores",
         "reporte_liquidaciones",
     ),
     "venta": (
-        "clientes",
         "venta_efectivo",
         "ofertas_tienda",
         "pre_facturas_tienda",
         "facturas",
-        "reporte_clientes",
     ),
     "proyecto": (
         "servicios",

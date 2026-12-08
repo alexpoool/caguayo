@@ -29,8 +29,6 @@ export function useClientesLogic(casosUso: CasosUsoTerceros) {
   const closeForm = () => setIsFormOpen(false);
 
   const isProveedorView =
-    location.pathname.includes("/compra/clientes") ||
-    location.pathname.includes("/compra/proveedores") ||
     location.pathname.includes("/terceros/proveedores") ||
     location.search.includes("tipo=proveedor");
 
