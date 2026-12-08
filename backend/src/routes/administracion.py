@@ -6,6 +6,8 @@ from src.database.connection import get_session
 from src.services.cuenta_service import cuenta_service
 from src.services.usuario_service import GrupoService, UsuarioService
 from src.models import Funcionalidad, Usuario
+from src.core.funcionalidades import FUNCIONALIDADES_CATALOGO
+from src.utils.auth import require_funcionalidad
 from src.dto import (
     CuentaCreate,
     CuentaRead,
