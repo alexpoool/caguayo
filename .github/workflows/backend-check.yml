@@ -1,0 +1,53 @@
+name: Backend checks
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-check.yml"
+  push:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Compile and test backend cache
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql+asyncpg://test:test@127.0.0.1:5432/caguayo_test
+      AUTH_DATABASE: caguayo_test
+      SECRET_KEY: test-secret-key-for-ci
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Compile backend
+        run: uv run python -m compileall -q src main.py
+
+      - name: Test Redis cache isolation
+        run: uv run pytest -q tests/test_redis_cache.py
+
+      - name: Lint Redis cache
+        run: uv run ruff check src/core/redis_cache.py src/core/config.py tests/test_redis_cache.py

@@ -37,6 +37,7 @@ grep -q '^AUTH_DATABASE=.' "$APP_ROOT/.env" || { echo "Define AUTH_DATABASE en .
 grep -q '^CENTRAL_DATABASE=.' "$APP_ROOT/.env" || { echo "Define CENTRAL_DATABASE en .env"; exit 1; }
 grep -q '^SECRET_KEY=.' "$APP_ROOT/.env" || { echo "Define SECRET_KEY en .env"; exit 1; }
 grep -q '^DATABASE_URL=.' "$APP_ROOT/backend/.env" || { echo "Define DATABASE_URL en backend/.env"; exit 1; }
+grep -q '^REDIS_URL=redis://' "$APP_ROOT/backend/.env" || { echo "Define REDIS_URL=redis://127.0.0.1:6379/0 en backend/.env"; exit 1; }
 SECRET_VALUE="$(sed -n 's/^SECRET_KEY=//p' "$APP_ROOT/.env" | tail -n 1 | tr -d "\"'")"
 if [[ -z "$SECRET_VALUE" || "$SECRET_VALUE" == "change-me-to-a-random-64-char-string" || "$SECRET_VALUE" == "change-me-in-production" ]]; then
   echo "SECRET_KEY no puede conservar el valor de ejemplo." >&2
@@ -47,7 +48,9 @@ fi
 command -v nginx >/dev/null || { echo "Nginx no está instalado."; exit 1; }
 command -v openssl >/dev/null || { echo "openssl no está instalado."; exit 1; }
 command -v setfacl >/dev/null || { echo "Falta setfacl. Instala el paquete Debian 'acl' antes de continuar."; exit 1; }
+command -v redis-server >/dev/null || { echo "Redis no está instalado. Instala el paquete Debian 'redis-server'."; exit 1; }
 command -v systemd-analyze >/dev/null || { echo "Falta systemd-analyze; se necesita systemd para validar la unidad."; exit 1; }
+systemctl cat redis-server.service >/dev/null 2>&1 || { echo "No se encuentra redis-server.service."; exit 1; }
 systemctl cat postgresql.service >/dev/null 2>&1 || { echo "No se encuentra postgresql.service."; exit 1; }
 
 if ! id caguayo >/dev/null 2>&1; then
@@ -111,9 +114,11 @@ nginx -t
 systemctl daemon-reload
 systemctl reset-failed caguayo-backend.service 2>/dev/null || true
 systemctl enable postgresql
+systemctl enable redis-server
 systemctl enable nginx
 systemctl enable caguayo-backend
 systemctl start postgresql
+systemctl start redis-server
 systemctl restart caguayo-backend
 systemctl restart nginx
 
@@ -121,6 +126,6 @@ echo
 echo "Caguayo quedó configurado para iniciar con Debian."
 echo "Repositorio: $APP_ROOT"
 echo "URL: https://$APP_DOMAIN"
-echo "Comprueba: systemctl status caguayo-backend nginx postgresql"
+echo "Comprueba: systemctl status caguayo-backend nginx postgresql redis-server"
 echo "CA pública para clientes: /usr/local/share/ca-certificates/caguayo-local-ca.crt"
 echo "No distribuyas la clave privada: /etc/caguayo/ca/caguayo-local-ca.key"
