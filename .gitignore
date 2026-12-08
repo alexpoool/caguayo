@@ -39,7 +39,7 @@ coverage/
 .env.test.local
 .env.production.local
 npm-debug.log*
-yarn-debug.log*
+yarn-error.log*
 yarn-error.log*
 
 #solji
@@ -63,9 +63,9 @@ etl/data/subidas/
 # que falta y dice dónde esperarlo.
 etl/dumps/*
 # Salvedad: el .gpg sí se versiona, para poder montar la migración en otra
-# máquina sin mover el fichero a mano. Va cifrado con gpg --symmetric, OJO: la
-# clave va DENTRO del fichero, así que esto protege de que alguien lo abra por
-# descuido, no de que lo tenga en serio. Descifrarlo:
+# máquina sin mover el fichero a mano. Va cifrado con gpg --symmetric, OJO:
+# la clave va DENTRO del fichero, así que esto protege de que alguien lo abra
+# por descuido, no de que lo tenga en serio. Descifrarlo:
 #   gpg --symmetric --decrypt comercial.sql.gpg > comercial.sql
 !etl/dumps/*.gpg
 
@@ -76,3 +76,6 @@ etl/dumps/*
 # Documentación del frontend (presupuesto, responsive, acciones)
 !frontend/docs/
 !frontend/docs/**
+
+# Logs y estado de procesos del dashboard local
+.dev/
