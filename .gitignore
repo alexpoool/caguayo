@@ -63,9 +63,9 @@ etl/data/subidas/
 # que falta y dice dónde esperarlo.
 etl/dumps/*
 # Salvedad: el .gpg sí se versiona, para poder montar la migración en otra
-# máquina sin mover el fichero a mano. Va cifrado con gpg --symmetric, OJO:
-# la clave va DENTRO del fichero, así que esto protege de que alguien lo abra
-# por descuido, no de que lo tenga en serio. Descifrarlo:
+# máquina sin mover el fichero a mano. Va cifrado con gpg --symmetric, OJO: la
+# clave va DENTRO del fichero, así que esto protege de que alguien lo abra por
+# descuido, no de que lo tenga en serio. Descifrarlo:
 #   gpg --symmetric --decrypt comercial.sql.gpg > comercial.sql
 !etl/dumps/*.gpg
 
