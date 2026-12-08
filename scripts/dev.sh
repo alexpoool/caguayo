@@ -2,7 +2,7 @@
 # Caguayo development dashboard. Requires tmux, setsid, uv and pnpm.
 set -Eeuo pipefail
 
-ROOT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 DEV_DIR="$ROOT_DIR/.dev"
 LOG_DIR="$DEV_DIR/logs"
@@ -26,9 +26,9 @@ header() {
 load_env() {
   if [[ -f "$ROOT_DIR/backend/.env" ]]; then set -a; source "$ROOT_DIR/backend/.env"; set +a; fi
   if [[ -f "$ROOT_DIR/.env" ]]; then set -a; source "$ROOT_DIR/.env"; set +a; fi
-  : "\${AUTH_DATABASE:?Falta AUTH_DATABASE en backend/.env o .env}"
-  local host="\${POSTGRES_HOST:-localhost}" port="\${DB_PORT:-5432}"
-  local user="\${POSTGRES_USER:-postgres}" pass="\${POSTGRES_PASSWORD:-postgres}"
+  : "${AUTH_DATABASE:?Falta AUTH_DATABASE en backend/.env o .env}"
+  local host="${POSTGRES_HOST:-localhost}" port="${DB_PORT:-5432}"
+  local user="${POSTGRES_USER:-postgres}" pass="${POSTGRES_PASSWORD:-postgres}"
   DATABASE_URL="postgresql+asyncpg://$user:$pass@$host:$port/$AUTH_DATABASE"
 }
 
@@ -119,7 +119,7 @@ launch_dashboard() {
     printf 'Ubuntu/Debian: sudo apt install tmux\nFedora: sudo dnf install tmux\nArch: sudo pacman -S tmux\n'
     exit 1
   fi
-  if [[ -n "\${TMUX:-}" ]]; then
+  if [[ -n "${TMUX:-}" ]]; then
     printf 'Ya estás dentro de tmux. Ejecuta este script desde una terminal normal.\n'; exit 1
   fi
   if tmux has-session -t "$SESSION" 2>/dev/null; then exec tmux attach-session -t "$SESSION"; fi
@@ -151,4 +151,4 @@ launch_dashboard() {
   exec tmux attach-session -t "$SESSION"
 }
 
-if [[ "\${1:-}" == "--menu" ]]; then SESSION="\${2:-$SESSION}"; menu; else launch_dashboard; fi
+if [[ "${1:-}" == "--menu" ]]; then SESSION="${2:-$SESSION}"; menu; else launch_dashboard; fi
