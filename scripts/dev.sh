@@ -6,15 +6,16 @@ SESSION="caguayo-dev-$(printf '%s' "$ROOT_DIR" | cksum | awk '{print $1}')"
 LOG_VIEWER="$ROOT_DIR/scripts/dev-logs.sh"
 
 # Colores del menú: se desactivan en salidas no interactivas y con NO_COLOR.
-if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-}" != "dumb" ]]; then
-  C_RESET='\033[0m'
-  C_BOLD='\033[1m'
-  C_DIM='\033[2m'
-  C_CYAN='\033[36m'
-  C_BLUE='\033[34m'
-  C_GREEN='\033[32m'
-  C_MAGENTA='\033[35m'
-  C_RED='\033[31m'
+if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-}" != "dumb" ]] && command -v tput >/dev/null 2>&1; then
+  # Obtener secuencias reales según la capacidad de la terminal/tmux.
+  C_RESET="$(tput sgr0 2>/dev/null || true)"
+  C_BOLD="$(tput bold 2>/dev/null || true)"
+  C_DIM="$(tput dim 2>/dev/null || true)"
+  C_CYAN="$(tput setaf 6 2>/dev/null || true)"
+  C_BLUE="$(tput setaf 4 2>/dev/null || true)"
+  C_GREEN="$(tput setaf 2 2>/dev/null || true)"
+  C_MAGENTA="$(tput setaf 5 2>/dev/null || true)"
+  C_RED="$(tput setaf 1 2>/dev/null || true)"
 else
   C_RESET='' C_BOLD='' C_DIM='' C_CYAN='' C_BLUE=''
   C_GREEN='' C_MAGENTA='' C_RED=''
@@ -27,9 +28,9 @@ run_dev() (
   exec uv run --no-sync python "$ROOT_DIR/scripts/dev.py" "$@"
 )
 run_action() { run_dev "$@" || printf "\n  La operación terminó con errores. Revisa el panel de logs.\n"; }
-line() { printf '%b%s%b\\n' "$C_DIM" '------------------------------------------------------------' "$C_RESET"; }
-menu_title() { printf '\\n%b%b%s%b\\n' "$C_BOLD" "$C_CYAN" "$1" "$C_RESET"; }
-menu_option() { printf '  %b%2s.%b %b%s%b\\n' "$C_MAGENTA" "$1" "$C_RESET" "$C_GREEN" "$2" "$C_RESET"; }
+line() { printf '%b%s%b\n' "$C_DIM" '------------------------------------------------------------' "$C_RESET"; }
+menu_title() { printf '\n%b%b%s%b\n' "$C_BOLD" "$C_CYAN" "$1" "$C_RESET"; }
+menu_option() { printf '  %b%2s.%b %b%s%b\n' "$C_MAGENTA" "$1" "$C_RESET" "$C_GREEN" "$2" "$C_RESET"; }
 pause() { printf '\n  Pulsa Enter para volver al menú... '; read -r _ || true; }
 
 menu() {
@@ -38,7 +39,7 @@ menu() {
     clear 2>/dev/null || true
     menu_title 'CAGUAYO | ENTORNO DE DESARROLLO'
     line
-    printf '  %bProyecto:%b %s\\n' "$C_BLUE" "$C_RESET" "$ROOT_DIR"
+    printf '  %bProyecto:%b %s\n' "$C_BLUE" "$C_RESET" "$ROOT_DIR"
     line
     menu_title 'SERVICIOS ERP'
     menu_option 1 'Iniciar Backend + Frontend'
@@ -54,7 +55,7 @@ menu() {
     menu_option 10 'Migrar base de datos'
     menu_title 'VISOR'
     menu_option 11 'Enfocar panel de logs'
-    printf '  %b 0.%b %bSalir (los servicios permanecen activos)%b\\n' "$C_RED" "$C_RESET" "$C_DIM" "$C_RESET"
+    printf '  %b 0.%b %bSalir (los servicios permanecen activos)%b\n' "$C_RED" "$C_RESET" "$C_DIM" "$C_RESET"
     line
     printf '  Selecciona una opción: '
     read -r choice || choice=0
