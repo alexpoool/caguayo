@@ -83,6 +83,7 @@ export const MODULOS_HEADBAR = [
   { id: 'proyecto', label: 'Proyectos' },
   { id: 'inventario', label: 'Inventario' },
   { id: 'reportes', label: 'Reportes' },
+  { id: 'rrhh', label: 'RRHH' },
 ] as const;
 
 /** Todos los módulos que pueden conceder permisos desde Administración. */
