@@ -5,6 +5,21 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 SESSION="caguayo-dev-$(printf '%s' "$ROOT_DIR" | cksum | awk '{print $1}')"
 LOG_VIEWER="$ROOT_DIR/scripts/dev-logs.sh"
 
+# Colores del menú: se desactivan en salidas no interactivas y con NO_COLOR.
+if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-}" != "dumb" ]]; then
+  C_RESET='\033[0m'
+  C_BOLD='\033[1m'
+  C_DIM='\033[2m'
+  C_CYAN='\033[36m'
+  C_BLUE='\033[34m'
+  C_GREEN='\033[32m'
+  C_MAGENTA='\033[35m'
+  C_RED='\033[31m'
+else
+  C_RESET='' C_BOLD='' C_DIM='' C_CYAN='' C_BLUE=''
+  C_GREEN='' C_MAGENTA='' C_RED=''
+fi
+
 run_dev() (
   cd "$ROOT_DIR/backend" || exit 1
   if [[ -x .venv/bin/python ]]; then exec .venv/bin/python "$ROOT_DIR/scripts/dev.py" "$@"; fi
@@ -12,20 +27,34 @@ run_dev() (
   exec uv run --no-sync python "$ROOT_DIR/scripts/dev.py" "$@"
 )
 run_action() { run_dev "$@" || printf "\n  La operación terminó con errores. Revisa el panel de logs.\n"; }
-line() { printf '%s\n' '------------------------------------------------------------'; }
+line() { printf '%b%s%b\\n' "$C_DIM" '------------------------------------------------------------' "$C_RESET"; }
+menu_title() { printf '\\n%b%b%s%b\\n' "$C_BOLD" "$C_CYAN" "$1" "$C_RESET"; }
+menu_option() { printf '  %b%2s.%b %b%s%b\\n' "$C_MAGENTA" "$1" "$C_RESET" "$C_GREEN" "$2" "$C_RESET"; }
 pause() { printf '\n  Pulsa Enter para volver al menú... '; read -r _ || true; }
 
 menu() {
   local choice database
   while true; do
     clear 2>/dev/null || true
-    printf '\n  CAGUAYO | ENTORNO DE DESARROLLO\n'
+    menu_title 'CAGUAYO | ENTORNO DE DESARROLLO'
     line
-    printf '  Proyecto: %s\n' "$ROOT_DIR"
+    printf '  %bProyecto:%b %s\\n' "$C_BLUE" "$C_RESET" "$ROOT_DIR"
     line
-    printf '\n  SERVICIOS ERP\n    1. Iniciar Backend + Frontend\n    2. Detener servicios\n    3. Reiniciar servicios\n    4. Consultar estado\n'
-    printf '\n  HERRAMIENTAS\n    5. Diagnóstico de PostgreSQL\n    6. Kafka: estado\n    7. Kafka: iniciar\n    8. Kafka: detener\n    9. Kafka: logs\n   10. Migrar base de datos\n'
-    printf '\n  VISOR\n   11. Enfocar panel de logs\n    0. Salir (los servicios permanecen activos)\n'
+    menu_title 'SERVICIOS ERP'
+    menu_option 1 'Iniciar Backend + Frontend'
+    menu_option 2 'Detener servicios'
+    menu_option 3 'Reiniciar servicios'
+    menu_option 4 'Consultar estado'
+    menu_title 'HERRAMIENTAS'
+    menu_option 5 'Diagnóstico de PostgreSQL'
+    menu_option 6 'Kafka: estado'
+    menu_option 7 'Kafka: iniciar'
+    menu_option 8 'Kafka: detener'
+    menu_option 9 'Kafka: logs'
+    menu_option 10 'Migrar base de datos'
+    menu_title 'VISOR'
+    menu_option 11 'Enfocar panel de logs'
+    printf '  %b 0.%b %bSalir (los servicios permanecen activos)%b\\n' "$C_RED" "$C_RESET" "$C_DIM" "$C_RESET"
     line
     printf '  Selecciona una opción: '
     read -r choice || choice=0
