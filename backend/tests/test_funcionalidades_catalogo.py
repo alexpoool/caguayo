@@ -21,6 +21,7 @@ def test_catalogo_tiene_claves_unicas_y_no_vacias():
 
 def test_catalogo_incluye_funcionalidades_de_rutas_y_modulos():
     assert "grupos" in FUNCIONALIDADES_CATALOGO
+    assert "backups" in FUNCIONALIDADES_CATALOGO
     assert "solicitudes" in FUNCIONALIDADES_CATALOGO
     assert "rrhh_empleados" in FUNCIONALIDADES_CATALOGO
     assert "reporte_onat" in FUNCIONALIDADES_CATALOGO
