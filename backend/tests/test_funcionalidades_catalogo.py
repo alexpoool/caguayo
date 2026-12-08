@@ -25,3 +25,10 @@ def test_catalogo_incluye_funcionalidades_de_rutas_y_modulos():
     assert "solicitudes" in FUNCIONALIDADES_CATALOGO
     assert "rrhh_empleados" in FUNCIONALIDADES_CATALOGO
     assert "reporte_onat" in FUNCIONALIDADES_CATALOGO
+
+
+def test_clientes_y_proveedores_solo_pertenecen_a_terceros():
+    assert "clientes" in FUNCIONALIDADES_POR_MODULO["terceros"]
+    assert "proveedores" in FUNCIONALIDADES_POR_MODULO["terceros"]
+    assert "clientes" not in FUNCIONALIDADES_POR_MODULO["venta"]
+    assert "proveedores" not in FUNCIONALIDADES_POR_MODULO["compra"]
