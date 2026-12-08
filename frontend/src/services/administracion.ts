@@ -139,6 +139,10 @@ export const administracionService = {
     await apiClient.delete(`/administracion/cuentas/${id}`);
   },
 
+  getCatalogoFuncionalidades: async (): Promise<string[]> => {
+    return await apiClient.get('/administracion/funcionalidades/catalogo');
+  },
+
   getFuncionalidades: async (): Promise<Funcionalidad[]> => {
     return await apiClient.get('/administracion/funcionalidades');
   },
