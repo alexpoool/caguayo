@@ -1345,7 +1345,7 @@ function App() {
           <nav className="hide-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto md:gap-4" aria-label="Módulos">
             {modulos.map((modulo) => {
               const isActive = moduloActivo === modulo.id;
-              const isBlocked = modulo.id !== 'home' && modulo.id !== 'dj08' && !hasModuloAccess(modulo.id);
+              const isBlocked = !hasModuloAccess(modulo.id);
               const Icon = modulo.icon;
               return (
                 <button
