@@ -90,7 +90,6 @@ export const MODULOS_HEADBAR = [
 export const MODULOS_GESTION = [
   { id: "administracion", label: "Administración" },
   ...MODULOS_HEADBAR,
-  { id: "rrhh", label: "Recursos Humanos" },
 ] as const;
 
 export interface RutaConfig {
