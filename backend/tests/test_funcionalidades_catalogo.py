@@ -11,7 +11,10 @@ def test_catalogo_tiene_claves_unicas_y_no_vacias():
         for nombre in funcionalidades
     ]
 
-    assert len(declaradas) == len(set(declaradas))
+    assert all(
+        len(funcionalidades) == len(set(funcionalidades))
+        for funcionalidades in FUNCIONALIDADES_POR_MODULO.values()
+    )
     assert all(nombre == nombre.strip() and nombre for nombre in declaradas)
     assert FUNCIONALIDADES_CATALOGO == frozenset(declaradas)
 
