@@ -11,6 +11,7 @@ run_dev() (
   command -v uv >/dev/null 2>&1 || { printf 'Falta uv; ejecuta uv sync en backend.\n'; exit 1; }
   exec uv run --no-sync python "$ROOT_DIR/scripts/dev.py" "$@"
 )
+run_action() { run_dev "$@" || printf "\n  La operación terminó con errores. Revisa el panel de logs.\n"; }
 line() { printf '%s\n' '------------------------------------------------------------'; }
 pause() { printf '\n  Pulsa Enter para volver al menú... '; read -r _ || true; }
 
@@ -29,19 +30,19 @@ menu() {
     printf '  Selecciona una opción: '
     read -r choice || choice=0
     case "$choice" in
-      1) run_dev start --allow-unmigrated ;;
-      2) run_dev stop ;;
-      3) run_dev restart --allow-unmigrated ;;
-      4) run_dev status ;;
-      5) run_dev doctor ;;
-      6) run_dev kafka status ;;
-      7) run_dev kafka start ;;
-      8) run_dev kafka stop ;;
-      9) run_dev kafka logs ;;
+      1) run_action start --allow-unmigrated ;;
+      2) run_action stop ;;
+      3) run_action restart --allow-unmigrated ;;
+      4) run_action status ;;
+      5) run_action doctor ;;
+      6) run_action kafka status ;;
+      7) run_action kafka start ;;
+      8) run_action kafka stop ;;
+      9) run_action kafka logs ;;
       10)
         printf '  Nombre de la base de datos: '
         read -r database || database=""
-        [[ -n "$database" ]] && run_dev migrate "$database" || printf '  Operación cancelada.\n'
+        [[ -n "$database" ]] && run_action migrate "$database" || printf '  Operación cancelada.\n'
         ;;
       11) tmux select-pane -t "$SESSION:dashboard.1" 2>/dev/null || true ;;
       0)
