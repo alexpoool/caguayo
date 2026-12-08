@@ -71,9 +71,10 @@ describe('cargarRuta', () => {
     expect(cargarRuta('/compra/resumen-liquidaciones')).toBe(cargarReportes);
     expect(cargarRuta('/proyectos/registro-proyectos')).toBe(cargarReportes);
     expect(cargarRuta('/terceros/registro-clientes')).toBe(cargarReportes);
-    // Clientes compartidos con compra cargan terceros, no compra.
-    expect(cargarRuta('/compra/clientes')).toBe(cargarTerceros);
-    expect(cargarRuta('/compra/cuentas')).toBe(cargarTerceros);
+    // Las rutas antiguas de Compra redirigen a Terceros y no precargan módulos.
+    expect(cargarRuta('/compra/clientes')).toBe(cargarCompra);
+    expect(cargarRuta('/compra/proveedores')).toBe(cargarCompra);
+    expect(cargarRuta('/compra/cuentas')).toBe(cargarCompra);
     // El catálogo de RRHH se sirve desde rrhh.
     expect(cargarRuta('/configuracion/rrhh/departamentos')).toBe(
       cargarRrhhCatalogos,
