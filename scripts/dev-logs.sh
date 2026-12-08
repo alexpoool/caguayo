@@ -9,6 +9,11 @@ FRONTEND_LOG="$STATE_DIR/frontend.log"
 mkdir -p "$STATE_DIR"
 touch "$BACKEND_LOG" "$FRONTEND_LOG"
 line() { printf '%s\n' '------------------------------------------------------------'; }
+# Patrones del formato "Simple". Se usan como expresiones regulares POSIX.
+RE_ACTIVITY='error|exception|traceback|fatal|critical|failed|failure|panic|assertionerror|warning|warn'
+RE_HTTP='"(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD) [^"]* HTTP/[0-9.]+'
+RE_STARTUP='hmr update|page reload|vite.*(error|warn)|compiled with|uvicorn running|application startup|application shutdown|vite v[0-9]|local:|ready in|started server process'
+RE_CONTINUATION='caused by:|during handling'
 
 while true; do
   clear 2>/dev/null || true
@@ -40,29 +45,28 @@ while true; do
   printf '  En tmux: Ctrl+B y ] abre el buffer de copia.\n\n'
 
   follow_log() {
-    local file="$1" source="$2"
-    if [[ "$format" == 1 ]]; then
-      tail -n 100 -F "$file" 2>/dev/null | awk -v source="$source" '
-        {
-          low=tolower($0)
-          if (low ~ /(error|exception|traceback|fatal|critical|failed|failure|panic|assertionerror|warning|warn)/ ||
-              $0 ~ /"(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD) [^"]* HTTP\/[0-9.]+"/ ||
-              low ~ /(hmr update|page reload|vite.*(error|warn)|compiled with|uvicorn running|application startup|application shutdown|vite v[0-9]|local:|ready in|started server process)/ ||
-              low ~ /^info:/ || low ~ /^\*\*/) {
-            print "[" source "] " $0
-            fflush()
-            showing=1
-          } else if (showing && ($0 ~ /^[[:space:]]/ || $0 == "" || low ~ /(caused by:|during handling)/)) {
-            print "[" source "] " $0
-            fflush()
-          } else {
-            showing=0
-          }
-        }'
-    else
-      tail -n 100 -F "$file" 2>/dev/null | awk -v source="$source" \
-        '{ print "[" source "] " $0; fflush() }'
-    fi
+    local file="$1" source="$2" text showing=0
+    # Coincidencias sin distinguir mayúsculas, también en bash 3.2 (macOS).
+    shopt -s nocasematch
+    # Bash procesa la salida de tail línea a línea y la imprime sin búfer.
+    # No usamos awk: mawk (Debian 13) acumula la salida aunque se llame a
+    # fflush() y el panel se queda vacío mientras tail -F sigue leyendo.
+    tail -n 100 -F "$file" 2>/dev/null | while IFS= read -r text; do
+      if [[ "$format" != 1 ]]; then
+        printf '[%s] %s\n' "$source" "$text"
+        continue
+      fi
+      if [[ "$text" =~ $RE_ACTIVITY || "$text" =~ $RE_HTTP ||
+            "$text" =~ $RE_STARTUP || "$text" =~ ^info: || "$text" =~ ^\*\* ]]; then
+        printf '[%s] %s\n' "$source" "$text"
+        showing=1
+      elif [[ "$showing" == 1 && ( "$text" =~ ^[[:space:]] || -z "$text" ||
+              "$text" =~ $RE_CONTINUATION ) ]]; then
+        printf '[%s] %s\n' "$source" "$text"
+      else
+        showing=0
+      fi
+    done
   }
 
   # Cada archivo tiene su propio seguidor: no dependemos de las cabeceras
