@@ -23,7 +23,7 @@ COLOR_ERROR=''
 COLOR_WARNING=''
 COLOR_SUCCESS=''
 COLOR_INFO=''
-if [[ -t 1 && -z "\${NO_COLOR:-}" && "\${TERM:-}" != dumb ]]; then
+if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-}" != dumb ]]; then
   COLOR_RESET=$'\033[0m'
   COLOR_BACKEND=$'\033[36m'
   COLOR_FRONTEND=$'\033[35m'
@@ -44,7 +44,7 @@ print_log() {
   elif [[ "$text" =~ warning|warn ]]; then
     text_color="$COLOR_WARNING"
   elif [[ "$text" =~ \"[[:space:]]([1-5][0-9][0-9])([[:space:]]|$) ]]; then
-    case "\${BASH_REMATCH[1]:0:1}" in
+    case "${BASH_REMATCH[1]:0:1}" in
       2) text_color="$COLOR_SUCCESS" ;;
       3) text_color="$COLOR_INFO" ;;
       4) text_color="$COLOR_WARNING" ;;
