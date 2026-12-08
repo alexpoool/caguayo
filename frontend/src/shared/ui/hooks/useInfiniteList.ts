@@ -110,11 +110,12 @@ export function useInfiniteList<T>({
     return null;
   }, [query.data]);
 
+  const { isFetching, hasNextPage, fetchNextPage } = query;
   const loadMore = useCallback(() => {
-    if (!query.isFetching && query.hasNextPage) {
-      void query.fetchNextPage();
+    if (!isFetching && hasNextPage) {
+      void fetchNextPage();
     }
-  }, [query.isFetching, query.hasNextPage, query.fetchNextPage]);
+  }, [isFetching, hasNextPage, fetchNextPage]);
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: [queryKeyBase] });

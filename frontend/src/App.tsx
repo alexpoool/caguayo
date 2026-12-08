@@ -536,19 +536,7 @@ const REPORTES_COMPRA: SidebarSeccionDef[] = [
     id: 'reportes-compra',
     label: 'Reportes',
     items: [
-      { to: '/compra/reporte-proveedores?report=proveedores', label: 'Registro de Proveedores', icon: UserCircle, func: 'reporte_proveedores' },
       { to: '/compra/resumen-liquidaciones?report=liquidaciones', label: 'Resumen de Liquidaciones', icon: Calculator, func: 'reporte_liquidaciones' },
-    ],
-  },
-];
-
-/** Reportes del módulo Tienda. */
-const REPORTES_VENTA: SidebarSeccionDef[] = [
-  {
-    id: 'reportes-venta',
-    label: 'Reportes',
-    items: [
-      { to: '/ventas/registro-clientes?report=clientes', label: 'Registro de Clientes', icon: Users, func: 'reporte_clientes' },
     ],
   },
 ];
@@ -1077,10 +1065,6 @@ function App() {
               )}
               {moduloActivo === 'compra' && (
                 <div className={`space-y-1 ${slimSidebar ? 'px-0' : 'px-3'}`}>
-                  <SidebarLink slim={slimSidebar} to="/compra/proveedores" onClick={handleLinkClick} disabled={!hasFuncionalidad('proveedores')}>
-                    <Briefcase className="w-6 h-6" />
-                    Proveedores
-                  </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/compra/anexos" onClick={handleLinkClick} disabled={!hasFuncionalidad('anexos')}>
                     <Boxes className="w-6 h-6" />
                     Anexos
@@ -1106,10 +1090,6 @@ function App() {
               )}
               {moduloActivo === 'venta' && (
                 <div className={`${slimSidebar ? 'px-0' : 'px-3'} space-y-1`}>
-                  <SidebarLink slim={slimSidebar} to="/venta/clientes" onClick={handleLinkClick} disabled={!hasFuncionalidad('clientes')}>
-                    <UserCircle className="w-6 h-6" />
-                    Clientes
-                  </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/ventas/efectivo" onClick={handleLinkClick} disabled={!hasFuncionalidad('venta_efectivo')}>
                     <DollarSign className="w-6 h-6" />
                     Efectivo
@@ -1139,15 +1119,6 @@ function App() {
                       />
                     );
                   })}
-                  <GrupoReportes
-                    secciones={REPORTES_VENTA}
-                    abiertas={reportesSeccionesAbiertas}
-                    setAbiertas={setReportesSeccionesAbiertas}
-                    slim={slimSidebar}
-                    onLinkClick={handleLinkClick}
-                    hasFuncionalidad={hasFuncionalidad}
-                    iconClassName="w-6 h-6"
-                  />
                 </div>
               )}
               {moduloActivo === 'proyecto' && (
@@ -1374,7 +1345,7 @@ function App() {
           <nav className="hide-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto md:gap-4" aria-label="Módulos">
             {modulos.map((modulo) => {
               const isActive = moduloActivo === modulo.id;
-              const isBlocked = modulo.id !== 'home' && modulo.id !== 'dj08' && !hasModuloAccess(modulo.id);
+              const isBlocked = !hasModuloAccess(modulo.id);
               const Icon = modulo.icon;
               return (
                 <button
@@ -1507,22 +1478,8 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/compra/clientes"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra/clientes">
-                      <ClientesPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/compra/proveedores"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra/proveedores">
-                      <ClientesPage />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/compra/clientes" element={<Navigate to="/terceros/proveedores" replace />} />
+                <Route path="/compra/proveedores" element={<Navigate to="/terceros/proveedores" replace />} />
                 <Route
                   path="/productos"
                   element={
@@ -1574,14 +1531,7 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/venta/clientes"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/venta/clientes">
-                      <ClientesPage />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/venta/clientes" element={<Navigate to="/clientes" replace />} />
                 <Route
                   path="/clientes/:id"
                   element={
@@ -1654,22 +1604,8 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/ventas/cuentas"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/ventas/cuentas">
-                      <CuentasClientePage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/ventas/registro-clientes"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/ventas">
-                      <ReportesHome />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/ventas/cuentas" element={<Navigate to="/terceros/cuentas" replace />} />
+                <Route path="/ventas/registro-clientes" element={<Navigate to="/terceros/registro-clientes" replace />} />
                 <Route
                   path="/reportes/registro-clientes"
                   element={
@@ -2107,14 +2043,7 @@ function App() {
                   }
                 />
 
-                <Route
-                  path="/compra/cuentas"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra/cuentas">
-                      <CuentasClientePage />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/compra/cuentas" element={<Navigate to="/terceros/cuentas" replace />} />
 
                 <Route
                   path="/inventario/existencias"
@@ -2140,14 +2069,7 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/compra/reporte-proveedores"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra">
-                      <ReportesHome />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/compra/reporte-proveedores" element={<Navigate to="/terceros/registro-proveedores" replace />} />
                 <Route
                   path="/compra/resumen-liquidaciones"
                   element={

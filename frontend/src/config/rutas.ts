@@ -26,12 +26,11 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'reporte_clientes', 'reporte_proveedores', 'reporte_creadores', 'reporte_desempeno',
   ],
   compra: [
-    'proveedores', 'anexos', 'liquidaciones', 'productos_liquidacion',
-    'reporte_proveedores', 'reporte_liquidaciones',
+    'anexos', 'liquidaciones', 'productos_liquidacion',
+    'reporte_liquidaciones',
   ],
   venta: [
-    'clientes', 'venta_efectivo', 'ofertas_tienda', 'pre_facturas_tienda', 'facturas',
-    'reporte_clientes',
+    'venta_efectivo', 'ofertas_tienda', 'pre_facturas_tienda', 'facturas',
   ],
   proyecto: [
     'servicios', 'proyectos', 'solicitudes', 'liquidaciones_servicio',
@@ -140,28 +139,21 @@ const RUTAS_BASE: RutaConfig[] = [
 
   // Compra
   { path: '/compra', modulo: 'compra', funcionalidades: FUNCIONALIDADES_POR_MODULO.compra, exact: true },
-  { path: '/compra/clientes', modulo: 'compra', funcionalidades: ['proveedores'] },
-  { path: '/compra/proveedores', modulo: 'compra', funcionalidades: ['proveedores'] },
   { path: '/compra/convenios', modulo: 'compra', funcionalidades: ['convenios'] },
   { path: '/compra/anexos', modulo: 'compra', funcionalidades: ['anexos'] },
   { path: '/compra/liquidaciones', modulo: 'compra', funcionalidades: ['liquidaciones'] },
   { path: '/compra/productos-liquidacion', modulo: 'compra', funcionalidades: ['productos_liquidacion'] },
-  { path: '/compra/cuentas', modulo: 'compra', funcionalidades: ['proveedores', 'liquidaciones'] },
-  { path: '/compra/reporte-proveedores', modulo: 'compra', funcionalidades: ['reporte_proveedores'] },
   { path: '/compra/resumen-liquidaciones', modulo: 'compra', funcionalidades: ['reporte_liquidaciones'] },
 
   // Tienda / Ventas
   { path: '/venta', modulo: 'venta', funcionalidades: FUNCIONALIDADES_POR_MODULO.venta, exact: true },
   { path: '/ventas/operaciones', modulo: 'venta', funcionalidades: FUNCIONALIDADES_POR_MODULO.venta },
-  { path: '/venta/clientes', modulo: 'venta', funcionalidades: ['clientes'] },
   { path: '/ventas/contratos', modulo: 'venta', funcionalidades: ['contratos'] },
   { path: '/ventas/suplementos', modulo: 'venta', funcionalidades: ['contratos'] },
   { path: '/ventas/facturas', modulo: 'venta', funcionalidades: ['facturas'] },
   { path: '/ventas/ofertas', modulo: 'venta', funcionalidades: ['ofertas_tienda'] },
   { path: '/ventas/pre-facturas', modulo: 'venta', funcionalidades: ['pre_facturas_tienda'] },
   { path: '/ventas/efectivo', modulo: 'venta', funcionalidades: ['venta_efectivo'] },
-  { path: '/ventas/cuentas', modulo: 'venta', funcionalidades: ['clientes', 'facturas'] },
-  { path: '/ventas/registro-clientes', modulo: 'venta', funcionalidades: ['reporte_clientes'] },
 
   // Proyectos
   { path: '/proyecto', modulo: 'proyecto', funcionalidades: FUNCIONALIDADES_POR_MODULO.proyecto, exact: true },

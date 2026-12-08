@@ -123,7 +123,7 @@ export function AsistenciaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   const [filtroDepto, setFiltroDepto] = useState<number | ''>('');
   const [filtroEstado, setFiltroEstado] = useState<RrhhEstadoAsistencia | ''>('');
-  const [filtroEmpleado, setFiltroEmpleado] = useState<number | ''>('');
+  const [filtroEmpleado] = useState<number | ''>('');
   const [busqueda, setBusqueda] = useState('');
   // Por defecto la tabla muestra el día de hoy; las fechas se pueden cambiar.
   const [desde, setDesde] = useState(hoyISO());

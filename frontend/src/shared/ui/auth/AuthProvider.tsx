@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CasosUsoSesion } from '@/shared/application/auth';
 import type {
@@ -32,7 +32,7 @@ export function AuthProvider({
   // datos. Limpiar al cambiar de ámbito evita reutilizar datos de otra sesión.
   const ambitoSesion = useRef<string | null>(null);
 
-  const aplicarSesion = (sesion: Sesion | null) => {
+  const aplicarSesion = useCallback((sesion: Sesion | null) => {
     const nuevoAmbito = sesion
       ? `${sesion.baseDatos}:${sesion.usuario.id_usuario}`
       : null;
@@ -46,7 +46,7 @@ export function AuthProvider({
     setUser(sesion?.usuario ?? null);
     setFuncionalidades(sesion?.funcionalidades ?? []);
     setBaseDatos(sesion?.baseDatos ?? null);
-  };
+  }, [queryClient]);
 
   const refreshUser = async () => {
     const miGeneracion = generacion.current;
@@ -115,7 +115,7 @@ export function AuthProvider({
     return () => {
       activo = false;
     };
-  }, [casosUso]);
+  }, [casosUso, aplicarSesion]);
 
   return (
     <AuthContext.Provider
