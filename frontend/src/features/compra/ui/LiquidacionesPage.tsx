@@ -301,12 +301,18 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
         .bloque-firma p { margin: 2px 0; }
         .cargo { font-size: 10px; color: #2c2c2c; }
         @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; } .firmas { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; margin-top: 15px; } .info-proyecto { flex-direction: column; } }
-        @page { margin: 0; }
+        @page { margin: 1cm; }
         @media print {
           body { background: white; display: block; padding: 0; min-height: auto; align-items: flex-start; }
-          .documento { max-width: none; box-shadow: none; border-radius: 0; padding: 1cm; padding-top: 240px; padding-bottom: 160px; }
-          .print-header { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; background: white; padding: 0.3cm 1cm 0 1cm; }
-          .print-footer { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000; background: white; padding: 0 1cm 0.3cm 1cm; }
+          .documento { max-width: none; width: 100%; box-shadow: none; border-radius: 0; padding: 0; }
+          /* El encabezado y el pie permanecen en el flujo: los elementos fixed
+             se superponían al contenido y recortaban el cuadro de Liquidación. */
+          .print-header { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; break-after: avoid-page; page-break-after: avoid; }
+          .header-tcp { align-items: flex-start; break-inside: avoid-page; page-break-inside: avoid; }
+          .header-box { flex: 0 0 auto; min-width: 180px; break-inside: avoid-page; page-break-inside: avoid; }
+          .observaciones-documento { width: 100%; margin: 8px 0 12px; break-inside: avoid-page; page-break-inside: avoid; }
+          .print-footer { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; margin-top: 24px; }
+          .firmas, .fila-firmas, .bloque-firma { break-inside: avoid-page; page-break-inside: avoid; }
         }
     </style>
 </head>
