@@ -73,7 +73,7 @@ class ReplicacionService:
                     WHERE datistemplate = false 
                     AND datname != %s
                     AND datname != 'postgres'
-                    AND datname NOT LIKE 'template%'
+                    AND datname NOT LIKE 'template%%'
                     ORDER BY datname
                 """, (central,))
                 rows = cur.fetchall()

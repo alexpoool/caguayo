@@ -1,3 +1,4 @@
+import asyncio
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -504,6 +505,30 @@ async def actualizar_dependencia(
     )
     results = await db.exec(statement)
     db_obj = results.first()
+
+    from src.services.replicacion_service import ReplicacionService
+
+    await asyncio.to_thread(
+        ReplicacionService.replicar_dependencia,
+        {
+            "id_dependencia": db_obj.id_dependencia,
+            "id_tipo_dependencia": db_obj.id_tipo_dependencia,
+            "codigo_padre": db_obj.codigo_padre,
+            "nombre": db_obj.nombre,
+            "direccion": db_obj.direccion,
+            "telefono": db_obj.telefono,
+            "email": db_obj.email,
+            "web": db_obj.web,
+            "base_datos": db_obj.base_datos,
+            "host": db_obj.host,
+            "puerto": db_obj.puerto,
+            "id_provincia": db_obj.id_provincia,
+            "id_municipio": db_obj.id_municipio,
+            "descripcion": db_obj.descripcion,
+        },
+        "UPDATE",
+        {"id_dependencia": db_obj.id_dependencia},
+    )
 
     return DependenciaRead.model_validate(db_obj)
 
