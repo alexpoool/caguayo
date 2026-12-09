@@ -9,9 +9,11 @@ Reglas de negocio de esta fase:
   las aprobadas bloquean: una pendiente puede ser rechazada y liberar los
   días. Revalidar en la aprobación es el guardia final, porque entre el alta
   y la decisión pudo aprobarse otra.
-- **Decisión**: al aprobar se guarda `aprobado_por` + `fecha_aprobacion`. Al
-  rechazar se usa esa misma pareja de columnas para registrar quién decidió y
-  cuándo. Al cancelar solo se marca `cancelada`.
+- **Decisión**: al aprobar o rechazar se guarda `fecha_aprobacion`; también
+  se guarda `aprobado_por` cuando el usuario autenticado está vinculado a un
+  empleado. Los usuarios RRHH sin vínculo quedan identificados por alias en
+  el log, sin atribuir la decisión a un empleado enviado por el cliente. Al
+  cancelar solo se marca `cancelada`.
 - **Aprobación → asistencia**: aprobar un permiso o unas vacaciones escribe
   (o sobrescribe) la marcación de cada día del rango como `permiso` o
   `vacaciones`, sin horas, en la misma transacción. Así la fase 4 muestra la
