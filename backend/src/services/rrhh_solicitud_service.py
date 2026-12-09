@@ -579,7 +579,7 @@ class RrhhSolicitudService:
         self, db: AsyncSession, id: int, accion: RrhhSolicitudAccion,
         usuario_id: Optional[int] = None, es_rrhh: bool = False,
     ) -> RrhhSolicitudListado:
-        """Cancela una solicitud propia mientras siga `pendiente`."""
+        """Cancela una solicitud pendiente: su titular o un usuario RRHH autorizado."""
         solicitud = await self._buscar_o_404(db, id)
         if not puede_transicionar(solicitud.estado, "cancelada"):
             raise HTTPException(
