@@ -116,10 +116,10 @@ class RrhhEmpleadoService:
             )
 
     def _validar_horario(self, inicio, final) -> None:
-        if inicio is not None and final is not None and final <= inicio:
+        if inicio is not None and final is not None and final == inicio:
             raise HTTPException(
                 status_code=400,
-                detail="El horario final debe ser posterior al horario de inicio",
+                detail="El horario de inicio y fin no puede ser el mismo",
             )
 
     async def _verificar_codigo_unico(
