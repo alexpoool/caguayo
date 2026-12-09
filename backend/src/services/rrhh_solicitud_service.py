@@ -16,11 +16,11 @@ Reglas de negocio de esta fase:
   (o sobrescribe) la marcación de cada día del rango como `permiso` o
   `vacaciones`, sin horas, en la misma transacción. Así la fase 4 muestra la
   ausencia sin que haya que corregirla a mano.
-- **Sin autenticación en backend** (decisión del módulo; deuda Fase 10): las
-  acciones llevan el `empleado_id` de quien las ejecuta en el payload. Se
-  impide la **autaprobación** (quien solicita no aprueba su propia solicitud),
-  y lo demás (que solo el supervisor o RRHH aprueben) se controla en el
-  frontend con RBAC.
+- **Autorización en backend**: la identidad se deriva del usuario autenticado
+  y su CI. Solo el empleado propio o RRHH puede crear/cancelar; solo el
+  supervisor directo o RRHH puede aprobar/rechazar. Si el usuario RRHH no
+  está vinculado a un empleado, se registra como RRHH en el log y no se
+  atribuye la decisión a un empleado indicado por el cliente.
 - El **hook `notificar()`** escribe en la tabla `log`; hoy el canal es log y
   queda listo para sustituirse por email/in-app (fuera de alcance).
 """
@@ -543,7 +543,7 @@ class RrhhSolicitudService:
 
 
         solicitud.estado = "rechazada"
-        solicitud.aprobado_por = decisor.id
+        solicitud.aprobado_por = decisor.id if decisor is not None else None
         solicitud.fecha_aprobacion = datetime.now()
         solicitud.observaciones = accion.observaciones
         solicitud.updated_at = datetime.now()
