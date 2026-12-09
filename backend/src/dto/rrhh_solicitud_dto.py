@@ -51,8 +51,9 @@ class RrhhSolicitudCreate(SQLModel):
 class RrhhSolicitudAccion(SQLModel):
     """Payload de aprobar, rechazar o cancelar.
 
-    `empleado_id` es quien ejecuta la acción: el aprobador (al aprobar o
-    rechazar) o el cancelador (al cancelar).
+    `empleado_id` se mantiene por compatibilidad con el cliente antiguo.
+    El backend deriva al actor de la sesión autenticada y valida que el valor
+    enviado, cuando existe un empleado vinculado, coincida con esa identidad.
     """
 
     empleado_id: int
