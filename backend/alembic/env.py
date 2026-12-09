@@ -199,7 +199,7 @@ def _seed_generic_data(connection):
         "reporte_movimientos_producto", "reporte_proveedores",
         "reporte_clientes", "reporte_proyectos", "reporte_creadores",
         "reporte_desempeno", "reporte_liquidaciones", "reporte_onat",
-        "reporte_mincult",
+        "reporte_mincult", "rrhh_catalogos",
     ]
     TIPOS_DEPENDENCIA = [
         ("SUCURSAL", "Sucursal o agencia"),
