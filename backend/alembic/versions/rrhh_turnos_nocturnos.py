@@ -17,15 +17,19 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # La salida anterior a la entrada representa el día siguiente.
-    # Solo se prohíbe que ambas horas sean exactamente iguales.
-    op.drop_constraint("chk_asistencia_horas", "asistencia", type_="check")
+    # Los nombres difieren entre la migración inicial y los modelos actuales.
+    # Se eliminan ambas variantes para que la migración sea segura en ambos
+    # esquemas; después se deja una sola restricción alineada con los modelos.
+    op.execute("ALTER TABLE asistencia DROP CONSTRAINT IF EXISTS chk_horas_asistencia")
+    op.execute("ALTER TABLE asistencia DROP CONSTRAINT IF EXISTS chk_asistencia_horas")
+    op.execute("ALTER TABLE empleados DROP CONSTRAINT IF EXISTS chk_horario")
+    op.execute("ALTER TABLE empleados DROP CONSTRAINT IF EXISTS chk_empleados_horario")
+
     op.create_check_constraint(
         "chk_asistencia_horas",
         "asistencia",
         "hora_entrada IS NULL OR hora_salida IS NULL OR hora_salida <> hora_entrada",
     )
-    op.drop_constraint("chk_empleados_horario", "empleados", type_="check")
     op.create_check_constraint(
         "chk_empleados_horario",
         "empleados",
@@ -34,17 +38,17 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Rechaza el downgrade si existen turnos nocturnos que la regla antigua
-    # no podía representar. No se eliminan ni alteran registros automáticamente.
+    # La regla antigua no admite turnos nocturnos. Si existen, PostgreSQL
+    # rechazará la recreación de los CHECK y la transacción revertirá el cambio.
     op.drop_constraint("chk_asistencia_horas", "asistencia", type_="check")
+    op.drop_constraint("chk_empleados_horario", "empleados", type_="check")
     op.create_check_constraint(
-        "chk_asistencia_horas",
+        "chk_horas_asistencia",
         "asistencia",
         "hora_entrada IS NULL OR hora_salida IS NULL OR hora_salida > hora_entrada",
     )
-    op.drop_constraint("chk_empleados_horario", "empleados", type_="check")
     op.create_check_constraint(
-        "chk_empleados_horario",
+        "chk_horario",
         "empleados",
         "horario_inicio IS NULL OR horario_final IS NULL OR horario_final > horario_inicio",
     )
