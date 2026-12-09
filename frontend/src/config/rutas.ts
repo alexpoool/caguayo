@@ -49,6 +49,7 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'grupos',
     'dependencias',
     'cuentas',
+    'rrhh_catalogos',
   ],
   home: [],
   dj08: [],
@@ -64,7 +65,6 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'rrhh_nomina',
     'rrhh_pagos',
     'rrhh_evaluaciones',
-    'rrhh_catalogos',
     'rrhh_reportes',
     'rrhh_auditoria',
   ],
@@ -200,9 +200,10 @@ const RUTAS_BASE: RutaConfig[] = [
 
   // RRHH
   { path: '/rrhh', modulo: 'rrhh', funcionalidades: FUNCIONALIDADES_POR_MODULO.rrhh, exact: true },
-  { path: '/rrhh/departamentos', modulo: 'rrhh', funcionalidades: ['rrhh_catalogos'] },
-  { path: '/rrhh/puestos', modulo: 'rrhh', funcionalidades: ['rrhh_catalogos'] },
-  { path: '/rrhh/catalogos', modulo: 'rrhh', funcionalidades: ['rrhh_catalogos'] },
+  // Compatibilidad: las rutas heredadas de catálogos ahora pertenecen a Administración.
+  { path: '/rrhh/departamentos', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
+  { path: '/rrhh/puestos', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
+  { path: '/rrhh/catalogos', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
   { path: '/rrhh/empleados', modulo: 'rrhh', funcionalidades: ['rrhh_empleados'] },
   { path: '/rrhh/asistencia', modulo: 'rrhh', funcionalidades: ['rrhh_asistencia'] },
   { path: '/rrhh/movimientos', modulo: 'rrhh', funcionalidades: FUNCIONALIDADES_POR_MODULO.rrhh },
