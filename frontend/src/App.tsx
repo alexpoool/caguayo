@@ -39,7 +39,8 @@ import {
   ScrollText,
   ShoppingBag,
   DatabaseBackup,
-  MessageCircle
+  MessageCircle,
+  BookOpen
 } from 'lucide-react';
 
 import { LoginPage } from './features/auth/ui/LoginPage';
@@ -450,6 +451,13 @@ const ADMIN_SECCIONES: { id: string; label: string; items: AdminSeccionItem[] }[
     items: [
       { to: '/configuracion/categorias', label: 'Categorías', icon: Boxes, func: 'configuracion' },
       { to: '/configuracion/subcategorias', label: 'Subcategorías', icon: Layers, func: 'configuracion' },
+    ],
+  },
+  {
+    id: 'rrhh',
+    label: 'RRHH',
+    items: [
+      { to: '/configuracion/rrhh/tipos-contrato', label: 'Catálogos', icon: BookOpen, func: 'rrhh_catalogos' },
     ],
   },
   {
