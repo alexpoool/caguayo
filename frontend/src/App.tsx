@@ -39,8 +39,7 @@ import {
   ScrollText,
   ShoppingBag,
   DatabaseBackup,
-  MessageCircle,
-  BookOpen
+  MessageCircle
 } from 'lucide-react';
 
 import { LoginPage } from './features/auth/ui/LoginPage';
@@ -457,7 +456,15 @@ const ADMIN_SECCIONES: { id: string; label: string; items: AdminSeccionItem[] }[
     id: 'rrhh',
     label: 'RRHH',
     items: [
-      { to: '/configuracion/rrhh/tipos-contrato', label: 'Catálogos', icon: BookOpen, func: 'rrhh_catalogos' },
+      { to: '/configuracion/rrhh/tipos-contrato', label: 'Tipos de contrato', icon: FilePlus, func: 'rrhh_catalogos' },
+      { to: '/configuracion/rrhh/tipos-bonificaciones', label: 'Tipos de bonificación', icon: Coins, func: 'rrhh_catalogos' },
+      { to: '/configuracion/rrhh/tipos-deducciones', label: 'Tipos de deducción', icon: DollarSign, func: 'rrhh_catalogos' },
+      { to: '/configuracion/rrhh/tipos-pago', label: 'Tipos de pago', icon: Wallet, func: 'rrhh_catalogos' },
+      { to: '/configuracion/rrhh/departamentos', label: 'Departamentos', icon: Building, func: 'rrhh_catalogos' },
+      { to: '/configuracion/rrhh/puestos', label: 'Puestos', icon: Briefcase, func: 'rrhh_catalogos' },
+      { to: '/configuracion/rrhh/tipos-evaluacion', label: 'Tipos de evaluación', icon: ClipboardCheck, func: 'rrhh_catalogos' },
+      { to: '/configuracion/rrhh/periodos', label: 'Periodos', icon: Clock, func: 'rrhh_catalogos' },
+      { to: '/configuracion/rrhh/calificaciones', label: 'Calificaciones', icon: BarChart3, func: 'rrhh_catalogos' },
     ],
   },
   {
