@@ -1,7 +1,10 @@
 import { Settings, Coins, Users, Shield, Building, Wallet, BookOpen } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useAuth } from "@/shared/ui/auth";
 
 export function AdministracionHome() {
+  const { hasFuncionalidad } = useAuth();
+
   return (
     <div className="flex min-h-[calc(100dvh-8rem)] flex-col items-center justify-center overflow-hidden p-4">
       <div className="w-full max-w-3xl space-y-5">
@@ -111,23 +114,25 @@ export function AdministracionHome() {
               </div>
             </div>
 
-            <Link
-              to="/configuracion/rrhh/tipos-contrato"
-              className="flex items-start gap-3 rounded-lg border border-brand-100 bg-brand-50/40 p-4 transition-shadow hover:shadow-sm"
-            >
-              <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                <BookOpen className="h-4 w-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-gray-900">
-                  Catálogos de RR.HH.
-                </h3>
-                <p className="mt-0.5 text-xs leading-relaxed text-gray-600">
-                  Tipos de contrato, deducciones, bonificaciones, evaluaciones,
-                  departamentos, puestos y escalas de calificación.
-                </p>
-              </div>
-            </Link>
+            {hasFuncionalidad("rrhh_catalogos") && (
+              <Link
+                to="/configuracion/rrhh/tipos-contrato"
+                className="flex items-start gap-3 rounded-lg border border-brand-100 bg-brand-50/40 p-4 transition-shadow hover:shadow-sm"
+              >
+                <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                  <BookOpen className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    Catálogos de RR.HH.
+                  </h3>
+                  <p className="mt-0.5 text-xs leading-relaxed text-gray-600">
+                    Tipos de contrato, deducciones, bonificaciones, evaluaciones,
+                    departamentos, puestos y escalas de calificación.
+                  </p>
+                </div>
+              </Link>
+            )}
           </div>
         </div>
       </div>
