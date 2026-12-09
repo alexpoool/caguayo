@@ -5,7 +5,7 @@ from sqlmodel import select
 from src.database.connection import get_session
 from src.services.cuenta_service import cuenta_service
 from src.services.usuario_service import GrupoService, UsuarioService
-from src.models import Funcionalidad, Usuario
+from src.models import Funcionalidad, Grupo, GrupoFuncionalidad, Usuario
 from src.core.funcionalidades import FUNCIONALIDADES_CATALOGO
 from src.utils.auth import require_funcionalidad
 from src.dto import (
@@ -130,6 +130,29 @@ async def asegurar_funcionalidades(
             funcionalidad = Funcionalidad(nombre=nombre)
             db.add(funcionalidad)
             existentes[nombre] = funcionalidad
+
+    # El grupo ADMINISTRADOR conserva acceso total también cuando se incorpora
+    # una funcionalidad nueva al catálogo versionado después de crear la BD.
+    if "rrhh_catalogos" in existentes:
+        grupo_admin_result = await db.exec(
+            select(Grupo).where(Grupo.nombre == "ADMINISTRADOR")
+        )
+        grupo_admin = grupo_admin_result.first()
+        if grupo_admin:
+            asignacion_result = await db.exec(
+                select(GrupoFuncionalidad).where(
+                    GrupoFuncionalidad.id_grupo == grupo_admin.id_grupo,
+                    GrupoFuncionalidad.id_funcionalidad
+                    == existentes["rrhh_catalogos"].id_funcionalidad,
+                )
+            )
+            if asignacion_result.first() is None:
+                db.add(
+                    GrupoFuncionalidad(
+                        id_grupo=grupo_admin.id_grupo,
+                        id_funcionalidad=existentes["rrhh_catalogos"].id_funcionalidad,
+                    )
+                )
 
     await db.commit()
     for funcionalidad in existentes.values():
