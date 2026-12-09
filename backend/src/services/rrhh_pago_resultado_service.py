@@ -449,7 +449,9 @@ class RrhhPagoResultadoService:
             importe_bruto = (
                 Decimal(fila["coeficiente"]) * monto_total
             ) / suma_coeficientes
-            importe_base = importe_bruto.quantize(DOS_DECIMALES, rounding=ROUND_DOWN)
+            importe_base = importe_bruto.quantize(
+                DOS_DECIMALES, rounding=ROUND_DOWN
+            )
             importes_base.append(importe_base)
             residuos.append((importe_bruto - importe_base, indice))
 
@@ -457,7 +459,9 @@ class RrhhPagoResultadoService:
             ((monto_total - sum(importes_base, CERO)) / DOS_DECIMALES)
             .to_integral_value(rounding=ROUND_HALF_UP)
         )
-        for _, indice in sorted(residuos, key=lambda item: (-item[0], item[1]))[:centavos_restantes]:
+        for _, indice in sorted(
+            residuos, key=lambda item: (-item[0], item[1])
+        )[:centavos_restantes]:
             importes_base[indice] += DOS_DECIMALES
 
         for fila, devengado in zip(filas, importes_base):
