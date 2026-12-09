@@ -461,9 +461,15 @@ class RrhhSolicitudService:
             else await self._verificar_empleado(db, accion.empleado_id, solo_activo=False)
         )
         if usuario_id is not None and actor is None and not es_rrhh:
-            raise HTTPException(status_code=403, detail="El usuario no está vinculado a un empleado")
+            raise HTTPException(
+                status_code=403,
+                detail="El usuario no está vinculado a un empleado",
+            )
         if actor is not None and actor.id != accion.empleado_id:
-            raise HTTPException(status_code=403, detail="El decisor no coincide con el usuario autenticado")
+            raise HTTPException(
+                status_code=403,
+                detail="El decisor no coincide con el usuario autenticado",
+            )
         solicitante_para_permiso = await self._verificar_empleado(
             db, solicitud.empleado_id, solo_activo=False
         )
@@ -472,7 +478,10 @@ class RrhhSolicitudService:
         if usuario_id is not None and not es_rrhh and (
             actor is None or solicitante_para_permiso.supervisor != actor.id
         ):
-            raise HTTPException(status_code=403, detail="Solo el supervisor del empleado o RRHH puede aprobar esta solicitud")
+            raise HTTPException(
+                status_code=403,
+                detail="Solo el supervisor del empleado o RRHH puede aprobar esta solicitud",
+            )
         decisor = actor
         nombre_decisor = await self._nombre_actor(db, decisor, usuario_id)
 
@@ -547,7 +556,10 @@ class RrhhSolicitudService:
         if usuario_id is not None and not es_rrhh and (
             actor is None or solicitante_para_permiso.supervisor != actor.id
         ):
-            raise HTTPException(status_code=403, detail="Solo el supervisor del empleado o RRHH puede rechazar esta solicitud")
+            raise HTTPException(
+                status_code=403,
+                detail="Solo el supervisor del empleado o RRHH puede rechazar esta solicitud",
+            )
         decisor = actor
         nombre_decisor = await self._nombre_actor(db, decisor, usuario_id)
 
@@ -599,12 +611,18 @@ class RrhhSolicitudService:
         if usuario_id is not None and actor is None and not es_rrhh:
             raise HTTPException(status_code=403, detail="El usuario no está vinculado a un empleado")
         if actor is not None and actor.id != accion.empleado_id:
-            raise HTTPException(status_code=403, detail="El cancelador no coincide con el usuario autenticado")
+            raise HTTPException(
+                status_code=403,
+                detail="El cancelador no coincide con el usuario autenticado",
+            )
         cancelador = actor
         if usuario_id is not None and not es_rrhh and (
             cancelador is None or cancelador.id != solicitud.empleado_id
         ):
-            raise HTTPException(status_code=403, detail="Solo puedes cancelar tu propia solicitud")
+            raise HTTPException(
+                status_code=403,
+                detail="Solo puedes cancelar tu propia solicitud",
+            )
         nombre_cancelador = await self._nombre_actor(db, cancelador, usuario_id)
 
 
