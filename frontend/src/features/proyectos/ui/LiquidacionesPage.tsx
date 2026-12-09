@@ -859,9 +859,12 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
           .resumen-derecha { display: flex; justify-content: flex-end; width: 100%; min-width: 0; }
           .cuadro-totales { box-sizing: border-box; width: 220px; max-width: 100%; flex: 0 1 220px; padding: 9px 10px; }
           .documento, .observaciones-documento { height: auto !important; max-height: none !important; overflow: visible !important; }
-          .observaciones-documento { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 8px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: auto; page-break-inside: auto; orphans: 3; widows: 3; }
-          .print-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; width: auto; margin: 0; padding: 0; background: white; }
-          .firmas { display: flex; flex-direction: column; margin: 0; gap: 5mm; break-inside: avoid-page; page-break-inside: avoid; }
+          .observaciones-documento { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 8px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: auto; page-break-inside: auto; orphans: 2; widows: 2; }
+          /* El margen inferior reserva el espacio de firmas en el flujo del documento.
+             El desplazamiento negativo baja el footer hacia el borde físico de la hoja,
+             sin invadir el área donde se fragmentan las observaciones. */
+          .print-footer { position: fixed; left: 0; right: 0; bottom: -48mm; z-index: 10; width: auto; margin: 0; padding: 0; background: white; }
+          .firmas { display: flex; flex-direction: column; margin: 0; gap: 4mm; break-inside: avoid-page; page-break-inside: avoid; }
           .fila-firmas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8mm !important; margin-top: 0 !important; break-inside: avoid-page; page-break-inside: avoid; }
           .bloque-firma { min-width: 0; padding-top: 0; break-inside: avoid-page; page-break-inside: avoid; }
           .bloque-firma div[style*="border-bottom"] { margin-top: 10px !important; }
