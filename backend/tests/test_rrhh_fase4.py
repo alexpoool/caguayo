@@ -887,3 +887,12 @@ def test_resumen_filtra_por_busqueda(client):
     finally:
         _limpiar_asistencias(client, emp["id"])
         _limpiar_empleado(client, emp["id"])
+
+def test_turno_nocturno_cruza_medianoche_y_rechaza_horas_iguales():
+    entrada = time(22, 0)
+    salida = time(6, 0)
+
+    assert duracion_minutos(entrada, salida) == 8 * 60
+    assert calcular_horas_trabajadas(entrada, salida) == 8 * 60
+    assert validar_marcacion("presente", entrada, salida) is None
+    assert validar_marcacion("presente", entrada, entrada) is not None

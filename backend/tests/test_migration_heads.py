@@ -48,4 +48,4 @@ def _cabezas(revisiones):
 
 def test_hay_una_sola_cabeza():
     cabezas = _cabezas(_leer_revisiones())
-    assert cabezas == ["add_tipo_cuenta_catalog"], f"cabezas: {cabezas}"
+    assert cabezas == ["rrhh_turnos_nocturnos"], f"cabezas: {cabezas}"
