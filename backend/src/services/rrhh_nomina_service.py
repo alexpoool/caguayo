@@ -677,6 +677,7 @@ class RrhhNominaService:
                 select(RrhhEmpleado).where(
                     RrhhEmpleado.id.in_(ids),
                     RrhhEmpleado.activo == True,  # noqa: E712
+                    RrhhEmpleado.estado.in_(("activo", "vacaciones")),
                 )
             )
             empleados = list(res.all())
