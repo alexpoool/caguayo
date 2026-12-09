@@ -829,25 +829,29 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .bloque-firma p { margin: 2px 0; }
         .cargo { font-size: 10px; color: #2c2c2c; }
         .nota-revisado { margin-top: 18px; font-size: 10px; text-align: right; border-top: 1px solid #ddd; padding-top: 8px; font-style: italic; }
-        @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .descripcion-resumen { flex-direction: column; } .resumen-derecha { width: 100%; flex-basis: auto; } .info-personas { grid-template-columns: 1fr; } }
-        /* Se reserva físicamente el espacio inferior para que las firmas nunca
-           se superpongan al contenido. El footer fijo se repite en cada página. */
-        @page { margin: 10mm 10mm 58mm; }
+        @media screen and (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .descripcion-resumen { flex-direction: column; } .resumen-derecha { width: 100%; flex-basis: auto; } .info-personas { grid-template-columns: 1fr; } }
+        /* Las firmas ocupan una zona reservada en cada página impresa.
+           El footer permanece dentro del área imprimible para evitar recortes. */
+        @page { margin: 10mm 10mm 55mm; }
         @media print {
           body { background: white; display: block; padding: 0; min-height: auto; align-items: flex-start; }
           .documento { max-width: none; width: 100%; box-shadow: none; border-radius: 0; padding: 0; }
           .print-header { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; break-after: avoid-page; page-break-after: avoid; }
           .header-tcp { align-items: flex-start; break-inside: avoid-page; page-break-inside: avoid; }
           .header-box { flex: 0 0 230px; break-inside: avoid-page; page-break-inside: avoid; }
-          /* El contenido, incluidas las observaciones, conserva el flujo natural
-             y puede continuar en páginas siguientes sin altura ni recorte. */
+          /* El contenido y las observaciones mantienen su flujo multipágina. */
           .documento, .observaciones-documento { height: auto !important; max-height: none !important; overflow: visible !important; }
           .observaciones-documento { display: block; width: 100%; min-width: 0; margin: 8px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: auto; page-break-inside: auto; orphans: 2; widows: 2; }
-          /* El margen inferior de @page reserva 58 mm. El desplazamiento de
-             -48 mm sitúa el borde inferior de las firmas a 10 mm del papel. */
-          .print-footer { position: fixed; left: 0; right: 0; bottom: -48mm; z-index: 10; width: 100%; margin: 0; padding: 0; background: white; }
-          .firmas { margin: 0; gap: 6mm; break-inside: avoid-page; page-break-inside: avoid; }
-          .fila-firmas, .bloque-firma { break-inside: avoid-page; page-break-inside: avoid; }
+          /* bottom:0 evita sacar el bloque del área de página: el margen inferior
+             de @page reserva 55 mm en todas las páginas para las cuatro firmas. */
+          .print-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; width: auto; margin: 0; padding: 0; background: white; }
+          .firmas { display: flex; flex-direction: column; margin: 0; gap: 5mm; break-inside: avoid-page; page-break-inside: avoid; }
+          /* Forzar dos columnas en impresión aunque la ventana sea estrecha.
+             Se anulan los estilos inline del HTML que antes añadían 30 px. */
+          .fila-firmas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8mm !important; margin-top: 0 !important; break-inside: avoid-page; page-break-inside: avoid; }
+          .bloque-firma { min-width: 0; padding-top: 0; break-inside: avoid-page; page-break-inside: avoid; }
+          .bloque-firma div[style*="border-bottom"] { margin-top: 10px !important; }
+          .bloque-firma p { margin: 2px 0; }
         }
     </style>
 </head>
