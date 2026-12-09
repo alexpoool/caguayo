@@ -47,6 +47,7 @@ import type {
   Cliente
 } from '../domain/proyectos';
 import { formatFecha, toISODateLocal} from '@/utils/fecha';
+import { escapeHtml } from '@/utils/sanitize';
 import { empresaActual } from '@/config/branding';
 
 type View = 'list' | 'form';
@@ -743,7 +744,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     const nombreMoneda = moneda?.denominacion || '';
 
     const descripcionLiquidacion = liquidacion?.descripcion || '';
-    const observacionLiquidacion = liquidacion?.observacion || '';
+    const observacionLiquidacion = escapeHtml(liquidacion?.observacion || '');
     const referenciaBancaria = liquidacion?.referencia_bancaria || '';
     const facturaLiquidacion = liquidacion?.factura || '';
 
@@ -814,9 +815,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .texto-descripcion { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
         .texto-descripcion strong { font-weight: 800; }
         .resumen-derecha { flex: 0 0 250px; margin-top: 0; }
-        .texto-observaciones { width: 250px; max-width: 100%; margin-left: 0; text-align: left; }
-        .proyecto-item { min-width: 180px; margin-bottom: 8px; }
-        .proyecto-item strong { font-weight: 800; }
+        .observaciones-documento { display: block; width: 100%; min-width: 0; height: auto; max-height: none; margin: 8px 0 12px; padding: 8px 12px; border: 1px solid #ccc; font-size: 12px; line-height: 1.4; text-align: left; white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; word-break: break-word; }
         .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 0; }
         .cuadro-totales { width: 250px; flex: 0 0 250px; border: 2px solid #111; border-radius: 4px; background: white; padding: 12px 15px; font-size: 12px; font-family: monospace; box-sizing: border-box; }
         .linea-total { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
@@ -831,12 +830,21 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .cargo { font-size: 10px; color: #2c2c2c; }
         .nota-revisado { margin-top: 18px; font-size: 10px; text-align: right; border-top: 1px solid #ddd; padding-top: 8px; font-style: italic; }
         @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .descripcion-resumen { flex-direction: column; } .resumen-derecha { width: 100%; flex-basis: auto; } .info-personas { grid-template-columns: 1fr; } }
-        @page { margin: 0; }
+        @page { margin: 1cm; }
         @media print {
           body { background: white; display: block; padding: 0; min-height: auto; align-items: flex-start; }
-          .documento { max-width: none; box-shadow: none; border-radius: 0; padding: 1cm; padding-top: 240px; padding-bottom: 160px; }
-          .print-header { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; background: white; padding: 0.3cm 1cm 0 1cm; }
-          .print-footer { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000; background: white; padding: 0 1cm 0.3cm 1cm; }
+          .documento { max-width: none; width: 100%; box-shadow: none; border-radius: 0; padding: 0; }
+          /* Header y footer en el flujo: con position fixed se superponían al
+             contenido y tapaban las observaciones, sobre todo en páginas 2+. */
+          .print-header { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; break-after: avoid-page; page-break-after: avoid; }
+          .header-tcp { align-items: flex-start; break-inside: avoid-page; page-break-inside: avoid; }
+          .header-box { flex: 0 0 230px; break-inside: avoid-page; page-break-inside: avoid; }
+          /* Las observaciones pueden ocupar varias páginas: no forzar el bloque
+             completo en una sola página, porque el navegador puede recortarlo. */
+          .documento, .observaciones-documento { height: auto !important; max-height: none !important; overflow: visible !important; }
+          .observaciones-documento { display: block; width: 100%; min-width: 0; margin: 8px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: auto; page-break-inside: auto; orphans: 2; widows: 2; }
+          .print-footer { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; margin-top: 24px; }
+          .firmas, .fila-firmas, .bloque-firma { break-inside: avoid-page; page-break-inside: avoid; }
         }
     </style>
 </head>
@@ -904,7 +912,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
             </div>
         </div>
     </div>
-    ${observacionLiquidacion ? `<div class="texto-observaciones proyecto-item"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
+    ${observacionLiquidacion ? `<div class="observaciones-documento"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
 
     <div class="print-footer">
     <div class="firmas">
