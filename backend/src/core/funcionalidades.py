@@ -70,6 +70,7 @@ FUNCIONALIDADES_POR_MODULO = MappingProxyType({
         "grupos",
         "dependencias",
         "cuentas",
+        "rrhh_catalogos",
     ),
     "rrhh": (
         "rrhh_empleados",
@@ -82,7 +83,6 @@ FUNCIONALIDADES_POR_MODULO = MappingProxyType({
         "rrhh_nomina",
         "rrhh_pagos",
         "rrhh_evaluaciones",
-        "rrhh_catalogos",
         "rrhh_reportes",
         "rrhh_auditoria",
     ),
