@@ -39,7 +39,8 @@ import {
   ScrollText,
   ShoppingBag,
   DatabaseBackup,
-  MessageCircle
+  MessageCircle,
+  BookOpen
 } from 'lucide-react';
 
 import { LoginPage } from './features/auth/ui/LoginPage';
