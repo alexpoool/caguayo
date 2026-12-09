@@ -832,7 +832,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         @media screen and (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .descripcion-resumen { flex-direction: column; } .resumen-derecha { width: 100%; flex-basis: auto; } .info-personas { grid-template-columns: 1fr; } }
         /* Las firmas ocupan una zona reservada en cada página impresa.
            El footer permanece dentro del área imprimible para evitar recortes. */
-        @page { size: A4; margin: 8mm 8mm 42mm; }
+        @page { size: A4; margin: 8mm; }
         @media print {
           html, body { width: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
           body { background: white; display: block; min-height: 0; }
@@ -860,10 +860,10 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
           .cuadro-totales { box-sizing: border-box; width: 220px; max-width: 100%; flex: 0 1 220px; padding: 9px 10px; }
           .documento, .observaciones-documento { height: auto !important; max-height: none !important; overflow: visible !important; }
           .observaciones-documento { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 8px 0 12px; padding: 0; border: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: auto; page-break-inside: auto; orphans: 2; widows: 2; }
-          /* El margen inferior reserva el espacio del bloque de firmas en cada página.
-             El footer queda dentro del área imprimible para evitar que desaparezca. */
-          .print-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; width: auto; margin: 0; padding: 0; background: white; }
-          .firmas { display: flex; flex-direction: column; margin: 0; gap: 3mm; break-inside: avoid-page; page-break-inside: avoid; }
+          /* Las firmas siguen el flujo del documento: nunca se superponen a las observaciones.
+             Si no caben completas, el bloque pasa unido a la página siguiente. */
+          .print-footer { position: static; inset: auto; z-index: auto; display: block; width: 100%; margin: 8mm 0 0; padding: 0; background: white; break-inside: avoid; page-break-inside: avoid; }
+          .firmas { display: flex; flex-direction: column; margin: 0; gap: 3mm; break-inside: avoid; page-break-inside: avoid; }
           .fila-firmas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8mm !important; margin-top: 0 !important; break-inside: avoid-page; page-break-inside: avoid; }
           .bloque-firma { min-width: 0; padding-top: 0; break-inside: avoid-page; page-break-inside: avoid; }
           .bloque-firma div[style*="border-bottom"] { margin-top: 8px !important; }
