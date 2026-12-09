@@ -131,6 +131,9 @@ async def asegurar_funcionalidades(
             db.add(funcionalidad)
             existentes[nombre] = funcionalidad
 
+    # Materializa las funcionalidades nuevas antes de consultar sus IDs.
+    await db.flush()
+
     # El grupo ADMINISTRADOR conserva acceso total también cuando se incorpora
     # una funcionalidad nueva al catálogo versionado después de crear la BD.
     if "rrhh_catalogos" in existentes:
