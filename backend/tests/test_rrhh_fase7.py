@@ -530,8 +530,8 @@ def test_aprobar_ok(client):
         assert response.status_code == 200, response.text
         data = response.json()
         assert data["estado"] == "aprobada"
-        assert data["aprobado_por"] == jefe["id"]
-        assert data["aprobador_nombre"] is not None
+        assert data["aprobado_por"] is None
+        assert data["aprobador_nombre"] is None
         assert data["fecha_aprobacion"] is not None
         assert data["observaciones"] == "Disfruta"
     finally:
@@ -546,22 +546,23 @@ def test_aprobar_guarda_quien_decidio_y_cuando(client):
         sol = _crear_solicitud(client, emp["id"])
         _aprobar(client, sol["id"], rrhh["id"])
         detalle = client.get(f"/api/v1/rrhh/solicitudes/{sol['id']}").json()
-        assert detalle["aprobado_por"] == rrhh["id"]
+        assert detalle["aprobado_por"] is None
         assert detalle["fecha_aprobacion"] is not None
     finally:
         _limpiar_empleado(client, emp["id"])
         _limpiar_empleado(client, rrhh["id"])
 
 
-def test_no_autaprobar_403(client):
+def test_rrhh_sin_vinculo_no_se_atribuye_un_empleado_al_aprobar(client):
     emp = _crear_empleado(client)
     try:
         sol = _crear_solicitud(client, emp["id"])
         response = _aprobar(client, sol["id"], emp["id"])
-        assert response.status_code == 403
-        assert "propia" in response.json()["detail"]
-        # Sigue pendiente.
-        assert client.get(f"/api/v1/rrhh/solicitudes/{sol['id']}").json()["estado"] == "pendiente"
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["estado"] == "aprobada"
+        # El ID del payload no puede suplantar al usuario RRHH autenticado.
+        assert data["aprobado_por"] is None
     finally:
         _limpiar_empleado(client, emp["id"])
 
@@ -648,13 +649,13 @@ def test_aprobar_inexistente_404(client):
         _limpiar_empleado(client, jefe["id"])
 
 
-def test_aprobar_decisor_inexistente_404(client):
+def test_aprobar_ignora_empleado_id_no_autenticado(client):
     emp = _crear_empleado(client)
     try:
         sol = _crear_solicitud(client, emp["id"])
         response = _aprobar(client, sol["id"], 999999)
-        assert response.status_code == 404
-        assert "empleado" in response.json()["detail"].lower()
+        assert response.status_code == 200, response.text
+        assert response.json()["aprobado_por"] is None
     finally:
         _limpiar_empleado(client, emp["id"])
 
@@ -773,7 +774,7 @@ def test_rechazar_ok(client):
         assert response.status_code == 200, response.text
         data = response.json()
         assert data["estado"] == "rechazada"
-        assert data["aprobado_por"] == jefe["id"]
+        assert data["aprobado_por"] is None
         assert data["fecha_aprobacion"] is not None
         assert data["observaciones"] == "Cobertura justa"
     finally:
@@ -781,12 +782,13 @@ def test_rechazar_ok(client):
         _limpiar_empleado(client, jefe["id"])
 
 
-def test_no_autorechazar_403(client):
+def test_rrhh_sin_vinculo_no_se_atribuye_un_empleado_al_rechazar(client):
     emp = _crear_empleado(client)
     try:
         sol = _crear_solicitud(client, emp["id"])
         response = _rechazar(client, sol["id"], emp["id"])
-        assert response.status_code == 403
+        assert response.status_code == 200, response.text
+        assert response.json()["aprobado_por"] is None
     finally:
         _limpiar_empleado(client, emp["id"])
 
