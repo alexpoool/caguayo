@@ -1,5 +1,6 @@
 """Resultado interno del flujo fundamentado, sin mensajería ni HTTP."""
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -40,6 +41,9 @@ class GroundedMetrics(BaseModel):
     recheck_ms: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     selection_usage: TokenUsage | None = None
     generation_usage: TokenUsage | None = None
+    selection_attempts: int = Field(default=0, ge=0, le=2)
+    generation_attempts: int = Field(default=0, ge=0, le=2)
+    generation_mode: Literal["llm", "deterministic"] | None = None
     evidence_count: int = Field(default=0, ge=0, le=10)
     context_count: int = Field(default=0, ge=0, le=10)
 

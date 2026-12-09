@@ -12,7 +12,11 @@ async def main():
         raise SystemExit("Habilite únicamente un tenant experimental.")
     queue = PostgresAgentQueue(settings.AGENT_TEST_TENANT)
     try:
-        await run_worker(queue, create_llm_provider())
+        await run_worker(
+            queue, create_llm_provider(), structured_output=settings.AGENT_STRUCTURED_OUTPUT,
+            retry_invalid=settings.AGENT_RETRY_INVALID,
+            hybrid_generation=settings.AGENT_HYBRID_GENERATION,
+        )
     finally:
         await queue.engine.dispose()
 

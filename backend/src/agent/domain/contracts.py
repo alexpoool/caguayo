@@ -1,8 +1,9 @@
 """Contratos de inferencia independientes de transporte, ERP y persistencia."""
+import json
 from enum import StrEnum
 from typing import Protocol
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
 
 class ChatRole(StrEnum):
@@ -28,6 +29,17 @@ class GenerationOptions(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     temperature: float = Field(default=0.2, ge=0, le=2, allow_inf_nan=False)
     max_tokens: int = Field(default=256, ge=1, le=2048)
+    # Esquema interno del backend, nunca proporcionado por el usuario.
+    output_schema: dict[str, JsonValue] | None = None
+
+    @field_validator("output_schema")
+    @classmethod
+    def bounded_schema(cls, value):
+        if value is not None and (
+            not value or len(json.dumps(value, allow_nan=False, separators=(",", ":"))) > 32_768
+        ):
+            raise ValueError("Esquema de salida inválido o excesivo.")
+        return value
 
 
 class TokenUsage(BaseModel):

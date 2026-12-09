@@ -2,6 +2,9 @@
 import json
 from datetime import date
 
+from src.agent.application.generation_attempts import AttemptStats, retry_messages
+from src.agent.application.output_schemas import selection_schema
+from src.agent.application.intent_guard import explicit_write, narrow_tools
 from src.agent.application.tool_catalog import ToolCatalog, argument_model
 from src.agent.domain.contracts import (
     ChatMessage, ChatRole, FinishReason, GenerationOptions, LLMProvider,
@@ -96,10 +99,13 @@ class ToolSelector:
     def __init__(
         self, *, provider: LLMProvider, catalog: ToolCatalog,
         max_input_chars: int = 4500, max_output_tokens: int = 192,
+        structured_output: bool = False, retry_invalid: bool = False,
     ) -> None:
         if (type(max_input_chars) is not int or not 1 <= max_input_chars <= 8000
                 or type(max_output_tokens) is not int or not 32 <= max_output_tokens <= 256):
             raise SelectionInputError("Límites de selección inválidos.")
+        self._structured = structured_output
+        self._retry_invalid = retry_invalid
         self._provider = provider
         self._catalog = catalog
         self._max_input_chars = max_input_chars
@@ -118,6 +124,12 @@ class ToolSelector:
             raise SelectionInputError("Catálogo inválido.") from None
         if not allowed:
             return SelectionResult(Abstention(AbstentionReason.NO_AUTHORIZED_TOOLS))
+        # No se debe consultar otra entidad solo porque sea accesible.
+        if explicit_write(question):
+            return SelectionResult(Abstention(AbstentionReason.NO_TOOL))
+        allowed = narrow_tools(question, allowed)
+        if not allowed:
+            return SelectionResult(Abstention(AbstentionReason.NO_TOOL))
         signatures = "\n".join(
             f"{tool.value}: {_SIGNATURES[tool]}" for tool in ToolName if tool in allowed
         )
@@ -128,10 +140,40 @@ class ToolSelector:
                         content=json.dumps({"pregunta": question}, ensure_ascii=False)),
         ]
         validate_messages(messages, self._max_input_chars)
-        response = await self._provider.generate(messages, self._options)
-        if not isinstance(response, LLMResponse) or response.finish_reason != FinishReason.STOP:
-            raise SelectionOutputError("La selección del modelo quedó incompleta.")
-        return SelectionResult(
-            decision=parse_decision(response.content, allowed),
-            usage=response.usage, latency_ms=response.latency_ms,
-        )
+        options = self._options
+        if self._structured:
+            options = GenerationOptions(temperature=options.temperature, max_tokens=options.max_tokens,
+                                        output_schema=selection_schema(allowed))
+        stats = AttemptStats()
+        for attempt in range(2 if self._retry_invalid else 1):
+            response = await self._provider.generate(messages, options)
+            stats.add(response)
+            try:
+                if not isinstance(response, LLMResponse) or response.finish_reason != FinishReason.STOP:
+                    raise SelectionOutputError("La selección del modelo quedó incompleta.")
+                decision = parse_decision(response.content, allowed)
+            except SelectionOutputError as exc:
+                if attempt or not self._retry_invalid or not _retryable_plan(response, allowed):
+                    raise SelectionOutputError(str(exc), attempts=stats.attempts, usage=stats.usage) from None
+                messages = retry_messages(messages, self._max_input_chars)
+                continue
+            return SelectionResult(decision=decision, usage=stats.usage,
+                                   latency_ms=stats.latency_ms, attempts=stats.attempts)
+        raise AssertionError("Reintento de selección agotado.")
+
+
+def _retryable_plan(response, allowed):
+    """No repetir selecciones explícitamente fuera del catálogo."""
+    if not isinstance(response, LLMResponse):
+        return False
+    try:
+        data = json.loads(response.content, object_pairs_hook=_unique_object,
+                          parse_constant=_reject_constant)
+    except (ValueError, TypeError, RecursionError, OverflowError):
+        return True
+    if isinstance(data, dict):
+        if data.get("action") == "call" or "tool" in data:
+            return isinstance(data.get("tool"), str) and data["tool"] in {t.value for t in allowed}
+        if data.get("action") == "abstain":
+            return False
+    return True
