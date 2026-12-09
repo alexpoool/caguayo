@@ -1,4 +1,5 @@
-import { Settings, Coins, Users, Shield, Building, Wallet } from "lucide-react";
+import { Settings, Coins, Users, Shield, Building, Wallet, BookOpen } from "lucide-react";
+import { Link } from "react-router-dom";
 
 export function AdministracionHome() {
   return (
@@ -109,6 +110,24 @@ export function AdministracionHome() {
                 </p>
               </div>
             </div>
+
+            <Link
+              to="/configuracion/rrhh/tipos-contrato"
+              className="flex items-start gap-3 rounded-lg border border-brand-100 bg-brand-50/40 p-4 transition-shadow hover:shadow-sm"
+            >
+              <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                <BookOpen className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-gray-900">
+                  Catálogos de RR.HH.
+                </h3>
+                <p className="mt-0.5 text-xs leading-relaxed text-gray-600">
+                  Tipos de contrato, deducciones, bonificaciones, evaluaciones,
+                  departamentos, puestos y escalas de calificación.
+                </p>
+              </div>
+            </Link>
           </div>
         </div>
       </div>
