@@ -815,7 +815,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .texto-descripcion { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
         .texto-descripcion strong { font-weight: 800; }
         .resumen-derecha { flex: 0 0 250px; margin-top: 0; }
-        .observaciones-documento { display: block; width: 100%; min-width: 0; height: auto; max-height: none; margin: 8px 0 12px; padding: 8px 12px; border: 1px solid #ccc; font-size: 12px; line-height: 1.4; text-align: left; white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; word-break: break-word; }
+        .observaciones-documento { display: block; width: 100%; min-width: 0; height: auto; max-height: none; margin: 8px 0 12px; padding: 0; border: 0; font-size: 12px; line-height: 1.4; text-align: left; white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; word-break: break-word; }
         .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 0; }
         .cuadro-totales { width: 250px; flex: 0 0 250px; border: 2px solid #111; border-radius: 4px; background: white; padding: 12px 15px; font-size: 12px; font-family: monospace; box-sizing: border-box; }
         .linea-total { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
@@ -832,7 +832,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         @media screen and (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .descripcion-resumen { flex-direction: column; } .resumen-derecha { width: 100%; flex-basis: auto; } .info-personas { grid-template-columns: 1fr; } }
         /* Las firmas ocupan una zona reservada en cada página impresa.
            El footer permanece dentro del área imprimible para evitar recortes. */
-        @page { size: A4; margin: 8mm 8mm 55mm; }
+        @page { size: A4; margin: 8mm 8mm 42mm; }
         @media print {
           html, body { width: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
           body { background: white; display: block; min-height: 0; }
@@ -859,15 +859,14 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
           .resumen-derecha { display: flex; justify-content: flex-end; width: 100%; min-width: 0; }
           .cuadro-totales { box-sizing: border-box; width: 220px; max-width: 100%; flex: 0 1 220px; padding: 9px 10px; }
           .documento, .observaciones-documento { height: auto !important; max-height: none !important; overflow: visible !important; }
-          .observaciones-documento { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 8px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: auto; page-break-inside: auto; orphans: 2; widows: 2; }
-          /* El margen inferior reserva el espacio de firmas en el flujo del documento.
-             El desplazamiento negativo baja el footer hacia el borde físico de la hoja,
-             sin invadir el área donde se fragmentan las observaciones. */
-          .print-footer { position: fixed; left: 0; right: 0; bottom: -48mm; z-index: 10; width: auto; margin: 0; padding: 0; background: white; }
-          .firmas { display: flex; flex-direction: column; margin: 0; gap: 4mm; break-inside: avoid-page; page-break-inside: avoid; }
+          .observaciones-documento { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 8px 0 12px; padding: 0; border: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: auto; page-break-inside: auto; orphans: 2; widows: 2; }
+          /* El margen inferior reserva el espacio del bloque de firmas en cada página.
+             El footer queda dentro del área imprimible para evitar que desaparezca. */
+          .print-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; width: auto; margin: 0; padding: 0; background: white; }
+          .firmas { display: flex; flex-direction: column; margin: 0; gap: 3mm; break-inside: avoid-page; page-break-inside: avoid; }
           .fila-firmas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8mm !important; margin-top: 0 !important; break-inside: avoid-page; page-break-inside: avoid; }
           .bloque-firma { min-width: 0; padding-top: 0; break-inside: avoid-page; page-break-inside: avoid; }
-          .bloque-firma div[style*="border-bottom"] { margin-top: 10px !important; }
+          .bloque-firma div[style*="border-bottom"] { margin-top: 8px !important; }
           .bloque-firma p { margin: 2px 0; }
         }
     </style>
