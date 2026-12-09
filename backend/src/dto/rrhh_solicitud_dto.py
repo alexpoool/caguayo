@@ -6,11 +6,12 @@ Ciclo de vida (decidido):
        ├─────rechazar────▶ rechazada  (estado final)
        └─────cancelar────▶ cancelada  (estado final)
 
-Como el módulo no usa autenticación en backend (decisión; deuda para la Fase
-10), las operaciones reciben el `empleado_id` de quien las ejecuta en el
-propio payload. Al aprobar/rechazar se guarda ese id en `aprobado_por` (el
-decisor) y la fecha; al cancelar se registra la decisión del solicitante o de
-RRHH. La identidad real se resolverá con el token cuando llegue la Fase 10.
+La identidad del actor se obtiene del usuario autenticado y se vincula
+con el empleado mediante el carnet de identidad. El `empleado_id` del payload
+se conserva por compatibilidad, pero no determina quién ejecutó la acción.
+Los usuarios con funcionalidad RRHH pueden actuar sobre solicitudes de otros
+empleados; si no están vinculados a un empleado, la decisión queda registrada
+como RRHH y no se atribuye a un empleado indicado por el cliente.
 """
 
 from datetime import date, datetime
