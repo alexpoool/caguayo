@@ -37,7 +37,6 @@ import {
   X,
   ChevronUp,
   ScrollText,
-  Library,
   ShoppingBag,
   DatabaseBackup,
   MessageCircle
@@ -247,6 +246,13 @@ function RedirectPagoResultadoDetalle() {
  * Catálogos de RRHH abiertos desde Administración: se mantiene la URL
  * `/configuracion/rrhh/<página>` para no cambiar de módulo.
  */
+function RedirectCatalogosRrhhLegacy() {
+  const location = useLocation();
+  const tab = new URLSearchParams(location.search).get('tab');
+  const catalogo = tab === 'periodos-evaluacion' ? 'periodos' : tab || 'tipos-contrato';
+  return <Navigate to={`/configuracion/rrhh/${catalogo}`} replace />;
+}
+
 function CatalogoRrhhConfiguracion() {
   const { catalogo = '' } = useParams<{ catalogo: string }>();
   const navigate = useNavigate();
@@ -960,17 +966,6 @@ function App() {
                     >
                       <Users className="w-6 h-6" />
                       Empleados
-                    </SidebarLink>
-                  </li>
-                  <li>
-                    <SidebarLink
-                      slim={slimSidebar}
-                      to="/rrhh/catalogos"
-                      onClick={handleLinkClick}
-                      disabled={!hasFuncionalidad('rrhh_catalogos')}
-                    >
-                      <Library className="w-6 h-6" />
-                      Catálogos
                     </SidebarLink>
                   </li>
                 </ul>
@@ -1783,25 +1778,25 @@ function App() {
                 <Route
                   path="/rrhh/departamentos"
                   element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/departamentos">
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
                       {/* Unificación: la sección vive como pestaña de Catálogos. */}
-                      <Navigate to="/rrhh/catalogos?tab=departamentos" replace />
+                      <Navigate to="/configuracion/rrhh/departamentos" replace />
                     </ProtectedRoute>
                   }
                 />
                 <Route
                   path="/rrhh/puestos"
                   element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/puestos">
-                      <Navigate to="/rrhh/catalogos?tab=puestos" replace />
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
+                      <Navigate to="/configuracion/rrhh/puestos" replace />
                     </ProtectedRoute>
                   }
                 />
                 <Route
                   path="/rrhh/catalogos"
                   element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/catalogos">
-                      <CatalogosPage />
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
+                      <RedirectCatalogosRrhhLegacy />
                     </ProtectedRoute>
                   }
                 />
