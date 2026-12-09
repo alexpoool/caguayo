@@ -7,9 +7,9 @@ El orden importa: las rutas de catálogo (`/tipos`, `/estados`, `/resumen`) y
 `/calendario` se declaran **antes** de `/{solicitud_id}` para que no las
 capture el parámetro de ruta.
 
-Las tres decisiones usan `PUT` (reemplazo del estado de la solicitud) con un
-payload que lleva el `empleado_id` de quien decide, según lo previsto en el
-plan.
+Las decisiones usan `PUT`. La identidad y los permisos se derivan del token
+autenticado; el `empleado_id` recibido en el payload se conserva por
+compatibilidad, pero nunca se usa como prueba de identidad.
 """
 
 from datetime import date
