@@ -832,7 +832,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         @media screen and (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .descripcion-resumen { flex-direction: column; } .resumen-derecha { width: 100%; flex-basis: auto; } .info-personas { grid-template-columns: 1fr; } }
         /* Las firmas ocupan una zona reservada en cada página impresa.
            El footer permanece dentro del área imprimible para evitar recortes. */
-        @page { size: A4; margin: 8mm 8mm 32mm; }
+        @page { size: A4; margin: 8mm 8mm 12mm; }
         @media print {
           html, body { width: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
           body { background: white; display: block; min-height: 0; }
