@@ -832,22 +832,36 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         @media screen and (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .descripcion-resumen { flex-direction: column; } .resumen-derecha { width: 100%; flex-basis: auto; } .info-personas { grid-template-columns: 1fr; } }
         /* Las firmas ocupan una zona reservada en cada página impresa.
            El footer permanece dentro del área imprimible para evitar recortes. */
-        @page { margin: 10mm 10mm 55mm; }
+        @page { size: A4; margin: 8mm 8mm 55mm; }
         @media print {
-          body { background: white; display: block; padding: 0; min-height: auto; align-items: flex-start; }
-          .documento { max-width: none; width: 100%; box-shadow: none; border-radius: 0; padding: 0; }
+          html, body { width: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
+          body { background: white; display: block; min-height: 0; }
+          .documento { box-sizing: border-box; max-width: none; width: 100%; margin: 0; box-shadow: none; border-radius: 0; padding: 0; }
           .print-header { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; break-after: avoid-page; page-break-after: avoid; }
-          .header-tcp { align-items: flex-start; break-inside: avoid-page; page-break-inside: avoid; }
-          .header-box { flex: 0 0 230px; break-inside: avoid-page; page-break-inside: avoid; }
-          /* El contenido y las observaciones mantienen su flujo multipágina. */
+          /* Cabecera dimensionada para el ancho imprimible A4: evita que el
+             cuadro de Liquidación desborde el papel o quede recortado. */
+          .header-tcp { display: grid; grid-template-columns: 90px minmax(0, 1fr) 195px; gap: 8px; align-items: start; width: 100%; min-width: 0; break-inside: avoid-page; page-break-inside: avoid; }
+          .header-logo { min-width: 0; width: 90px; }
+          .header-logo img { display: block; width: 90px; height: 90px; max-width: 100%; object-fit: contain; }
+          .header-center { min-width: 0; overflow-wrap: anywhere; }
+          .tcp-title { font-size: 19px; letter-spacing: 0; overflow-wrap: anywhere; }
+          .nombre-titular { font-size: 12px; }
+          .direccion-contacto, .telefonos, .email { font-size: 9px; overflow-wrap: anywhere; }
+          .header-box { box-sizing: border-box; width: 195px; min-width: 0; flex: none; padding: 7px 8px; break-inside: avoid-page; page-break-inside: avoid; }
+          .header-box-title { font-size: 11px; }
+          .header-box-row { gap: 4px; font-size: 9px; line-height: 1.2; overflow-wrap: anywhere; }
+          .header-box-row strong { flex: 0 1 auto; }
+          .info-personas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; break-inside: auto; }
+          .info-proyecto { min-width: 0; break-inside: avoid-page; page-break-inside: avoid; }
+          /* Grid sustituye al flex en impresión para estabilizar la paginación. */
+          .descripcion-resumen { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: start; gap: 12px; margin: 10px 0 12px; break-inside: auto; page-break-inside: auto; }
+          .texto-descripcion { min-width: 0; overflow: visible; overflow-wrap: anywhere; }
+          .resumen-derecha { display: flex; justify-content: flex-end; width: 100%; min-width: 0; }
+          .cuadro-totales { box-sizing: border-box; width: 220px; max-width: 100%; flex: 0 1 220px; padding: 9px 10px; }
           .documento, .observaciones-documento { height: auto !important; max-height: none !important; overflow: visible !important; }
-          .observaciones-documento { display: block; width: 100%; min-width: 0; margin: 8px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: auto; page-break-inside: auto; orphans: 2; widows: 2; }
-          /* bottom:0 evita sacar el bloque del área de página: el margen inferior
-             de @page reserva 55 mm en todas las páginas para las cuatro firmas. */
+          .observaciones-documento { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 8px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: auto; page-break-inside: auto; orphans: 3; widows: 3; }
           .print-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; width: auto; margin: 0; padding: 0; background: white; }
           .firmas { display: flex; flex-direction: column; margin: 0; gap: 5mm; break-inside: avoid-page; page-break-inside: avoid; }
-          /* Forzar dos columnas en impresión aunque la ventana sea estrecha.
-             Se anulan los estilos inline del HTML que antes añadían 30 px. */
           .fila-firmas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8mm !important; margin-top: 0 !important; break-inside: avoid-page; page-break-inside: avoid; }
           .bloque-firma { min-width: 0; padding-top: 0; break-inside: avoid-page; page-break-inside: avoid; }
           .bloque-firma div[style*="border-bottom"] { margin-top: 10px !important; }
