@@ -830,21 +830,24 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .cargo { font-size: 10px; color: #2c2c2c; }
         .nota-revisado { margin-top: 18px; font-size: 10px; text-align: right; border-top: 1px solid #ddd; padding-top: 8px; font-style: italic; }
         @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .descripcion-resumen { flex-direction: column; } .resumen-derecha { width: 100%; flex-basis: auto; } .info-personas { grid-template-columns: 1fr; } }
-        @page { margin: 1cm; }
+        /* Se reserva físicamente el espacio inferior para que las firmas nunca
+           se superpongan al contenido. El footer fijo se repite en cada página. */
+        @page { margin: 10mm 10mm 58mm; }
         @media print {
           body { background: white; display: block; padding: 0; min-height: auto; align-items: flex-start; }
           .documento { max-width: none; width: 100%; box-shadow: none; border-radius: 0; padding: 0; }
-          /* Header y footer en el flujo: con position fixed se superponían al
-             contenido y tapaban las observaciones, sobre todo en páginas 2+. */
           .print-header { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; break-after: avoid-page; page-break-after: avoid; }
           .header-tcp { align-items: flex-start; break-inside: avoid-page; page-break-inside: avoid; }
           .header-box { flex: 0 0 230px; break-inside: avoid-page; page-break-inside: avoid; }
-          /* Las observaciones pueden ocupar varias páginas: no forzar el bloque
-             completo en una sola página, porque el navegador puede recortarlo. */
+          /* El contenido, incluidas las observaciones, conserva el flujo natural
+             y puede continuar en páginas siguientes sin altura ni recorte. */
           .documento, .observaciones-documento { height: auto !important; max-height: none !important; overflow: visible !important; }
           .observaciones-documento { display: block; width: 100%; min-width: 0; margin: 8px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: auto; page-break-inside: auto; orphans: 2; widows: 2; }
-          .print-footer { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; margin-top: 24px; }
-          .firmas, .fila-firmas, .bloque-firma { break-inside: avoid-page; page-break-inside: avoid; }
+          /* El margen inferior de @page reserva 58 mm. El desplazamiento de
+             -48 mm sitúa el borde inferior de las firmas a 10 mm del papel. */
+          .print-footer { position: fixed; left: 0; right: 0; bottom: -48mm; z-index: 10; width: 100%; margin: 0; padding: 0; background: white; }
+          .firmas { margin: 0; gap: 6mm; break-inside: avoid-page; page-break-inside: avoid; }
+          .fila-firmas, .bloque-firma { break-inside: avoid-page; page-break-inside: avoid; }
         }
     </style>
 </head>
@@ -999,6 +1002,22 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
       '<main style="font-family:Arial,sans-serif;padding:32px;color:#991b1b"><h2>No se pudo preparar el documento</h2><p>Vuelva a intentarlo. Si el problema continúa, revise la conexión con el servidor.</p></main>';
   };
 
+  const esperarDocumentoListoParaImprimir = async (ventana: Window) => {
+    const documento = ventana.document;
+    const imagenes = Array.from(documento.images);
+    await Promise.all(imagenes.map((imagen) => {
+      if (imagen.complete) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        imagen.addEventListener('load', () => resolve(), { once: true });
+        imagen.addEventListener('error', () => resolve(), { once: true });
+      });
+    }));
+    if (documento.fonts?.ready) await documento.fonts.ready;
+    await new Promise<void>((resolve) => {
+      ventana.requestAnimationFrame(() => ventana.requestAnimationFrame(() => resolve()));
+    });
+  };
+
   const handlePrint = async () => {
     if (!printModal.liquidacion) return;
     const ventana = window.open('', '_blank');
@@ -1021,6 +1040,8 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
       ventana.document.open();
       ventana.document.write(html);
       ventana.document.close();
+      await esperarDocumentoListoParaImprimir(ventana);
+      ventana.focus();
       ventana.print();
       setPrintModal({ isOpen: false, liquidacion: null, autorizado_por_id: null, autorizado_por: '', cargo_autorizado: '', revisado_por: '' });
     } catch (error) {
