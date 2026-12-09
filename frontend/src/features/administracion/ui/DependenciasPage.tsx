@@ -53,6 +53,7 @@ import {
 } from "@/shared/ui/components";
 import type { Dependencia, DependenciaCreate, DependenciaConCuentasCreate } from "../domain/administracion";
 import { coincideBusqueda, normalizarBusqueda } from "@/shared/ui/utils/busqueda";
+import { normalizarTelefono } from "@/utils/telefono";
 
 const DEPENDENCIA_FORM_ID = "dependencia-form";
 
@@ -377,11 +378,14 @@ export function DependenciasPage({ casosUso }: { casosUso: CasosUsoAdministracio
       return;
     }
 
+    // Concatenar 53 al teléfono si no lo tiene ya
+    const telefonoConPrefijo = normalizarTelefono(formData.telefono);
+
     if (editingDependencia) {
       // Al editar, no enviamos las cuentas (se manejan por separado)
       const data = {
         ...formData,
-        telefono: formData.telefono,
+        telefono: telefonoConPrefijo,
         codigo_padre: formData.codigo_padre,
       };
       updateDependencia.mutate({ id: editingDependencia.id_dependencia, data });
@@ -389,7 +393,7 @@ export function DependenciasPage({ casosUso }: { casosUso: CasosUsoAdministracio
       // Al crear, enviamos dependencia y cuentas separados
       const dependenciaData = {
         ...formData,
-        telefono: formData.telefono,
+        telefono: telefonoConPrefijo,
         codigo_padre: formData.codigo_padre,
       };
       
