@@ -453,6 +453,13 @@ const ADMIN_SECCIONES: { id: string; label: string; items: AdminSeccionItem[] }[
     ],
   },
   {
+    id: 'rrhh',
+    label: 'RRHH',
+    items: [
+      { to: '/configuracion/rrhh/tipos-contrato', label: 'Catálogos', icon: BookOpen, func: 'rrhh_catalogos' },
+    ],
+  },
+  {
     id: 'declaracion-jurada',
     label: 'Declaración Jurada',
     items: [
