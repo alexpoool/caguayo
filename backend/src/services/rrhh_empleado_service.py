@@ -348,6 +348,8 @@ class RrhhEmpleadoService:
 
         if data.get("fecha_contratacion") is None:
             data["fecha_contratacion"] = date.today()
+        if data.get("estado") == "terminado":
+            data["activo"] = False
 
         db_obj = RrhhEmpleado(**data)
         db.add(db_obj)
@@ -383,6 +385,20 @@ class RrhhEmpleadoService:
         inicio = data.get("horario_inicio", db_obj.horario_inicio)
         final = data.get("horario_final", db_obj.horario_final)
         self._validar_horario(inicio, final)
+
+        estado_final = data.get("estado", db_obj.estado)
+        if estado_final == "terminado":
+            if data.get("activo") is True:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Un empleado terminado no puede estar marcado como activo",
+                )
+            data["activo"] = False
+        elif data.get("activo") is True and db_obj.estado == "terminado" and "estado" not in data:
+            raise HTTPException(
+                status_code=400,
+                detail="Para reactivar un empleado terminado también debes cambiar su estado laboral",
+            )
 
         for field, value in data.items():
             setattr(db_obj, field, value)
