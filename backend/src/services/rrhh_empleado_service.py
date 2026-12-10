@@ -211,8 +211,12 @@ class RrhhEmpleadoService:
             "salario": contrato.salario, "tipo_asistencia": contrato.tipo_asistencia,
             "horas_a_trabajar": contrato.horas_a_trabajar, "dias_a_trabajar": contrato.dias_a_trabajar,
             "horario_inicio": contrato.horario_inicio, "horario_final": contrato.horario_final,
-            "estado": {"activo": "activo", "suspendido": "suspendido",
-                       "finalizado": "terminado", "cancelado": "terminado"}[contrato.estado],
+            "estado": (
+                "activo" if contrato.estado == "finalizado" and contrato.fecha_fin
+                and contrato.fecha_fin >= date.today()
+                else {"activo": "activo", "suspendido": "suspendido",
+                      "finalizado": "terminado", "cancelado": "terminado"}[contrato.estado]
+            ),
         })
         if vacaciones: data['estado'] = 'vacaciones'
         return data
@@ -328,7 +332,10 @@ class RrhhEmpleadoService:
             RrhhContrato.empleado_id == RrhhEmpleado.id,
             RrhhContrato.fecha_inicio <= hoy,
             or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy),
-            RrhhContrato.estado.in_(("activo", "suspendido")),
+            or_(
+                RrhhContrato.estado.in_(("activo", "suspendido")),
+                and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= hoy),
+            ),
         ).exists()
         if estado == "vacaciones":
             solicitud = select(RrhhSolicitud.id).where(
