@@ -410,42 +410,20 @@ class RrhhEmpleadoService:
         if not db_obj:
             raise HTTPException(status_code=404, detail=f"{self.model_name} no encontrado")
         data = obj_in.model_dump(exclude_unset=True)
-
-        if "puesto_id" in data:
-            await self._verificar_puesto(db, data["puesto_id"])
-        if "departamento_id" in data:
-            await self._verificar_departamento(db, data["departamento_id"])
-        if "tipo_contrato_id" in data:
-            await self._verificar_tipo_contrato(db, data["tipo_contrato_id"])
-        if "supervisor" in data:
-            await self._verificar_supervisor(db, data["supervisor"], exclude_id=id)
-        if "estado" in data:
-            await self._verificar_estado(data["estado"])
-        if "tipo_asistencia" in data:
-            await self._verificar_tipo_asistencia(data["tipo_asistencia"])
+        laborales = {
+            "puesto_id", "puesto_descripcion", "departamento_id", "fecha_contratacion",
+            "tipo_contrato_id", "salario", "supervisor", "estado", "tipo_asistencia",
+            "horas_a_trabajar", "dias_a_trabajar", "horario_inicio", "horario_final",
+        }
+        if laborales.intersection(data):
+            raise HTTPException(
+                status_code=409,
+                detail="Las condiciones laborales se editan desde Contratos; el expediente solo contiene datos personales.",
+            )
         if "carnet_identidad" in data:
             await self._verificar_carnet_unico(db, data["carnet_identidad"], excluir_id=id)
         if "correo" in data:
             await self._verificar_correo_unico(db, data["correo"], excluir_id=id)
-
-        inicio = data.get("horario_inicio", db_obj.horario_inicio)
-        final = data.get("horario_final", db_obj.horario_final)
-        self._validar_horario(inicio, final)
-
-        estado_final = data.get("estado", db_obj.estado)
-        if estado_final == "terminado":
-            if data.get("activo") is True:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Un empleado terminado no puede estar marcado como activo",
-                )
-            data["activo"] = False
-        elif data.get("activo") is True and db_obj.estado == "terminado" and "estado" not in data:
-            raise HTTPException(
-                status_code=400,
-                detail="Para reactivar un empleado terminado también debes cambiar su estado laboral",
-            )
-
         for field, value in data.items():
             setattr(db_obj, field, value)
         db.add(db_obj)
