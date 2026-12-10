@@ -1,0 +1,243 @@
+"""API inicial de competencias, escalas y perfiles RRHH."""
+from datetime import date
+from decimal import Decimal
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field as PField
+from sqlalchemy import select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from src.database.connection import get_session
+from src.models import (
+    RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala,
+    RrhhVersionPerfilPuesto, RrhhPerfilPuestoCompetencia,
+    RrhhCompetenciaEmpleado, RrhhHistorialCompetencia, RrhhEmpleado,
+    RrhhPuesto,
+)
+from src.utils.auth import require_funcionalidad, verify_auth
+
+router = APIRouter(prefix="/rrhh/competencias", tags=["rrhh-competencias"], dependencies=[Depends(verify_auth)])
+permiso = require_funcionalidad("rrhh_competencias")
+
+
+class CompetenciaIn(BaseModel):
+    codigo: str = PField(min_length=2, max_length=30)
+    nombre: str = PField(min_length=2, max_length=150)
+    descripcion: Optional[str] = None
+    tipo: str = "TECNICA"
+    familia: Optional[str] = None
+    responsable: Optional[str] = None
+
+
+class EscalaIn(BaseModel):
+    nombre: str = PField(min_length=2, max_length=100)
+    descripcion: Optional[str] = None
+    tipo: str = "NUMERICA"
+
+
+class NivelIn(BaseModel):
+    codigo: str = PField(min_length=1, max_length=20)
+    etiqueta: str = PField(min_length=1, max_length=80)
+    valor: Optional[Decimal] = None
+    descripcion: Optional[str] = None
+    orden: int = PField(default=1, ge=1)
+
+
+class PerfilIn(BaseModel):
+    puesto_id: int
+    fecha_inicio: date
+    observaciones: Optional[str] = None
+
+
+class RequisitoIn(BaseModel):
+    competencia_id: int
+    escala_id: int
+    nivel_requerido_id: int
+    obligatoria: bool = True
+    peso: Optional[Decimal] = PField(default=None, ge=0, le=100)
+    criticidad: str = "MEDIA"
+
+
+class ValoracionIn(BaseModel):
+    competencia_id: int
+    escala_id: int
+    nivel_id: Optional[int] = None
+    estado_valoracion: str = "NO_EVALUADO"
+    fecha_valoracion: Optional[date] = None
+    fuente: str = "MANUAL"
+    observaciones: Optional[str] = None
+
+
+async def _get(db, model, item_id: int):
+    item = await db.get(model, item_id)
+    if item is None:
+        raise HTTPException(404, "Registro no encontrado")
+    return item
+
+
+@router.get("/catalogo")
+async def listar_competencias(
+    buscar: Optional[str] = None, tipo: Optional[str] = None,
+    activo: Optional[bool] = True, db: AsyncSession = Depends(get_session),
+):
+    stmt = select(RrhhCompetencia)
+    if buscar:
+        stmt = stmt.where(RrhhCompetencia.nombre.ilike(f"%{buscar}%") | RrhhCompetencia.codigo.ilike(f"%{buscar}%"))
+    if tipo:
+        stmt = stmt.where(RrhhCompetencia.tipo == tipo.upper())
+    if activo is not None:
+        stmt = stmt.where(RrhhCompetencia.activo == activo)
+    return (await db.exec(stmt.order_by(RrhhCompetencia.nombre))).all()
+
+
+@router.post("/catalogo", status_code=201)
+async def crear_competencia(payload: CompetenciaIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
+    data = payload.model_dump()
+    data["codigo"] = data["codigo"].strip().upper()
+    data["nombre"] = data["nombre"].strip()
+    data["tipo"] = data["tipo"].upper()
+    if data["tipo"] not in {"TECNICA", "CONDUCTUAL"}:
+        raise HTTPException(422, "Tipo debe ser TECNICA o CONDUCTUAL")
+    if (await db.exec(select(RrhhCompetencia).where(RrhhCompetencia.codigo == data["codigo"]))).first():
+        raise HTTPException(409, "Ya existe una competencia con ese código")
+    item = RrhhCompetencia(**data)
+    db.add(item)
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.put("/catalogo/{item_id}")
+async def actualizar_competencia(item_id: int, payload: CompetenciaIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
+    item = await _get(db, RrhhCompetencia, item_id)
+    data = payload.model_dump()
+    data["codigo"] = data["codigo"].strip().upper()
+    data["nombre"] = data["nombre"].strip()
+    data["tipo"] = data["tipo"].upper()
+    if data["tipo"] not in {"TECNICA", "CONDUCTUAL"}:
+        raise HTTPException(422, "Tipo debe ser TECNICA o CONDUCTUAL")
+    duplicate = (await db.exec(select(RrhhCompetencia).where(RrhhCompetencia.codigo == data["codigo"], RrhhCompetencia.id != item_id))).first()
+    if duplicate:
+        raise HTTPException(409, "Ya existe una competencia con ese código")
+    for key, value in data.items():
+        setattr(item, key, value)
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.delete("/catalogo/{item_id}")
+async def desactivar_competencia(item_id: int, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
+    item = await _get(db, RrhhCompetencia, item_id)
+    item.activo = False
+    await db.commit()
+    return {"ok": True, "activo": False}
+
+
+@router.get("/escalas")
+async def listar_escalas(db: AsyncSession = Depends(get_session)):
+    return (await db.exec(select(RrhhEscalaCompetencia).order_by(RrhhEscalaCompetencia.nombre))).all()
+
+
+@router.post("/escalas", status_code=201)
+async def crear_escala(payload: EscalaIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
+    tipo = payload.tipo.upper()
+    if tipo not in {"NUMERICA", "CUALITATIVA", "BINARIA"}:
+        raise HTTPException(422, "Tipo de escala no válido")
+    item = RrhhEscalaCompetencia(nombre=payload.nombre.strip(), descripcion=payload.descripcion, tipo=tipo)
+    db.add(item)
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.post("/escalas/{escala_id}/niveles", status_code=201)
+async def crear_nivel(escala_id: int, payload: NivelIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
+    escala = await _get(db, RrhhEscalaCompetencia, escala_id)
+    duplicate = (await db.exec(select(RrhhNivelEscala).where(RrhhNivelEscala.escala_id == escala_id, RrhhNivelEscala.codigo == payload.codigo))).first()
+    if duplicate:
+        raise HTTPException(409, "El código ya existe en esta escala")
+    item = RrhhNivelEscala(escala_id=escala.id, **payload.model_dump())
+    db.add(item)
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.get("/escalas/{escala_id}/niveles")
+async def listar_niveles(escala_id: int, db: AsyncSession = Depends(get_session)):
+    await _get(db, RrhhEscalaCompetencia, escala_id)
+    return (await db.exec(select(RrhhNivelEscala).where(RrhhNivelEscala.escala_id == escala_id).order_by(RrhhNivelEscala.orden))).all()
+
+
+@router.post("/perfiles", status_code=201)
+async def crear_perfil(payload: PerfilIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
+    await _get(db, RrhhPuesto, payload.puesto_id)
+    ultimo = (await db.exec(select(RrhhVersionPerfilPuesto).where(RrhhVersionPerfilPuesto.puesto_id == payload.puesto_id).order_by(RrhhVersionPerfilPuesto.numero_version.desc()))).first()
+    item = RrhhVersionPerfilPuesto(puesto_id=payload.puesto_id, numero_version=(ultimo.numero_version + 1 if ultimo else 1), fecha_inicio=payload.fecha_inicio, observaciones=payload.observaciones)
+    db.add(item)
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.post("/perfiles/{perfil_id}/requisitos", status_code=201)
+async def agregar_requisito(perfil_id: int, payload: RequisitoIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
+    await _get(db, RrhhVersionPerfilPuesto, perfil_id)
+    await _get(db, RrhhCompetencia, payload.competencia_id)
+    escala = await _get(db, RrhhEscalaCompetencia, payload.escala_id)
+    nivel = await _get(db, RrhhNivelEscala, payload.nivel_requerido_id)
+    if nivel.escala_id != escala.id:
+        raise HTTPException(422, "El nivel seleccionado no pertenece a la escala")
+    item = RrhhPerfilPuestoCompetencia(version_perfil_id=perfil_id, **payload.model_dump())
+    db.add(item)
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.get("/perfiles")
+async def listar_perfiles(puesto_id: Optional[int] = None, db: AsyncSession = Depends(get_session)):
+    stmt = select(RrhhVersionPerfilPuesto)
+    if puesto_id:
+        stmt = stmt.where(RrhhVersionPerfilPuesto.puesto_id == puesto_id)
+    return (await db.exec(stmt.order_by(RrhhVersionPerfilPuesto.puesto_id, RrhhVersionPerfilPuesto.numero_version.desc()))).all()
+
+
+@router.get("/empleados/{empleado_id}")
+async def perfil_competencias_empleado(empleado_id: int, db: AsyncSession = Depends(get_session)):
+    await _get(db, RrhhEmpleado, empleado_id)
+    return (await db.exec(select(RrhhCompetenciaEmpleado).where(RrhhCompetenciaEmpleado.empleado_id == empleado_id).order_by(RrhhCompetenciaEmpleado.competencia_id))).all()
+
+
+@router.post("/empleados/{empleado_id}", status_code=201)
+async def registrar_competencia_empleado(empleado_id: int, payload: ValoracionIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
+    await _get(db, RrhhEmpleado, empleado_id)
+    await _get(db, RrhhCompetencia, payload.competencia_id)
+    escala = await _get(db, RrhhEscalaCompetencia, payload.escala_id)
+    if payload.estado_valoracion not in {"VIGENTE", "NO_EVALUADO", "SIN_EVIDENCIA", "PENDIENTE_VALIDACION"}:
+        raise HTTPException(422, "Estado de valoración no válido")
+    nivel = None
+    if payload.nivel_id is not None:
+        nivel = await _get(db, RrhhNivelEscala, payload.nivel_id)
+        if nivel.escala_id != escala.id:
+            raise HTTPException(422, "El nivel no pertenece a la escala indicada")
+    if payload.estado_valoracion == "VIGENTE" and nivel is None:
+        raise HTTPException(422, "Una valoración vigente requiere nivel")
+    if payload.estado_valoracion != "VIGENTE" and nivel is not None:
+        raise HTTPException(422, "Solo una valoración vigente puede tener nivel")
+    item = RrhhCompetenciaEmpleado(empleado_id=empleado_id, **payload.model_dump())
+    db.add(item)
+    await db.flush()
+    db.add(RrhhHistorialCompetencia(competencia_empleado_id=item.id, nivel_nuevo_id=item.nivel_id, estado_nuevo=item.estado_valoracion, fuente=item.fuente or "MANUAL", observaciones=item.observaciones))
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.get("/empleados/{empleado_id}/historial")
+async def historial_competencias_empleado(empleado_id: int, db: AsyncSession = Depends(get_session)):
+    await _get(db, RrhhEmpleado, empleado_id)
+    stmt = select(RrhhHistorialCompetencia).join(RrhhCompetenciaEmpleado).where(RrhhCompetenciaEmpleado.empleado_id == empleado_id).order_by(RrhhHistorialCompetencia.fecha_cambio.desc())
+    return (await db.exec(stmt)).all()
