@@ -1,6 +1,9 @@
 """Contratos de API de Gestión de Capacitación — Fase 2."""
 
-from src.routes.rrhh_capacitacion import router
+import pytest
+from pydantic import ValidationError
+
+from src.routes.rrhh_capacitacion import CursoIn, SesionIn, router
 
 
 def route_contracts():
@@ -41,3 +44,13 @@ def test_employee_development_and_certification_routes_exist():
     assert ("/rrhh/capacitacion/certificaciones/{certificacion_id}/validar", "POST") in routes
     assert ("/rrhh/capacitacion/certificaciones", "POST") in routes
     assert ("/rrhh/capacitacion/empleados/{empleado_id}/certificaciones", "GET") in routes
+
+
+def test_course_requires_positive_duration():
+    with pytest.raises(ValidationError):
+        CursoIn(codigo="CUR-01", nombre="Curso", duracion_horas=0)
+
+
+def test_session_requires_valid_datetime_values():
+    with pytest.raises(ValidationError):
+        SesionIn(titulo="Sesión", inicio="no-es-fecha", fin="tampoco")
