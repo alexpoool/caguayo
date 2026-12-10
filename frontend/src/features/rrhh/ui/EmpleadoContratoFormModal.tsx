@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Modal, Button } from '@/shared/ui/components';
-import type { RrhhEmpleadoCreate, RrhhEmpleadoListado, RrhhContrato, RrhhContratoCreate } from '../domain/rrhh';
+import type { RrhhEmpleadoCreate, RrhhContrato, RrhhContratoCreate } from '../domain/rrhh';
 
 type EnvioAlta = { empleado: RrhhEmpleadoCreate | null; empleadoId: number | null; contrato: RrhhContratoCreate };
 type Props = {
