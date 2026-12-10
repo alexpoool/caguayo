@@ -17,7 +17,7 @@ const input = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-
 const button = 'inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50';
 const empty = { codigo: '', nombre: '', descripcion: '', objetivos: '', modalidad: 'PRESENCIAL', duracion_horas: '1', requisitos: '' };
 
-function useSave(apiClient: Api, key: string, fn: () => Promise<unknown>, success: string) {
+function useSave(key: string, fn: () => Promise<unknown>, success: string) {
   const qc = useQueryClient();
   return useMutation({ mutationKey: [key], mutationFn: fn, onSuccess: () => {
     toast.success(success);
@@ -48,7 +48,7 @@ export function CapacitacionPage({ apiClient }: { apiClient: Api }) {
   const enrollments = useQuery({ queryKey: ['rrhh', 'capacitacion', 'inscripciones', selected], queryFn: () => apiClient.get<Item[]>(`/rrhh/capacitacion/convocatorias/${selected}/inscripciones`), enabled: !!selected });
   const qcInvalidate = () => qcCache.invalidateQueries({ queryKey: ['rrhh', 'capacitacion'] });
   const history = useQuery({ queryKey: ['rrhh', 'capacitacion', 'historial', employee], queryFn: () => apiClient.get<Item[]>(`/rrhh/capacitacion/empleados/${employee}/historial`), enabled: !!employee });
-  const saveCourse = useSave(apiClient, 'curso', () => apiClient.post('/rrhh/capacitacion/cursos', { ...curso, duracion_horas: Number(curso.duracion_horas) }), 'Curso creado');
+  const saveCourse = useSave('curso', () => apiClient.post('/rrhh/capacitacion/cursos', { ...curso, duracion_horas: Number(curso.duracion_horas) }), 'Curso creado');
   const saveCall = useSave(apiClient, 'convocatoria', () => apiClient.post('/rrhh/capacitacion/convocatorias', { ...conv, curso_id: Number(conv.curso_id), cupo: conv.cupo ? Number(conv.cupo) : null }), 'Convocatoria creada');
   const saveInstructor = useSave(apiClient, 'instructor', () => apiClient.post('/rrhh/capacitacion/instructores', { ...instructor, empleado_id: instructor.tipo === 'INTERNO' ? Number(instructor.empleado_id) : null, nombre: instructor.tipo === 'EXTERNO' ? instructor.nombre : null }), 'Instructor registrado');
   const saveSession = mutate('sesion', () => apiClient.post(`/rrhh/capacitacion/convocatorias/${selected}/sesiones`, session), 'Sesión creada');
