@@ -89,9 +89,17 @@ class RrhhContratoService:
             raise HTTPException(400, "La fecha fin no puede ser anterior al inicio")
         if values.get("supervisor", obj.supervisor) == obj.empleado_id:
             raise HTTPException(400, "Un empleado no puede ser su propio supervisor")
+        if values.get("estado", obj.estado) not in ("activo", "suspendido", "finalizado", "cancelado"):
+            raise HTTPException(400, "Estado de contrato inválido")
         for key, value in values.items():
             setattr(obj, key, value)
         try:
+            empleado = await db.get(RrhhEmpleado, obj.empleado_id)
+            if empleado:
+                estado = values.get("estado", obj.estado)
+                empleado.estado = {"activo": "activo", "suspendido": "suspendido",
+                                   "finalizado": "terminado", "cancelado": "terminado"}[estado]
+                db.add(empleado)
             db.add(obj)
             await db.commit()
             await db.refresh(obj)
@@ -99,6 +107,7 @@ class RrhhContratoService:
         except Exception:
             await db.rollback()
             raise
+
 
 
 rrhh_contrato_service = RrhhContratoService()
