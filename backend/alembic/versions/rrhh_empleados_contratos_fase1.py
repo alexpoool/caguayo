@@ -40,9 +40,6 @@ def upgrade() -> None:
         sa.CheckConstraint("fecha_fin IS NULL OR fecha_fin >= fecha_inicio", name="chk_rrhh_contratos_fechas"),
         sa.CheckConstraint("estado IN ('activo','suspendido','finalizado','cancelado')", name="chk_rrhh_contratos_estado"),
         sa.CheckConstraint("tipo_asistencia IN ('LIBRE','NO_LIBRE')", name="chk_rrhh_contratos_asistencia"),
-        sa.CheckConstraint("horas_a_trabajar IS NULL OR horas_a_trabajar > 0", name="chk_rrhh_contratos_horas"),
-        sa.CheckConstraint("dias_a_trabajar IS NULL OR dias_a_trabajar > 0", name="chk_rrhh_contratos_dias"),
-        sa.CheckConstraint("horario_inicio IS NULL OR horario_final IS NULL OR horario_inicio <> horario_final", name="chk_rrhh_contratos_horario"),
     )
     op.create_index("ix_rrhh_contratos_empleado_id", "rrhh_contratos", ["empleado_id"])
     op.create_index("ix_rrhh_contratos_fecha_inicio", "rrhh_contratos", ["fecha_inicio"])
