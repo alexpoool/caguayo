@@ -54,9 +54,11 @@ from src.models import (
     RrhhSolicitud,
     RrhhEmpleado,
     RrhhDepartamento,
+    RrhhContrato,
     LogEntry,
 )
 from src.models.usuarios import Usuario
+from src.services.rrhh_contrato_query import contratos_para_registros
 
 CERO = 0
 
