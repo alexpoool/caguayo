@@ -58,7 +58,7 @@ from src.dto import (
     RrhhCostoDepartamento,
     RrhhReporteCosto,
 )
-from src.models import (
+from src.models import (\n    RrhhContrato,
     RrhhNomina,
     RrhhNominaEmpleado,
     RrhhEmpleado,
@@ -584,15 +584,21 @@ class RrhhNominaService:
 
     # ── Selección de empleados y cálculos ─────────────────────────────────
 
-    async def _empleados_activos(self, db: AsyncSession) -> List[RrhhEmpleado]:
-        res = await db.exec(
-            select(RrhhEmpleado)
-            .where(
-                RrhhEmpleado.activo == True,  # noqa: E712
-                RrhhEmpleado.estado.in_(("activo", "vacaciones")),
-            )
-            .order_by(RrhhEmpleado.apellido, RrhhEmpleado.nombre)
-        )
+    async def _empleados_activos(self, db: AsyncSession, fecha: date) -> List[RrhhEmpleado]:
+        existe = select(RrhhContrato.id_contrato).where(
+            RrhhContrato.empleado_id == RrhhEmpleado.id
+        ).exists()
+        vigente = select(RrhhContrato.id_contrato).where(
+            RrhhContrato.empleado_id == RrhhEmpleado.id,
+            RrhhContrato.fecha_inicio <= fecha,
+            or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= fecha),
+            or_(RrhhContrato.estado == "activo",
+                and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= fecha)),
+        ).exists()
+        res = await db.exec(select(RrhhEmpleado).where(
+            RrhhEmpleado.activo == True,  # noqa: E712
+            or_(vigente, and_(~existe, RrhhEmpleado.estado.in_(("activo", "vacaciones")))),
+        ).order_by(RrhhEmpleado.apellido, RrhhEmpleado.nombre))
         return list(res.all())
 
     async def candidatos(
@@ -600,7 +606,7 @@ class RrhhNominaService:
     ) -> List[RrhhNominaCandidato]:
         """Todos los empleados activos con sus importes calculados."""
         nomina = await self._buscar_o_404(db, id)
-        empleados = await self._empleados_activos(db)
+        empleados = await self._empleados_activos(db, nomina.fin_periodo)
         calculos = await self._calcular_para(db, nomina, empleados)
 
         res = await db.exec(
@@ -659,7 +665,21 @@ class RrhhNominaService:
                 select(RrhhEmpleado).where(
                     RrhhEmpleado.id.in_(ids),
                     RrhhEmpleado.activo == True,  # noqa: E712
-                    RrhhEmpleado.estado.in_(("activo", "vacaciones")),
+                    or_(
+                        select(RrhhContrato.id_contrato).where(
+                            RrhhContrato.empleado_id == RrhhEmpleado.id,
+                            RrhhContrato.fecha_inicio <= nomina.fin_periodo,
+                            or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= nomina.fin_periodo),
+                            or_(RrhhContrato.estado == "activo",
+                                and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= nomina.fin_periodo)),
+                        ).exists(),
+                        and_(
+                            ~select(RrhhContrato.id_contrato).where(
+                                RrhhContrato.empleado_id == RrhhEmpleado.id
+                            ).exists(),
+                            RrhhEmpleado.estado.in_(("activo", "vacaciones")),
+                        ),
+                    ),
                 )
             )
             empleados = list(res.all())
