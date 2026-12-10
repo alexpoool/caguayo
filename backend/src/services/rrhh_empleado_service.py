@@ -179,10 +179,22 @@ class RrhhEmpleadoService:
             actuales.setdefault(contrato.empleado_id, contrato)
         return actuales
 
+    async def _vacaciones_activas(self, db: AsyncSession, empleados: List[RrhhEmpleado]) -> set:
+        ids = [e.id for e in empleados if e.id is not None]
+        if not ids:
+            return set()
+        result = await db.exec(select(RrhhSolicitud.empleado_id).where(
+            RrhhSolicitud.empleado_id.in_(ids), RrhhSolicitud.tipo == "vacaciones",
+            RrhhSolicitud.estado == "aprobada", RrhhSolicitud.fecha_inicio <= date.today(),
+            RrhhSolicitud.fecha_fin >= date.today(),
+        ).distinct())
+        return {row[0] for row in result.all()}
+
     @staticmethod
-    def _datos_laborales(empleado: RrhhEmpleado, contrato: Optional[RrhhContrato]) -> dict:
+    def _datos_laborales(empleado: RrhhEmpleado, contrato: Optional[RrhhContrato], vacaciones=False) -> dict:
         data = RrhhEmpleadoRead.model_validate(empleado).model_dump()
         if not contrato:
+            if vacaciones: data['estado'] = 'vacaciones'
             return data
         data.update({
             "puesto_id": contrato.puesto_id, "puesto_descripcion": contrato.puesto_descripcion,
@@ -194,6 +206,7 @@ class RrhhEmpleadoService:
             "estado": {"activo": "activo", "suspendido": "suspendido",
                        "finalizado": "terminado", "cancelado": "terminado"}[contrato.estado],
         })
+        if vacaciones: data['estado'] = 'vacaciones'
         return data
 
     async def _nombres_asignaciones(
@@ -267,7 +280,8 @@ class RrhhEmpleadoService:
             raise HTTPException(status_code=404, detail=f"{self.model_name} no encontrado")
         contratos = await self._contratos_recientes(db, [empleado])
         contrato = contratos.get(id)
-        detalle = RrhhEmpleadoDetalle(**self._datos_laborales(empleado, contrato))
+        vacaciones = id in await self._vacaciones_activas(db, [empleado])
+        detalle = RrhhEmpleadoDetalle(**self._datos_laborales(empleado, contrato, vacaciones))
         fuente = SimpleNamespace(
             puesto_id=contrato.puesto_id if contrato else empleado.puesto_id,
             departamento_id=contrato.departamento_id if contrato else empleado.departamento_id,
@@ -361,6 +375,7 @@ class RrhhEmpleadoService:
         if not filas:
             return []
         contratos = await self._contratos_recientes(db, filas)
+        vacaciones = await self._vacaciones_activas(db, filas)
         fuentes = [
             SimpleNamespace(
                 puesto_id=contratos[e.id].puesto_id if e.id in contratos else e.puesto_id,
@@ -372,7 +387,7 @@ class RrhhEmpleadoService:
         nombres = await self._nombres_asignaciones(db, fuentes)
         return [
             RrhhEmpleadoListado(
-                **self._datos_laborales(e, contratos.get(e.id)),
+                **self._datos_laborales(e, contratos.get(e.id), e.id in vacaciones),
                 puesto_nombre=nombres["puesto"].get(fuentes[i].puesto_id),
                 departamento_nombre=nombres["departamento"].get(fuentes[i].departamento_id),
                 tipo_contrato_nombre=nombres["tipo_contrato"].get(fuentes[i].tipo_contrato_id),
@@ -395,10 +410,11 @@ class RrhhEmpleadoService:
         statement = statement.order_by(RrhhEmpleado.apellido, RrhhEmpleado.nombre).limit(20)
         empleados = list((await db.exec(statement)).all())
         contratos = await self._contratos_recientes(db, empleados)
+        vacaciones = await self._vacaciones_activas(db, empleados)
         return [
             RrhhEmpleadoBusqueda(
                 id=e.id, codigo_empleado=e.codigo_empleado, nombre=e.nombre,
-                apellido=e.apellido, estado=self._datos_laborales(e, contratos.get(e.id))["estado"],
+                apellido=e.apellido, estado=self._datos_laborales(e, contratos.get(e.id), e.id in vacaciones)["estado"],
                 activo=e.activo,
                 tipo_asistencia=contratos[e.id].tipo_asistencia if e.id in contratos else e.tipo_asistencia,
             ) for e in empleados
