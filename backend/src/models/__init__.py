@@ -64,6 +64,11 @@ from .rrhh_evaluacion import RrhhEvaluacion, RrhhObjetivo, RrhhEvaluacionObjetiv
 from .rrhh_solicitud import RrhhSolicitud
 from .rrhh_nomina import RrhhNomina, RrhhNominaEmpleado
 from .rrhh_pago_resultado import RrhhPagoResultado, RrhhPagoResultadoEmpleado
+from .rrhh_competencias import (
+    RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala,
+    RrhhVersionPerfilPuesto, RrhhPerfilPuestoCompetencia,
+    RrhhCompetenciaEmpleado, RrhhEvidenciaCompetencia, RrhhHistorialCompetencia,
+)
 from .servicio import (
     Servicio,
     ProyectoServicio,
