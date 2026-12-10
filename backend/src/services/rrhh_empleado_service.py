@@ -317,7 +317,13 @@ class RrhhEmpleadoService:
             "terminado": ("finalizado", "cancelado"),
         }
         if estado == "vacaciones":
-            return and_(~existe, RrhhEmpleado.estado == "vacaciones")
+            solicitud = select(RrhhSolicitud.id).where(
+                RrhhSolicitud.empleado_id == RrhhEmpleado.id,
+                RrhhSolicitud.tipo == "vacaciones", RrhhSolicitud.estado == "aprobada",
+                RrhhSolicitud.fecha_inicio <= date.today(),
+                RrhhSolicitud.fecha_fin >= date.today(),
+            ).exists()
+            return or_(solicitud, and_(~existe, RrhhEmpleado.estado == "vacaciones"))
         coincide = select(RrhhContrato.id_contrato).where(
             RrhhContrato.empleado_id == RrhhEmpleado.id,
             RrhhContrato.estado.in_(estados[estado]),
