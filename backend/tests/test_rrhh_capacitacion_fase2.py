@@ -27,6 +27,7 @@ def test_catalog_and_competency_mapping_routes_exist():
 
 def test_training_operations_routes_exist():
     routes = route_contracts()
+    assert ("/rrhh/capacitacion/instructores/{instructor_id}/desactivar", "POST") in routes
     assert ("/rrhh/capacitacion/convocatorias", "GET") in routes
     assert ("/rrhh/capacitacion/convocatorias", "POST") in routes
     assert ("/rrhh/capacitacion/convocatorias/{convocatoria_id}/instructores", "GET") in routes
