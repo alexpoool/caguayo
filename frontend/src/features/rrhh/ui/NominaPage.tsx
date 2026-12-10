@@ -576,9 +576,6 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                             <FileDown className="h-4 w-4" />
                           )}
                         </ActionButton>
-  
-                          </ActionButton>
-                        )}
                         <ActionButton
                           titulo={
                             fila.estado === 'nomina'
