@@ -1,12 +1,13 @@
 """Casos de uso de contratos laborales y renovaciones."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from fastapi import HTTPException
 from sqlmodel import select, or_, and_
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.models import RrhhContrato, RrhhEmpleado, RrhhPuesto, RrhhDepartamento, RrhhTipoContrato
 from src.dto.rrhh_contrato_dto import RrhhContratoCreate, RrhhContratoUpdate, RrhhContratoListado
+from src.services.rrhh_contrato_query import contratos_vigentes
 
 
 class RrhhContratoService:
@@ -129,13 +130,19 @@ class RrhhContratoService:
         for key, value in values.items():
             setattr(obj, key, value)
         try:
-            empleado = await db.get(RrhhEmpleado, obj.empleado_id)
-            if empleado:
-                estado = values.get("estado", obj.estado)
-                empleado.estado = {"activo": "activo", "suspendido": "suspendido",
-                                   "finalizado": "terminado", "cancelado": "terminado"}[estado]
-                db.add(empleado)
             db.add(obj)
+            await db.flush()
+            empleado = await db.get(RrhhEmpleado, obj.empleado_id)
+            contrato_actual = (await contratos_vigentes(
+                db, [obj.empleado_id], date.today()
+            )).get(obj.empleado_id)
+            if empleado:
+                empleado.estado = (
+                    "terminado" if contrato_actual is None
+                    else "suspendido" if contrato_actual.estado == "suspendido"
+                    else "activo"
+                )
+                db.add(empleado)
             await db.commit()
             await db.refresh(obj)
             return obj
