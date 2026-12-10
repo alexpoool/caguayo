@@ -10,13 +10,14 @@ Reglas de negocio de esta fase:
   de servicio con mensaje claro).
 """
 
+from datetime import date
 from typing import List, Optional
 
 from fastapi import HTTPException
 from sqlmodel import select, func
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from src.models import RrhhDepartamento, RrhhPuesto, RrhhEmpleado
+from src.models import RrhhDepartamento, RrhhPuesto, RrhhEmpleado, RrhhContrato
 from src.dto import (
     RrhhDepartamentoCreate,
     RrhhDepartamentoUpdate,
@@ -114,10 +115,15 @@ class RrhhDepartamentoService:
         )
         conteo_puestos = {row[0]: row[1] for row in puestos_res.all()}
 
+        hoy = date.today()
         empleados_res = await db.exec(
-            select(RrhhEmpleado.departamento_id, func.count())
-            .where(RrhhEmpleado.departamento_id.in_(ids))
-            .group_by(RrhhEmpleado.departamento_id)
+            select(RrhhContrato.departamento_id, func.count())
+            .where(
+                RrhhContrato.departamento_id.in_(ids),
+                RrhhContrato.fecha_inicio <= hoy,
+                or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy),
+                RrhhContrato.estado.in_(("activo", "suspendido", "finalizado")),
+            ).group_by(RrhhContrato.departamento_id)
         )
         conteo_empleados = {row[0]: row[1] for row in empleados_res.all()}
 
@@ -285,10 +291,15 @@ class RrhhPuestoService:
             )
             nombres_deptos = {row[0]: row[1] for row in deps.all()}
 
+        hoy = date.today()
         empleados_res = await db.exec(
-            select(RrhhEmpleado.puesto_id, func.count())
-            .where(RrhhEmpleado.puesto_id.in_(ids))
-            .group_by(RrhhEmpleado.puesto_id)
+            select(RrhhContrato.puesto_id, func.count())
+            .where(
+                RrhhContrato.puesto_id.in_(ids),
+                RrhhContrato.fecha_inicio <= hoy,
+                or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy),
+                RrhhContrato.estado.in_(("activo", "suspendido", "finalizado")),
+            ).group_by(RrhhContrato.puesto_id)
         )
         conteo_empleados = {row[0]: row[1] for row in empleados_res.all()}
 
