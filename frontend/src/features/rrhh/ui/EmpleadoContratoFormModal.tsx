@@ -83,7 +83,7 @@ export function EmpleadoContratoFormModal(p: Props) {
           <Select label="Puesto" value={contrato.puesto_id} options={p.puestos.map(x => [x.id_puesto, x.nombre] as [number, string])} onChange={v => setC('puesto_id', v)} />
           <Select label="Departamento" value={contrato.departamento_id} options={p.departamentos.map(x => [x.id_departamento, x.nombre] as [number, string])} onChange={v => setC('departamento_id', v)} />
           <Select label="Tipo de contrato" value={contrato.tipo_contrato_id} options={p.tiposContrato.map(x => [x.id_tipo_contrato, x.nombre] as [number, string])} onChange={v => setC('tipo_contrato_id', v)} />
-          <Select label="Supervisor" value={contrato.supervisor} options={p.empleados.map(x => [x.id, `${x.apellido}, ${x.nombre}`] as [number, string])} onChange={v => setC('supervisor', v)} />
+          <Select label="Supervisor" value={contrato.supervisor} options={p.empleados.filter(x => x.id !== Number(empleadoId)).map(x => [x.id, `${x.apellido}, ${x.nombre}`] as [number, string])} onChange={v => setC('supervisor', v)} />
           <Campo label="Salario" value={contrato.salario == null ? '' : String(contrato.salario)} onChange={v => setC('salario', v === '' ? null : Number(v))} type="number" />
           <Campo label="Horas por día" value={String(contrato.horas_a_trabajar ?? '')} onChange={v => setC('horas_a_trabajar', v === '' ? null : Number(v))} type="number" />
           <Campo label="Días por mes" value={String(contrato.dias_a_trabajar ?? '')} onChange={v => setC('dias_a_trabajar', v === '' ? null : Number(v))} type="number" />
@@ -93,7 +93,7 @@ export function EmpleadoContratoFormModal(p: Props) {
             <option value="activo">Activo</option><option value="suspendido">Suspendido</option>
             <option value="finalizado">Finalizado</option><option value="cancelado">Cancelado</option>
           </select></label>
-          <label className="text-sm">Tipo de asistencia<select className="mt-1 w-full rounded-md border p-2" value={contrato.tipo_asistencia} onChange={e => setC('tipo_asistencia', e.target.value)}>
+          <label className="text-sm">Tipo de asistencia<select className="mt-1 w-full rounded-md border p-2" value={contrato.tipo_asistencia} onChange={e => { const tipo = e.target.value; setC('tipo_asistencia', tipo); if (tipo === 'LIBRE') { setC('horario_inicio', null); setC('horario_final', null); } }}>
             <option value="NO_LIBRE">Horario fijo</option><option value="LIBRE">Horario libre</option>
           </select></label>
         </div>
