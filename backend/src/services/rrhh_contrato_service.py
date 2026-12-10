@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 from fastapi import HTTPException
-from sqlmodel import select
+from sqlmodel import select, or_, and_
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.models import RrhhContrato, RrhhEmpleado, RrhhPuesto, RrhhDepartamento, RrhhTipoContrato
@@ -66,7 +66,10 @@ class RrhhContratoService:
             if data.estado in ("activo", "suspendido"):
                 previos = (await db.exec(select(RrhhContrato).where(
                     RrhhContrato.empleado_id == empleado_id,
-                    RrhhContrato.estado.in_(("activo", "suspendido")),
+                    or_(
+                        RrhhContrato.estado.in_(("activo", "suspendido")),
+                        and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= data.fecha_inicio),
+                    ),
                 ).order_by(RrhhContrato.fecha_inicio.desc()))).all()
                 for previo in previos:
                     if previo.fecha_inicio >= data.fecha_inicio:
