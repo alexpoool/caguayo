@@ -384,25 +384,25 @@ class RrhhEmpleadoService:
     async def buscar(
         self, db: AsyncSession, term: str, tipo_asistencia: Optional[str] = None
     ) -> List[RrhhEmpleadoBusqueda]:
-        """Selector abreviado de empleados (para supervisor, responsable, etc.)."""
         await self._verificar_tipo_asistencia(tipo_asistencia)
         like = f"%{term.strip()}%"
-        statement = select(RrhhEmpleado).where(
-            or_(
-                RrhhEmpleado.nombre.ilike(like),
-                RrhhEmpleado.apellido.ilike(like),
-                RrhhEmpleado.codigo_empleado.ilike(like),
-            )
-        )
+        statement = select(RrhhEmpleado).where(or_(
+            RrhhEmpleado.nombre.ilike(like), RrhhEmpleado.apellido.ilike(like),
+            RrhhEmpleado.codigo_empleado.ilike(like), RrhhEmpleado.carnet_identidad.ilike(like),
+        ))
         if tipo_asistencia is not None:
-            statement = statement.where(
-                RrhhEmpleado.tipo_asistencia == tipo_asistencia
-            )
-        statement = statement.order_by(
-            RrhhEmpleado.apellido, RrhhEmpleado.nombre
-        ).limit(20)
-        result = await db.exec(statement)
-        return [RrhhEmpleadoBusqueda.model_validate(e) for e in result.all()]
+            statement = statement.where(self._filtro_laboral("tipo_asistencia", tipo_asistencia))
+        statement = statement.order_by(RrhhEmpleado.apellido, RrhhEmpleado.nombre).limit(20)
+        empleados = list((await db.exec(statement)).all())
+        contratos = await self._contratos_recientes(db, empleados)
+        return [
+            RrhhEmpleadoBusqueda(
+                id=e.id, codigo_empleado=e.codigo_empleado, nombre=e.nombre,
+                apellido=e.apellido, estado=self._datos_laborales(e, contratos.get(e.id))["estado"],
+                activo=e.activo,
+                tipo_asistencia=contratos[e.id].tipo_asistencia if e.id in contratos else e.tipo_asistencia,
+            ) for e in empleados
+        ]
 
     async def create_with_contract(self, db: AsyncSession, empleado_in, contrato_in):
         """Alta atómica: expediente personal y primer contrato."""
