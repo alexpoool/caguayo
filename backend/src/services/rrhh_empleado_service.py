@@ -328,6 +328,55 @@ class RrhhEmpleadoService:
         result = await db.exec(statement)
         return [RrhhEmpleadoBusqueda.model_validate(e) for e in result.all()]
 
+    async def create_with_contract(self, db: AsyncSession, empleado_in, contrato_in):
+        """Alta atómica: expediente personal y primer contrato."""
+        empleado_data = empleado_in.model_dump()
+        contrato_data = contrato_in.model_dump()
+        codigo = (empleado_data.get("codigo_empleado") or "").strip()
+        if not codigo:
+            raise HTTPException(status_code=400, detail="El código de empleado es obligatorio")
+        if contrato_data["estado"] not in ("activo", "suspendido", "finalizado", "cancelado"):
+            raise HTTPException(status_code=400, detail="Estado de contrato inválido")
+        await self._verificar_codigo_unico(db, codigo)
+        await self._verificar_carnet_unico(db, empleado_data.get("carnet_identidad"))
+        await self._verificar_correo_unico(db, empleado_data.get("correo"))
+        await self._verificar_puesto(db, contrato_data.get("puesto_id"))
+        await self._verificar_departamento(db, contrato_data.get("departamento_id"))
+        await self._verificar_tipo_contrato(db, contrato_data.get("tipo_contrato_id"))
+        await self._verificar_supervisor(db, contrato_data.get("supervisor"))
+        await self._verificar_tipo_asistencia(contrato_data.get("tipo_asistencia"))
+        self._validar_horario(
+            contrato_data.get("horario_inicio"), contrato_data.get("horario_final")
+        )
+        if contrato_data.get("fecha_fin") and contrato_data["fecha_fin"] < contrato_data["fecha_inicio"]:
+            raise HTTPException(status_code=400, detail="La fecha fin no puede ser anterior al inicio")
+        campos_contrato = {
+            "puesto_id", "puesto_descripcion", "departamento_id", "fecha_contratacion",
+            "tipo_contrato_id", "salario", "supervisor", "estado", "tipo_asistencia",
+            "horas_a_trabajar", "dias_a_trabajar", "horario_inicio", "horario_final",
+        }
+        for campo in campos_contrato:
+            empleado_data.pop(campo, None)
+        empleado_data["codigo_empleado"] = codigo
+        empleado_data["estado"] = "activo"
+        empleado_data["activo"] = True
+        try:
+            empleado = RrhhEmpleado(**empleado_data)
+            db.add(empleado)
+            await db.flush()
+            contrato = RrhhContrato(empleado_id=empleado.id, **contrato_data)
+            db.add(contrato)
+            await db.commit()
+            await db.refresh(empleado)
+            await db.refresh(contrato)
+            return {
+                "empleado": RrhhEmpleadoRead.model_validate(empleado),
+                "contrato": contrato,
+            }
+        except Exception:
+            await db.rollback()
+            raise
+
     async def create(self, db: AsyncSession, obj_in: RrhhEmpleadoCreate) -> RrhhEmpleadoRead:
         data = obj_in.model_dump()
         data["codigo_empleado"] = data["codigo_empleado"].strip()
