@@ -501,21 +501,8 @@ class RrhhNominaService:
         - `nomina` (confirmada, ya con pagos de salario reales): **anulación
           lógica** — pasa a `estado='anulada'`, conserva el detalle y los
           pagos registrados para trazabilidad, y desaparece de los listados.
-        - Si tiene un pago por resultado vinculado se rechaza siempre: la FK
-          es `RESTRICT` y primero hay que eliminar ese pago.
         """
         nomina = await self._buscar_o_404(db, id)
-        pago = await db.exec(
-            select(RrhhPagoResultado).where(RrhhPagoResultado.nomina_id == id)
-        )
-        if pago.first():
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    "La nómina tiene un pago por resultado; "
-                    "elimínalo primero"
-                ),
-            )
         if nomina.estado == "pre_nomina":
             await db.delete(nomina)
             await db.commit()
