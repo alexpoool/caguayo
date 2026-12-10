@@ -71,6 +71,13 @@ class RrhhPagoResultado(SQLModel, table=True):
             nullable=False,
         )
     )
+    # Referencia histórica sin FK: no participa en consultas ni reglas de negocio.
+    # Se mapea para mantener sincronizado el esquema legado y evitar drops automáticos.
+    nomina_id_legacy: Optional[int] = Field(
+        default=None,
+        sa_column=Column("nomina_id", Integer, nullable=True),
+        exclude=True,
+    )
     descripcion: Optional[str] = None
     inicio_periodo: date = Field(sa_column=Column(Date, nullable=False))
     fin_periodo: date = Field(sa_column=Column(Date, nullable=False))
