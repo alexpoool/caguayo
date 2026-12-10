@@ -56,3 +56,8 @@ class RrhhAltaIntegradaCreate(SQLModel):
 
     empleado: RrhhEmpleadoCreate
     contrato: RrhhContratoCreate
+
+
+class RrhhAltaIntegradaRead(SQLModel):
+    empleado: dict
+    contrato: RrhhContratoRead
