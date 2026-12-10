@@ -61,3 +61,12 @@ class RrhhAltaIntegradaCreate(SQLModel):
 class RrhhAltaIntegradaRead(SQLModel):
     empleado: RrhhEmpleadoRead
     contrato: RrhhContratoRead
+
+
+
+class RrhhContratoListado(RrhhContratoRead):
+    empleado_codigo: Optional[str] = None
+    empleado_nombre: str
+    puesto_nombre: Optional[str] = None
+    departamento_nombre: Optional[str] = None
+    tipo_contrato_nombre: Optional[str] = None
