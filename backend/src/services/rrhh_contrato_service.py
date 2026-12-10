@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 from fastapi import HTTPException
-from sqlmodel import select, or_, and_
+from sqlmodel import select, or_, and_, or_, and_
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.models import RrhhContrato, RrhhEmpleado, RrhhPuesto, RrhhDepartamento, RrhhTipoContrato
