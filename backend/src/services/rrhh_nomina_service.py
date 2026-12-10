@@ -619,15 +619,23 @@ class RrhhNominaService:
             fila.empleados_id: fila.id_nomina_empleado for fila in res.all()
         }
 
-        puestos = await self._puestos_por_id(
-            db, {e.puesto_id for e in empleados if e.puesto_id}
-        )
-        departamentos = await self._departamentos_por_id(
-            db, {e.departamento_id for e in empleados if e.departamento_id}
-        )
+        contratos = await contratos_vigentes(db, {e.id for e in empleados}, nomina.fin_periodo)
+        puesto_ids = {
+            contratos[e.id].puesto_id if e.id in contratos else e.puesto_id
+            for e in empleados
+        }
+        depto_ids = {
+            contratos[e.id].departamento_id if e.id in contratos else e.departamento_id
+            for e in empleados
+        }
+        puestos = await self._puestos_por_id(db, {i for i in puesto_ids if i})
+        departamentos = await self._departamentos_por_id(db, {i for i in depto_ids if i})
 
         salida = []
         for empleado in empleados:
+            contrato = contratos.get(empleado.id)
+            puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
+            departamento_id = contrato.departamento_id if contrato else empleado.departamento_id
             valores = calculos[empleado.id]
             salida.append(
                 RrhhNominaCandidato(
@@ -637,16 +645,10 @@ class RrhhNominaService:
                     empleado_codigo=empleado.codigo_empleado,
                     empleado_nombre=self._nombre_completo(empleado),
                     puesto_nombre=(
-                        puestos.get(empleado.puesto_id)
-                        if empleado.puesto_id
-                        else None
+                        puestos.get(puesto_id) if puesto_id else None
                     ),
-                    departamento_id=empleado.departamento_id,
-                    departamento_nombre=(
-                        departamentos.get(empleado.departamento_id)
-                        if empleado.departamento_id
-                        else None
-                    ),
+                    departamento_id=departamento_id,
+                    departamento_nombre=departamentos.get(departamento_id) if departamento_id else None,
                     **valores,
                 )
             )
