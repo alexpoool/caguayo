@@ -32,6 +32,7 @@ from src.dto import (
     ESTADOS_EMPLEADO,
     TIPOS_ASISTENCIA,
 )
+from src.dto.rrhh_contrato_dto import RrhhContratoCreate
 from src.models import (
     RrhhEmpleado,
     RrhhContrato,
@@ -379,33 +380,28 @@ class RrhhEmpleadoService:
             raise
 
     async def create(self, db: AsyncSession, obj_in: RrhhEmpleadoCreate) -> RrhhEmpleadoRead:
+        """Compatibilidad HTTP: el alta heredada también crea el primer contrato."""
         data = obj_in.model_dump()
-        data["codigo_empleado"] = data["codigo_empleado"].strip()
-        if not data["codigo_empleado"]:
-            raise HTTPException(
-                status_code=400, detail="El código de empleado es obligatorio"
-            )
-        await self._verificar_codigo_unico(db, data["codigo_empleado"])
-        await self._verificar_puesto(db, data.get("puesto_id"))
-        await self._verificar_departamento(db, data.get("departamento_id"))
-        await self._verificar_tipo_contrato(db, data.get("tipo_contrato_id"))
-        await self._verificar_supervisor(db, data.get("supervisor"))
-        await self._verificar_estado(data.get("estado"))
-        await self._verificar_tipo_asistencia(data.get("tipo_asistencia"))
-        await self._verificar_carnet_unico(db, data.get("carnet_identidad"))
-        await self._verificar_correo_unico(db, data.get("correo"))
-        self._validar_horario(data.get("horario_inicio"), data.get("horario_final"))
-
-        if data.get("fecha_contratacion") is None:
-            data["fecha_contratacion"] = date.today()
-        if data.get("estado") == "terminado":
-            data["activo"] = False
-
-        db_obj = RrhhEmpleado(**data)
-        db.add(db_obj)
-        await db.commit()
-        await db.refresh(db_obj)
-        return RrhhEmpleadoRead.model_validate(db_obj)
+        fecha_inicio = data.pop("fecha_contratacion") or date.today()
+        estado = data.pop("estado", "activo")
+        contrato = RrhhContratoCreate(
+            tipo_contrato_id=data.pop("tipo_contrato_id", None),
+            puesto_id=data.pop("puesto_id", None),
+            puesto_descripcion=data.pop("puesto_descripcion", None),
+            departamento_id=data.pop("departamento_id", None),
+            supervisor=data.pop("supervisor", None),
+            fecha_inicio=fecha_inicio,
+            salario=data.pop("salario", None),
+            estado={"vacaciones": "activo", "terminado": "finalizado"}.get(estado, estado),
+            tipo_asistencia=data.pop("tipo_asistencia", "NO_LIBRE"),
+            horas_a_trabajar=data.pop("horas_a_trabajar", None),
+            dias_a_trabajar=data.pop("dias_a_trabajar", None),
+            horario_inicio=data.pop("horario_inicio", None),
+            horario_final=data.pop("horario_final", None),
+        )
+        empleado = RrhhEmpleadoCreate(**data)
+        result = await self.create_with_contract(db, empleado, contrato)
+        return result["empleado"]
 
     async def update(
         self, db: AsyncSession, id: int, obj_in: RrhhEmpleadoUpdate
