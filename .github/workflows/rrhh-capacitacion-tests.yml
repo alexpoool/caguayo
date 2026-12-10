@@ -74,3 +74,6 @@ jobs:
 
       - name: Run Capacitación API tests
         run: uv run pytest tests/test_rrhh_capacitacion_fase2.py -q
+
+      - name: Validate fresh database bootstrap
+        run: uv run alembic upgrade head
