@@ -16,7 +16,7 @@ from src.models import (
     RrhhInscripcionCapacitacion, RrhhAsistenciaCapacitacion,
     RrhhResultadoCapacitacion, RrhhCertificacionEmpleado,
     RrhhPlanDesarrollo, RrhhAccionDesarrollo, RrhhEmpleado, Cliente,
-    RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala,
+    RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala, Moneda,
 )
 from src.utils.auth import require_funcionalidad, verify_auth
 
@@ -263,6 +263,10 @@ async def crear_convocatoria(payload: ConvocatoriaIn, _=Depends(_permission("rrh
         raise HTTPException(422, "La fecha final no puede ser anterior a la inicial")
     if payload.modalidad.upper() not in {"PRESENCIAL", "DISTANCIA", "MIXTA"}:
         raise HTTPException(422, "Modalidad no válida")
+    if payload.costo_previsto is not None and payload.moneda_id is None:
+        raise HTTPException(422, "Debe seleccionar la moneda del costo previsto")
+    if payload.moneda_id is not None:
+        await _get(db, Moneda, payload.moneda_id)
     if (await db.exec(select(RrhhConvocatoria).where(RrhhConvocatoria.codigo == payload.codigo.upper()))).first():
         raise HTTPException(409, "El código de convocatoria ya existe")
     item = RrhhConvocatoria(**{**payload.model_dump(), "codigo": payload.codigo.upper(),
