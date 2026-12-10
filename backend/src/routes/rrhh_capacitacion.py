@@ -464,12 +464,28 @@ async def crear_pdi(empleado_id: int, payload: PdiIn, _=Depends(_permission("rrh
                     db: AsyncSession = Depends(get_session)):
     if payload.empleado_id != empleado_id:
         raise HTTPException(422, "El empleado de la ruta y del PDI no coincide")
+    if payload.fecha_fin and payload.fecha_fin < payload.fecha_inicio:
+        raise HTTPException(422, "La fecha final del PDI no puede ser anterior al inicio")
     await _get(db, RrhhEmpleado, empleado_id)
     item = RrhhPlanDesarrollo(**payload.model_dump())
     db.add(item)
     await db.commit()
     await db.refresh(item)
     return item
+
+
+@router.put("/pdi/{plan_id}/estado")
+async def cambiar_estado_pdi(
+    plan_id: int, estado: str, _=Depends(_permission("rrhh_pdi_admin")),
+    db: AsyncSession = Depends(get_session),
+):
+    item = await _get(db, RrhhPlanDesarrollo, plan_id)
+    nuevo = estado.upper()
+    if nuevo not in {"BORRADOR", "ACTIVO", "CERRADO"}:
+        raise HTTPException(422, "Estado de PDI no válido")
+    item.estado = nuevo
+    await db.commit()
+    return {"ok": True, "estado": item.estado}
 
 
 @router.get("/empleados/{empleado_id}/pdi")
@@ -483,11 +499,31 @@ async def listar_pdi(empleado_id: int, _=Depends(_permission("rrhh_pdi")), db: A
 async def crear_accion_pdi(plan_id: int, payload: AccionIn, _=Depends(_permission("rrhh_pdi_admin")),
                            db: AsyncSession = Depends(get_session)):
     await _get(db, RrhhPlanDesarrollo, plan_id)
+    if payload.curso_id is not None:
+        await _get(db, RrhhCurso, payload.curso_id)
+    if payload.convocatoria_id is not None:
+        await _get(db, RrhhConvocatoria, payload.convocatoria_id)
+    if payload.competencia_id is not None:
+        await _get(db, RrhhCompetencia, payload.competencia_id)
     item = RrhhAccionDesarrollo(plan_id=plan_id, **payload.model_dump())
     db.add(item)
     await db.commit()
     await db.refresh(item)
     return item
+
+
+@router.put("/pdi/acciones/{accion_id}/estado")
+async def cambiar_estado_accion_pdi(
+    accion_id: int, estado: str, _=Depends(_permission("rrhh_pdi_admin")),
+    db: AsyncSession = Depends(get_session),
+):
+    item = await _get(db, RrhhAccionDesarrollo, accion_id)
+    nuevo = estado.upper()
+    if nuevo not in {"PENDIENTE", "EN_CURSO", "COMPLETADA", "CANCELADA"}:
+        raise HTTPException(422, "Estado de acción no válido")
+    item.estado = nuevo
+    await db.commit()
+    return {"ok": True, "estado": item.estado}
 
 
 @router.get("/pdi/{plan_id}/acciones")
@@ -510,11 +546,25 @@ async def crear_certificacion(payload: CertificadoIn, _=Depends(_permission("rrh
             raise HTTPException(409, "Solo se certifican inscripciones con resultado APROBADO")
     if payload.fecha_vencimiento and payload.fecha_vencimiento < payload.fecha_emision:
         raise HTTPException(422, "El vencimiento no puede ser anterior a la emisión")
+    duplicate = (await db.exec(select(RrhhCertificacionEmpleado).where(RrhhCertificacionEmpleado.codigo_certificado == payload.codigo_certificado))).first()
+    if duplicate:
+        raise HTTPException(409, "El código de certificado ya existe")
     item = RrhhCertificacionEmpleado(**payload.model_dump())
     db.add(item)
     await db.commit()
     await db.refresh(item)
     return item
+
+
+@router.post("/certificaciones/{certificacion_id}/validar")
+async def validar_certificacion(
+    certificacion_id: int, _=Depends(_permission("rrhh_certificaciones_admin")),
+    db: AsyncSession = Depends(get_session),
+):
+    item = await _get(db, RrhhCertificacionEmpleado, certificacion_id)
+    item.validada = True
+    await db.commit()
+    return {"ok": True, "validada": True}
 
 
 @router.get("/empleados/{empleado_id}/certificaciones")
