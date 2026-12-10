@@ -18,6 +18,8 @@ class RrhhContrato(SQLModel, table=True):
         CheckConstraint("horas_a_trabajar IS NULL OR horas_a_trabajar > 0", name="chk_rrhh_contratos_horas"),
         CheckConstraint("dias_a_trabajar IS NULL OR dias_a_trabajar > 0", name="chk_rrhh_contratos_dias"),
         CheckConstraint("horario_inicio IS NULL OR horario_final IS NULL OR horario_inicio <> horario_final", name="chk_rrhh_contratos_horario"),
+        Index("ix_rrhh_contratos_fecha_inicio", "fecha_inicio"),
+        Index("ix_rrhh_contratos_estado", "estado"),
         Index("uq_rrhh_contratos_unico_vigente", "empleado_id", unique=True,
               postgresql_where=text("estado IN ('activo','suspendido')")),
     )
