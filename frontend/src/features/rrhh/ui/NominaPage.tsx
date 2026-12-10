@@ -169,7 +169,7 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
   const [aConfirmar, setAConfirmar] = useState<RrhhNominaListado | null>(null);
   const [aEliminar, setAEliminar] = useState<RrhhNominaListado | null>(null);
   const [descargando, setDescargando] = useState<number | null>(null);
-  // Menú flotante de pagos (Salario / Resultado), con el mismo patrón que el
+  // Menú flotante de pagos salariales, con el mismo patrón que el
   // menú de opciones de Empleados: portal a `document.body` y posición fija.
   const [menuPagos, setMenuPagos] = useState<{
     id: number;
