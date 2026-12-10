@@ -317,6 +317,7 @@ class RrhhEmpleadoService:
         coincide = select(RrhhContrato.id_contrato).where(
             RrhhContrato.empleado_id == RrhhEmpleado.id,
             getattr(RrhhContrato, campo) == valor,
+            RrhhContrato.estado != "cancelado",
             RrhhContrato.fecha_inicio <= hoy,
             or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy),
         ).exists()
@@ -353,7 +354,12 @@ class RrhhEmpleadoService:
         return or_(
             select(RrhhContrato.id_contrato).where(
                 RrhhContrato.empleado_id == RrhhEmpleado.id,
-                RrhhContrato.estado == estado, RrhhContrato.fecha_inicio <= hoy,
+                or_(
+                    RrhhContrato.estado == estado,
+                    and_(estado == "activo", RrhhContrato.estado == "finalizado",
+                         RrhhContrato.fecha_fin >= hoy),
+                ),
+                RrhhContrato.fecha_inicio <= hoy,
                 or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy),
             ).exists(),
             and_(~existe, RrhhEmpleado.estado == estado),
