@@ -58,7 +58,8 @@ from src.dto import (
     RrhhCostoDepartamento,
     RrhhReporteCosto,
 )
-from src.models import (\n    RrhhContrato,
+from src.models import (
+    RrhhContrato,
     RrhhNomina,
     RrhhNominaEmpleado,
     RrhhEmpleado,
