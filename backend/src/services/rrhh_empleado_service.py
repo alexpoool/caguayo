@@ -481,6 +481,12 @@ class RrhhEmpleadoService:
         self._validar_horario(
             contrato_data.get("horario_inicio"), contrato_data.get("horario_final")
         )
+        horas = contrato_data.get("horas_a_trabajar")
+        dias = contrato_data.get("dias_a_trabajar")
+        if horas is not None and not 0 < horas <= 24:
+            raise HTTPException(status_code=400, detail="Las horas por día deben estar entre 0 y 24")
+        if dias is not None and not 0 < dias <= 31:
+            raise HTTPException(status_code=400, detail="Los días por mes deben estar entre 0 y 31")
         if contrato_data.get("fecha_fin") and contrato_data["fecha_fin"] < contrato_data["fecha_inicio"]:
             raise HTTPException(status_code=400, detail="La fecha fin no puede ser anterior al inicio")
         campos_contrato = {
