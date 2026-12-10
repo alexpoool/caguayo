@@ -126,24 +126,20 @@ class RrhhAsistenciaService:
     async def _resolucion_lote(
         self, db: AsyncSession, asistencias: List[RrhhAsistencia]
     ) -> dict:
-        """Carga empleados y departamentos en lote (3 consultas fijas, no N+1)."""
-        empleado_ids = {a.empleado_id for a in asistencias}
-        empleados: dict[int, RrhhEmpleado] = {}
-        if empleado_ids:
-            res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(empleado_ids)))
-            empleados = {e.id: e for e in res.all()}
-
-        depto_ids = {e.departamento_id for e in empleados.values() if e.departamento_id}
-        departamentos: dict[int, str] = {}
+        ids = {a.empleado_id for a in asistencias}
+        res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(ids)))
+        empleados = {e.id: e for e in res.all()}
+        contratos = await contratos_para_registros(db, asistencias, "empleado_id", "fecha")
+        depto_ids = {
+            c.departamento_id for c in contratos.values() if c.departamento_id
+        } | {e.departamento_id for e in empleados.values() if e.departamento_id}
+        departamentos = {}
         if depto_ids:
-            res = await db.exec(
-                select(RrhhDepartamento.id_departamento, RrhhDepartamento.nombre).where(
-                    RrhhDepartamento.id_departamento.in_(depto_ids)
-                )
-            )
+            res = await db.exec(select(RrhhDepartamento.id_departamento, RrhhDepartamento.nombre).where(
+                RrhhDepartamento.id_departamento.in_(depto_ids)
+            ))
             departamentos = {row[0]: row[1] for row in res.all()}
-
-        return {"empleados": empleados, "departamentos": departamentos}
+        return {"empleados": empleados, "contratos": contratos, "departamentos": departamentos}
 
     # ── Lectura ─────────────────────────────────────────────────────────────
 
