@@ -72,7 +72,6 @@ from src.models import (
     RrhhTipoPago,
     RrhhAsistencia,
     RrhhPeriodoEvaluacion,
-    RrhhPagoResultado,
     Moneda,
 )
 
@@ -146,7 +145,6 @@ class RrhhNominaService:
 
         totales: dict[int, tuple] = {}
         pagos_por_nomina: dict[int, tuple] = {}
-        pagos_resultado: dict[int, int] = {}
         if nomina_ids:
             res = await db.exec(
                 select(
@@ -176,21 +174,12 @@ class RrhhNominaService:
             )
             pagos_por_nomina = {row[0]: (row[1], row[2]) for row in res.all()}
 
-            res = await db.exec(
-                select(
-                    RrhhPagoResultado.nomina_id,
-                    RrhhPagoResultado.id_pago_x_resultado,
-                ).where(RrhhPagoResultado.nomina_id.in_(nomina_ids))
-            )
-            pagos_resultado = {row[0]: row[1] for row in res.all()}
-
         return {
             "monedas": monedas,
             "periodos": periodos,
             "metodos_pago": metodos_pago,
             "totales": totales,
             "pagos": pagos_por_nomina,
-            "pagos_resultado": pagos_resultado,
         }
 
     def _construir_listado(self, fila, resolucion: dict) -> RrhhNominaListado:
@@ -223,7 +212,6 @@ class RrhhNominaService:
             total_neto=Decimal(str(neto)),
             total_pagado=Decimal(str(total_pagado)),
             cantidad_pagos=int(cantidad_pagos),
-            pago_resultado_id=resolucion["pagos_resultado"].get(fila.id),
             created_at=fila.created_at,
             updated_at=fila.updated_at,
         )
