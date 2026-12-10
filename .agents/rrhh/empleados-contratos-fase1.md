@@ -37,4 +37,4 @@ La migración debe crear la tabla y hacer backfill desde los campos laborales ac
 **Bloqueo pendiente:** no se debe fijar `down_revision` hasta confirmar todos los heads reales del checkout y de la BD de trabajo. No se ha ejecutado migración ni se ha probado contra una base de datos real.
 
 ## Pruebas
-Se añaden pruebas unitarias de alta atómica y rollback. Antes de cerrar la fase deben ejecutarse pruebas backend/frontend y pruebas de migración/backfill sobre una BD aislada.
+Se añaden pruebas unitarias de alta atómica, rollback y renovación sin duplicar empleado. Antes de cerrar la fase deben ejecutarse pruebas backend/frontend y pruebas de migración/backfill sobre una BD aislada.
