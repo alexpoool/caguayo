@@ -21,7 +21,8 @@ class RrhhContrato(SQLModel, table=True):
         Index("ix_rrhh_contratos_fecha_inicio", "fecha_inicio"),
         Index("ix_rrhh_contratos_estado", "estado"),
         Index("uq_rrhh_contratos_unico_vigente", "empleado_id", unique=True,
-              postgresql_where=text("estado IN ('activo','suspendido')")),
+              postgresql_where=text("estado IN ('activo','suspendido')"),
+              sqlite_where=text("estado IN ('activo','suspendido')")),
     )
     id_contrato: Optional[int] = Field(default=None, primary_key=True)
     empleado_id: int = Field(sa_column=Column(Integer, ForeignKey("empleados.id", ondelete="RESTRICT"), nullable=False, index=True))
