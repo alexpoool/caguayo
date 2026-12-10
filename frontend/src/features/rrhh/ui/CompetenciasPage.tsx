@@ -8,7 +8,7 @@ type Competencia = { id: number; codigo: string; nombre: string; descripcion?: s
 type Escala = { id: number; nombre: string; tipo: string; descripcion?: string | null };
 type Nivel = { id: number; escala_id: number; codigo: string; etiqueta: string; valor?: number | null; orden: number };
 
-type Api = { get<T>(path: string, params?: Record<string, unknown>): Promise<T>; post<T = unknown>(path: string, body?: unknown): Promise<T> };
+type Api = { get<T>(path: string, params?: Record<string, unknown>): Promise<T>; post<T = unknown>(path: string, body?: unknown): Promise<T>; put<T = unknown>(path: string, body: unknown): Promise<T>; delete<T = unknown>(path: string): Promise<T> };
 
 export function CompetenciasPage({ apiClient }: { apiClient: Api }) {
   const qc = useQueryClient();
