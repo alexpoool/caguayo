@@ -99,6 +99,14 @@ class RrhhContratoService:
             raise HTTPException(400, "Un empleado no puede ser su propio supervisor")
         if values.get("estado", obj.estado) not in ("activo", "suspendido", "finalizado", "cancelado"):
             raise HTTPException(400, "Estado de contrato inválido")
+        if values.get("estado", obj.estado) in ("activo", "suspendido"):
+            otros = await db.exec(select(RrhhContrato).where(
+                RrhhContrato.empleado_id == obj.empleado_id,
+                RrhhContrato.id_contrato != contrato_id,
+                RrhhContrato.estado.in_(("activo", "suspendido")),
+            ))
+            if otros.first():
+                raise HTTPException(409, "Para renovar un contrato crea uno nuevo; no reactives un contrato histórico.")
         supervisor = values.get("supervisor", obj.supervisor)
         if supervisor is not None and (
             supervisor == obj.empleado_id or not await db.get(RrhhEmpleado, supervisor)
