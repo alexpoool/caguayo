@@ -184,6 +184,7 @@ __all__ = [
     "RrhhCalificacion",
     "RrhhTipoPago",
     "RrhhEmpleado",
+    "RrhhContrato",
     "RrhhDepartamento",
     "RrhhPuesto",
     "RrhhDeduccion",
