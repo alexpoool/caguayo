@@ -42,7 +42,14 @@ export function EmpleadoContratoFormModal(p: Props) {
     e.preventDefault();
     if (personaNueva && (!persona.codigo_empleado.trim() || !persona.nombre.trim() || !persona.apellido.trim())) return;
     if (contrato.fecha_fin && contrato.fecha_fin < contrato.fecha_inicio) return;
-    const empleado = personaNueva ? {\n      ...persona, codigo_empleado: persona.codigo_empleado.trim(),\n      nombre: persona.nombre.trim(), apellido: persona.apellido.trim(),\n      carnet_identidad: persona.carnet_identidad?.trim() || null,\n      correo: persona.correo?.trim() || null, telefono: persona.telefono?.trim() || null,\n      direccion: persona.direccion?.trim() || null, fecha_nacimiento: persona.fecha_nacimiento || null,\n    } : null;\n    p.onSubmit({ empleado, empleadoId: empleadoId ? Number(empleadoId) : null, contrato });
+    const empleado = personaNueva ? {
+      ...persona, codigo_empleado: persona.codigo_empleado.trim(),
+      nombre: persona.nombre.trim(), apellido: persona.apellido.trim(),
+      carnet_identidad: persona.carnet_identidad?.trim() || null,
+      correo: persona.correo?.trim() || null, telefono: persona.telefono?.trim() || null,
+      direccion: persona.direccion?.trim() || null, fecha_nacimiento: persona.fecha_nacimiento || null,
+    } : null;
+    p.onSubmit({ empleado, empleadoId: empleadoId ? Number(empleadoId) : null, contrato });
   };
   return <Modal isOpen={p.open} onClose={p.onClose} className="!max-w-4xl">
     <form onSubmit={enviar} className="space-y-5 p-2">
