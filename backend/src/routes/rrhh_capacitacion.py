@@ -509,10 +509,20 @@ async def listar_empleados_capacitacion(
     db: AsyncSession = Depends(get_session),
 ):
     department_id = await _department_scope(db, usuario, "rrhh_capacitacion_admin")
-    stmt = select(RrhhEmpleado).where(RrhhEmpleado.estado == "activo")
+    stmt = select(
+        RrhhEmpleado.id, RrhhEmpleado.codigo_empleado,
+        RrhhEmpleado.nombre, RrhhEmpleado.apellido,
+    ).where(RrhhEmpleado.estado == "activo")
     if department_id is not None:
         stmt = stmt.where(RrhhEmpleado.departamento_id == department_id)
-    return (await db.exec(stmt.order_by(RrhhEmpleado.nombre, RrhhEmpleado.apellido))).all()
+    rows = (await db.exec(stmt.order_by(
+        RrhhEmpleado.nombre, RrhhEmpleado.apellido
+    ))).all()
+    return [
+        {"id": row.id, "codigo_empleado": row.codigo_empleado,
+         "nombre": row.nombre, "apellido": row.apellido}
+        for row in rows
+    ]
 
 
 @router.get("/empleados/{empleado_id}/historial")
