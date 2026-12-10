@@ -18,6 +18,14 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    conn = op.get_bind()
+    conn.execute(sa.text("INSERT INTO funcionalidad (nombre) SELECT 'rrhh_competencias' WHERE NOT EXISTS (SELECT 1 FROM funcionalidad WHERE nombre = 'rrhh_competencias')"))
+    conn.execute(sa.text("""
+        INSERT INTO grupo_funcionalidad (id_grupo, id_funcionalidad)
+        SELECT g.id_grupo, f.id_funcionalidad FROM grupo g CROSS JOIN funcionalidad f
+        WHERE g.nombre = 'ADMINISTRADOR' AND f.nombre = 'rrhh_competencias'
+        AND NOT EXISTS (SELECT 1 FROM grupo_funcionalidad gf WHERE gf.id_grupo = g.id_grupo AND gf.id_funcionalidad = f.id_funcionalidad)
+    """))
     op.create_table(
         "rrhh_competencias",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -147,6 +155,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    conn = op.get_bind()
+    conn.execute(sa.text("DELETE FROM grupo_funcionalidad WHERE id_funcionalidad IN (SELECT id_funcionalidad FROM funcionalidad WHERE nombre = 'rrhh_competencias')"))
+    conn.execute(sa.text("DELETE FROM funcionalidad WHERE nombre = 'rrhh_competencias'"))
     op.drop_table("rrhh_historial_competencias")
     op.drop_table("rrhh_evidencias_competencia")
     op.drop_table("rrhh_competencias_empleado")
