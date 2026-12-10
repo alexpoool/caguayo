@@ -1,5 +1,5 @@
 """API inicial de competencias, escalas y perfiles RRHH."""
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
@@ -212,6 +212,19 @@ async def agregar_requisito(perfil_id: int, payload: RequisitoIn, _user=Depends(
     return item
 
 
+@router.delete("/perfiles/{perfil_id}/requisitos/{requisito_id}")
+async def quitar_requisito(perfil_id: int, requisito_id: int, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
+    perfil = await _get(db, RrhhVersionPerfilPuesto, perfil_id)
+    if perfil.estado != "BORRADOR":
+        raise HTTPException(409, "No se pueden modificar requisitos de una versión publicada")
+    requisito = await _get(db, RrhhPerfilPuestoCompetencia, requisito_id)
+    if requisito.version_perfil_id != perfil_id:
+        raise HTTPException(404, "El requisito no pertenece a esta versión")
+    await db.delete(requisito)
+    await db.commit()
+    return {"ok": True}
+
+
 @router.get("/perfiles/{perfil_id}")
 async def detalle_perfil(perfil_id: int, db: AsyncSession = Depends(get_session)):
     perfil = await _get(db, RrhhVersionPerfilPuesto, perfil_id)
@@ -315,7 +328,7 @@ async def actualizar_valoracion(valoracion_id: int, payload: ValoracionUpdate, _
     item.fecha_valoracion = payload.fecha_valoracion
     item.fuente = payload.fuente.strip().upper()
     item.observaciones = payload.observaciones
-    item.updated_at = __import__("datetime").datetime.now()
+    item.updated_at = datetime.now()
     db.add(RrhhHistorialCompetencia(
         competencia_empleado_id=item.id, nivel_anterior_id=anterior_nivel,
         nivel_nuevo_id=item.nivel_id, estado_anterior=anterior_estado,
