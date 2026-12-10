@@ -29,7 +29,8 @@ relación con Nómina.
 La migración elimina la FK y la restricción UNIQUE que vinculaban
 `pago_x_resultado.nomina_id` con `nomina.id`. La columna se conserva como
 dato legado, sin FK, para no perder la trazabilidad de los lotes existentes.
-El modelo y los DTO nuevos no la mapean ni la consultan.
+El modelo la mapea como campo técnico oculto para mantener el esquema alineado;
+ninguna consulta funcional ni DTO/API la expone o utiliza.
 
 ## Criterios de aceptación
 - Crear un pago con período y evaluaciones sin crear ni seleccionar nómina.
