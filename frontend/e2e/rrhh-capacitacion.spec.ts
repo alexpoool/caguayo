@@ -1,0 +1,92 @@
+import { expect, test } from '@playwright/test';
+
+const token = 'x.eyJleHAiOjk5OTk5OTk5OTl9.x';
+const funcionalidades = [
+  'dashboard',
+  'rrhh_capacitacion',
+  'rrhh_capacitacion_admin',
+  'rrhh_capacitacion_aprobar',
+  'rrhh_capacitacion_impartir',
+  'rrhh_cursos',
+  'rrhh_cursos_admin',
+  'rrhh_pdi',
+  'rrhh_pdi_admin',
+  'rrhh_certificaciones',
+  'rrhh_certificaciones_admin',
+];
+
+const sesion = {
+  token,
+  usuario: {
+    id_usuario: 1,
+    ci: '00000000000',
+    nombre: 'Ana',
+    primer_apellido: 'Pérez',
+    alias: 'ana',
+  },
+  funcionalidades: funcionalidades.map((nombre, index) => ({
+    id_funcionalidad: index + 1,
+    nombre,
+  })),
+  base_datos: 'caguayo_demo',
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(({ tokenGuardado, usuario, baseDatos }) => {
+    localStorage.setItem('auth_token', tokenGuardado);
+    localStorage.setItem('auth_user', JSON.stringify(usuario));
+    localStorage.setItem('auth_base_datos', baseDatos);
+  }, {
+    tokenGuardado: token,
+    usuario: sesion.usuario,
+    baseDatos: sesion.base_datos,
+  });
+
+  await page.route('**/api/v1/**', route =>
+    route.fulfill({ status: 200, json: [] }),
+  );
+  await page.route('**/api/v1/auth/me', route =>
+    route.fulfill({ status: 200, json: sesion }),
+  );
+});
+
+test('Capacitación abre con permisos y presenta sus áreas principales', async ({ page }) => {
+  await page.goto('/rrhh/capacitacion');
+
+  await expect(
+    page.getByRole('heading', { name: 'Gestión de capacitación' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cursos' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Convocatorias' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Instructores' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Instructores activos' }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Planes de desarrollo' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Plan individual de desarrollo' }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Certificaciones' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Certificaciones del empleado' }),
+  ).toBeVisible();
+});
+
+test('Capacitación no desborda horizontalmente en móvil, tablet y escritorio', async ({ page }) => {
+  await page.goto('/rrhh/capacitacion');
+  await expect(
+    page.getByRole('heading', { name: 'Gestión de capacitación' }),
+  ).toBeVisible();
+
+  for (const width of [320, 360, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow, 'desborde a ' + width + 'px').toBeLessThanOrEqual(1);
+  }
+});
