@@ -170,13 +170,21 @@ class RrhhEmpleadoService:
         ids = [e.id for e in empleados if e.id is not None]
         if not ids:
             return {}
-        result = await db.exec(
-            select(RrhhContrato).where(RrhhContrato.empleado_id.in_(ids))
-            .order_by(RrhhContrato.fecha_inicio.desc(), RrhhContrato.id_contrato.desc())
-        )
+        hoy = date.today()
+        vigentes = await db.exec(select(RrhhContrato).where(
+            RrhhContrato.empleado_id.in_(ids), RrhhContrato.fecha_inicio <= hoy,
+            or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy),
+        ).order_by(RrhhContrato.fecha_inicio.desc(), RrhhContrato.id_contrato.desc()))
         actuales = {}
-        for contrato in result.all():
+        for contrato in vigentes.all():
             actuales.setdefault(contrato.empleado_id, contrato)
+        faltantes = set(ids) - set(actuales)
+        if faltantes:
+            historicos = await db.exec(select(RrhhContrato).where(
+                RrhhContrato.empleado_id.in_(faltantes)
+            ).order_by(RrhhContrato.fecha_inicio.desc(), RrhhContrato.id_contrato.desc()))
+            for contrato in historicos.all():
+                actuales.setdefault(contrato.empleado_id, contrato)
         return actuales
 
     async def _vacaciones_activas(self, db: AsyncSession, empleados: List[RrhhEmpleado]) -> set:
@@ -298,37 +306,48 @@ class RrhhEmpleadoService:
 
     @staticmethod
     def _filtro_laboral(campo: str, valor):
+        hoy = date.today()
         existe = select(RrhhContrato.id_contrato).where(
             RrhhContrato.empleado_id == RrhhEmpleado.id
         ).exists()
         coincide = select(RrhhContrato.id_contrato).where(
             RrhhContrato.empleado_id == RrhhEmpleado.id,
             getattr(RrhhContrato, campo) == valor,
+            RrhhContrato.fecha_inicio <= hoy,
+            or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy),
         ).exists()
         return or_(coincide, and_(~existe, getattr(RrhhEmpleado, campo) == valor))
 
     @staticmethod
     def _filtro_estado(estado: str):
-        existe = select(RrhhContrato.id_contrato).where(
-            RrhhContrato.empleado_id == RrhhEmpleado.id
+        hoy = date.today()
+        vigente = select(RrhhContrato.id_contrato).where(
+            RrhhContrato.empleado_id == RrhhEmpleado.id,
+            RrhhContrato.fecha_inicio <= hoy,
+            or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy),
+            RrhhContrato.estado.in_(("activo", "suspendido")),
         ).exists()
-        estados = {
-            "activo": ("activo",), "suspendido": ("suspendido",),
-            "terminado": ("finalizado", "cancelado"),
-        }
         if estado == "vacaciones":
             solicitud = select(RrhhSolicitud.id).where(
                 RrhhSolicitud.empleado_id == RrhhEmpleado.id,
                 RrhhSolicitud.tipo == "vacaciones", RrhhSolicitud.estado == "aprobada",
-                RrhhSolicitud.fecha_inicio <= date.today(),
-                RrhhSolicitud.fecha_fin >= date.today(),
+                RrhhSolicitud.fecha_inicio <= hoy, RrhhSolicitud.fecha_fin >= hoy,
             ).exists()
-            return or_(solicitud, and_(~existe, RrhhEmpleado.estado == "vacaciones"))
-        coincide = select(RrhhContrato.id_contrato).where(
-            RrhhContrato.empleado_id == RrhhEmpleado.id,
-            RrhhContrato.estado.in_(estados[estado]),
-        ).exists()
-        return or_(coincide, and_(~existe, RrhhEmpleado.estado == estado))
+            return or_(solicitud, and_(~vigente, RrhhEmpleado.estado == "vacaciones"))
+        if estado == "terminado":
+            finalizado = select(RrhhContrato.id_contrato).where(
+                RrhhContrato.empleado_id == RrhhEmpleado.id,
+                RrhhContrato.estado.in_(("finalizado", "cancelado")),
+            ).exists()
+            return or_(and_(finalizado, ~vigente), and_(~finalizado, RrhhEmpleado.estado == "terminado"))
+        return or_(
+            select(RrhhContrato.id_contrato).where(
+                RrhhContrato.empleado_id == RrhhEmpleado.id,
+                RrhhContrato.estado == estado, RrhhContrato.fecha_inicio <= hoy,
+                or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy),
+            ).exists(),
+            and_(~existe, RrhhEmpleado.estado == estado),
+        )
 
     async def listar(
         self,
