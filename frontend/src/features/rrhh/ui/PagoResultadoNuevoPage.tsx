@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import { addYears } from '@/utils/fecha';
 
@@ -16,7 +16,6 @@ import {
   Save,
   Target,
   Users,
-  Wallet,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -79,10 +78,6 @@ const GRADIENTE =
 export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchParams] = useSearchParams();
-  const nominaParam = Number(searchParams.get('nomina')) || null;
-
-  const [nominaId, setNominaId] = useState<number | ''>(nominaParam ?? '');
   const [periodoId, setPeriodoId] = useState<number | ''>('');
   const [descripcion, setDescripcion] = useState('');
   const [monto, setMonto] = useState('');
@@ -93,24 +88,6 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [modalPeriodo, setModalPeriodo] = useState(false);
   const periodoInicializado = useRef<number | null>(null);
-  const nominaInicializada = useRef<number | null>(null);
-
-  const { data: nominas = [], isLoading: cargandoNominas } = useQuery({
-    queryKey: ['rrhh', 'nomina', 'confirmadas'],
-    queryFn: () => casosUso.listarNominas({ estado: 'nomina', limit: 1000 }),
-  });
-
-  const { data: nominaDetalle } = useQuery({
-    queryKey: ['rrhh', 'nomina', nominaParam],
-    queryFn: () => casosUso.obtenerNomina(nominaParam as number),
-    enabled: nominaParam !== null,
-  });
-
-  const nominaSeleccionada = nominaParam
-    ? nominaDetalle
-    : nominas.find((nomina) => nomina.id === nominaId) ?? null;
-  const nominaFijada = nominaParam !== null;
-  const sinPeriodo = Boolean(nominaSeleccionada && !nominaSeleccionada.periodo_id);
 
   const { data: periodos = [], isLoading: cargandoPeriodos } = useQuery({
     queryKey: ['rrhh', 'catalogos', 'periodos-evaluacion', 'activos'],
@@ -122,7 +99,6 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
     queryKey: ['rrhh', 'pagos-resultado', 'nomina', nominaId || null],
     queryFn: () =>
       casosUso.listarPagosResultado({
-        nomina_id: Number(nominaId),
         limit: 1,
       }),
     enabled: nominaId !== '',
@@ -153,9 +129,7 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
     }
   }, [nominaSeleccionada]);
 
-  // Un periodo solo se puede pagar una vez: el selector oculta los ya pagados.
-  // Se conserva el periodo de la nómina aunque ya esté pagado para mostrar el
-  // aviso en lugar de dejar el selector vacío.
+  // Cada periodo solo admite un lote de pago por resultado.
   const periodosDisponibles = useMemo(
     () =>
       periodos.filter(
@@ -272,7 +246,6 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
     onSuccess: (creado) => {
       toast.success('Pago por resultado creado');
       queryClient.invalidateQueries({ queryKey: ['rrhh', 'pagos-resultado'] });
-      queryClient.invalidateQueries({ queryKey: ['rrhh', 'nomina'] });
       queryClient.invalidateQueries({
         queryKey: ['rrhh', 'catalogos', 'periodos-evaluacion'],
       });
@@ -285,13 +258,6 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (nominaId === '') errs.nomina = 'Selecciona una nómina confirmada';
-    else if (pagoExistente) {
-      errs.nomina = 'Ya existe un pago por resultado para esta nómina';
-    } else if (sinPeriodo) {
-      errs.nomina =
-        'La nómina no tiene periodo; edítala y asígnale uno antes de pagar';
-    }
     if (!periodoId) errs.periodo = 'Selecciona un periodo';
     else if (yaPagado) {
       errs.periodo = 'Ya existe un pago por resultado para este periodo';
@@ -318,10 +284,7 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
     createMutation.mutate();
   };
 
-  const volver = () =>
-    nominaParam
-      ? navigate(`/rrhh/nomina/${nominaParam}`)
-      : navigate('/rrhh/pagos-resultado');
+  const volver = () => navigate('/rrhh/pagos-resultado');
 
   return (
     <div className="space-y-4 animate-fade-in-up">
@@ -343,9 +306,7 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
               Nuevo pago por resultado
             </h1>
             <p className="text-sm text-gray-500">
-              {nominaParam
-                ? 'Pago para una nómina concreta: revisa el periodo y define el monto.'
-                : 'Elige la nómina y el periodo, revisa a los empleados y define el monto.'}
+              Selecciona un periodo de evaluación, revisa los empleados y define el monto a distribuir.
             </p>
           </div>
         </div>
@@ -355,100 +316,10 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
         <Card>
           <CardHeader className="pb-3">
             <h2 className="text-base font-semibold text-gray-900">
-              1. Nómina y periodo
+              1. Periodo y distribución
             </h2>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="nomina">Nómina *</Label>
-              {nominaFijada ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-brand-200 bg-brand-50/60 px-3 py-2">
-                  <div className="flex items-center gap-2">
-                    <Wallet className="h-4 w-4 text-brand-600" />
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">
-                        {nominaDetalle?.descripcion ||
-                          `Nómina #${nominaParam}`}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        Nómina #{nominaParam}
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigate(`/rrhh/nomina/${nominaParam}`)}
-                  >
-                    Ver nómina
-                  </Button>
-                </div>
-              ) : (
-                <select
-                  id="nomina"
-                  value={nominaId}
-                  disabled={cargandoNominas}
-                  onChange={(e) => {
-                    const id = e.target.value
-                      ? Number(e.target.value)
-                      : '';
-                    nominaInicializada.current = null;
-                    setNominaId(id);
-                    setErrores({});
-                  }}
-                  className={`w-full rounded-md border px-3 py-2 text-sm transition-all duration-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-500 ${
-                    errores.nomina ? 'border-red-500' : 'border-gray-300'
-                  }`}
-                >
-                  <option value="">Selecciona una nómina confirmada</option>
-                  {nominas.map((nomina) => (
-                    <option key={nomina.id} value={nomina.id}>
-                      #{nomina.id} · {nomina.descripcion}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {errores.nomina && (
-                <p className="flex items-center gap-1 text-xs text-red-600">
-                  <AlertCircle className="h-3 w-3" />
-                  {errores.nomina}
-                </p>
-              )}
-              {pagoExistente && (
-                <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span className="flex-1">
-                    Esta nómina ya tiene un pago por resultado.
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      navigate(
-                        `/rrhh/pagos-resultado/${pagoExistente.id_pago_x_resultado}`
-                      )
-                    }
-                  >
-                    Ver pago
-                  </Button>
-                </div>
-              )}
-              {sinPeriodo && (
-                <p className="flex items-start gap-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-                  <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
-                  Esta nómina no tiene periodo asignado. Edítala y asígnale uno
-                  antes de generar el pago por resultado.
-                </p>
-              )}
-              {!nominaFijada && nominas.length === 0 && !cargandoNominas && (
-                <p className="text-xs text-amber-600">
-                  No hay nóminas confirmadas. Confirma una nómina primero.
-                </p>
-              )}
-            </div>
-
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor="periodo_evaluacion">
