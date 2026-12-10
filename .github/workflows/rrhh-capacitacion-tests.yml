@@ -1,0 +1,87 @@
+name: RRHH Capacitación API tests
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "backend/src/routes/rrhh_capacitacion.py"
+      - "backend/src/models/rrhh_capacitacion.py"
+      - "backend/tests/test_rrhh_capacitacion_fase2.py"
+      - "backend/alembic/versions/rrhh_capacitacion_fase2.py"
+      - "backend/scripts/prepare_rrhh_capacitacion_migration_test.py"
+      - "backend/scripts/verify_rrhh_capacitacion_migration.py"
+      - "backend/pyproject.toml"
+      - "backend/uv.lock"
+      - ".github/workflows/rrhh-capacitacion-tests.yml"
+  push:
+    branches: [dev]
+    paths:
+      - "backend/src/routes/rrhh_capacitacion.py"
+      - "backend/src/models/rrhh_capacitacion.py"
+      - "backend/tests/test_rrhh_capacitacion_fase2.py"
+      - "backend/alembic/versions/rrhh_capacitacion_fase2.py"
+      - "backend/pyproject.toml"
+      - "backend/uv.lock"
+      - ".github/workflows/rrhh-capacitacion-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rrhh-capacitacion-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-contracts:
+    name: Capacitación API contracts
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/caguayo_test
+      AUTH_DATABASE: caguayo_test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: caguayo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d caguayo_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install backend dependencies
+        run: uv sync --frozen
+
+      - name: Run Capacitación API tests
+        run: uv run pytest tests/test_rrhh_capacitacion_fase2.py -q
+
+      - name: Prepare disposable database at Fase 1
+        run: uv run python scripts/prepare_rrhh_capacitacion_migration_test.py
+
+      - name: Validate incremental Fase 2 migration
+        run: uv run alembic upgrade head
+
+      - name: Verify migrated schema and permissions
+        run: uv run python scripts/verify_rrhh_capacitacion_migration.py

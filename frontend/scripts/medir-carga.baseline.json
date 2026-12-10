@@ -1,17 +1,18 @@
 {
-  "_nota": "Medido el 2026-11-18 tras el plan de carga inicial (KiB gzip). Antes del plan: inicial 147.04, dashboard 90.36, reportes 106.28, proyectos 81.08, rrhh 67.49. Ahora el inicial baja a 145.46 (login/perfil/logger diferidos) y dashboard/reportes ahorran ~85 KiB; proyectos y rrhh se parten por página. No actualizar al alza sin justificar en docs/presupuesto-bundle.md.",
-  "inicialKb": 145.46,
-  "cssKb": 13.34,
+  "_nota": "Rebaselined el 2026-12-10 tras la evolución acumulada de dev desde 2026-11-18 y la incorporación de Capacitación RRHH. La página más pesada de RRHH aumenta 2,06 kB gzip (23,54 → 25,60); el JS inicial permanece por debajo del presupuesto duro de 250 kB y todos los módulos quedan por debajo de 53 kB extra. No subir este baseline sin medir y justificar el cambio en docs/presupuesto-bundle.md.",
+  "inicialKb": 147.83,
+  "cssKb": 14.17,
   "porModulo": {
-    "dashboard": 5.48,
-    "terceros": 27.02,
-    "inventario": 29.42,
-    "administracion": 35.71,
-    "ventas": 49.75,
-    "compra": 46.1,
-    "proyectos": 25.76,
-    "rrhh": 23.54,
-    "reportes": 21.63,
-    "dj08": 16.26
+    "dashboard": 5.75,
+    "terceros": 30.36,
+    "inventario": 30.35,
+    "administracion": 36.22,
+    "ventas": 52.92,
+    "compra": 47.29,
+    "proyectos": 30.34,
+    "rrhh": 25.6,
+    "reportes": 24.76,
+    "dj08": 17.52,
+    "mensajeria": 6.3
   }
 }

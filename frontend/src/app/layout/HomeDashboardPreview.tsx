@@ -4,14 +4,15 @@ import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis
 import { useAuth } from '@/shared/ui/auth';
 import { useEmpresa } from '@/config/branding';
 import { FUNCIONALIDADES_POR_MODULO } from '@/config/rutas';
+import { PALETA } from '@/config/paleta';
 
 const MODULE_META = [
-  { key: 'terceros', label: 'Terceros', icon: Users, color: '#2878F0' },
-  { key: 'compra', label: 'Compra', icon: ShoppingCart, color: '#F59A32' },
-  { key: 'venta', label: 'Tienda', icon: Store, color: '#8B5CF6' },
-  { key: 'proyecto', label: 'Proyectos', icon: Wrench, color: '#0EA5A4' },
-  { key: 'inventario', label: 'Inventario', icon: Boxes, color: '#10A879' },
-  { key: 'reportes', label: 'Reportes', icon: BarChart3, color: '#7C5CE7' },
+  { key: 'terceros', label: 'Terceros', icon: Users, color: PALETA.brand[500] },
+  { key: 'compra', label: 'Compra', icon: ShoppingCart, color: PALETA.warning[500] },
+  { key: 'venta', label: 'Tienda', icon: Store, color: PALETA.brand[700] },
+  { key: 'proyecto', label: 'Proyectos', icon: Wrench, color: PALETA.success[600] },
+  { key: 'inventario', label: 'Inventario', icon: Boxes, color: PALETA.success[600] },
+  { key: 'reportes', label: 'Reportes', icon: BarChart3, color: PALETA.brand[600] },
 ];
 
 const MODULES = MODULE_META.map(module => ({
@@ -33,8 +34,8 @@ export function HomeDashboardPreview() {
   const chartData = available.map(module => ({ name: module.label, funcionalidades: module.count, color: module.color }));
 
   return (
-    <div className="min-h-full w-full space-y-5 bg-[#F4F7FF] p-1 sm:p-2">
-      <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-[#092E83] via-[#1256C8] to-[#3288F4] px-6 py-7 text-white shadow-lg sm:px-9 sm:py-8">
+    <div className="min-h-full w-full space-y-5 bg-brand-50 p-1 sm:p-2">
+      <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-brand-900 via-brand-700 to-brand-500 px-6 py-7 text-white shadow-lg sm:px-9 sm:py-8">
         <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border-[34px] border-white/10" />
         <div className="pointer-events-none absolute -bottom-36 right-1/4 h-72 w-72 rounded-full bg-blue-300/10 blur-2xl" />
         <div className="relative max-w-3xl">
@@ -81,10 +82,10 @@ export function HomeDashboardPreview() {
             <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 10, right: 12, left: -18, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E8EEF9" />
-                  <XAxis dataKey="name" tick={{ fill: '#64748B', fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fill: '#64748B', fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <Tooltip cursor={{ fill: '#F3F7FF' }} formatter={(value) => [value ?? 0, 'Funcionalidades']} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={PALETA.brand[100]} />
+                  <XAxis dataKey="name" tick={{ fill: PALETA.neutral.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fill: PALETA.neutral.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <Tooltip cursor={{ fill: PALETA.brand[50] }} formatter={(value) => [value ?? 0, 'Funcionalidades']} />
                   <Bar dataKey="funcionalidades" radius={[7, 7, 0, 0]} maxBarSize={54}>
                     {chartData.map((entry) => <Cell key={entry.name} fill={entry.color} />)}
                   </Bar>

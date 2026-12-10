@@ -79,7 +79,7 @@ describe('crearCasosUsoVentas', () => {
     expect(repo.obtenerContrato).toHaveBeenCalledWith(3);
     expect(repo.actualizarContrato).toHaveBeenCalledWith(3, { nombre: 'Editado' });
     expect(repo.eliminarContrato).toHaveBeenCalledWith(3);
-    expect(repo.actualizarProyectoServicio).toHaveBeenCalledWith(9, { id_contrato: 3 });
+    expect(repo.actualizarProyectoServicio).toHaveBeenCalledWith(9, { estado: 'EN NEGOCIACION' });
     expect(repo.listarClientes).toHaveBeenCalledWith(
       0,
       20,

@@ -143,9 +143,9 @@ export function HomePage() {
   return (
     <div className="min-h-full w-full bg-surface">
       <div className="p-4 md:p-6 space-y-6">
-        <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-[#092E83] via-[#1256C8] to-[#3288F4] px-6 py-7 text-white shadow-lg sm:px-9 sm:py-8">
+        <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-brand-900 via-brand-700 to-brand-500 px-6 py-7 text-white shadow-lg sm:px-9 sm:py-8">
           <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border-[34px] border-white/10" />
-          <div className="pointer-events-none absolute -bottom-36 right-1/4 h-72 w-72 rounded-full bg-blue-300/10 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-36 right-1/4 h-72 w-72 rounded-full bg-brand-300/10 blur-2xl" />
           <div className="relative max-w-3xl">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-blue-100">Panel personal · {empresa.nombre}</p>
             <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">¡Bienvenido, {user?.nombre || 'Usuario'}! <span aria-hidden="true">👋</span></h1>
