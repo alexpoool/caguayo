@@ -469,9 +469,10 @@ async def registrar_asistencia(sesion_id: int, inscripcion_id: int, payload: Asi
 
 @router.put("/inscripciones/{inscripcion_id}/resultado")
 async def guardar_resultado(inscripcion_id: int, payload: ResultadoIn,
-                            _=Depends(_permission("rrhh_capacitacion_impartir")),
+                            usuario: dict = Depends(_permission("rrhh_capacitacion_impartir")),
                             db: AsyncSession = Depends(get_session)):
     inscripcion = await _get(db, RrhhInscripcionCapacitacion, inscripcion_id)
+    await _assert_employee_scope(db, usuario, inscripcion.empleado_id, "rrhh_capacitacion_admin")
     estado = payload.resultado.upper()
     if estado not in {"PENDIENTE", "APROBADO", "DESAPROBADO", "NO_EVALUADO"}:
         raise HTTPException(422, "Resultado no válido")
