@@ -67,8 +67,6 @@ class RrhhPagoResultadoRead(SQLModel):
 
 class RrhhPagoResultadoListado(SQLModel):
     id_pago_x_resultado: int
-    nomina_id: Optional[int] = None
-    nomina_descripcion: Optional[str] = None
     periodo_evaluacion_id: int
     periodo_nombre: Optional[str] = None
     descripcion: Optional[str] = None
