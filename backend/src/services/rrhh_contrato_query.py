@@ -23,7 +23,7 @@ async def contratos_vigentes(db: AsyncSession, empleado_ids, fecha: date) -> dic
     return encontrados
 
 
-async def contratos_para_registros(db: AsyncSession, registros, empleado_attr: str, fecha_attr: str) -> dict:
+async def contratos_para_registros(db: AsyncSession, registros, empleado_attr: str, fecha_attr: str, id_attr: str = "id") -> dict:
     """Resuelve en una consulta el contrato aplicable a cada registro fechado."""
     if not registros:
         return {}
@@ -46,5 +46,5 @@ async def contratos_para_registros(db: AsyncSession, registros, empleado_attr: s
                          if c.fecha_inicio <= fecha and
                          (c.fecha_fin is None or c.fecha_fin >= fecha)), None)
         if contrato:
-            salida[getattr(registro, "id")] = contrato
+            salida[getattr(registro, id_attr)] = contrato
     return salida
