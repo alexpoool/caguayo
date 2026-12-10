@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Plus, Search, Save, X } from 'lucide-react';
+import { BookOpen, Plus, Search, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
 import { CompetenciasGestionPanel } from './CompetenciasGestionPanel';
