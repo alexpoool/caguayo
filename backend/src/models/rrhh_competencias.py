@@ -1,5 +1,6 @@
 """Modelos base de Gestión de Competencias (Fase 1)."""
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
@@ -47,7 +48,7 @@ class RrhhNivelEscala(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     escala_id: int = Field(foreign_key="rrhh_escalas_competencia.id", index=True)
     codigo: str = Field(max_length=20)
-    valor: Optional[Numeric] = Field(default=None, sa_column=Column(Numeric(8, 2), nullable=True))
+    valor: Optional[Decimal] = Field(default=None, sa_column=Column(Numeric(8, 2), nullable=True))
     etiqueta: str = Field(max_length=80)
     descripcion: Optional[str] = Field(default=None, sa_type=Text)
     orden: int = Field(default=1)
