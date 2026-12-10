@@ -40,6 +40,8 @@ class RrhhContratoService:
         empleado = await db.get(RrhhEmpleado, empleado_id)
         if not empleado:
             raise HTTPException(404, "Empleado no encontrado")
+        if not empleado.activo:
+            raise HTTPException(409, "El expediente está inactivo; reactívalo antes de crear un contrato")
         if data.fecha_fin and data.fecha_fin < data.fecha_inicio:
             raise HTTPException(400, "La fecha fin no puede ser anterior al inicio")
         if data.estado not in ("activo", "suspendido", "finalizado", "cancelado"):
