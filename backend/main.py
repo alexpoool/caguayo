@@ -56,6 +56,14 @@ from src.models import (
     RrhhSolicitud,
     RrhhNomina,
     RrhhNominaEmpleado,
+    RrhhCompetencia,
+    RrhhEscalaCompetencia,
+    RrhhNivelEscala,
+    RrhhVersionPerfilPuesto,
+    RrhhPerfilPuestoCompetencia,
+    RrhhCompetenciaEmpleado,
+    RrhhEvidenciaCompetencia,
+    RrhhHistorialCompetencia,
 )
 
 logging.basicConfig(
@@ -109,6 +117,14 @@ __all_models__ = [
     RrhhSolicitud,
     RrhhNomina,
     RrhhNominaEmpleado,
+    RrhhCompetencia,
+    RrhhEscalaCompetencia,
+    RrhhNivelEscala,
+    RrhhVersionPerfilPuesto,
+    RrhhPerfilPuestoCompetencia,
+    RrhhCompetenciaEmpleado,
+    RrhhEvidenciaCompetencia,
+    RrhhHistorialCompetencia,
 ]
 
 app = FastAPI(

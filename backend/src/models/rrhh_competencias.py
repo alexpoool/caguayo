@@ -84,7 +84,7 @@ class RrhhPerfilPuestoCompetencia(SQLModel, table=True):
     escala_id: int = Field(foreign_key="rrhh_escalas_competencia.id")
     nivel_requerido_id: int
     obligatoria: bool = Field(default=True)
-    peso: Optional[Numeric] = Field(default=None, sa_column=Column(Numeric(5, 2), nullable=True))
+    peso: Optional[Decimal] = Field(default=None, sa_column=Column(Numeric(5, 2), nullable=True))
     criticidad: str = Field(default="MEDIA", max_length=20)
 
 
