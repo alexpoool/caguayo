@@ -22,6 +22,7 @@ def test_training_operations_routes_exist():
     assert ("/rrhh/capacitacion/convocatorias", "GET") in routes
     assert ("/rrhh/capacitacion/convocatorias", "POST") in routes
     assert ("/rrhh/capacitacion/convocatorias/{convocatoria_id}/sesiones", "GET") in routes
+    assert ("/rrhh/capacitacion/convocatorias/{convocatoria_id}/inscripciones", "GET") in routes
     assert ("/rrhh/capacitacion/convocatorias/{convocatoria_id}/inscripciones", "POST") in routes
     assert ("/rrhh/capacitacion/inscripciones/{inscripcion_id}/decision", "POST") in routes
     assert ("/rrhh/capacitacion/sesiones/{sesion_id}/inscripciones/{inscripcion_id}/asistencia", "PUT") in routes
