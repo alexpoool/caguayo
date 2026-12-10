@@ -835,9 +835,14 @@ class RrhhEvaluacionService:
         if hasta is not None:
             statement = statement.where(RrhhEvaluacion.inicio_periodo <= hasta)
         if departamento_id is not None:
-            statement = statement.join(
-                RrhhEmpleado, RrhhEvaluacion.empleado_id == RrhhEmpleado.id
-            ).where(RrhhEmpleado.departamento_id == departamento_id)
+            contrato_depto = select(RrhhContrato.id_contrato).where(
+                RrhhContrato.empleado_id == RrhhEvaluacion.empleado_id,
+                RrhhContrato.departamento_id == departamento_id,
+                RrhhContrato.fecha_inicio <= RrhhEvaluacion.inicio_periodo,
+                or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= RrhhEvaluacion.inicio_periodo),
+                RrhhContrato.estado != "cancelado",
+            ).exists()
+            statement = statement.where(contrato_depto)
 
         result = await db.exec(statement)
         filas = list(result.all())
