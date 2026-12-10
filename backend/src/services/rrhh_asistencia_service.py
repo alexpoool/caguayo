@@ -54,11 +54,20 @@ class RrhhAsistenciaService:
         if not empleado:
             raise HTTPException(status_code=404, detail="El empleado no existe")
         if solo_activo:
-            contrato = (await contratos_vigentes(db, [empleado_id], fecha or date.today())).get(empleado_id)
-            estado = contrato.estado if contrato else empleado.estado
+            fecha_efectiva = fecha or date.today()
+            contrato = (await contratos_vigentes(db, [empleado_id], fecha_efectiva)).get(empleado_id)
+            ultimo = None
+            if contrato is None:
+                result = await db.exec(select(RrhhContrato).where(
+                    RrhhContrato.empleado_id == empleado_id
+                ).order_by(RrhhContrato.fecha_inicio.desc(), RrhhContrato.id_contrato.desc()).limit(1))
+                ultimo = result.first()
+            estado = contrato.estado if contrato else (
+                "terminado" if ultimo else empleado.estado
+            )
             contrato_terminado_vigente = (
                 contrato is not None and contrato.estado == "finalizado"
-                and contrato.fecha_fin is not None and contrato.fecha_fin >= (fecha or date.today())
+                and contrato.fecha_fin is not None and contrato.fecha_fin >= fecha_efectiva
             )
             if not empleado.activo or estado == "suspendido" or (
                 estado in ("terminado", "cancelado") and not contrato_terminado_vigente
