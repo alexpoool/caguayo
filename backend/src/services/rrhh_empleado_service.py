@@ -15,6 +15,7 @@ Reglas de negocio de esta fase:
 """
 
 from datetime import date
+from types import SimpleNamespace
 from typing import List, Optional
 
 from fastapi import HTTPException
@@ -165,6 +166,36 @@ class RrhhEmpleadoService:
 
     # ── Asignaciones resueltas ──────────────────────────────────────────────
 
+    async def _contratos_recientes(self, db: AsyncSession, empleados: List[RrhhEmpleado]) -> dict:
+        ids = [e.id for e in empleados if e.id is not None]
+        if not ids:
+            return {}
+        result = await db.exec(
+            select(RrhhContrato).where(RrhhContrato.empleado_id.in_(ids))
+            .order_by(RrhhContrato.fecha_inicio.desc(), RrhhContrato.id_contrato.desc())
+        )
+        actuales = {}
+        for contrato in result.all():
+            actuales.setdefault(contrato.empleado_id, contrato)
+        return actuales
+
+    @staticmethod
+    def _datos_laborales(empleado: RrhhEmpleado, contrato: Optional[RrhhContrato]) -> dict:
+        data = RrhhEmpleadoRead.model_validate(empleado).model_dump()
+        if not contrato:
+            return data
+        data.update({
+            "puesto_id": contrato.puesto_id, "puesto_descripcion": contrato.puesto_descripcion,
+            "departamento_id": contrato.departamento_id, "tipo_contrato_id": contrato.tipo_contrato_id,
+            "supervisor": contrato.supervisor, "fecha_contratacion": contrato.fecha_inicio,
+            "salario": contrato.salario, "tipo_asistencia": contrato.tipo_asistencia,
+            "horas_a_trabajar": contrato.horas_a_trabajar, "dias_a_trabajar": contrato.dias_a_trabajar,
+            "horario_inicio": contrato.horario_inicio, "horario_final": contrato.horario_final,
+            "estado": {"activo": "activo", "suspendido": "suspendido",
+                       "finalizado": "terminado", "cancelado": "terminado"}[contrato.estado],
+        })
+        return data
+
     async def _nombres_asignaciones(
         self, db: AsyncSession, empleados: List[RrhhEmpleado]
     ) -> dict:
@@ -234,15 +265,21 @@ class RrhhEmpleadoService:
         empleado = await db.get(RrhhEmpleado, id)
         if not empleado:
             raise HTTPException(status_code=404, detail=f"{self.model_name} no encontrado")
-        detalle = RrhhEmpleadoDetalle.model_validate(empleado)
-        nombres = await self._nombres_asignaciones(db, [empleado])
-        detalle.puesto_nombre = nombres["puesto"].get(empleado.puesto_id)
-        detalle.departamento_nombre = nombres["departamento"].get(empleado.departamento_id)
-        detalle.tipo_contrato_nombre = nombres["tipo_contrato"].get(empleado.tipo_contrato_id)
-        detalle.supervisor_nombre = nombres["supervisor"].get(empleado.supervisor)
-        detalle.usuario_vinculado = await self._usuario_vinculado(
-            db, empleado.carnet_identidad
+        contratos = await self._contratos_recientes(db, [empleado])
+        contrato = contratos.get(id)
+        detalle = RrhhEmpleadoDetalle(**self._datos_laborales(empleado, contrato))
+        fuente = SimpleNamespace(
+            puesto_id=contrato.puesto_id if contrato else empleado.puesto_id,
+            departamento_id=contrato.departamento_id if contrato else empleado.departamento_id,
+            tipo_contrato_id=contrato.tipo_contrato_id if contrato else empleado.tipo_contrato_id,
+            supervisor=contrato.supervisor if contrato else empleado.supervisor,
         )
+        nombres = await self._nombres_asignaciones(db, [fuente])
+        detalle.puesto_nombre = nombres["puesto"].get(fuente.puesto_id)
+        detalle.departamento_nombre = nombres["departamento"].get(fuente.departamento_id)
+        detalle.tipo_contrato_nombre = nombres["tipo_contrato"].get(fuente.tipo_contrato_id)
+        detalle.supervisor_nombre = nombres["supervisor"].get(fuente.supervisor)
+        detalle.usuario_vinculado = await self._usuario_vinculado(db, empleado.carnet_identidad)
         return detalle
 
     async def listar(
@@ -295,16 +332,25 @@ class RrhhEmpleadoService:
         filas = list(result.all())
         if not filas:
             return []
-        nombres = await self._nombres_asignaciones(db, filas)
+        contratos = await self._contratos_recientes(db, filas)
+        fuentes = [
+            SimpleNamespace(
+                puesto_id=contratos[e.id].puesto_id if e.id in contratos else e.puesto_id,
+                departamento_id=contratos[e.id].departamento_id if e.id in contratos else e.departamento_id,
+                tipo_contrato_id=contratos[e.id].tipo_contrato_id if e.id in contratos else e.tipo_contrato_id,
+                supervisor=contratos[e.id].supervisor if e.id in contratos else e.supervisor,
+            ) for e in filas
+        ]
+        nombres = await self._nombres_asignaciones(db, fuentes)
         return [
             RrhhEmpleadoListado(
-                **RrhhEmpleadoRead.model_validate(e).model_dump(),
-                puesto_nombre=nombres["puesto"].get(e.puesto_id),
-                departamento_nombre=nombres["departamento"].get(e.departamento_id),
-                tipo_contrato_nombre=nombres["tipo_contrato"].get(e.tipo_contrato_id),
-                supervisor_nombre=nombres["supervisor"].get(e.supervisor),
+                **self._datos_laborales(e, contratos.get(e.id)),
+                puesto_nombre=nombres["puesto"].get(fuentes[i].puesto_id),
+                departamento_nombre=nombres["departamento"].get(fuentes[i].departamento_id),
+                tipo_contrato_nombre=nombres["tipo_contrato"].get(fuentes[i].tipo_contrato_id),
+                supervisor_nombre=nombres["supervisor"].get(fuentes[i].supervisor),
             )
-            for e in filas
+            for i, e in enumerate(filas)
         ]
 
     async def buscar(
