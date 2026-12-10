@@ -689,9 +689,14 @@ class RrhhSolicitudService:
         if empleado_id is not None:
             statement = statement.where(RrhhSolicitud.empleado_id == empleado_id)
         if departamento_id is not None:
-            statement = statement.join(
-                RrhhEmpleado, RrhhSolicitud.empleado_id == RrhhEmpleado.id
-            ).where(RrhhEmpleado.departamento_id == departamento_id)
+            contrato_depto = select(RrhhContrato.id_contrato).where(
+                RrhhContrato.empleado_id == RrhhSolicitud.empleado_id,
+                RrhhContrato.departamento_id == departamento_id,
+                RrhhContrato.fecha_inicio <= RrhhSolicitud.fecha_inicio,
+                or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= RrhhSolicitud.fecha_inicio),
+                RrhhContrato.estado != "cancelado",
+            ).exists()
+            statement = statement.where(contrato_depto)
 
         statement = statement.order_by(RrhhSolicitud.fecha_inicio, RrhhSolicitud.id)
         result = await db.exec(statement)
