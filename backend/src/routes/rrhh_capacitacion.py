@@ -287,6 +287,17 @@ async def crear_instructor(payload: InstructorIn, _=Depends(_permission("rrhh_ca
     return item
 
 
+@router.post("/instructores/{instructor_id}/desactivar")
+async def desactivar_instructor(
+    instructor_id: int, _=Depends(_permission("rrhh_capacitacion_admin")),
+    db: AsyncSession = Depends(get_session),
+):
+    item = await _get(db, RrhhInstructor, instructor_id)
+    item.activo = False
+    await db.commit()
+    return {"ok": True, "activo": False}
+
+
 @router.post("/convocatorias", status_code=201)
 async def crear_convocatoria(payload: ConvocatoriaIn, _=Depends(_permission("rrhh_capacitacion_admin")),
                              db: AsyncSession = Depends(get_session)):
