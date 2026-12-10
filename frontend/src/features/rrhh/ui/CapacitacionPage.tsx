@@ -1,80 +1,67 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CalendarDays, GraduationCap, Plus } from 'lucide-react';
+import { BookOpen, CalendarDays, GraduationCap, Users, ClipboardCheck, Award, Target, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { apiClient } from '@/shared/infrastructure/http/api';
 
+type Api = {
+  get<T>(path: string, params?: Record<string, unknown>): Promise<T>;
+  post<T = unknown>(path: string, body?: unknown): Promise<T>;
+  put<T = unknown>(path: string, body?: unknown): Promise<T>;
+};
 type Curso = { id: number; codigo: string; nombre: string; modalidad: string; duracion_horas: string; activo: boolean };
-type Convocatoria = { id: number; codigo: string; nombre: string; estado: string; fecha_inicio: string; fecha_fin: string; cupo?: number | null };
-type Tab = 'cursos' | 'convocatorias';
-
+type Conv = { id: number; codigo: string; curso_id: number; nombre: string; estado: string; fecha_inicio: string; fecha_fin: string; cupo?: number | null };
+type Item = { id: number; nombre?: string; codigo?: string; estado?: string; empleado_id?: number; convocatoria_id?: number; inicio?: string; fin?: string; titulo?: string };
+type Employee = { id: number; nombre: string; apellido: string; codigo_empleado?: string };
+type Tab = 'cursos' | 'convocatorias' | 'instructores' | 'operacion' | 'pdi' | 'certificados';
 const input = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900';
-const button = 'inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50';
+const button = 'inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50';
+const empty = { codigo: '', nombre: '', descripcion: '', objetivos: '', modalidad: 'PRESENCIAL', duracion_horas: '1', requisitos: '' };
 
-export function CapacitacionPage() {
+export function CapacitacionPage({ apiClient }: { apiClient: Api }) {
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>('cursos');
-  const [curso, setCurso] = useState({ codigo: '', nombre: '', descripcion: '', objetivos: '', modalidad: 'PRESENCIAL', duracion_horas: '1', requisitos: '' });
+  const [curso, setCurso] = useState(empty);
   const [conv, setConv] = useState({ codigo: '', curso_id: '', nombre: '', modalidad: 'PRESENCIAL', fecha_inicio: '', fecha_fin: '', cupo: '', lugar: '' });
+  const [selected, setSelected] = useState('');
+  const [employee, setEmployee] = useState('');
+  const [instructor, setInstructor] = useState({ tipo: 'INTERNO', empleado_id: '', nombre: '', email: '', telefono: '', especialidad: '' });
+  const [session, setSession] = useState({ titulo: '', inicio: '', fin: '', lugar: '', enlace: '' });
+  const [enroll, setEnroll] = useState({ empleado_id: '', justificacion: '' });
+  const [attendance, setAttendance] = useState({ sesion_id: '', inscripcion_id: '', estado: 'PRESENTE', observaciones: '' });
+  const [result, setResult] = useState({ inscripcion_id: '', resultado: 'APROBADO', metodo_evaluacion: '', puntuacion: '', observaciones: '' });
+  const [pdi, setPdi] = useState({ fecha_inicio: '', fecha_fin: '', objetivo_general: '' });
+  const [action, setAction] = useState({ descripcion: '', fecha_objetivo: '' });
+  const [certificate, setCertificate] = useState({ empleado_id: '', inscripcion_id: '', codigo_certificado: '', emisor: '', fecha_emision: '', fecha_vencimiento: '', referencia_documento: '' });
   const cursos = useQuery({ queryKey: ['rrhh', 'capacitacion', 'cursos'], queryFn: () => apiClient.get<Curso[]>('/rrhh/capacitacion/cursos') });
-  const convocatorias = useQuery({ queryKey: ['rrhh', 'capacitacion', 'convocatorias'], queryFn: () => apiClient.get<Convocatoria[]>('/rrhh/capacitacion/convocatorias') });
-  const crearCurso = useMutation({
-    mutationFn: () => apiClient.post('/rrhh/capacitacion/cursos', { ...curso, duracion_horas: Number(curso.duracion_horas) }),
-    onSuccess: () => { toast.success('Curso creado'); setCurso({ codigo: '', nombre: '', descripcion: '', objetivos: '', modalidad: 'PRESENCIAL', duracion_horas: '1', requisitos: '' }); qc.invalidateQueries({ queryKey: ['rrhh', 'capacitacion'] }); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const crearConvocatoria = useMutation({
-    mutationFn: () => apiClient.post('/rrhh/capacitacion/convocatorias', { ...conv, curso_id: Number(conv.curso_id), cupo: conv.cupo ? Number(conv.cupo) : null, lugar: conv.lugar || null }),
-    onSuccess: () => { toast.success('Convocatoria creada'); setConv({ codigo: '', curso_id: '', nombre: '', modalidad: 'PRESENCIAL', fecha_inicio: '', fecha_fin: '', cupo: '', lugar: '' }); qc.invalidateQueries({ queryKey: ['rrhh', 'capacitacion', 'convocatorias'] }); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  return <div className="space-y-6 p-4 md:p-6">
-    <header className="flex items-center gap-3">
-      <div className="rounded-xl bg-brand-50 p-3 text-brand-700"><GraduationCap className="h-6 w-6" /></div>
-      <div><h1 className="text-xl font-bold text-gray-900">Gestión de capacitación</h1><p className="text-sm text-gray-500">Cursos, convocatorias y desarrollo de competencias.</p></div>
-    </header>
-    <nav className="flex flex-wrap gap-2 border-b pb-3">
-      <button onClick={() => setTab('cursos')} className={tab === 'cursos' ? button : 'rounded-lg border px-4 py-2 text-sm'}><BookOpen className="inline h-4 w-4" /> Cursos</button>
-      <button onClick={() => setTab('convocatorias')} className={tab === 'convocatorias' ? button : 'rounded-lg border px-4 py-2 text-sm'}><CalendarDays className="inline h-4 w-4" /> Convocatorias</button>
-    </nav>
-    {tab === 'cursos' ? <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,1fr)]">
-      <div className="rounded-xl border bg-white p-4 shadow-sm">
-        <h2 className="mb-4 font-semibold">Nuevo curso</h2>
-        <form className="grid gap-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); crearCurso.mutate(); }}>
-          <label className="text-sm">Código<input required className={input} value={curso.codigo} onChange={e => setCurso({ ...curso, codigo: e.target.value })} /></label>
-          <label className="text-sm">Nombre<input required className={input} value={curso.nombre} onChange={e => setCurso({ ...curso, nombre: e.target.value })} /></label>
-          <label className="text-sm">Modalidad<select className={input} value={curso.modalidad} onChange={e => setCurso({ ...curso, modalidad: e.target.value })}><option>PRESENCIAL</option><option>DISTANCIA</option><option>MIXTA</option></select></label>
-          <label className="text-sm">Duración (horas)<input required min="0.01" step="0.01" type="number" className={input} value={curso.duracion_horas} onChange={e => setCurso({ ...curso, duracion_horas: e.target.value })} /></label>
-          <label className="text-sm sm:col-span-2">Descripción<textarea className={input} rows={2} value={curso.descripcion} onChange={e => setCurso({ ...curso, descripcion: e.target.value })} /></label>
-          <label className="text-sm sm:col-span-2">Objetivos<textarea className={input} rows={2} value={curso.objetivos} onChange={e => setCurso({ ...curso, objetivos: e.target.value })} /></label>
-          <button className={button} disabled={crearCurso.isPending}><Plus className="h-4 w-4" /> Crear curso</button>
-        </form>
-      </div>
-      <div className="rounded-xl border bg-white p-4 shadow-sm">
-        <h2 className="mb-3 font-semibold">Catálogo de cursos</h2>
-        <div className="space-y-2">{(cursos.data || []).map(c => <article key={c.id} className="rounded-lg border p-3"><div className="font-medium">{c.nombre}</div><div className="text-xs text-gray-500">{c.codigo} · {c.modalidad} · {c.duracion_horas} h</div></article>)}
-          {!cursos.data?.length && <p className="text-sm text-gray-500">No hay cursos registrados.</p>}</div>
-      </div>
-    </section> : <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,1fr)]">
-      <div className="rounded-xl border bg-white p-4 shadow-sm">
-        <h2 className="mb-4 font-semibold">Nueva convocatoria</h2>
-        <form className="grid gap-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); crearConvocatoria.mutate(); }}>
-          <label className="text-sm">Curso<select required className={input} value={conv.curso_id} onChange={e => setConv({ ...conv, curso_id: e.target.value })}><option value="">Seleccionar curso</option>{(cursos.data || []).map(c => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}</option>)}</select></label>
-          <label className="text-sm">Código<input required className={input} value={conv.codigo} onChange={e => setConv({ ...conv, codigo: e.target.value })} /></label>
-          <label className="text-sm sm:col-span-2">Nombre<input required className={input} value={conv.nombre} onChange={e => setConv({ ...conv, nombre: e.target.value })} /></label>
-          <label className="text-sm">Inicio<input required type="date" className={input} value={conv.fecha_inicio} onChange={e => setConv({ ...conv, fecha_inicio: e.target.value })} /></label>
-          <label className="text-sm">Fin<input required type="date" className={input} value={conv.fecha_fin} onChange={e => setConv({ ...conv, fecha_fin: e.target.value })} /></label>
-          <label className="text-sm">Cupo<input type="number" min="1" className={input} value={conv.cupo} onChange={e => setConv({ ...conv, cupo: e.target.value })} /></label>
-          <label className="text-sm">Modalidad<select className={input} value={conv.modalidad} onChange={e => setConv({ ...conv, modalidad: e.target.value })}><option>PRESENCIAL</option><option>DISTANCIA</option><option>MIXTA</option></select></label>
-          <label className="text-sm sm:col-span-2">Lugar<input className={input} value={conv.lugar} onChange={e => setConv({ ...conv, lugar: e.target.value })} /></label>
-          <button className={button} disabled={crearConvocatoria.isPending || !cursos.data?.length}><Plus className="h-4 w-4" /> Crear convocatoria</button>
-        </form>
-      </div>
-      <div className="rounded-xl border bg-white p-4 shadow-sm">
-        <h2 className="mb-3 font-semibold">Convocatorias</h2>
-        <div className="space-y-2">{(convocatorias.data || []).map(c => <article key={c.id} className="rounded-lg border p-3"><div className="font-medium">{c.nombre}</div><div className="text-xs text-gray-500">{c.codigo} · {c.fecha_inicio} — {c.fecha_fin}</div><span className="mt-2 inline-block rounded bg-gray-100 px-2 py-1 text-xs">{c.estado}</span></article>)}
-          {!convocatorias.data?.length && <p className="text-sm text-gray-500">No hay convocatorias.</p>}</div>
-      </div>
-    </section>}
-  </div>;
+  const calls = useQuery({ queryKey: ['rrhh', 'capacitacion', 'convocatorias'], queryFn: () => apiClient.get<Conv[]>('/rrhh/capacitacion/convocatorias') });
+  const people = useQuery({ queryKey: ['rrhh', 'capacitacion', 'empleados'], queryFn: () => apiClient.get<Employee[]>('/rrhh/empleados', { limit: 1000, activo: true }) });
+  const instructors = useQuery({ queryKey: ['rrhh', 'capacitacion', 'instructores'], queryFn: () => apiClient.get<Item[]>('/rrhh/capacitacion/instructores') });
+  const sessions = useQuery({ queryKey: ['rrhh', 'capacitacion', 'sesiones', selected], queryFn: () => apiClient.get<Item[]>(`/rrhh/capacitacion/convocatorias/${selected}/sesiones`), enabled: !!selected });
+  const enrollments = useQuery({ queryKey: ['rrhh', 'capacitacion', 'inscripciones', selected], queryFn: () => apiClient.get<Item[]>(`/rrhh/capacitacion/convocatorias/${selected}/inscripciones`), enabled: !!selected });
+  const history = useQuery({ queryKey: ['rrhh', 'capacitacion', 'historial', employee], queryFn: () => apiClient.get<Item[]>(`/rrhh/capacitacion/empleados/${employee}/historial`), enabled: !!employee });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['rrhh', 'capacitacion'] });
+  const mutate = (key: string, fn: () => Promise<unknown>, success: string) => useMutation({ mutationKey: [key], mutationFn: fn, onSuccess: () => { toast.success(success); refresh(); }, onError: (e: Error) => toast.error(e.message) });
+  const saveCourse = mutate('curso', () => apiClient.post('/rrhh/capacitacion/cursos', { ...curso, duracion_horas: Number(curso.duracion_horas) }), 'Curso creado');
+  const saveCall = mutate('convocatoria', () => apiClient.post('/rrhh/capacitacion/convocatorias', { ...conv, curso_id: Number(conv.curso_id), cupo: conv.cupo ? Number(conv.cupo) : null }), 'Convocatoria creada');
+  const saveInstructor = mutate('instructor', () => apiClient.post('/rrhh/capacitacion/instructores', { ...instructor, empleado_id: instructor.tipo === 'INTERNO' ? Number(instructor.empleado_id) : null, nombre: instructor.tipo === 'EXTERNO' ? instructor.nombre : null }), 'Instructor registrado');
+  const saveSession = mutate('sesion', () => apiClient.post(`/rrhh/capacitacion/convocatorias/${selected}/sesiones`, session), 'Sesión creada');
+  const saveEnroll = mutate('inscripcion', () => apiClient.post(`/rrhh/capacitacion/convocatorias/${selected}/inscripciones`, { empleado_id: Number(enroll.empleado_id), justificacion: enroll.justificacion }), 'Inscripción registrada');
+  const saveAttendance = mutate('asistencia', () => apiClient.put(`/rrhh/capacitacion/sesiones/${attendance.sesion_id}/inscripciones/${attendance.inscripcion_id}/asistencia`, { estado: attendance.estado, observaciones: attendance.observaciones }), 'Asistencia guardada');
+  const saveResult = mutate('resultado', () => apiClient.put(`/rrhh/capacitacion/inscripciones/${result.inscripcion_id}/resultado`, { resultado: result.resultado, metodo_evaluacion: result.metodo_evaluacion, puntuacion: result.puntuacion ? Number(result.puntuacion) : null, observaciones: result.observaciones }), 'Resultado guardado');
+  const savePdi = mutate('pdi', () => apiClient.post(`/rrhh/capacitacion/empleados/${employee}/pdi`, { empleado_id: Number(employee), ...pdi }), 'Plan de desarrollo creado');
+  const saveAction = mutate('pdi-accion', () => apiClient.post(`/rrhh/capacitacion/pdi/${selected}/acciones`, action), 'Acción agregada');
+  const saveCertificate = mutate('certificado', () => apiClient.post('/rrhh/capacitacion/certificaciones', { ...certificate, empleado_id: Number(certificate.empleado_id), inscripcion_id: certificate.inscripcion_id ? Number(certificate.inscripcion_id) : null, fecha_vencimiento: certificate.fecha_vencimiento || null }), 'Certificación registrada');
+  const tabs: Array<[Tab, string, typeof BookOpen]> = [['cursos', 'Cursos', BookOpen], ['convocatorias', 'Convocatorias', CalendarDays], ['instructores', 'Instructores', Users], ['operacion', 'Participantes y sesiones', ClipboardCheck], ['pdi', 'Planes de desarrollo', Target], ['certificados', 'Certificaciones', Award]];
+  const field = (label: string, value: string, change: (v: string) => void, type = 'text') => <label className="block text-sm">{label}<input className={input} type={type} value={value} onChange={e => change(e.target.value)} /></label>;
+  const selectEmployee = (value: string, change: (v: string) => void) => <select className={input} value={value} onChange={e => change(e.target.value)}><option value="">Seleccionar empleado</option>{(people.data || []).map(p => <option key={p.id} value={p.id}>{p.codigo_empleado ? p.codigo_empleado + ' · ' : ''}{p.nombre} {p.apellido}</option>)}</select>;
+  return <main className="space-y-5 p-4 md:p-6">
+    <header className="flex items-center gap-3"><div className="rounded-xl bg-brand-50 p-3 text-brand-700"><GraduationCap className="h-6 w-6" /></div><div><h1 className="text-xl font-bold text-gray-900">Gestión de capacitación</h1><p className="text-sm text-gray-500">Ciclo completo de formación, evaluación y desarrollo.</p></div></header>
+    <nav className="flex flex-wrap gap-2 border-b pb-3">{tabs.map(([id, label, Icon]) => <button key={id} onClick={() => setTab(id)} className={tab === id ? button : 'rounded-lg border px-3 py-2 text-sm'}><Icon className="mr-1 inline h-4 w-4" />{label}</button>)}</nav>
+    {tab === 'cursos' && <section className="grid gap-4 xl:grid-cols-2"><form className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); saveCourse.mutate(); }}>{field('Código', curso.codigo, v => setCurso({ ...curso, codigo: v }))}{field('Nombre', curso.nombre, v => setCurso({ ...curso, nombre: v }))}<label className="text-sm">Modalidad<select className={input} value={curso.modalidad} onChange={e => setCurso({ ...curso, modalidad: e.target.value })}><option>PRESENCIAL</option><option>DISTANCIA</option><option>MIXTA</option></select></label>{field('Duración (horas)', curso.duracion_horas, v => setCurso({ ...curso, duracion_horas: v }), 'number')}{field('Descripción', curso.descripcion, v => setCurso({ ...curso, descripcion: v }))}{field('Objetivos', curso.objetivos, v => setCurso({ ...curso, objetivos: v }))}<button className={button} disabled={saveCourse.isPending}><Plus size={16} />Crear curso</button></form><div className="space-y-2 rounded-xl border bg-white p-4"><h2 className="font-semibold">Catálogo de cursos</h2>{(cursos.data || []).map(c => <article key={c.id} className="rounded-lg border p-3"><b>{c.nombre}</b><p className="text-xs text-gray-500">{c.codigo} · {c.modalidad} · {c.duracion_horas} h</p></article>)}</div></section>}
+    {tab === 'convocatorias' && <section className="grid gap-4 xl:grid-cols-2"><form className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); saveCall.mutate(); }}><label className="text-sm">Curso<select required className={input} value={conv.curso_id} onChange={e => setConv({ ...conv, curso_id: e.target.value })}><option value="">Seleccionar curso</option>{(cursos.data || []).map(c => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}</option>)}</select></label>{field('Código', conv.codigo, v => setConv({ ...conv, codigo: v }))}{field('Nombre', conv.nombre, v => setConv({ ...conv, nombre: v }))}{field('Inicio', conv.fecha_inicio, v => setConv({ ...conv, fecha_inicio: v }), 'date')}{field('Fin', conv.fecha_fin, v => setConv({ ...conv, fecha_fin: v }), 'date')}{field('Cupo', conv.cupo, v => setConv({ ...conv, cupo: v }), 'number')}{field('Lugar', conv.lugar, v => setConv({ ...conv, lugar: v }))}<button className={button} disabled={saveCall.isPending || !cursos.data?.length}>Crear convocatoria</button></form><div className="space-y-2 rounded-xl border bg-white p-4"><h2 className="font-semibold">Convocatorias</h2>{(calls.data || []).map(c => <button key={c.id} onClick={() => setSelected(String(c.id))} className={`w-full rounded-lg border p-3 text-left ${selected === String(c.id) ? 'border-brand-500 bg-brand-50' : ''}`}><b>{c.nombre}</b><p className="text-xs text-gray-500">{c.codigo} · {c.fecha_inicio} — {c.fecha_fin} · {c.estado}</p></button>)}</div></section>}
+    {tab === 'instructores' && <section className="grid gap-4 xl:grid-cols-2"><form className="grid gap-3 rounded-xl border bg-white p-4" onSubmit={e => { e.preventDefault(); saveInstructor.mutate(); }}><label className="text-sm">Tipo<select className={input} value={instructor.tipo} onChange={e => setInstructor({ ...instructor, tipo: e.target.value })}><option>INTERNO</option><option>EXTERNO</option></select></label>{instructor.tipo === 'INTERNO' ? <label className="text-sm">Empleado{selectEmployee(instructor.empleado_id, v => setInstructor({ ...instructor, empleado_id: v }))}</label> : <>{field('Nombre', instructor.nombre, v => setInstructor({ ...instructor, nombre: v }))}{field('Correo', instructor.email, v => setInstructor({ ...instructor, email: v }))}</>}{field('Teléfono', instructor.telefono, v => setInstructor({ ...instructor, telefono: v }))}{field('Especialidad', instructor.especialidad, v => setInstructor({ ...instructor, especialidad: v }))}<button className={button}>Registrar instructor</button></form><div className="rounded-xl border bg-white p-4"><h2 className="mb-3 font-semibold">Instructores activos</h2>{(instructors.data || []).map(i => <p key={i.id} className="border-b py-2 text-sm">{i.nombre} · {i.estado || 'Activo'}</p>)}</div></section>}
+    {tab === 'operacion' && <section className="space-y-4"><label className="block text-sm">Convocatoria<select className={input} value={selected} onChange={e => setSelected(e.target.value)}><option value="">Seleccionar convocatoria</option>{(calls.data || []).map(c => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}</option>)}</select></label>{selected && <div className="grid gap-4 xl:grid-cols-2"><form className="space-y-3 rounded-xl border bg-white p-4" onSubmit={e => { e.preventDefault(); saveSession.mutate(); }}><h2 className="font-semibold">Crear sesión</h2>{field('Título', session.titulo, v => setSession({ ...session, titulo: v }))}{field('Inicio', session.inicio, v => setSession({ ...session, inicio: v }), 'date')}{field('Fin', session.fin, v => setSession({ ...session, fin: v }), 'date')}{field('Lugar', session.lugar, v => setSession({ ...session, lugar: v }))}<button className={button}>Guardar sesión</button><div>{(sessions.data || []).map(s => <p key={s.id} className="border-b py-2 text-sm">{s.titulo} · {s.inicio} — {s.fin}</p>)}</div></form><form className="space-y-3 rounded-xl border bg-white p-4" onSubmit={e => { e.preventDefault(); saveEnroll.mutate(); }}><h2 className="font-semibold">Inscribir participante</h2><label className="block text-sm">Empleado{selectEmployee(enroll.empleado_id, v => setEnroll({ ...enroll, empleado_id: v }))}</label>{field('Justificación', enroll.justificacion, v => setEnroll({ ...enroll, justificacion: v }))}<button className={button}>Registrar inscripción</button><div>{(enrollments.data || []).map(i => <p key={i.id} className="border-b py-2 text-sm">Inscripción #{i.id} · empleado #{i.empleado_id} · {i.estado}</p>)}</div></form><form className="space-y-3 rounded-xl border bg-white p-4" onSubmit={e => { e.preventDefault(); saveAttendance.mutate(); }}><h2 className="font-semibold">Control de asistencia</h2>{field('ID de sesión', attendance.sesion_id, v => setAttendance({ ...attendance, sesion_id: v }), 'number')}{field('ID de inscripción', attendance.inscripcion_id, v => setAttendance({ ...attendance, inscripcion_id: v }), 'number')}<label className="block text-sm">Estado<select className={input} value={attendance.estado} onChange={e => setAttendance({ ...attendance, estado: e.target.value })}>{['PRESENTE', 'AUSENTE', 'JUSTIFICADO', 'TARDANZA'].map(x => <option key={x}>{x}</option>)}</select></label>{field('Observaciones', attendance.observaciones, v => setAttendance({ ...attendance, observaciones: v }))}<button className={button}>Guardar asistencia</button></form><form className="space-y-3 rounded-xl border bg-white p-4" onSubmit={e => { e.preventDefault(); saveResult.mutate(); }}><h2 className="font-semibold">Evaluación y resultado</h2>{field('ID de inscripción', result.inscripcion_id, v => setResult({ ...result, inscripcion_id: v }), 'number')}<label className="block text-sm">Resultado<select className={input} value={result.resultado} onChange={e => setResult({ ...result, resultado: e.target.value })}>{['PENDIENTE', 'APROBADO', 'DESAPROBADO', 'NO_EVALUADO'].map(x => <option key={x}>{x}</option>)}</select></label>{field('Método de evaluación', result.metodo_evaluacion, v => setResult({ ...result, metodo_evaluacion: v }))}{field('Puntuación', result.puntuacion, v => setResult({ ...result, puntuacion: v }), 'number')}<button className={button}>Guardar resultado</button></form></div>}</section>}
+    {tab === 'pdi' && <section className="grid gap-4 xl:grid-cols-2"><div className="space-y-3 rounded-xl border bg-white p-4"><h2 className="font-semibold">Plan individual de desarrollo</h2><label className="block text-sm">Empleado{selectEmployee(employee, setEmployee)}</label>{field('Inicio', pdi.fecha_inicio, v => setPdi({ ...pdi, fecha_inicio: v }), 'date')}{field('Fin', pdi.fecha_fin, v => setPdi({ ...pdi, fecha_fin: v }), 'date')}{field('Objetivo general', pdi.objetivo_general, v => setPdi({ ...pdi, objetivo_general: v }))}<button className={button} disabled={!employee} onClick={() => savePdi.mutate()}>Crear PDI</button><div>{(history.data || []).map(h => <p key={h.id} className="border-b py-2 text-sm">Inscripción #{h.id} · {h.estado}</p>)}</div></div><div className="space-y-3 rounded-xl border bg-white p-4"><h2 className="font-semibold">Acciones de desarrollo</h2>{field('ID del plan', selected, setSelected, 'number')}{field('Descripción', action.descripcion, v => setAction({ ...action, descripcion: v }))}{field('Fecha objetivo', action.fecha_objetivo, v => setAction({ ...action, fecha_objetivo: v }), 'date')}<button className={button} disabled={!selected} onClick={() => saveAction.mutate()}>Añadir acción</button></div></section>}
+    {tab === 'certificados' && <form className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); saveCertificate.mutate(); }}><label className="block text-sm">Empleado{selectEmployee(certificate.empleado_id, v => setCertificate({ ...certificate, empleado_id: v }))}</label>{field('ID inscripción aprobada', certificate.inscripcion_id, v => setCertificate({ ...certificate, inscripcion_id: v }), 'number')}{field('Código certificado', certificate.codigo_certificado, v => setCertificate({ ...certificate, codigo_certificado: v }))}{field('Emisor', certificate.emisor, v => setCertificate({ ...certificate, emisor: v }))}{field('Fecha emisión', certificate.fecha_emision, v => setCertificate({ ...certificate, fecha_emision: v }), 'date')}{field('Vencimiento', certificate.fecha_vencimiento, v => setCertificate({ ...certificate, fecha_vencimiento: v }), 'date')}{field('Referencia documental', certificate.referencia_documento, v => setCertificate({ ...certificate, referencia_documento: v }))}<button className={button}>Registrar certificación</button></form>}
+  </main>;
 }
