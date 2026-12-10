@@ -19,6 +19,11 @@ Los botones Nuevo de Empleados y Contratos usan `EmpleadoContratoFormModal`.
 - Si falla el contrato, se revierte también el empleado.
 - Editar expediente no modifica condiciones laborales; estas se editan en Contratos.
 
+## Integración con otros procesos
+- Nómina resuelve salario, jornada y asistencia desde el contrato efectivo al cierre del periodo; los importes históricos ya guardados no se recalculan.
+- Asistencia usa el contrato vigente en la fecha marcada.
+- Solicitudes, evaluaciones, movimientos, pagos por resultados y conteos de puestos/departamentos resuelven departamento/supervisor/salario desde el contrato correspondiente.
+
 ## API añadida
 - `GET /api/v1/rrhh/contratos`: historial, filtro por empleado y estado.
 - `GET /api/v1/rrhh/contratos/{id}`: contrato.
