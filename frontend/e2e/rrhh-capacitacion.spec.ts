@@ -32,14 +32,16 @@ const sesion = {
 };
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(({ tokenGuardado, usuario, baseDatos }) => {
+  await page.addInitScript(({ tokenGuardado, usuario, baseDatos, funcionalidades }) => {
     localStorage.setItem('auth_token', tokenGuardado);
     localStorage.setItem('auth_user', JSON.stringify(usuario));
     localStorage.setItem('auth_base_datos', baseDatos);
+    localStorage.setItem('auth_funcionalidades', JSON.stringify(funcionalidades));
   }, {
     tokenGuardado: token,
     usuario: sesion.usuario,
     baseDatos: sesion.base_datos,
+    funcionalidades: sesion.funcionalidades,
   });
 
   await page.route('**/api/v1/**', route =>
