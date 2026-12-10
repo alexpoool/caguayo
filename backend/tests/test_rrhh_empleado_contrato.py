@@ -77,3 +77,39 @@ async def test_fallo_al_guardar_contrato_revierte_la_transaccion(monkeypatch):
     with pytest.raises(RuntimeError, match="fallo simulado"):
         await service.create_with_contract(db, empleado, contrato)
     assert db.rolled_back and not db.committed
+
+
+class Result:
+    def __init__(self, rows):
+        self.rows = rows
+    def all(self):
+        return self.rows
+
+
+class RenewalSession(FakeSession):
+    def __init__(self, empleado, previo):
+        super().__init__()
+        self.empleado = empleado
+        self.previo = previo
+    async def get(self, model, item_id):
+        return self.empleado if model is RrhhEmpleado else None
+    async def exec(self, statement):
+        return Result([self.previo])
+
+
+@pytest.mark.asyncio
+async def test_renovacion_cierra_contrato_anterior_y_reutiliza_empleado():
+    from src.services.rrhh_contrato_service import RrhhContratoService
+
+    empleado = RrhhEmpleado(id=41, codigo_empleado="EMP-AT-01", nombre="Ana", apellido="Pérez")
+    previo = RrhhContrato(
+        id_contrato=9, empleado_id=41, fecha_inicio=date(2026, 1, 1),
+        salario=Decimal("1000.00"), estado="activo",
+    )
+    db = RenewalSession(empleado, previo)
+    data = RrhhContratoCreate(fecha_inicio=date(2027, 1, 1), salario=Decimal("1350.00"))
+    nuevo = await RrhhContratoService().crear(db, 41, data)
+    assert previo.estado == "finalizado"
+    assert previo.fecha_fin == date(2026, 12, 31)
+    assert nuevo.empleado_id == empleado.id == 41
+    assert empleado.estado == "activo"
