@@ -2,7 +2,7 @@ import type { ProductoConCantidad, Productos } from '@/types/index';
 import type { Moneda } from '@/types/moneda';
 import type { Pago, PagoCreate } from '@/types/pago';
 import type { Dependencia } from '@/types/dependencia';
-import type { SolicitudServicio, SolicitudServicioUpdate } from '@/types/servicio';
+import type { ProyectoServicio, ProyectoServicioUpdate } from '@/types/servicio';
 import type {
   Cliente,
   ClienteCreate,
@@ -47,8 +47,8 @@ export type {
   PagoCreate,
   ProductoConCantidad,
   Productos,
-  SolicitudServicio,
-  SolicitudServicioUpdate,
+  ProyectoServicio,
+  ProyectoServicioUpdate,
   SuplementoCreate,
   SuplementoUpdate,
   SuplementoWithDetails,
@@ -95,10 +95,10 @@ export interface VentasRepositorio {
     data: ContratoUpdate,
   ): Promise<ContratoWithDetails>;
   eliminarContrato(id: number): Promise<void>;
-  actualizarSolicitud(
+  actualizarProyectoServicio(
     id: number,
-    data: SolicitudServicioUpdate,
-  ): Promise<SolicitudServicio>;
+    data: ProyectoServicioUpdate,
+  ): Promise<ProyectoServicio>;
 
   listarClientes(
     skip?: number,

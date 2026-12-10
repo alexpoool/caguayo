@@ -9,7 +9,7 @@ from starlette.types import ASGIApp
 logger = logging.getLogger(__name__)
 
 EXCLUDED_PATHS = {"/", "/health", "/docs", "/openapi.json", "/redoc"}
-EXCLUDED_PREFIXES = ("/docs", "/api/v1/logs")
+EXCLUDED_PREFIXES = ("/docs", "/api/v1/logs", "/api/v1/agente")
 
 
 def get_user_from_token(request: Request) -> tuple[Optional[int], Optional[str]]:

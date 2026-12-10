@@ -19,10 +19,10 @@ class Servicio(SQLModel, table=True):
     observaciones: Optional[str] = None
 
 
-class SolicitudServicio(SQLModel, table=True):
-    __tablename__ = "solicitud_servicio"
+class ProyectoServicio(SQLModel, table=True):
+    __tablename__ = "proyectos_servicio"
 
-    id_solicitud_servicio: Optional[int] = Field(
+    id_proyecto_servicio: Optional[int] = Field(
         default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
     )
     id_cliente: Optional[int] = Field(default=None, foreign_key="clientes.id_cliente")
@@ -47,7 +47,7 @@ class SolicitudServicio(SQLModel, table=True):
     aprobado: bool = Field(default=False)
     codigo_proyecto: Optional[str] = Field(default=None, max_length=50)
 
-    #: La Fase O pone TODAS las solicitudes en `EN PROCESO` para que aparezcan en
+    #: La Fase O pone TODAS las proyectos_servicio en `EN PROCESO` para que aparezcan en
     #: la pantalla de proyectos, que filtra por ese estado. En 337 de ellas el
     #: legacy no decía si estaban aprobadas, así que el estado es provisional y
     #: esto lo dice. `aprobado` conserva el valor real del legacy.
@@ -55,7 +55,7 @@ class SolicitudServicio(SQLModel, table=True):
     motivo_revision: Optional[str] = None
 
     etapas: List["Etapa"] = Relationship(
-        back_populates="solicitud",
+        back_populates="proyecto",
         sa_relationship_kwargs={"lazy": "selectin", "passive_deletes": "all"},
     )
 
@@ -66,9 +66,9 @@ class Etapa(SQLModel, table=True):
     id_etapa: Optional[int] = Field(
         default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
     )
-    id_solicitud_servicio: int = Field(
+    id_proyecto_servicio: int = Field(
         sa_column=Column(
-            ForeignKey("solicitud_servicio.id_solicitud_servicio", ondelete="CASCADE"),
+            ForeignKey("proyectos_servicio.id_proyecto_servicio", ondelete="CASCADE"),
             nullable=False,
         )
     )
@@ -82,7 +82,7 @@ class Etapa(SQLModel, table=True):
     pagada: bool = Field(default=False)
     tipo_etapa: Optional[str] = Field(default="TAREAS", max_length=20)
 
-    solicitud: "SolicitudServicio" = Relationship(back_populates="etapas")
+    proyecto: "ProyectoServicio" = Relationship(back_populates="etapas")
     tareas: List["TareaEtapa"] = Relationship(
         back_populates="etapa",
         sa_relationship_kwargs={"lazy": "selectin", "passive_deletes": "all"},
@@ -118,6 +118,7 @@ class TareaEtapa(SQLModel, table=True):
         default=None, foreign_key="servicios.id_servicio"
     )
     codigo_extendido: Optional[str] = Field(default=None, max_length=100)
+    codigo_tarea: Optional[str] = Field(default=None, max_length=100, index=True)
     concepto_modificado: Optional[str] = None
     unidad_medida: Optional[str] = Field(default=None, max_length=20)
     cantidad: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
@@ -269,6 +270,7 @@ class PersonaLiquidacion(SQLModel, table=True):
     porcentaje_agencia: Decimal = Field(default=Decimal("10.00"), decimal_places=2, max_digits=38)
     importe_agencia: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     porciento_gestion: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    caguayo_monto: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     porciento_empresa: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     devengado: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     tributario: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)

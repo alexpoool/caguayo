@@ -31,6 +31,8 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
+  FilterButton,
+  FilterModal,
 } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
 
@@ -48,6 +50,8 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const [editing, setEditing] = useState<RrhhPuesto | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filtroDepto, setFiltroDepto] = useState<number | ''>('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftFiltroDepto, setDraftFiltroDepto] = useState<number | ''>('');
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     puesto: RrhhPuesto | null;
@@ -190,22 +194,24 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             className="pl-9"
           />
         </div>
-        <select
-          value={filtroDepto}
-          onChange={(e) =>
-            setFiltroDepto(e.target.value === '' ? '' : Number(e.target.value))
-          }
-          className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-        >
-          <option value="">Todos los departamentos</option>
-          {departamentos.map((d) => (
-            <option key={d.id_departamento} value={d.id_departamento}>
-              {d.nombre}
-            </option>
-          ))}
-        </select>
+        <FilterButton onClick={() => { setDraftFiltroDepto(filtroDepto); setFilterOpen(true); }} active={filtroDepto !== ''} />
         <CreateButton label="Nuevo puesto" onClick={handleNuevo} size="sm" />
       </div>
+      <FilterModal
+        isOpen={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        onApply={() => { setFiltroDepto(draftFiltroDepto); setFilterOpen(false); }}
+        onClear={() => setDraftFiltroDepto('')}
+        title="Filtros de puestos"
+      >
+        <div>
+          <Label htmlFor="puestos-departamento-filtro">Departamento</Label>
+          <select id="puestos-departamento-filtro" value={draftFiltroDepto} onChange={(e) => setDraftFiltroDepto(e.target.value === '' ? '' : Number(e.target.value))} className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+            <option value="">Todos los departamentos</option>
+            {departamentos.map((d) => <option key={d.id_departamento} value={d.id_departamento}>{d.nombre}</option>)}
+          </select>
+        </div>
+      </FilterModal>
 
       <Card>
           <CardContent>

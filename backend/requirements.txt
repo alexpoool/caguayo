@@ -5,7 +5,7 @@
 
 # Core framework
 fastapi>=0.133.1
-uvicorn>=0.41.0
+uvicorn>=0.55.0
 sqlmodel>=0.0.37
 sqlalchemy[asyncio]>=2.0.0
 

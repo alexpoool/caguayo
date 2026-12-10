@@ -33,6 +33,7 @@ from .contrato import (
 )
 from .cuenta import Cuenta
 from .tipo_entidad import TipoEntidad
+from .tipo_cuenta import TipoCuenta
 from .usuarios import Grupo, Usuario
 from .funcionalidades import Funcionalidad, GrupoFuncionalidad
 from .sesion import Sesion
@@ -65,7 +66,7 @@ from .rrhh_nomina import RrhhNomina, RrhhNominaEmpleado
 from .rrhh_pago_resultado import RrhhPagoResultado, RrhhPagoResultadoEmpleado
 from .servicio import (
     Servicio,
-    SolicitudServicio,
+    ProyectoServicio,
     Etapa,
     TareaEtapa,
     PersonaEtapa,
@@ -126,6 +127,7 @@ __all__ = [
     "VentaEfectivo",
     "Cuenta",
     "TipoEntidad",
+    "TipoCuenta",
     "Grupo",
     "Usuario",
     "Funcionalidad",
@@ -145,7 +147,7 @@ __all__ = [
     "LogEntry",
     "Pago",
     "Servicio",
-    "SolicitudServicio",
+    "ProyectoServicio",
     "Etapa",
     "TareaEtapa",
     "PersonaEtapa",

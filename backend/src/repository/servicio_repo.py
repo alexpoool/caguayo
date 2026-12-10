@@ -1,12 +1,15 @@
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlalchemy import String, cast, func, or_
+from sqlalchemy import String, and_, cast, func, or_
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from decimal import Decimal
+from src.models.cliente import Cliente
+from src.models.cliente_natural import ClienteNatural
+from src.models.cliente_tcp import ClienteTCP
 from src.models.servicio import (
     Servicio,
-    SolicitudServicio,
+    ProyectoServicio,
     Etapa,
     TareaEtapa,
     PersonaEtapa,
@@ -20,8 +23,8 @@ from src.models.servicio import (
 from src.dto.servicio_dto import (
     ServicioCreate,
     ServicioUpdate,
-    SolicitudServicioCreate,
-    SolicitudServicioUpdate,
+    ProyectoServicioCreate,
+    ProyectoServicioUpdate,
     EtapaCreate,
     EtapaUpdate,
     TareaEtapaCreate,
@@ -49,10 +52,41 @@ servicio_repo = CRUDBase[Servicio, ServicioCreate, ServicioUpdate](Servicio)
 
 
 # ==========================================
-# SOLICITUD SERVICIO
+# PROYECTO DE SERVICIO
 # ==========================================
-class SolicitudServicioRepository(
-    CRUDBase[SolicitudServicio, SolicitudServicioCreate, SolicitudServicioUpdate]
+def _cliente_ids_por_nombre(search: str):
+    """Busca por el nombre visible de clientes jurídicos, naturales y TCP."""
+    pattern = f"%{search}%"
+    return (
+        select(Cliente.id_cliente)
+        .outerjoin(ClienteNatural, ClienteNatural.id_cliente == Cliente.id_cliente)
+        .outerjoin(ClienteTCP, ClienteTCP.id_cliente == Cliente.id_cliente)
+        .where(
+            or_(
+                and_(
+                    ClienteNatural.id_cliente.is_(None),
+                    ClienteTCP.id_cliente.is_(None),
+                    Cliente.nombre.ilike(pattern),
+                ),
+                func.concat_ws(
+                    " ",
+                    ClienteNatural.nombre,
+                    ClienteNatural.primer_apellido,
+                    ClienteNatural.segundo_apellido,
+                ).ilike(pattern),
+                func.concat_ws(
+                    " ",
+                    ClienteTCP.nombre,
+                    ClienteTCP.primer_apellido,
+                    ClienteTCP.segundo_apellido,
+                ).ilike(pattern),
+            )
+        )
+    )
+
+
+class ProyectoServicioRepository(
+    CRUDBase[ProyectoServicio, ProyectoServicioCreate, ProyectoServicioUpdate]
 ):
     async def get_all_with_details(
         self,
@@ -63,30 +97,23 @@ class SolicitudServicioRepository(
         search: Optional[str] = None,
         no_confirmadas: bool = False,
         aprobado: Optional[bool] = None,
-    ) -> List[SolicitudServicio]:
-        # Filtros opcionales para que el conteo del header X-Total-Count (y la
-        # lista) reflejen lo que ve el usuario. Los campos son los mismos que
-        # filtraba el cliente: codigo_proyecto + descripcion.
-        statement = select(SolicitudServicio)
+    ) -> List[ProyectoServicio]:
+        # La búsqueda del listado se limita al nombre visible del cliente.
+        statement = select(ProyectoServicio)
         if estado:
-            statement = statement.where(SolicitudServicio.estado == estado)
+            statement = statement.where(ProyectoServicio.estado == estado)
         if no_confirmadas:
-            statement = statement.where(SolicitudServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
+            statement = statement.where(ProyectoServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
         if aprobado is not None:
-            statement = statement.where(SolicitudServicio.aprobado == aprobado)
+            statement = statement.where(ProyectoServicio.aprobado == aprobado)
         if search:
-            pattern = f"%{search}%"
             statement = statement.where(
-                or_(
-                    SolicitudServicio.codigo_proyecto.ilike(pattern),
-                    SolicitudServicio.codigo_solicitud.ilike(pattern),
-                    SolicitudServicio.descripcion.ilike(pattern),
-                )
+                ProyectoServicio.id_cliente.in_(_cliente_ids_por_nombre(search))
             )
         statement = (
             statement.offset(skip)
             .limit(limit)
-            .order_by(SolicitudServicio.id_solicitud_servicio.desc())
+            .order_by(ProyectoServicio.id_proyecto_servicio.desc())
         )
         results = await db.exec(statement)
         return results.all()
@@ -96,59 +123,54 @@ class SolicitudServicioRepository(
         no_confirmadas: bool = False,
         aprobado: Optional[bool] = None,
     ) -> int:
-        """Total de solicitudes, con el mismo WHERE que get_all_with_details.
+        """Total de proyectos_servicio, con el mismo WHERE que get_all_with_details.
         Sin filtros: total de la tabla completa."""
-        statement = select(func.count()).select_from(SolicitudServicio)
+        statement = select(func.count()).select_from(ProyectoServicio)
         if estado:
-            statement = statement.where(SolicitudServicio.estado == estado)
+            statement = statement.where(ProyectoServicio.estado == estado)
         if no_confirmadas:
-            statement = statement.where(SolicitudServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
+            statement = statement.where(ProyectoServicio.estado.in_(['PENDIENTE', 'EN NEGOCIACION']))
         if aprobado is not None:
-            statement = statement.where(SolicitudServicio.aprobado == aprobado)
+            statement = statement.where(ProyectoServicio.aprobado == aprobado)
         if search:
-            pattern = f"%{search}%"
             statement = statement.where(
-                or_(
-                    SolicitudServicio.codigo_proyecto.ilike(pattern),
-                    SolicitudServicio.codigo_solicitud.ilike(pattern),
-                    SolicitudServicio.descripcion.ilike(pattern),
-                )
+                ProyectoServicio.id_cliente.in_(_cliente_ids_por_nombre(search))
             )
         result = await db.exec(statement)
         return result.one()
 
     async def get_by_cliente(
         self, db: AsyncSession, id_cliente: int
-    ) -> List[SolicitudServicio]:
+    ) -> List[ProyectoServicio]:
         statement = (
-            select(SolicitudServicio)
-            .where(SolicitudServicio.id_cliente == id_cliente)
-            .order_by(SolicitudServicio.id_solicitud_servicio.desc())
+            select(ProyectoServicio)
+            .where(ProyectoServicio.id_cliente == id_cliente)
+            .order_by(ProyectoServicio.id_proyecto_servicio.desc())
         )
         results = await db.exec(statement)
         return results.all()
 
     async def get_by_contrato(
         self, db: AsyncSession, id_contrato: int
-    ) -> List[SolicitudServicio]:
+    ) -> List[ProyectoServicio]:
         statement = (
-            select(SolicitudServicio)
-            .where(SolicitudServicio.id_contrato == id_contrato)
-            .order_by(SolicitudServicio.id_solicitud_servicio.desc())
+            select(ProyectoServicio)
+            .where(ProyectoServicio.id_contrato == id_contrato)
+            .order_by(ProyectoServicio.id_proyecto_servicio.desc())
         )
         results = await db.exec(statement)
         return results.all()
 
-    async def count_etapas(self, db: AsyncSession, id_solicitud: int) -> int:
-        """Cuenta las etapas de una solicitud."""
+    async def count_etapas(self, db: AsyncSession, id_proyecto: int) -> int:
+        """Cuenta las etapas de una proyecto."""
         stmt = select(func.count()).select_from(Etapa).where(
-            Etapa.id_solicitud_servicio == id_solicitud
+            Etapa.id_proyecto_servicio == id_proyecto
         )
         result = await db.exec(stmt)
         return result.one() or 0
 
 
-solicitud_servicio_repo = SolicitudServicioRepository(SolicitudServicio)
+proyecto_servicio_repo = ProyectoServicioRepository(ProyectoServicio)
 
 
 # ==========================================
@@ -158,17 +180,17 @@ class EtapaRepository(CRUDBase[Etapa, EtapaCreate, EtapaUpdate]):
     async def get(self, db: AsyncSession, id: int) -> Optional[Etapa]:
         statement = (
             select(Etapa)
-            .options(selectinload(Etapa.solicitud))
+            .options(selectinload(Etapa.proyecto))
             .where(Etapa.id_etapa == id)
         )
         result = await db.exec(statement)
         return result.first()
 
-    async def get_by_solicitud(
-        self, db: AsyncSession, id_solicitud: int, skip: int = 0,
+    async def get_by_proyecto(
+        self, db: AsyncSession, id_proyecto: int, skip: int = 0,
         limit: int = 10000, search: Optional[str] = None,
     ) -> List[Etapa]:
-        statement = select(Etapa).where(Etapa.id_solicitud_servicio == id_solicitud)
+        statement = select(Etapa).where(Etapa.id_proyecto_servicio == id_proyecto)
         if search:
             pattern = f"%{search}%"
             statement = statement.where(or_(Etapa.nombre_etapa.ilike(pattern), Etapa.descripcion.ilike(pattern), cast(Etapa.numero_etapa, String).ilike(pattern)))
@@ -176,8 +198,8 @@ class EtapaRepository(CRUDBase[Etapa, EtapaCreate, EtapaUpdate]):
         results = await db.exec(statement)
         return results.all()
 
-    async def count_by_solicitud(self, db: AsyncSession, id_solicitud: int, search: Optional[str] = None) -> int:
-        statement = select(func.count()).select_from(Etapa).where(Etapa.id_solicitud_servicio == id_solicitud)
+    async def count_by_proyecto(self, db: AsyncSession, id_proyecto: int, search: Optional[str] = None) -> int:
+        statement = select(func.count()).select_from(Etapa).where(Etapa.id_proyecto_servicio == id_proyecto)
         if search:
             pattern = f"%{search}%"
             statement = statement.where(or_(Etapa.nombre_etapa.ilike(pattern), Etapa.descripcion.ilike(pattern), cast(Etapa.numero_etapa, String).ilike(pattern)))
@@ -444,8 +466,9 @@ class PersonaLiquidacionRepository(
     ) -> Decimal:
         from sqlalchemy import func
 
+        # `importe` es bruto; el saldo pendiente se reduce por el neto realmente pagado.
         statement = select(
-            func.coalesce(func.sum(PersonaLiquidacion.importe), Decimal("0"))
+            func.coalesce(func.sum(PersonaLiquidacion.neto_pagar), Decimal("0"))
         ).where(
             PersonaLiquidacion.id_etapa == id_etapa,
             PersonaLiquidacion.id_persona == id_persona,

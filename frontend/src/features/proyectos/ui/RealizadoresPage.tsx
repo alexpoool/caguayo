@@ -26,7 +26,7 @@ import type {
   PersonaEtapa,
   PersonaEtapaCreate,
   Etapa,
-  SolicitudServicio,
+  ProyectoServicio,
   PersonaLiquidacion,
 } from "../domain/proyectos";
 import type {
@@ -78,6 +78,7 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
   const [personasEtapa, setPersonasEtapa] = useState<PersonaEtapaWithDetails[]>(
     [],
   );
+  const [isLoadingPersonas, setIsLoadingPersonas] = useState(false);
   // Datos completos solo de realizadores ya vinculados; el selector usa búsqueda remota.
   const [todosClientes, setTodosClientes] = useState<Cliente[]>([]);
   const [tiposEntidad, setTiposEntidad] = useState<TipoEntidad[]>([]);
@@ -95,7 +96,7 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
   const busquedaPersonaDebounced = useDebounce(busquedaPersona, 300);
   const busquedaSolicitudDebounced = useDebounce(busquedaSolicitud, 300);
   const [solicitudSeleccionada, setSolicitudSeleccionada] =
-    useState<SolicitudServicio | null>(null);
+    useState<ProyectoServicio | null>(null);
   const [showDropdownPersona, setShowDropdownPersona] = useState(false);
   const [showDropdownSolicitud, setShowDropdownSolicitud] = useState(false);
   const [showNuevoClienteModal, setShowNuevoClienteModal] = useState(false);
@@ -151,7 +152,7 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
   });
   const { data: solicitudes = [] } = useQuery({
     queryKey: ["realizadores", "solicitudes", busquedaSolicitudDebounced],
-    queryFn: () => casosUso.getSolicitudes(0, 50, undefined, {
+    queryFn: () => casosUso.getProyectosServicio(0, 50, undefined, {
       search: busquedaSolicitudDebounced || undefined,
     }),
   });
@@ -239,6 +240,7 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
   };
 
   const loadPersonas = async (force = false) => {
+    setIsLoadingPersonas(true);
     try {
       const data = await queryClient.fetchQuery({
         queryKey: ["realizadores", "listado", etapaParam || "todas"],
@@ -246,36 +248,66 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
         queryFn: async () => {
           let allPersonas: PersonaEtapaWithDetails[] = [];
           let etapasData: Etapa[] = [];
+          let clientesData: Cliente[] = [];
+          const publicarAvance = () => {
+            setPersonasEtapa([...allPersonas]);
+            setEtapas([...etapasData]);
+            setTodosClientes([...clientesData]);
+          };
+
           if (etapaParam) {
             const personas = await casosUso.getPersonasByEtapa(Number(etapaParam));
-            allPersonas = personas.map((p) => ({ ...p }));
+            allPersonas = personas.map(persona => ({ ...persona }));
+            const ids = [...new Set(allPersonas.map(persona => persona.id_persona))];
+            const detalles = await mapConcurrent(ids, 8,
+              id => casosUso.getCliente(id).catch(() => null),
+            );
+            clientesData = detalles.filter((cliente): cliente is Cliente => !!cliente);
+            publicarAvance();
           } else {
-            const todasSolicitudes: SolicitudServicio[] = [];
-            let totalSolicitudes: number | null = null;
-            let skipSolicitudes = 0;
-            while (totalSolicitudes === null || skipSolicitudes < totalSolicitudes) {
-              const pagina = await casosUso.getSolicitudes(skipSolicitudes, 100, (total) => { totalSolicitudes = total; });
-              if (!pagina.length) break;
-              todasSolicitudes.push(...pagina);
-              skipSolicitudes += pagina.length;
-              if (totalSolicitudes === null && pagina.length < 100) break;
+            let totalProyectos: number | null = null;
+            let skip = 0;
+            while (totalProyectos === null || skip < totalProyectos) {
+              const proyectos = await casosUso.getProyectosServicio(
+                skip, 100, total => { totalProyectos = total; },
+              );
+              if (!proyectos.length) break;
+
+              const etapasPorProyecto = await mapConcurrent(
+                proyectos, 8,
+                proyecto => casosUso.getEtapasByProyecto(
+                  proyecto.id_proyecto_servicio,
+                ).catch(() => []),
+              );
+              const etapasPagina = etapasPorProyecto.flat();
+              const personasPorEtapa = await mapConcurrent(
+                etapasPagina, 12,
+                etapa => casosUso.getPersonasByEtapa(etapa.id_etapa).catch(() => []),
+              );
+              const personasPagina = personasPorEtapa.flat().map(persona => ({ ...persona }));
+              const ids = [...new Set(personasPagina.map(persona => persona.id_persona))];
+              const idsNuevos = ids.filter(id =>
+                !clientesData.some(cliente => cliente.id_cliente === id),
+              );
+              const detalles = await mapConcurrent(idsNuevos, 8,
+                id => casosUso.getCliente(id).catch(() => null),
+              );
+
+              allPersonas = [...allPersonas, ...personasPagina];
+              etapasData = [...etapasData, ...etapasPagina];
+              clientesData = [
+                ...clientesData,
+                ...detalles.filter((cliente): cliente is Cliente => !!cliente),
+              ];
+              publicarAvance();
+              skip += proyectos.length;
+              if (totalProyectos === null && proyectos.length < 100) break;
             }
-            const etapasPorSolicitud = await mapConcurrent(
-              todasSolicitudes, 8,
-              (solicitud) => casosUso.getEtapasBySolicitud(solicitud.id_solicitud_servicio).catch(() => []),
-            );
-            etapasData = etapasPorSolicitud.flat();
-            const results = await mapConcurrent(etapasData, 12,
-              (etapa) => casosUso.getPersonasByEtapa(etapa.id_etapa).catch(() => []),
-            );
-            allPersonas = results.flat().map((persona) => ({ ...persona }));
           }
-          const ids = [...new Set(allPersonas.map((persona) => persona.id_persona))];
-          const detalles = await mapConcurrent(ids, 8, (id) => casosUso.getCliente(id).catch(() => null));
           return {
             personas: allPersonas,
             etapas: etapasData,
-            clientes: detalles.filter((cliente): cliente is Cliente => !!cliente),
+            clientes: clientesData,
           };
         },
       });
@@ -284,6 +316,8 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
       setTodosClientes(data.clientes);
     } catch (error) {
       console.error("Error:", error);
+    } finally {
+      setIsLoadingPersonas(false);
     }
   };
 
@@ -428,8 +462,8 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
 
   const getSolicitudByEtapa = (idEtapa: number): number | undefined => {
     return (
-      etapasPorId.get(idEtapa)?.id_solicitud_servicio ??
-      currentEtapa?.id_solicitud_servicio
+      etapasPorId.get(idEtapa)?.id_proyecto_servicio ??
+      currentEtapa?.id_proyecto_servicio
     );
   };
 
@@ -503,15 +537,15 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
     setFormData((prev) => ({ ...prev, id_persona: c.id_cliente }));
   };
 
-  const handleSeleccionarSolicitud = async (s: SolicitudServicio) => {
+  const handleSeleccionarSolicitud = async (s: ProyectoServicio) => {
     setSolicitudSeleccionada(s);
     setBusquedaSolicitud(s.numero || s.codigo_solicitud || "");
     setShowDropdownSolicitud(false);
     setFormData((prev) => ({ ...prev, id_etapa: "" }));
     setEtapasSolicitud([]);
     try {
-      const etapas = await casosUso.getEtapasBySolicitud(
-        s.id_solicitud_servicio,
+      const etapas = await casosUso.getEtapasByProyecto(
+        s.id_proyecto_servicio,
       );
       setEtapasSolicitud(etapas);
     } catch {
@@ -560,8 +594,17 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
         </div>
       </div>
 
+      {isLoadingPersonas && filteredPersonas.length === 0 && (
+        <div className="rounded-xl border border-gray-200 bg-white px-4 py-10 text-center text-gray-500">
+          <span className="inline-flex items-center gap-2">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+            Cargando realizadores progresivamente...
+          </span>
+        </div>
+      )}
+
       <div className="space-y-3 md:hidden">
-        {filteredPersonas.length === 0 ? (
+        {filteredPersonas.length === 0 && !isLoadingPersonas ? (
           <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-gray-500">
             {searchTerm
               ? "No se encontraron realizadores que coincidan con la búsqueda"
@@ -656,7 +699,7 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredPersonas.length === 0 ? (
+              {filteredPersonas.length === 0 && !isLoadingPersonas ? (
                 <TableRow>
                   <TableCell
                     colSpan={7}
@@ -914,7 +957,7 @@ export function RealizadoresPage({ casosUso }: { casosUso: CasosUsoProyectos }) 
                     <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-auto">
                       {solicitudesFiltradas.map((s) => (
                         <button
-                          key={s.id_solicitud_servicio}
+                          key={s.id_proyecto_servicio}
                           type="button"
                           onClick={() => handleSeleccionarSolicitud(s)}
                           className="w-full text-left px-4 py-2 hover:bg-brand-50 transition-colors border-b border-gray-100 last:border-b-0"

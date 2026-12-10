@@ -607,4 +607,4 @@ El antiguo `reset_y_migrar.sh` ya no ejecuta una cadena automática ni elimina d
 
 ### Inferencia local (tesis, Fase 2.2)
 
-Consulta [la guía de inferencia local](docs/tesis/FASE_2_2_INFERENCIA_LOCAL.md) para iniciar llama.cpp con un GGUF externo y medir el proveedor en CPU. `scripts/llm.sh` no descarga modelos ni arranca el ERP. El benchmark usa exclusivamente preguntas ficticias y guarda sus informes en `.dev/llm/`.
+`scripts/llm.sh` no descarga modelos ni arranca el ERP. El benchmark usa exclusivamente preguntas ficticias y guarda sus informes en `.dev/llm/`.

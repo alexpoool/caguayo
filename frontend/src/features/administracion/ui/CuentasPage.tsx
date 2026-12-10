@@ -65,6 +65,7 @@ export function CuentasPage({ casosUso }: { casosUso: CasosUsoAdministracion }) 
   const [formData, setFormData] = useState<CuentaDependenciaCreate>({
     id_dependencia: 0,
     id_moneda: undefined,
+    id_tipo_cuenta: undefined,
     titular: "",
     banco: "",
     sucursal: undefined,
@@ -98,6 +99,8 @@ export function CuentasPage({ casosUso }: { casosUso: CasosUsoAdministracion }) 
     queryKey: ["monedas"],
     queryFn: () => casosUso.getMonedas(),
   });
+
+  const { data: tiposCuenta = [] } = useQuery({ queryKey: ["tiposCuenta"], queryFn: () => casosUso.getTiposCuenta() });
 
   const createMutation = useMutation({
     mutationFn: casosUso.createCuentaDependencia,
@@ -185,6 +188,7 @@ export function CuentasPage({ casosUso }: { casosUso: CasosUsoAdministracion }) 
     setFormData({
       id_dependencia: 0,
       id_moneda: undefined,
+      id_tipo_cuenta: undefined,
       titular: "",
       banco: "",
       sucursal: undefined,
@@ -199,6 +203,7 @@ export function CuentasPage({ casosUso }: { casosUso: CasosUsoAdministracion }) 
     setFormData({
       id_dependencia: cuenta.id_dependencia,
       id_moneda: cuenta.id_moneda,
+      id_tipo_cuenta: cuenta.id_tipo_cuenta,
       titular: cuenta.titular,
       banco: cuenta.banco,
       sucursal: cuenta.sucursal,
@@ -552,6 +557,14 @@ export function CuentasPage({ casosUso }: { casosUso: CasosUsoAdministracion }) 
                       {m.denominacion}
                     </option>
                   ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Tipo de cuenta</Label>
+                <select className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-lg bg-white" value={formData.id_tipo_cuenta ?? ""} onChange={(e) => setFormData({ ...formData, id_tipo_cuenta: e.target.value ? Number(e.target.value) : undefined })}>
+                  <option value="">Seleccione un tipo de cuenta</option>
+                  {tiposCuenta.map((tipo) => <option key={tipo.id_tipo_cuenta} value={tipo.id_tipo_cuenta}>{tipo.nombre}</option>)}
                 </select>
               </div>
 

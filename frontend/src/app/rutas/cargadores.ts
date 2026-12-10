@@ -25,8 +25,6 @@ export const cargarRrhhHome = () => import('../layout/RrhhHome');
 // Proyectos: un chunk por página.
 export const cargarProyectosServicios = () =>
   import('../container/proyectos/ServiciosPageContainer');
-export const cargarProyectosSolicitudes = () =>
-  import('../container/proyectos/SolicitudesPageContainer');
 export const cargarProyectosListado = () =>
   import('../container/proyectos/ProyectosPageContainer');
 export const cargarProyectosEtapas = () =>
@@ -112,9 +110,6 @@ const PRECARGA: EntradaPrecarga[] = [
   { prefijo: '/reportes', cargar: cargarReportes },
 
   // Terceros / clientes compartidos con compra y venta
-  { prefijo: '/compra/clientes', cargar: cargarTerceros },
-  { prefijo: '/compra/proveedores', cargar: cargarTerceros },
-  { prefijo: '/compra/cuentas', cargar: cargarTerceros },
   { prefijo: '/terceros/proveedores', cargar: cargarTerceros },
   { prefijo: '/terceros/cuentas', cargar: cargarTerceros },
   { prefijo: '/terceros/convenios', cargar: cargarCompra },
@@ -149,7 +144,6 @@ const PRECARGA: EntradaPrecarga[] = [
 
   // Proyectos: cada página con su chunk
   { prefijo: '/proyectos/servicios', cargar: cargarProyectosServicios },
-  { prefijo: '/proyectos/solicitudes', cargar: cargarProyectosSolicitudes },
   { prefijo: '/proyectos/proyectos', cargar: cargarProyectosListado },
   { prefijo: '/proyectos/etapas', cargar: cargarProyectosEtapas },
   { prefijo: '/proyectos/tareas-etapa', cargar: cargarProyectosTareasEtapa },
@@ -199,14 +193,14 @@ const PRECARGA: EntradaPrecarga[] = [
   { prefijo: '/dashboard', cargar: cargarDashboard },
 ];
 
-/** Rutas que se precargan en tiempo muerto tras iniciar sesión. */
-export const RUTAS_PRECARGA_INICIAL = [
-  '/dashboard',
-  '/movimientos',
-  '/productos',
-  '/clientes',
-  '/ventas/facturas',
-];
+/**
+ * No descargar módulos ni solicitar sus datos al iniciar sesión.
+ * Cada pantalla carga su propio chunk y sus consultas al navegar; los chunks
+ * se adelantan únicamente al pasar el puntero/foco por un enlace del sidebar.
+ * React Query conserva los resultados durante 5 minutos y AuthProvider limpia
+ * la caché al cambiar de usuario o base de datos.
+ */
+export const RUTAS_PRECARGA_INICIAL: string[] = [];
 
 /** Devuelve el cargador de la página que sirve `pathname`, o `null` si no aplica. */
 export function cargarRuta(pathname: string): (() => Promise<unknown>) | null {

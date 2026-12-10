@@ -61,6 +61,8 @@ class ConversacionParticipante(SQLModel, table=True):
     )
     id_usuario: int = Field(foreign_key="usuarios.id_usuario", ondelete="CASCADE")
     rol: str = Field(default="miembro", max_length=20)
+    # Ocultar en la bandeja propia, sin eliminar mensajes ni membresía.
+    oculta: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": text("false")})
     unido_en: datetime = Field(
         default_factory=_ahora,
         sa_column=Column(DateTime(timezone=True), nullable=False, server_default=text("now()")),

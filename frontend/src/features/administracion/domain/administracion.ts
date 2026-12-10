@@ -1,6 +1,7 @@
 import type { Funcionalidad, Grupo, GrupoCreate, GrupoUpdate, Usuario, UsuarioCreate, UsuarioUpdate } from '@/types/usuario';
 export type { Funcionalidad, Grupo, GrupoCreate, GrupoUpdate, Usuario, UsuarioCreate, UsuarioUpdate };
-import type { CuentaDependencia, CuentaDependenciaCreate, CuentaDependenciaUpdate } from '@/types/cuenta';
+import type { CuentaDependencia, CuentaDependenciaCreate, CuentaDependenciaUpdate, TipoCuenta, TipoCuentaCreate, TipoCuentaUpdate } from '@/types/cuenta';
+export type { TipoCuenta, TipoCuentaCreate, TipoCuentaUpdate };
 export type { CuentaDependencia, CuentaDependenciaCreate, CuentaDependenciaUpdate };
 import type { Dependencia, DependenciaCreate, DependenciaConCuentasCreate, DependenciaUpdate, TipoDependencia, TipoDependenciaCreate, TipoDependenciaUpdate } from '@/types/dependencia';
 export type { Dependencia, DependenciaCreate, DependenciaConCuentasCreate, DependenciaUpdate, TipoDependencia, TipoDependenciaCreate, TipoDependenciaUpdate };
@@ -39,6 +40,8 @@ export interface CredencialUsuario {
 /** Puerto de persistencia de Administración. Adaptador heredado transitorio. */
 export interface AdministracionRepositorio {
   getFuncionalidades: () => Promise<Funcionalidad[]>;
+  getCatalogoFuncionalidades: () => Promise<string[]>;
+  asegurarFuncionalidades: (nombres: string[]) => Promise<Funcionalidad[]>;
   getGrupos: () => Promise<Grupo[]>;
   createGrupo: (data: GrupoCreate) => Promise<Grupo>;
   updateGrupo: (id: number, data: GrupoUpdate) => Promise<Grupo>;
@@ -62,6 +65,10 @@ export interface AdministracionRepositorio {
   createCuentaDependencia: (data: CuentaDependenciaCreate) => Promise<CuentaDependencia>;
   updateCuentaDependencia: (id: number, data: CuentaDependenciaUpdate) => Promise<CuentaDependencia>;
   deleteCuentaDependencia: (id: number) => Promise<void>;
+  getTiposCuenta: () => Promise<TipoCuenta[]>;
+  createTipoCuenta: (data: TipoCuentaCreate) => Promise<TipoCuenta>;
+  updateTipoCuenta: (id: number, data: TipoCuentaUpdate) => Promise<TipoCuenta>;
+  deleteTipoCuenta: (id: number) => Promise<void>;
   getTiposContrato: () => Promise<TipoContrato[]>;
   createTipoContrato: (data: TipoContratoCreate) => Promise<TipoContrato>;
   updateTipoContrato: (id: number, data: TipoContratoUpdate) => Promise<TipoContrato>;

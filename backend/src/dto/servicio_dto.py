@@ -9,7 +9,7 @@ from src.core.rounding import round_to_two_decimals
 BUSINESS_DECIMAL_FIELDS = {
     "precio", "valor", "cantidad", "precio_ajustado", "cobro", "por_cobrar",
     "importe", "pagado", "monto", "monto_disponible", "porcentaje_agencia",
-    "importe_agencia", "porciento_gestion", "porciento_empresa", "devengado",
+    "importe_agencia", "porciento_gestion", "caguayo_monto", "porciento_empresa", "devengado",
     "tributario", "tributario_monto", "comision_bancaria", "neto_pagar",
     "gasto_empresa", "a_cobrar", "impuesto_venta_onat", "ajuste_porciento",
     "ajuste_valor", "tasa", "salario", "horas_extras", "deducciones",
@@ -75,12 +75,10 @@ class ServicioUpdate(BusinessDecimalDTO):
 
 
 # ==========================================
-# SOLICITUD SERVICIO
+# PROYECTO DE SERVICIO
 # ==========================================
-class SolicitudServicioBase(BusinessDecimalDTO):
+class ProyectoServicioBase(BusinessDecimalDTO):
     id_cliente: Optional[int] = None
-    id_contrato: Optional[int] = None
-    id_suplemento: Optional[int] = None
     codigo_solicitud: Optional[str] = None
     nombres_rep: Optional[str] = None
     apellido1_rep: Optional[str] = None
@@ -95,28 +93,24 @@ class SolicitudServicioBase(BusinessDecimalDTO):
     observaciones: Optional[str] = None
     material_asumido_x: bool = False
     id_usuario: Optional[int] = None
+
+
+class ProyectoServicioCreate(ProyectoServicioBase):
+    pass
+
+
+class ProyectoServicioRead(ProyectoServicioBase):
+    id_proyecto_servicio: int
+    id_contrato: Optional[int] = None
+    id_suplemento: Optional[int] = None
     aprobado: bool = False
     codigo_proyecto: Optional[str] = None
-    # Escritos por la migración, no por la aplicación. Van en el Base para que el
-    # `read` los devuelva y la pantalla pueda avisar de que el estado es
-    # provisional. `estado_por_revisar` no se manda en el `create` a propósito:
-    # sólo la migración los pone en True.
     estado_por_revisar: bool = False
     motivo_revision: Optional[str] = None
 
 
-class SolicitudServicioCreate(SolicitudServicioBase):
-    pass
-
-
-class SolicitudServicioRead(SolicitudServicioBase):
-    id_solicitud_servicio: int
-
-
-class SolicitudServicioUpdate(BusinessDecimalDTO):
+class ProyectoServicioUpdate(BusinessDecimalDTO):
     id_cliente: Optional[int] = None
-    id_contrato: Optional[int] = None
-    id_suplemento: Optional[int] = None
     nombres_rep: Optional[str] = None
     apellido1_rep: Optional[str] = None
     apellido2_rep: Optional[str] = None
@@ -130,7 +124,11 @@ class SolicitudServicioUpdate(BusinessDecimalDTO):
     observaciones: Optional[str] = None
     material_asumido_x: Optional[bool] = None
     id_usuario: Optional[int] = None
-    aprobado: Optional[bool] = None
+
+
+class AsignarContratoProyectoInput(SQLModel):
+    id_contrato: int
+    id_suplemento: Optional[int] = None
 
 
 # ==========================================
@@ -149,12 +147,12 @@ class EtapaBase(BusinessDecimalDTO):
 
 
 class EtapaCreate(EtapaBase):
-    id_solicitud_servicio: int
+    id_proyecto_servicio: int
 
 
 class EtapaRead(EtapaBase):
     id_etapa: int
-    id_solicitud_servicio: int
+    id_proyecto_servicio: int
 
 
 class EtapaUpdate(BusinessDecimalDTO):
@@ -188,6 +186,7 @@ class TareaEtapaCreate(TareaEtapaBase):
 
 
 class TareaEtapaRead(TareaEtapaBase):
+    codigo_tarea: Optional[str] = None
     id_tarea_etapa: int
     id_etapa: int
 
@@ -427,6 +426,7 @@ class PersonaLiquidacionBase(BusinessDecimalDTO):
     porcentaje_agencia: Decimal = Decimal("10.00")
     importe_agencia: Decimal = Decimal("0.00")
     porciento_gestion: Decimal = Decimal("0.00")
+    caguayo_monto: Decimal = Decimal("0.00")
     porciento_empresa: Decimal = Decimal("0.00")
     devengado: Decimal = Decimal("0.00")
     tributario: Decimal = Decimal("5.00")
@@ -497,7 +497,6 @@ class PersonaLiquidacionCreate(PersonaLiquidacionBase):
 
 
 class PersonaLiquidacionUpdateInput(BusinessDecimalDTO):
-    numero: Optional[str] = None
     id_etapa: Optional[int] = None
     id_persona: Optional[int] = None
     id_pago: Optional[int] = None
@@ -522,7 +521,6 @@ class PersonaLiquidacionRead(PersonaLiquidacionBase):
 
 
 class PersonaLiquidacionUpdate(BusinessDecimalDTO):
-    numero: Optional[str] = None
     id_etapa: Optional[int] = None
     id_persona: Optional[int] = None
     id_pago: Optional[int] = None
@@ -535,6 +533,7 @@ class PersonaLiquidacionUpdate(BusinessDecimalDTO):
     porcentaje_agencia: Optional[Decimal] = None
     importe_agencia: Optional[Decimal] = None
     porciento_gestion: Optional[Decimal] = None
+    caguayo_monto: Optional[Decimal] = None
     porciento_empresa: Optional[Decimal] = None
     devengado: Optional[Decimal] = None
     tributario: Optional[Decimal] = None

@@ -52,6 +52,7 @@ function repoFalso(
     obtenerClienteJuridica: vi.fn().mockResolvedValue(null),
     obtenerClienteTCP: vi.fn().mockResolvedValue(null),
     listarTiposEntidad: vi.fn().mockResolvedValue([]),
+    listarTiposCuenta: vi.fn().mockResolvedValue([]),
     listarProvincias: vi.fn().mockResolvedValue([]),
     listarMunicipios: vi.fn().mockResolvedValue([]),
     listarMonedas: vi.fn().mockResolvedValue([]),

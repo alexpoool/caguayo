@@ -6,6 +6,7 @@ export function crearCasosUsoMensajeria(repositorio: MensajeriaRepositorio) {
     buscarContactos: (consulta: string) => repositorio.buscarContactos(consulta.trim()),
 
     listarConversaciones: () => repositorio.listarConversaciones(),
+    ocultarConversacion: (id: string) => repositorio.ocultarConversacion(id),
 
     listarMensajes: (idConversacion: string) =>
       repositorio.listarMensajes(idConversacion),

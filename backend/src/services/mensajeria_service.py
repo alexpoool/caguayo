@@ -77,11 +77,25 @@ class MensajeriaService:
                 detail="una conversación persona-agente necesita un único participante humano",
             )
 
-        existentes = await self.repo.obtener_ids_usuarios(db, participantes)
+        existentes = (await self.repo.bloquear_usuarios(db, participantes)
+                      if canal == CANAL_PERSONA_A_PERSONA
+                      else await self.repo.obtener_ids_usuarios(db, participantes))
         if existentes != set(participantes):
             raise HTTPException(
                 status_code=404, detail="Uno o más participantes no existen"
             )
+
+        if canal == CANAL_PERSONA_A_PERSONA:
+            existente = await self.repo.buscar_conversacion_directa(db, participantes)
+            if existente is not None:
+                await self.repo.mostrar_conversacion(db, id_conversacion=existente.id, id_usuario=id_usuario)
+                # Reutilizar incluso un chat archivado, sin cambiar su título ni UUID.
+                if existente.archivada:
+                    existente.archivada = False
+                    db.add(existente)
+                await db.commit()
+                await db.refresh(existente)
+                return existente
 
         conversacion = Conversacion(
             titulo=datos.titulo, canal=canal, creada_por=id_usuario
@@ -119,24 +133,26 @@ class MensajeriaService:
         skip: int = 0,
         limit: int = 50,
         incluir_archivadas: bool = False,
+        canal: str | None = None,
     ) -> tuple[Sequence[Conversacion], int]:
         items = await self.repo.listar_conversaciones(
             db,
             id_usuario=id_usuario,
             skip=skip,
             limit=limit,
-            incluir_archivadas=incluir_archivadas,
+            incluir_archivadas=incluir_archivadas, canal=canal,
         )
         total = await self.repo.contar_conversaciones(
-            db, id_usuario=id_usuario, incluir_archivadas=incluir_archivadas
+            db, id_usuario=id_usuario, incluir_archivadas=incluir_archivadas, canal=canal
         )
         return items, total
 
     async def listar_resumenes(self, db: AsyncSession, *, id_usuario: int,
-                              skip: int = 0, limit: int = 50, incluir_archivadas: bool = False):
+                              skip: int = 0, limit: int = 50, incluir_archivadas: bool = False,
+                              canal: str | None = None):
         items, total = await self.listar_conversaciones(
             db, id_usuario=id_usuario, skip=skip, limit=limit,
-            incluir_archivadas=incluir_archivadas,
+            incluir_archivadas=incluir_archivadas, canal=canal,
         )
         resumenes = await self.repo.resumir_conversaciones(
             db, conversaciones=items, id_usuario=id_usuario,
@@ -169,6 +185,19 @@ class MensajeriaService:
             conversacion.archivada = datos.archivada
         conversacion.actualizada_en = _ahora()
         return await self.repo.guardar_conversacion(db, conversacion=conversacion)
+
+    async def ocultar_conversacion(
+        self, db: AsyncSession, *, id_conversacion: UUID, id_usuario: int,
+    ) -> None:
+        conv = await self.obtener_conversacion(
+            db, id_conversacion=id_conversacion, id_usuario=id_usuario,
+        )
+        if conv.canal != CANAL_PERSONA_A_PERSONA:
+            raise HTTPException(status_code=422, detail="Solo se admite en chats entre personas")
+        participante = await self._exigir_participante(db, id_conversacion, id_usuario)
+        participante.oculta = True
+        db.add(participante)
+        await db.commit()
 
     async def listar_participantes(
         self, db: AsyncSession, *, id_conversacion: UUID, id_usuario: int
@@ -212,6 +241,8 @@ class MensajeriaService:
             datos_extra=datos.datos_extra or {},
         )
         mensaje = await self.repo.crear_mensaje(db, mensaje=mensaje)
+        if conversacion.canal == CANAL_PERSONA_A_PERSONA:
+            await self.repo.mostrar_conversacion(db, id_conversacion=conversacion.id)
 
         conversacion.ultimo_mensaje_en = mensaje.creado_en
         conversacion.actualizada_en = _ahora()

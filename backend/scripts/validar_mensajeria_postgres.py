@@ -63,7 +63,7 @@ async def validar():
         if actual != TENANT:
             raise RuntimeError("Base de datos incorrecta; abortando antes de escribir")
         revision = (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-        assert revision == "add_mensajeria_outbox", revision
+        assert revision == "hide_personal_chats_20261201", revision
         ids = []
         for i in range(3):
             token = f"{run_id[:16]}{i}"

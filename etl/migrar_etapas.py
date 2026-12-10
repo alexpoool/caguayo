@@ -5,7 +5,7 @@ Tres cosas en un módulo porque las tres cuelgan de la misma etapa, y el id de l
 etapa no existe hasta que se insertan las etapas.
 
 1. **etapas.** Las 2.047 reales de `etapas_cs` y 1.865 sintéticas para las
-   solicitudes que no tienen ninguna. `etapas.id_solicitud_servicio` es NOT NULL
+   solicitudes que no tienen ninguna. `etapas.id_proyecto_servicio` es NOT NULL
    y en el legacy no existe: la etapa cuelga de `id_contrato` o `id_suplemento`,
    así que se llega a la solicitud por el camino inverso al de la Fase L.
 
@@ -47,7 +47,7 @@ ORIGEN_PERSONAS = "artista_contrato"
 TABLA_ETAPA = "etapas"
 TABLA_TAREA = "tareas_etapa"
 TABLA_PERSONA = "persona_etapa"
-TABLA_SOLICITUD = "solicitud_servicio"
+TABLA_PROYECTO_SERVICIO = "proyectos_servicio"
 TABLA_CONTRATO = "contrato"
 TABLA_SERVICIO = "servicios"
 
@@ -174,15 +174,15 @@ def _contrato_destino(conn):
 
 
 def _solicitudes_del_destino(conn):
-    """`id_solicitud_servicio` -> `id_contrato` (sólo las ya enlazadas)."""
+    """`id_proyecto_servicio` -> `id_contrato` (sólo las ya enlazadas)."""
     with conn.cursor() as cur:
-        cur.execute("SELECT id_solicitud_servicio, id_contrato"
-                    "  FROM %s WHERE id_contrato IS NOT NULL" % TABLA_SOLICITUD)
+        cur.execute("SELECT id_proyecto_servicio, id_contrato"
+                    "  FROM %s WHERE id_contrato IS NOT NULL" % TABLA_PROYECTO_SERVICIO)
         return {s: c for s, c in cur.fetchall()}
 
 
 def _proyectos_del_destino(conn):
-    """`id_solicitud_servicio` -> (código del proyecto, descripción).
+    """`id_proyecto_servicio` -> (código del proyecto, descripción).
 
     El código es el nombre visible del proyecto y queda como respaldo del nombre
     de la etapa. La descripción se usa como nombre y descripción de la etapa
@@ -190,10 +190,10 @@ def _proyectos_del_destino(conn):
     """
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT id_solicitud_servicio,"
+            "SELECT id_proyecto_servicio,"
             "       COALESCE(NULLIF(BTRIM(codigo_proyecto), ''), codigo_solicitud),"
             "       descripcion"
-            "  FROM %s" % TABLA_SOLICITUD)
+            "  FROM %s" % TABLA_PROYECTO_SERVICIO)
         return {i: (nombre, descripcion)
                 for i, nombre, descripcion in cur.fetchall()}
 
@@ -285,7 +285,7 @@ def _agrupar_etapas(registro, solicitud_por_contrato, supplemented):
     un contrato de una sola moneda entran sólo en la suya.
 
     Las que no llegan a ninguna solicitud se descartan con su motivo: sin
-    solicitud no hay `id_solicitud_servicio`, que es NOT NULL.
+    solicitud no hay `id_proyecto_servicio`, que es NOT NULL.
     """
     por_solicitud = {}
     sin_destino = []
@@ -349,7 +349,7 @@ def _payload_etapa_real(f, numero, contrato, ids_moneda, simbolo, proyecto=None)
               or no_vacio(descripcion_proyecto)
               or NOMBRE_ETAPA_SINTETICA)
     payload = {
-        "id_solicitud_servicio": None,  # lo pone quien agrupa
+        "id_proyecto_servicio": None,  # lo pone quien agrupa
         "numero_etapa": numero,
         "nombre_etapa": nombre[:LARGO_NOMBRE_ETAPA],
         "fecha_entrega": fecha_entrega,
@@ -378,7 +378,7 @@ def _payload_etapa_sintetica(contrato, ids_moneda, simbolo, proyecto=None):
     fecha, avisos_fecha = rl.fecha_con_respaldo(contrato.get("fecha"), [])
     _, descripcion_proyecto = proyecto or (None, None)
     payload = {
-        "id_solicitud_servicio": None,
+        "id_proyecto_servicio": None,
         "numero_etapa": 1,
         "nombre_etapa": (no_vacio(descripcion_proyecto)
                          or NOMBRE_ETAPA_SINTETICA)[:LARGO_NOMBRE_ETAPA],
@@ -453,7 +453,7 @@ def preparar_etapas(registro, solicitud_por_contrato, contrato_por_solicitud,
             contrato = por_id_legacy.get(base)
             payload, avisos = _payload_etapa_real(f, numero, contrato, ids_moneda,
                                                   simbolo, proyecto)
-            payload["id_solicitud_servicio"] = id_solicitud
+            payload["id_proyecto_servicio"] = id_solicitud
             indice = len(etapas)
             etapas.append(payload)
 
@@ -486,7 +486,7 @@ def preparar_etapas(registro, solicitud_por_contrato, contrato_por_solicitud,
             id_contrato_legacy, contrato, simbolo = None, {}, "CUC"
         payload, avisos = _payload_etapa_sintetica(
             contrato, ids_moneda, simbolo, proyectos.get(id_solicitud))
-        payload["id_solicitud_servicio"] = id_solicitud
+        payload["id_proyecto_servicio"] = id_solicitud
         indice = len(etapas)
         etapas.append(payload)
         # La etapa sintética ES la primera de su contrato: es la única que tiene.
@@ -781,26 +781,26 @@ def ejecutar(conn, registro, tabla, payloads, clave_retorno=None):
 
 
 def _ids_solicitud(conn):
-    """codigo_solicitud -> id_solicitud_servicio.
+    """codigo_solicitud -> id_proyecto_servicio.
 
     El orden de las columnas importa y ya costó una ejecución entera: invertido,
     el mapa sale {id: codigo}, ninguna solicitud se encuentra y todas las etapas
     se fabricarían como sintéticas con un código donde va un entero.
     """
     with conn.cursor() as cur:
-        cur.execute("SELECT codigo_solicitud, id_solicitud_servicio FROM %s"
-                    " WHERE codigo_solicitud IS NOT NULL" % TABLA_SOLICITUD)
+        cur.execute("SELECT codigo_solicitud, id_proyecto_servicio FROM %s"
+                    " WHERE codigo_solicitud IS NOT NULL" % TABLA_PROYECTO_SERVICIO)
         return {codigo: id_sol for codigo, id_sol in cur.fetchall() if codigo}
 
 
 def _solicitudes_con_etapa(conn):
-    """Las `id_solicitud_servicio` que ya tienen al menos una etapa.
+    """Las `id_proyecto_servicio` que ya tienen al menos una etapa.
 
     Es lo que hace idempotente la fase: una solicitud con etapas no vuelve a
     receber ninguna, ni real ni sintética.
     """
     with conn.cursor() as cur:
-        cur.execute("SELECT DISTINCT id_solicitud_servicio FROM %s"
+        cur.execute("SELECT DISTINCT id_proyecto_servicio FROM %s"
                     % TABLA_ETAPA)
         return {i for (i,) in cur.fetchall() if i}
 

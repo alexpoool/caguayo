@@ -45,9 +45,11 @@ class LlamaCppProvider:
         payload = {
             "model": self.model,
             "messages": [m.model_dump(mode="json") for m in messages],
-            **options.model_dump(),
+            **options.model_dump(exclude={"output_schema"}),
             "stream": False,
         }
+        if options.output_schema is not None:
+            payload["response_format"] = {"type": "json_object", "schema": options.output_schema}
         started = perf_counter()
         try:
             async with asyncio.timeout(self.timeout_seconds):

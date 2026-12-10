@@ -37,21 +37,23 @@ import {
   X,
   ChevronUp,
   ScrollText,
-  Library,
   ShoppingBag,
   DatabaseBackup,
-  MessageCircle
+  MessageCircle,
+  BookOpen
 } from 'lucide-react';
 
 import { LoginPage } from './features/auth/ui/LoginPage';
 import { HomePage } from './app/layout/HomePage';
 import { AuthProvider } from './app/providers/AuthProvider';
 import { useAuth } from '@/shared/ui/auth';
+import { AgentLauncher } from './features/agent/ui/AgentLauncher';
 import { ConfirmModal, Modal, SkeletonPagina } from '@/shared/ui/components';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useEmpresa } from './config/branding';
 import {
   FUNCIONALIDADES_POR_MODULO,
+  MODULOS_HEADBAR,
   moduloDeRuta,
   obtenerRuta,
   puedeAccederRuta,
@@ -76,7 +78,6 @@ import {
   cargarProyectosPreFacturas,
   cargarProyectosRealizadores,
   cargarProyectosServicios,
-  cargarProyectosSolicitudes,
   cargarProyectosTareasEtapa,
   cargarReportes,
   cargarRrhhAsistencia,
@@ -143,7 +144,6 @@ const ReporteProveedores = lazy(() => cargarReportes().then(m => ({ default: m.R
 const ReporteClientes = lazy(() => cargarReportes().then(m => ({ default: m.ReporteClientesContainer })));
 const ReporteProyectos = lazy(() => cargarReportes().then(m => ({ default: m.ReporteProyectosContainer })));
 const ReporteCreadores = lazy(() => cargarReportes().then(m => ({ default: m.ReporteCreadoresContainer })));
-const ReporteMincult = lazy(() => cargarReportes().then(m => ({ default: m.ReporteMincultContainer })));
 const ReporteLiquidaciones = lazy(() => cargarReportes().then(m => ({ default: m.ReporteLiquidacionesContainer })));
 const CompraConveniosPage = lazy(() => cargarCompra().then(m => ({ default: m.ConveniosPageContainer })));
 const CompraAnexosPage = lazy(() => cargarCompra().then(m => ({ default: m.AnexosPageContainer })));
@@ -156,7 +156,6 @@ const OfertasTiendaPage = lazy(() => cargarVentas().then(m => ({ default: m.Ofer
 const PreFacturasTiendaPage = lazy(() => cargarVentas().then(m => ({ default: m.PreFacturasPageContainer })));
 const VentasEfectivoPage = lazy(() => cargarVentas().then(m => ({ default: m.VentasEfectivoPageContainer })));
 const ServiciosPage = lazy(() => cargarProyectosServicios().then(m => ({ default: m.ServiciosPageContainer })));
-const SolicitudesPage = lazy(() => cargarProyectosSolicitudes().then(m => ({ default: m.SolicitudesPageContainer })));
 const ProyectosPage = lazy(() => cargarProyectosListado().then(m => ({ default: m.ProyectosPageContainer })));
 const EtapasPage = lazy(() => cargarProyectosEtapas().then(m => ({ default: m.EtapasPageContainer })));
 const TareasEtapaPage = lazy(() => cargarProyectosTareasEtapa().then(m => ({ default: m.TareasEtapaPageContainer })));
@@ -249,6 +248,13 @@ function RedirectPagoResultadoDetalle() {
  * Catálogos de RRHH abiertos desde Administración: se mantiene la URL
  * `/configuracion/rrhh/<página>` para no cambiar de módulo.
  */
+function RedirectCatalogosRrhhLegacy() {
+  const location = useLocation();
+  const tab = new URLSearchParams(location.search).get('tab');
+  const catalogo = tab === 'periodos-evaluacion' ? 'periodos' : tab || 'tipos-contrato';
+  return <Navigate to={`/configuracion/rrhh/${catalogo}`} replace />;
+}
+
 function CatalogoRrhhConfiguracion() {
   const { catalogo = '' } = useParams<{ catalogo: string }>();
   const navigate = useNavigate();
@@ -449,6 +455,13 @@ const ADMIN_SECCIONES: { id: string; label: string; items: AdminSeccionItem[] }[
     ],
   },
   {
+    id: 'rrhh',
+    label: 'RRHH',
+    items: [
+      { to: '/configuracion/rrhh/tipos-contrato', label: 'Catálogos', icon: BookOpen, func: 'rrhh_catalogos' },
+    ],
+  },
+  {
     id: 'declaracion-jurada',
     label: 'Declaración Jurada',
     items: [
@@ -538,19 +551,7 @@ const REPORTES_COMPRA: SidebarSeccionDef[] = [
     id: 'reportes-compra',
     label: 'Reportes',
     items: [
-      { to: '/compra/reporte-proveedores?report=proveedores', label: 'Registro de Proveedores', icon: UserCircle, func: 'reporte_proveedores' },
       { to: '/compra/resumen-liquidaciones?report=liquidaciones', label: 'Resumen de Liquidaciones', icon: Calculator, func: 'reporte_liquidaciones' },
-    ],
-  },
-];
-
-/** Reportes del módulo Tienda. */
-const REPORTES_VENTA: SidebarSeccionDef[] = [
-  {
-    id: 'reportes-venta',
-    label: 'Reportes',
-    items: [
-      { to: '/ventas/registro-clientes?report=clientes', label: 'Registro de Clientes', icon: Users, func: 'reporte_clientes' },
     ],
   },
 ];
@@ -815,14 +816,20 @@ function App() {
 
   // Sidebar and header are always visible
 
-  const modulos: { id: Modulo; label: string; icon: React.ElementType }[] = [
-    { id: 'terceros', label: 'Terceros', icon: UserCircle },
-    { id: 'compra', label: 'Compra', icon: UserCircle },
-    { id: 'venta', label: 'Tienda', icon: Briefcase },
-    { id: 'proyecto', label: 'Proyectos', icon: Wrench },
-    { id: 'inventario', label: 'Inventario', icon: Boxes },
-    { id: 'reportes', label: 'Reportes', icon: BarChart3 },
-  ];
+  const ICONOS_MODULO: Record<(typeof MODULOS_HEADBAR)[number]['id'], React.ElementType> = {
+    terceros: UserCircle,
+    compra: UserCircle,
+    venta: Briefcase,
+    proyecto: Wrench,
+    inventario: Boxes,
+    reportes: BarChart3,
+    rrhh: Users,
+  };
+  const modulos = MODULOS_HEADBAR.map(({ id, label }) => ({
+    id,
+    label,
+    icon: ICONOS_MODULO[id],
+  }));
 
   function handleToggleSlim(): void {
     setSlimSidebar(prev => !prev);
@@ -970,17 +977,6 @@ function App() {
                       Empleados
                     </SidebarLink>
                   </li>
-                  <li>
-                    <SidebarLink
-                      slim={slimSidebar}
-                      to="/rrhh/catalogos"
-                      onClick={handleLinkClick}
-                      disabled={!hasFuncionalidad('rrhh_catalogos')}
-                    >
-                      <Library className="w-6 h-6" />
-                      Catálogos
-                    </SidebarLink>
-                  </li>
                 </ul>
               )}
               {moduloActivo === 'terceros' && (
@@ -1074,10 +1070,6 @@ function App() {
               )}
               {moduloActivo === 'compra' && (
                 <div className={`space-y-1 ${slimSidebar ? 'px-0' : 'px-3'}`}>
-                  <SidebarLink slim={slimSidebar} to="/compra/proveedores" onClick={handleLinkClick} disabled={!hasFuncionalidad('proveedores')}>
-                    <Briefcase className="w-6 h-6" />
-                    Proveedores
-                  </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/compra/anexos" onClick={handleLinkClick} disabled={!hasFuncionalidad('anexos')}>
                     <Boxes className="w-6 h-6" />
                     Anexos
@@ -1103,10 +1095,6 @@ function App() {
               )}
               {moduloActivo === 'venta' && (
                 <div className={`${slimSidebar ? 'px-0' : 'px-3'} space-y-1`}>
-                  <SidebarLink slim={slimSidebar} to="/venta/clientes" onClick={handleLinkClick} disabled={!hasFuncionalidad('clientes')}>
-                    <UserCircle className="w-6 h-6" />
-                    Clientes
-                  </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/ventas/efectivo" onClick={handleLinkClick} disabled={!hasFuncionalidad('venta_efectivo')}>
                     <DollarSign className="w-6 h-6" />
                     Efectivo
@@ -1136,23 +1124,10 @@ function App() {
                       />
                     );
                   })}
-                  <GrupoReportes
-                    secciones={REPORTES_VENTA}
-                    abiertas={reportesSeccionesAbiertas}
-                    setAbiertas={setReportesSeccionesAbiertas}
-                    slim={slimSidebar}
-                    onLinkClick={handleLinkClick}
-                    hasFuncionalidad={hasFuncionalidad}
-                    iconClassName="w-6 h-6"
-                  />
                 </div>
               )}
               {moduloActivo === 'proyecto' && (
                 <div className={`${slimSidebar ? 'px-0' : 'px-3'} space-y-1`}>
-                  <SidebarLink slim={slimSidebar} to="/proyectos/solicitudes" onClick={handleLinkClick} disabled={!hasFuncionalidad('solicitudes')}>
-                    <ClipboardList className="w-6 h-6" />
-                    Solicitudes
-                  </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/proyectos/proyectos" onClick={handleLinkClick} disabled={!hasFuncionalidad('proyectos')}>
                     <Layers className="w-6 h-6" />
                     Proyectos
@@ -1257,8 +1232,8 @@ function App() {
                   <SidebarLink slim={slimSidebar} to="/reportes?report=onat" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_onat')}>
                     <FileText className="w-4 h-4" /> ONAT · Valoración de terceros
                   </SidebarLink>
-                  <SidebarLink slim={slimSidebar} to="/reportes?report=mincult" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_mincult')}>
-                    <ClipboardList className="w-4 h-4" /> MINCULT Ingresos
+                  <SidebarLink slim={slimSidebar} to="/reportes/mincult" onClick={handleLinkClick} disabled={!hasFuncionalidad('reporte_mincult')}>
+                    <FileText className="w-4 h-4" /> MINCULT · Ingresos
                   </SidebarLink>
                 </div>
               )}
@@ -1335,7 +1310,7 @@ function App() {
         </div>
         </aside>
         )}
-        <header className={`col-span-1 ${hideSidebar ? '' : 'lg:col-start-2 lg:col-end-3'} row-start-1 row-end-2 sticky top-0 z-30 min-w-0 bg-gradient-to-r from-panel-900 via-panel-700 to-panel-900 text-white shadow-md px-3 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] min-h-16 flex flex-wrap items-center justify-between gap-3 gap-2 md:px-6`}>
+        <header className={`col-span-1 ${hideSidebar ? '' : 'lg:col-start-2 lg:col-end-3'} row-start-1 row-end-2 sticky top-0 z-30 min-w-0 bg-gradient-to-r from-panel-900 via-panel-700 to-panel-900 text-white shadow-md px-3 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] min-h-16 flex flex-wrap items-center justify-between gap-3 gap-2 md:px-6 xl:h-[68px] xl:flex-nowrap`}>
           <div className="flex items-center gap-2">
             {!hideSidebar && (
               <button
@@ -1375,7 +1350,7 @@ function App() {
           <nav className="hide-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto md:gap-4" aria-label="Módulos">
             {modulos.map((modulo) => {
               const isActive = moduloActivo === modulo.id;
-              const isBlocked = modulo.id !== 'home' && modulo.id !== 'dj08' && !hasModuloAccess(modulo.id);
+              const isBlocked = !hasModuloAccess(modulo.id);
               const Icon = modulo.icon;
               return (
                 <button
@@ -1508,22 +1483,8 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/compra/clientes"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra/clientes">
-                      <ClientesPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/compra/proveedores"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra/proveedores">
-                      <ClientesPage />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/compra/clientes" element={<Navigate to="/terceros/proveedores" replace />} />
+                <Route path="/compra/proveedores" element={<Navigate to="/terceros/proveedores" replace />} />
                 <Route
                   path="/productos"
                   element={
@@ -1575,14 +1536,7 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/venta/clientes"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/venta/clientes">
-                      <ClientesPage />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/venta/clientes" element={<Navigate to="/clientes" replace />} />
                 <Route
                   path="/clientes/:id"
                   element={
@@ -1655,22 +1609,8 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/ventas/cuentas"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/ventas/cuentas">
-                      <CuentasClientePage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/ventas/registro-clientes"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/ventas">
-                      <ReportesHome />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/ventas/cuentas" element={<Navigate to="/terceros/cuentas" replace />} />
+                <Route path="/ventas/registro-clientes" element={<Navigate to="/terceros/registro-clientes" replace />} />
                 <Route
                   path="/reportes/registro-clientes"
                   element={
@@ -1697,14 +1637,7 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/proyectos/solicitudes"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/proyectos/solicitudes">
-                      <SolicitudesPage />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/proyectos/solicitudes" element={<Navigate to="/proyectos/proyectos" replace />} />
                 <Route
                   path="/proyectos/proyectos"
                   element={
@@ -1854,25 +1787,25 @@ function App() {
                 <Route
                   path="/rrhh/departamentos"
                   element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/departamentos">
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
                       {/* Unificación: la sección vive como pestaña de Catálogos. */}
-                      <Navigate to="/rrhh/catalogos?tab=departamentos" replace />
+                      <Navigate to="/configuracion/rrhh/departamentos" replace />
                     </ProtectedRoute>
                   }
                 />
                 <Route
                   path="/rrhh/puestos"
                   element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/puestos">
-                      <Navigate to="/rrhh/catalogos?tab=puestos" replace />
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
+                      <Navigate to="/configuracion/rrhh/puestos" replace />
                     </ProtectedRoute>
                   }
                 />
                 <Route
                   path="/rrhh/catalogos"
                   element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/catalogos">
-                      <CatalogosPage />
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
+                      <RedirectCatalogosRrhhLegacy />
                     </ProtectedRoute>
                   }
                 />
@@ -2115,14 +2048,7 @@ function App() {
                   }
                 />
 
-                <Route
-                  path="/compra/cuentas"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra/cuentas">
-                      <CuentasClientePage />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/compra/cuentas" element={<Navigate to="/terceros/cuentas" replace />} />
 
                 <Route
                   path="/inventario/existencias"
@@ -2148,14 +2074,7 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/compra/reporte-proveedores"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/compra">
-                      <ReportesHome />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/compra/reporte-proveedores" element={<Navigate to="/terceros/registro-proveedores" replace />} />
                 <Route
                   path="/compra/resumen-liquidaciones"
                   element={
@@ -2244,14 +2163,6 @@ function App() {
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/reportes/proveedores">
                       <ReporteProveedores />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/reportes/mincult"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/reportes">
-                      <ReporteMincult />
                     </ProtectedRoute>
                   }
                 />
@@ -2374,6 +2285,8 @@ function AppWrapper() {
         />
         <AuthProvider>
           <ErrorBoundary>
+            <div className="flex w-full min-w-0 items-start">
+              <div className="min-w-0 flex-1">
             <Suspense
               fallback={
                 <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -2395,6 +2308,9 @@ function AppWrapper() {
               <Route path="/*" element={<App />} />
             </Routes>
             </Suspense>
+              </div>
+              <AgentLauncher />
+            </div>
           </ErrorBoundary>
         </AuthProvider>
       </Router>

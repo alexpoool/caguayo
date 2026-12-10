@@ -6,7 +6,7 @@ import { Button, Input, Label, DateInput, Card, Table, TableHeader, TableBody, T
 } from '@/shared/ui/components';
 import { ClienteFormContainer as ClienteForm } from '@/app/container/terceros-cliente-form';
 
-import type { Etapa, Oferta, SolicitudServicio, SolicitudServicioCreate, SolicitudServicioUpdate } from '../domain/proyectos';
+import type { ProyectoServicio, ProyectoServicioCreate, ProyectoServicioUpdate } from '../domain/proyectos';
 import type { ContratoWithDetails, ContratoCreate, SuplementoWithDetails, SuplementoCreate } from '../domain/proyectos';
 import type { Cliente } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';
@@ -46,7 +46,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       return { ...prev, fecha_solicitud: fecha, fecha_entrega: nuevaEntrega };
     });
   };
-  const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: SolicitudServicio | null }>({ isOpen: false, item: null });
+  const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: ProyectoServicio | null }>({ isOpen: false, item: null });
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -72,10 +72,10 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     total: totalSolicitudes,
     searchTerm,
     setSearch: setSearchTerm,
-  } = useInfiniteList<SolicitudServicio>({
+  } = useInfiniteList<ProyectoServicio>({
     queryKeyBase: 'solicitudes-servicio-no-confirmadas',
     queryFn: (skip, limit, search, onTotal) =>
-      casosUso.getSolicitudes(skip, limit, onTotal, { search, no_confirmadas: true }),
+      casosUso.getProyectosServicio(skip, limit, onTotal, { search, no_confirmadas: true }),
   });
 
   useEffect(() => {
@@ -97,7 +97,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const [aprobarModal, setAprobarModal] = useState<{
     isOpen: boolean;
-    solicitud: SolicitudServicio | null;
+    solicitud: ProyectoServicio | null;
     modo: 'seleccionar' | 'crear' | 'seleccionar-suplemento' | 'crear-suplemento';
     contratos: ContratoWithDetails[];
     loadingContratos: boolean;
@@ -118,8 +118,6 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     return clientes.filter(c => nombreMostrado(c).toLowerCase().includes(term));
   }, [clientes, clienteSearch]);
   const [monedas, setMonedas] = useState<Moneda[]>([]);
-  const [allEtapas, setAllEtapas] = useState<Etapa[]>([]);
-  const [allOfertas, setAllOfertas] = useState<Oferta[]>([]);
   const { data: estadosContrato = [] } = useQuery({
     queryKey: ['estados-contrato'],
     queryFn: () => casosUso.getEstadosContrato(),
@@ -177,7 +175,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         return;
       }
       if (editingId) {
-        const data: SolicitudServicioUpdate = {
+        const data: ProyectoServicioUpdate = {
           id_cliente: Number(formData.id_cliente) || undefined,
           descripcion: formData.descripcion,
           fecha_solicitud: fechaSolicitud,
@@ -185,11 +183,10 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           estado: formData.estado,
           observaciones: formData.observaciones,
           material_asumido_x: formData.material_asumido_x === 'true' || formData.material_asumido_x === true,
-          aprobado: formData.aprobado === 'true' || formData.aprobado === true
         };
-        await casosUso.updateSolicitud(editingId, data);
+        await casosUso.updateProyectoServicio(editingId, data);
       } else {
-        const data: SolicitudServicioCreate = {
+        const data: ProyectoServicioCreate = {
           id_cliente: Number(formData.id_cliente) || undefined,
           descripcion: formData.descripcion,
           fecha_solicitud: fechaSolicitud,
@@ -197,9 +194,8 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           estado: formData.estado || 'PENDIENTE',
           observaciones: formData.observaciones,
           material_asumido_x: formData.material_asumido_x === 'true' || formData.material_asumido_x === true,
-          aprobado: false
         };
-        await casosUso.createSolicitud(data);
+        await casosUso.createProyectoServicio(data);
       }
       toast.success(editingId ? 'Actualizado' : 'Creado');
       setView('list');
@@ -217,7 +213,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       message: `¿Está seguro de eliminar la solicitud "${codigo}"?`,
       onConfirm: async () => {
         try {
-          await casosUso.deleteSolicitud(id);
+          await casosUso.deleteProyectoServicio(id);
           toast.success('Eliminado');
           refresh();
           queryClient.invalidateQueries({ queryKey: ['solicitudes-proyecto'] });
@@ -227,19 +223,16 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     });
   };
 
-  const handleToggleAprobado = async (item: SolicitudServicio) => {
+  const handleToggleAprobado = async (item: ProyectoServicio) => {
     try {
-      await casosUso.updateSolicitud(item.id_solicitud_servicio, { 
-        aprobado: true,
-        estado: 'EN NEGOCIACION'
-      });
+      await casosUso.confirmarProyectoServicio(item.id_proyecto_servicio);
       toast.success('Solicitud en negociación');
       refresh();
       queryClient.invalidateQueries({ queryKey: ['solicitudes-proyecto'] });
     } catch (error: any) { toast.error(error.message || 'Error'); }
   };
 
-  const handleAsignarContrato = async (item: SolicitudServicio) => {
+  const handleAsignarContrato = async (item: ProyectoServicio) => {
     setAprobarModal({
       isOpen: true,
       solicitud: item,
@@ -296,11 +289,8 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           monto: Number(formContrato.valor_contrato) || 0,
         };
           const nuevoContrato = await casosUso.createContrato(data);
-        await casosUso.updateSolicitud(aprobarModal.solicitud.id_solicitud_servicio, {
-          aprobado: true,
+        await casosUso.asignarContratoProyectoServicio(aprobarModal.solicitud.id_proyecto_servicio, {
           id_contrato: nuevoContrato.id_contrato,
-          id_cliente: Number(formContrato.id_cliente),
-          estado: 'EN PROCESO'
         });
         toast.success('Solicitud aprobada con nuevo contrato');
       } else if (aprobarModal.modo === 'crear-suplemento') {
@@ -322,12 +312,9 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           toast.error('El contrato seleccionado pertenece a un cliente distinto al de la solicitud');
           return;
         }
-        await casosUso.updateSolicitud(aprobarModal.solicitud.id_solicitud_servicio, {
-          aprobado: true,
+        await casosUso.asignarContratoProyectoServicio(aprobarModal.solicitud.id_proyecto_servicio, {
           id_contrato: Number(formContrato.id_contrato_suplemento),
           id_suplemento: nuevoSuplemento.id_suplemento,
-          id_cliente: contratoDelSuplemento?.id_cliente,
-          estado: 'EN PROCESO'
         });
         toast.success('Solicitud aprobada con nuevo suplemento');
       } else if (aprobarModal.modo === 'seleccionar-suplemento') {
@@ -348,12 +335,9 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           toast.error('El contrato seleccionado pertenece a un cliente distinto al de la solicitud');
           return;
         }
-        await casosUso.updateSolicitud(aprobarModal.solicitud.id_solicitud_servicio, {
-          aprobado: true,
+        await casosUso.asignarContratoProyectoServicio(aprobarModal.solicitud.id_proyecto_servicio, {
           id_contrato: contratoId,
           id_suplemento: suplementoId,
-          id_cliente: contratoDelSuplemento?.id_cliente,
-          estado: 'EN PROCESO'
         });
         toast.success('Solicitud aprobada con suplemento');
       } else {
@@ -366,11 +350,8 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           toast.error('El contrato seleccionado pertenece a un cliente distinto al de la solicitud');
           return;
         }
-        await casosUso.updateSolicitud(aprobarModal.solicitud.id_solicitud_servicio, {
-          aprobado: true,
+        await casosUso.asignarContratoProyectoServicio(aprobarModal.solicitud.id_proyecto_servicio, {
           id_contrato: Number(formContrato.id_contrato_seleccionado),
-          id_cliente: contratoSeleccionado.id_cliente,
-          estado: 'EN PROCESO'
         });
         toast.success('Solicitud aprobada');
       }
@@ -386,9 +367,9 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const resetForm = () => { setFormData({ fecha_solicitud: hoy, fecha_entrega: addYears(hoy, 1) }); setEditingId(null); setClienteSearch(''); };
 
-  const openForm = (item?: SolicitudServicio) => {
+  const openForm = (item?: ProyectoServicio) => {
     if (item) {
-      setEditingId(item.id_solicitud_servicio);
+      setEditingId(item.id_proyecto_servicio);
       setFormData({
         id_cliente: item.id_cliente,
         descripcion: item.descripcion,
@@ -446,7 +427,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           filteredSolicitudes.map((item) => {
             return (
               <MobileRecordCard
-                key={item.id_solicitud_servicio}
+                key={item.id_proyecto_servicio}
                 title={item.codigo_solicitud || 'Sin código'}
                 subtitle={formatFecha(item.fecha_solicitud) || 'N/A'}
                 icon={<ClipboardList className="h-4 w-4" />}
@@ -469,7 +450,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 }
                 fields={[]}
                 onOpen={() => setDetailModal({ isOpen: true, item })}
-                openLabel={`Ver detalle de la solicitud ${item.codigo_solicitud || item.id_solicitud_servicio}`}
+                openLabel={`Ver detalle de la solicitud ${item.codigo_solicitud || item.id_proyecto_servicio}`}
                 actions={
                   <>
                     {item.estado === 'PENDIENTE' && (
@@ -495,7 +476,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       label="Eliminar solicitud"
                       icon={<Trash2 className="h-4 w-4" />}
                       variant="danger"
-                      onClick={() => handleDelete(item.id_solicitud_servicio, item.codigo_solicitud || 'N/A')}
+                      onClick={() => handleDelete(item.id_proyecto_servicio, item.codigo_solicitud || 'N/A')}
                     />
                   </>
                 }
@@ -530,7 +511,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </TableRow>
               ) : (
                 filteredSolicitudes.map((item) => (
-                  <TableRow key={item.id_solicitud_servicio} className="hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => setDetailModal({ isOpen: true, item })}>
+                  <TableRow key={item.id_proyecto_servicio} className="hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => setDetailModal({ isOpen: true, item })}>
                     <TableCell>
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-brand-50 text-brand-700 rounded text-sm font-mono font-medium">
                         <Tag className="h-3 w-3" />
@@ -589,7 +570,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => handleDelete(item.id_solicitud_servicio, item.codigo_solicitud || 'N/A')}
+                          onClick={() => handleDelete(item.id_proyecto_servicio, item.codigo_solicitud || 'N/A')}
                           className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
                           title="Eliminar"
                         >
@@ -831,7 +812,7 @@ export function SolicitudesPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               )}
             </div>
             <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-3">
-              <button onClick={() => navigate(`/proyectos/etapas?solicitud=${detailModal.item!.id_solicitud_servicio}`)} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 transition-colors font-medium">Ver Etapas</button>
+              <button onClick={() => navigate(`/proyectos/etapas?solicitud=${detailModal.item!.id_proyecto_servicio}`)} className="px-6 py-3 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 transition-colors font-medium">Ver Etapas</button>
               <button onClick={() => setDetailModal({ isOpen: false, item: null })} className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium">Cerrar</button>
             </div>
           </div>

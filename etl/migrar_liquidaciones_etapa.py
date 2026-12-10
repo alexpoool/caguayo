@@ -27,16 +27,29 @@ Las tres apuntan a una etapa real de un contrato migrado, así que ninguna inven
 una fila. Cuando el contrato no existe en el destino —o no tiene ninguna etapa—
 la liquidación no tiene dónde ir y se descarta con su motivo.
 
-## Lo que se decide aquí y no se deduce
+## Criterio financiero aplicado
 
-`importe` se lleva el `neto_pagar` del legacy, no su `importe` bruto. No es por
-capricho del dato, sino por coherencia: `persona_etapa.liquidada` y `por_cobrar` no
-son un dato propio sino una caché que la aplicación recalcula desde
-`persona_liquidacion` en cada confirmación o edición, sumando el `importe` de
-las filas confirmadas (`servicio_repo.py:358-371`). La Fase O calculó esa caché
-con `neto_pagar` porque la tabla estaba vacía; poner aquí el bruto haría que
-`por_cobrar` se moviera solo en la próxima edición de cada liquidación. Con
-`importe = neto_pagar` el recálculo reproduce exactamente lo que la Fase O dejó.
+`persona_liquidacion.importe` conserva el importe bruto del dump. `neto_pagar`
+se copia por separado y es el valor que reduce `persona_etapa.por_cobrar`.
+El servicio suma `neto_pagar` de las liquidaciones confirmadas, nunca el bruto
+de `importe`; así se mantiene la misma base neta que utiliza la Fase O.
+
+Los porcentajes del dump están expresados en escala porcentual (por ejemplo,
+`5.00` significa 5 %). Por tanto:
+- `porcentaje_agencia` es `porcientocaguayo` (10,00 si faltara).
+- `importe_agencia = importe bruto * porcentaje_agencia / 100`.
+- `tributario_monto = devengado * tributario / 100`.
+- `comision_bancaria` se copia directamente: el dump ya trae un importe monetario, no un porcentaje.
+- `neto_pagar` se conserva directamente del dump; no se recalcula en ETL.
+
+`referencia_bancaria` conserva el texto de `cheque`, que en el legacy es la
+referencia del pago (cheque, transferencia, estado de cuenta), no siempre un
+número de cheque. `tipo_pago` se sigue decidiendo igual que en la Fase K.
+
+`factura` conserva el código histórico que el legacy anotó en la liquidación.
+Se guarda en `persona_liquidacion.factura` y, por compatibilidad con la UI que
+ya lo mostraba como referencia de liquidación, también en
+`doc_pago_liquidacion`. No es una FK: puede contener varios números.
 
 `confirmado` va en True: son pagos hechos. `id_pago` queda en NULL porque
 `pago_factura_servicio` no se migra —no hay facturas de etapa que paguen— y es
@@ -51,7 +64,7 @@ segunda pasada reconozca lo que escribió la primera.
 ## Lo que no tiene destino, dicho aquí para que no se busque después
 
   · **El contrato de la liquidación.** `importe` no lo tiene ni `persona_liquidacion`
-    ni `liquidacion`: va por `id_etapa` -> `id_solicitud_servicio`. Como la etapa
+    ni `liquidacion`: va por `id_etapa` -> `id_proyecto_servicio`. Como la etapa
     se elige por las reglas de arriba, no hay forma de volver al contrato
     exacto que el legacy anotó, y por eso hay 19 liquidaciones descartadas.
   · **`porcientoempresa`**: no es un porcentaje sino un importe —llega a 387,44—,
@@ -60,9 +73,9 @@ segunda pasada reconozca lo que escribió la primera.
   · **`id_tipoconcepto`**: el destino no tiene catálogo de conceptos, sólo el
     número, y los ids no viajan. El nombre que sí trae el catálogo del legacy se
     guarda al principio de `observacion`, que el legacy no usa.
-  · **`importe_agencia` y `tributario_monto`**: son columnas que la aplicación
-    deriva de las anteriores; el legacy no las guarda. Van en 0 y se recalculan
-    solas en la primera edición.
+  · **`importe_agencia` y `tributario_monto`**: el legacy guarda los porcentajes
+    (`porcientocaguayo` y `tributario`) pero no los importes. Aquí se calculan
+    sobre el bruto y el devengado del dump, y la aplicación los recalcula al editar.
 """
 import db
 import migrar_etapas as me
@@ -72,7 +85,7 @@ from config import (
     TABLA_LIQUIDACION_PERSONA,
     TAMANO_LOTE,
 )
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from limpieza import texto
 from log import Registro
 
@@ -163,7 +176,13 @@ def _dinero(valor, defecto="0.00"):
     aquí se recorta a la misma precisión para que las dos mitades den el mismo
     número y el control de coherencia no falle por céntimos.
     """
-    return rl.decimal_legacy(valor, defecto).quantize(Decimal("0.01"))
+    return rl.decimal_legacy(valor, defecto).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _monto_porcentaje(base, porcentaje):
+    """Convierte un porcentaje del dump en importe monetario a dos decimales."""
+    return _dinero(base * porcentaje / Decimal("100"))
 
 
 # --------------------------------------------------------------------------
@@ -172,7 +191,7 @@ def _dinero(valor, defecto="0.00"):
 def _etapas_por_contrato(conn):
     """id_contrato del destino -> [id_etapa] en el orden en que las puso la O.
 
-    `etapas` cuelga de `solicitud_servicio`, y el contrato cuelga de la
+    `etapas` cuelga de `proyectos_servicio`, y el contrato cuelga de la
     solicitud, así que el camino es ese y no hay columna directa. El orden es el
     de la Fase O —entrega más antigua primero, con los NULL al final— para que
     "la primera etapa" signifique lo mismo aquí y allí.
@@ -181,8 +200,8 @@ def _etapas_por_contrato(conn):
         cur.execute(
             "SELECT s.id_contrato, e.id_etapa"
             "  FROM etapas e"
-            "  JOIN solicitud_servicio s"
-            "    ON s.id_solicitud_servicio = e.id_solicitud_servicio"
+            "  JOIN proyectos_servicio s"
+            "    ON s.id_proyecto_servicio = e.id_proyecto_servicio"
             " WHERE s.id_contrato IS NOT NULL"
             " ORDER BY s.id_contrato, (e.fecha_entrega IS NULL), e.fecha_entrega,"
             "          (e.numero_etapa IS NULL), e.numero_etapa, e.id_etapa"
@@ -362,7 +381,13 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
             concepto = CONCEPTO_POR_DEFECTO
         observacion = texto(f.get("observacion")) or (PREFIJO_CONCEPTO + concepto)
 
+        importe_bruto = _dinero(f.get("importe"))
         neto = _dinero(f.get("neto_pagar"))
+        porcentaje_gestion = _dinero(f.get("porcientocaguayo"), "10.00")
+        devengado = _dinero(f.get("devengado"))
+        porcentaje_tributario = _dinero(f.get("tributario"))
+        comision_bancaria = _dinero(f.get("comision_bancaria"))
+        referencia_bancaria = texto(f.get("cheque")) or None
         payload = {
             "numero": numero,
             "id_etapa": id_etapa,
@@ -371,25 +396,30 @@ def preparar(registro: Registro, codigos_cliente, contratos_por_moneda,
             "fecha_liquidacion": fecha_liquidacion,
             "descripcion": texto(f.get("descripcion")),
             "id_moneda": id_moneda_destino,
-            # El legacy usa el mismo criterio que la Fase K: con número de
-            # cheque se considera que el pago fue por cheque.
-            "tipo_pago": "CHEQUE" if texto(f.get("cheque")) else "TRANSFERENCIA",
-            "importe": neto,
-            "porcentaje_agencia": _dinero(f.get("porcientocaguayo"), "10.00"),
-            "importe_agencia": _dinero("0.00"),
-            "porciento_gestion": _dinero("0.00"),
+            # El legacy usa el mismo criterio que la Fase K: con referencia de
+            # pago se considera que el pago fue por cheque.
+            "tipo_pago": "CHEQUE" if referencia_bancaria else "TRANSFERENCIA",
+            "importe": importe_bruto,
+            # El porcentaje histórico de Caguayo es también el de agencia: se
+            # calcula sobre el importe bruto, igual que hace la aplicación.
+            "porcentaje_agencia": porcentaje_gestion,
+            "importe_agencia": _monto_porcentaje(importe_bruto, porcentaje_gestion),
+            "porciento_gestion": porcentaje_gestion,
+            "caguayo_monto": _monto_porcentaje(importe_bruto, porcentaje_gestion),
             "porciento_empresa": _dinero("0.00"),
-            "devengado": _dinero(f.get("devengado")),
-            "tributario": _dinero(f.get("tributario")),
-            "tributario_monto": _dinero("0.00"),
-            "comision_bancaria": _dinero(f.get("comision_bancaria")),
-            "comision_admin_obra": _dinero("0.00"),
+            "devengado": devengado,
+            "tributario": porcentaje_tributario,
+            "tributario_monto": _monto_porcentaje(devengado, porcentaje_tributario),
+            # El dump ya guarda aquí el importe de la comisión bancaria.
+            "comision_bancaria": comision_bancaria,
             "neto_pagar": neto,
             "id_tipo_concepto": None,
-            # El `factura` del legacy es el número de factura del pago. Aquí sí
-            # hay columna donde guardarlo; en `liquidacion` (Fase K) no la había
-            # y se perdió.
+            # El `factura` del legacy es el código histórico del pago. Se
+            # conserva en `factura` y, por compatibilidad, en
+            # `doc_pago_liquidacion`.
             "doc_pago_liquidacion": texto(f.get("factura")) or None,
+            "factura": texto(f.get("factura")) or None,
+            "referencia_bancaria": referencia_bancaria,
             "gasto_empresa": _dinero("0.00"),
             "observacion": observacion,
             "confirmado": True,

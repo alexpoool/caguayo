@@ -77,6 +77,7 @@ from .cliente_tcp_dto import (
     ClienteTCPRead,
     ClienteTCPUpdate,
 )
+from .tipo_cuenta_dto import TipoCuentaBase, TipoCuentaCreate, TipoCuentaRead, TipoCuentaUpdate
 from .tipo_entidad_dto import (
     TipoEntidadBase,
     TipoEntidadCreate,
