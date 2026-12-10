@@ -321,6 +321,9 @@ class RrhhEmpleadoService:
     @staticmethod
     def _filtro_estado(estado: str):
         hoy = date.today()
+        existe = select(RrhhContrato.id_contrato).where(
+            RrhhContrato.empleado_id == RrhhEmpleado.id
+        ).exists()
         vigente = select(RrhhContrato.id_contrato).where(
             RrhhContrato.empleado_id == RrhhEmpleado.id,
             RrhhContrato.fecha_inicio <= hoy,
