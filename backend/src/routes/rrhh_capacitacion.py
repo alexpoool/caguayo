@@ -173,6 +173,8 @@ async def actualizar_curso(curso_id: int, payload: CursoIn, _=Depends(_permissio
     data["codigo"] = data["codigo"].strip().upper()
     data["nombre"] = data["nombre"].strip()
     data["modalidad"] = data["modalidad"].upper()
+    if data["modalidad"] not in {"PRESENCIAL", "DISTANCIA", "MIXTA"}:
+        raise HTTPException(422, "Modalidad no válida")
     duplicate = (await db.exec(select(RrhhCurso).where(RrhhCurso.codigo == data["codigo"], RrhhCurso.id != curso_id))).first()
     if duplicate:
         raise HTTPException(409, "El código del curso ya existe")
@@ -300,7 +302,9 @@ async def asignar_instructor(convocatoria_id: int, instructor_id: int,
                              _=Depends(_permission("rrhh_capacitacion_admin")),
                              db: AsyncSession = Depends(get_session)):
     await _get(db, RrhhConvocatoria, convocatoria_id)
-    await _get(db, RrhhInstructor, instructor_id)
+    instructor = await _get(db, RrhhInstructor, instructor_id)
+    if not instructor.activo:
+        raise HTTPException(409, "El instructor está inactivo")
     item = RrhhConvocatoriaInstructor(convocatoria_id=convocatoria_id, instructor_id=instructor_id)
     db.add(item)
     try:
@@ -309,6 +313,21 @@ async def asignar_instructor(convocatoria_id: int, instructor_id: int,
         await db.rollback()
         raise HTTPException(409, "El instructor ya está asignado")
     return {"ok": True}
+
+
+@router.get("/convocatorias/{convocatoria_id}/instructores")
+async def listar_instructores_convocatoria(
+    convocatoria_id: int, db: AsyncSession = Depends(get_session),
+):
+    await _get(db, RrhhConvocatoria, convocatoria_id)
+    stmt = (
+        select(RrhhInstructor)
+        .join(RrhhConvocatoriaInstructor,
+              RrhhConvocatoriaInstructor.instructor_id == RrhhInstructor.id)
+        .where(RrhhConvocatoriaInstructor.convocatoria_id == convocatoria_id)
+        .order_by(RrhhInstructor.nombre)
+    )
+    return (await db.exec(stmt)).all()
 
 
 @router.post("/convocatorias/{convocatoria_id}/sesiones", status_code=201)
