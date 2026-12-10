@@ -232,3 +232,55 @@ La validación debe hacerse primero con una base desechable y una copia compatib
 7. Ejecutar pruebas backend/frontend en entorno aislado.
 
 **Criterio de cierre:** solo después de resolver estos puntos se publicará la arquitectura definitiva, el ER físico, la matriz final de reutilización, el inventario completo de API/permisos y el plan Alembic de una sola cadena.
+
+
+## 9. Verificación adicional del repositorio — 9 de diciembre de 2026
+
+Esta revisión se realizó sobre la rama remota `dev`, cuyo árbol inspeccionado corresponde al SHA `cc3582bb5c7d91463e79f5943a63c8286421c540`. Es una inspección estática del repositorio; no equivale a ejecutar el backend ni consultar una base de datos viva.
+
+### 9.1 Confirmaciones adicionales
+
+- `RrhhEmpleado` mantiene las relaciones directas con `puestos`, `departamentos`, `tipos_contrato` y la autorreferencia de supervisor.
+- `Usuario` y `RrhhEmpleado` no tienen FK directa entre sí en los modelos inspeccionados. El servicio de empleados documenta la vinculación por coincidencia de `usuarios.ci` con `empleados.carnet_identidad`. La nueva funcionalidad debe usar `empleado_id` como relación laboral y no crear una segunda identidad de usuario.
+- Las rutas de empleados y evaluaciones aplican `verify_auth`; las rutas de catálogos y los CRUD de departamentos/puestos aplican además `require_funcionalidad("rrhh_catalogos")` en operaciones de escritura.
+- El catálogo oficial de permisos está en `backend/src/core/funcionalidades.py` y se replica en `frontend/src/config/rutas.ts`. El grupo RR.HH. actual contiene permisos de empleados, departamentos, puestos, asistencia, solicitudes, nómina, evaluaciones, reportes y auditoría. No existen todavía permisos específicos para competencias, PDI, cursos, convocatorias, certificaciones o aprobaciones formativas.
+- La autorización funcional por grupo no demuestra por sí sola un filtro de filas por ámbito organizativo. Antes de exponer datos de equipo o área a jefaturas debe definirse y probarse ese alcance en los servicios.
+- La inspección del árbol del repositorio no localizó un módulo backend inequívoco de almacenamiento documental común ni rutas de adjuntos de RR.HH. Esto queda como pendiente de inspección de implementación y configuración, no como afirmación de inexistencia absoluta.
+- La tabla `log` contiene usuario, timestamp, endpoint, método, estado HTTP y detalles acotados. No tiene estructura suficiente para representar por sí sola la historia de una valoración, versión de perfil, evidencia, aprobación o certificación.
+
+### 9.2 Evaluación de desempeño: límite de integración
+
+El servicio y las rutas actuales describen evaluaciones editables y no exponen un evento formal de cierre. La entidad tiene estado de anulación para proteger registros usados en pagos, pero anular no equivale a validar o cerrar una evaluación. La integración de competencias deberá esperar una decisión funcional explícita sobre el cierre, sus responsables y si las valoraciones resultantes se consideran evidencia válida.
+
+### 9.3 Alembic: evidencia disponible y límite de verificación
+
+En el árbol de `dev` se encontró:
+
+- `add_codigo_tarea_etapa_20261207`, cuya revisión padre es `68c2fe94bc8f`.
+- `bc6ea6c190fd`, que combina `68c2fe94bc8f` con `add_tipo_cuenta_catalog`.
+- `3bbc39942fa3`, que combina `add_codigo_tarea_etapa_20261207` con `bc6ea6c190fd`.
+
+Por tanto, el merge `3bbc39942fa3` resuelve las dos ramas que se habían reportado anteriormente como heads separados. Sin ejecutar Alembic en el checkout completo no se certifica aquí que sea el único head de todo el grafo. Tampoco se conoce el valor de `alembic_version` de la base de datos que se vaya a actualizar.
+
+La verificación de cierre sigue requiriendo, desde el checkout actualizado de `dev` y una base de pruebas aislada:
+
+```bash
+cd backend
+uv run alembic heads
+uv run alembic current
+uv run alembic history --verbose
+```
+
+Se debe comprobar un único head y que la base de pruebas pueda actualizarse hasta él sin operaciones destructivas ni pérdida de datos.
+
+### 9.4 Navegación de catálogos
+
+En la rama `dev` inspeccionada, `frontend/src/App.tsx` todavía muestra una única entrada genérica «Catálogos» dentro de Administración → RR.HH. La PR #137 (`fix/rrhh-catalogos-sidebar-admin`) está abierta contra `dev`, pero no está fusionada en la revisión inspeccionada. Esa PR cubre exclusivamente navegación de los nueve catálogos existentes; no implementa Competencias ni Capacitación.
+
+### 9.5 Decisiones que siguen bloqueando el cierre
+
+1. Confirmar el mecanismo documental común y la política de acceso/retención de evidencias.
+2. Definir permisos por operación y alcance organizativo, con validación en backend.
+3. Definir el evento formal de cierre de evaluación y las fuentes autorizadas de evidencia.
+4. Ejecutar los comandos Alembic indicados en el entorno local de pruebas y verificar la versión de la base de datos objetivo.
+5. Completar el inventario endpoint/DTO/servicio de las áreas que se integrarán y validar el ER físico contra las relaciones reales.
