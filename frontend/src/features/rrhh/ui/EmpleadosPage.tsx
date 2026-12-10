@@ -65,6 +65,7 @@ import {
   MobileRecordCard,
 } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
+import { EmpleadoContratoFormModal } from './EmpleadoContratoFormModal';
 
 const fmtHora = (v: string | null | undefined) =>
   v ? v.slice(0, 5) : null;
@@ -391,10 +392,16 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             ? null
             : formData.dias_a_trabajar,
       };
-      if (editing) {
-        return await casosUso.updateEmpleado(editing.id, payload);
-      }
-      return await casosUso.createEmpleado(payload);
+      if (!editing) throw new Error('El alta debe usar el formulario integrado');
+      return await casosUso.updateEmpleado(editing.id, {
+        nombre: payload.nombre,
+        apellido: payload.apellido,
+        fecha_nacimiento: payload.fecha_nacimiento,
+        carnet_identidad: payload.carnet_identidad,
+        correo: payload.correo,
+        telefono: payload.telefono,
+        direccion: payload.direccion,
+      });
     },
     onSuccess: () => {
       toast.success(editing ? 'Empleado actualizado' : 'Empleado creado');
@@ -405,6 +412,18 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
       const msg = err instanceof Error ? err.message : 'No se pudo guardar';
       toast.error(msg);
     },
+  });
+
+  const altaIntegradaMutation = useMutation({
+    mutationFn: (data: { empleado: RrhhEmpleadoCreate; contrato: import('../domain/rrhh').RrhhContratoCreate }) =>
+      casosUso.crearEmpleadoConContrato(data),
+    onSuccess: () => {
+      toast.success('Empleado y primer contrato creados');
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: ['rrhh', 'contratos'] });
+      setFormOpen(false);
+    },
+    onError: (err: unknown) => toast.error(err instanceof Error ? err.message : 'No se pudo crear el empleado y su contrato'),
   });
 
   const deleteMutation = useMutation({
@@ -734,7 +753,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
       {/* Formulario de empleado (crear y editar) en modal cuadrado */}
       <Modal
-        isOpen={formOpen}
+        isOpen={formOpen && editing !== null}
         onClose={cerrarForm}
         className="!max-w-5xl overflow-hidden !rounded-none [&>button.absolute]:hidden"
       >
@@ -851,6 +870,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 </div>
               </section>
 
+              {!editing && <>
               {/* Asignación laboral */}
               <section>
                 <h3 className="mb-3 text-sm font-semibold text-gray-700 flex items-center gap-2">
@@ -1095,6 +1115,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 </p>
               </section>
 
+              </>}
               <div className="sticky bottom-0 -mx-6 flex gap-4 border-t bg-white px-6 pb-1 pt-4">
                 <Button
                   type="submit"
@@ -1111,6 +1132,21 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
               </div>
         </form>
       </Modal>
+
+      <EmpleadoContratoFormModal
+        open={formOpen && editing === null}
+        onClose={cerrarForm}
+        saving={altaIntegradaMutation.isPending}
+        empleados={[]}
+        departamentos={departamentos}
+        puestos={puestos}
+        tiposContrato={tiposContrato}
+        onSubmit={(data) => {
+          if (data.empleado) altaIntegradaMutation.mutate({
+            empleado: data.empleado, contrato: data.contrato,
+          });
+        }}
+      />
 
       {/* Detalle del empleado (solo lectura) */}
       <Modal
