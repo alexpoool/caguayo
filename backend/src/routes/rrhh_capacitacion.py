@@ -67,8 +67,8 @@ class ConvocatoriaIn(BaseModel):
 
 class SesionIn(BaseModel):
     titulo: str
-    inicio: date
-    fin: date
+    inicio: datetime
+    fin: datetime
     lugar: Optional[str] = None
     enlace: Optional[str] = None
     observaciones: Optional[str] = None
@@ -395,7 +395,7 @@ async def registrar_asistencia(sesion_id: int, inscripcion_id: int, payload: Asi
         RrhhAsistenciaCapacitacion.sesion_id == sesion_id,
         RrhhAsistenciaCapacitacion.inscripcion_id == inscripcion_id))).first()
     if item is None:
-        item = RrhhAsistenciaCapacitacion(sesion_id=sesion_id, inscripcion_id=inscripcion_id, **payload.model_dump())
+        item = RrhhAsistenciaCapacitacion(sesion_id=sesion_id, inscripcion_id=inscripcion_id, **{**payload.model_dump(), "estado": estado})
         db.add(item)
     else:
         item.estado = estado
