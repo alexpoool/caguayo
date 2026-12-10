@@ -485,8 +485,11 @@ class RrhhEmpleadoService:
         for campo in campos_contrato:
             empleado_data.pop(campo, None)
         empleado_data["codigo_empleado"] = codigo
-        empleado_data["estado"] = "activo"
-        empleado_data["activo"] = True
+        empleado_data["estado"] = {
+            "activo": "activo", "suspendido": "suspendido",
+            "finalizado": "terminado", "cancelado": "terminado",
+        }[contrato_data["estado"]]
+        empleado_data.setdefault("activo", True)
         try:
             empleado = RrhhEmpleado(**empleado_data)
             db.add(empleado)
