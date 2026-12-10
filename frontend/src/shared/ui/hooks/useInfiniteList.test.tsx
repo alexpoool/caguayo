@@ -92,7 +92,7 @@ describe('useInfiniteList', () => {
 
   it('reinicia la página cuando cambian los filtros externos', async () => {
     const queryFn = vi.fn(async (skip, _limit, _search, onTotal) => {
-      onTotal?.(2);
+      onTotal?.(4);
       return skip === 0 ? [1, 2] : [3, 4];
     });
 
