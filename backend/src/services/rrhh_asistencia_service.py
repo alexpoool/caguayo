@@ -388,9 +388,14 @@ class RrhhAsistenciaService:
                 RrhhEmpleado, RrhhAsistencia.empleado_id == RrhhEmpleado.id
             )
             if departamento_id is not None:
-                statement = statement.where(
-                    RrhhEmpleado.departamento_id == departamento_id
-                )
+                contrato_depto = select(RrhhContrato.id_contrato).where(
+                    RrhhContrato.empleado_id == RrhhAsistencia.empleado_id,
+                    RrhhContrato.departamento_id == departamento_id,
+                    RrhhContrato.fecha_inicio <= RrhhAsistencia.fecha,
+                    or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= RrhhAsistencia.fecha),
+                    RrhhContrato.estado != "cancelado",
+                ).exists()
+                statement = statement.where(contrato_depto)
             if buscar:
                 term = f"%{buscar.strip()}%"
                 statement = statement.where(
