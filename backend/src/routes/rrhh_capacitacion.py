@@ -492,6 +492,18 @@ async def guardar_resultado(inscripcion_id: int, payload: ResultadoIn,
     return item
 
 
+@router.get("/empleados")
+async def listar_empleados_capacitacion(
+    usuario: dict = Depends(_permission("rrhh_capacitacion")),
+    db: AsyncSession = Depends(get_session),
+):
+    department_id = await _department_scope(db, usuario, "rrhh_capacitacion_admin")
+    stmt = select(RrhhEmpleado).where(RrhhEmpleado.estado == "activo")
+    if department_id is not None:
+        stmt = stmt.where(RrhhEmpleado.departamento_id == department_id)
+    return (await db.exec(stmt.order_by(RrhhEmpleado.nombre, RrhhEmpleado.apellido))).all()
+
+
 @router.get("/empleados/{empleado_id}/historial")
 async def historial_empleado(empleado_id: int, usuario: dict = Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session)):
     await _assert_employee_scope(db, usuario, empleado_id, "rrhh_capacitacion_admin")
