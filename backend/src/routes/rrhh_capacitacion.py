@@ -17,6 +17,7 @@ from src.models import (
     RrhhResultadoCapacitacion, RrhhCertificacionEmpleado,
     RrhhPlanDesarrollo, RrhhAccionDesarrollo, RrhhEmpleado, Cliente,
     RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala, Moneda,
+    Usuario, Funcionalidad, GrupoFuncionalidad,
 )
 from src.utils.auth import require_funcionalidad, verify_auth
 
@@ -131,6 +132,37 @@ async def _get(db, model, item_id: int):
     if item is None:
         raise HTTPException(404, "Registro no encontrado")
     return item
+
+
+async def _department_scope(db: AsyncSession, usuario: dict, admin_permission: str):
+    account = await db.get(Usuario, usuario.get("id_usuario"))
+    if account is None:
+        raise HTTPException(403, "No se pudo resolver el usuario de RR.HH.")
+    stmt = (
+        select(Funcionalidad.nombre)
+        .join(GrupoFuncionalidad,
+              GrupoFuncionalidad.id_funcionalidad == Funcionalidad.id_funcionalidad)
+        .where(GrupoFuncionalidad.id_grupo == account.id_grupo)
+    )
+    permissions = set((await db.exec(stmt)).all())
+    if admin_permission in permissions:
+        return None
+    actor = (await db.exec(select(RrhhEmpleado).where(
+        RrhhEmpleado.carnet_identidad == account.ci
+    ))).first()
+    if actor is None or actor.departamento_id is None:
+        raise HTTPException(403, "El usuario no tiene un expediente de empleado y departamento asignado.")
+    return actor.departamento_id
+
+
+async def _assert_employee_scope(
+    db: AsyncSession, usuario: dict, empleado_id: int, admin_permission: str,
+):
+    target = await _get(db, RrhhEmpleado, empleado_id)
+    department_id = await _department_scope(db, usuario, admin_permission)
+    if department_id is not None and target.departamento_id != department_id:
+        raise HTTPException(403, "No tiene acceso al expediente de otro departamento.")
+
 
 
 def _permission(code: str):
@@ -383,18 +415,21 @@ async def inscribir_empleado(convocatoria_id: int, payload: InscripcionIn,
 
 
 @router.get("/convocatorias/{convocatoria_id}/inscripciones")
-async def listar_inscripciones(convocatoria_id: int, _=Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session)):
+async def listar_inscripciones(convocatoria_id: int, usuario: dict = Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session)):
     await _get(db, RrhhConvocatoria, convocatoria_id)
-    return (await db.exec(select(RrhhInscripcionCapacitacion).where(
-        RrhhInscripcionCapacitacion.convocatoria_id == convocatoria_id
-    ).order_by(RrhhInscripcionCapacitacion.fecha_solicitud.desc()))).all()
+    department_id = await _department_scope(db, usuario, "rrhh_capacitacion_admin")
+    stmt = select(RrhhInscripcionCapacitacion).where(RrhhInscripcionCapacitacion.convocatoria_id == convocatoria_id)
+    if department_id is not None:
+        stmt = stmt.join(RrhhEmpleado, RrhhEmpleado.id == RrhhInscripcionCapacitacion.empleado_id).where(RrhhEmpleado.departamento_id == department_id)
+    return (await db.exec(stmt.order_by(RrhhInscripcionCapacitacion.fecha_solicitud.desc()))).all()
 
 
 @router.post("/inscripciones/{inscripcion_id}/decision")
 async def decidir_inscripcion(inscripcion_id: int, aprobada: bool, aprobador_empleado_id: Optional[int] = None,
-                              _=Depends(_permission("rrhh_capacitacion_aprobar")),
+                              usuario: dict = Depends(_permission("rrhh_capacitacion_aprobar")),
                               db: AsyncSession = Depends(get_session)):
     item = await _get(db, RrhhInscripcionCapacitacion, inscripcion_id)
+    await _assert_employee_scope(db, usuario, item.empleado_id, "rrhh_capacitacion_admin")
     if item.estado not in {"PENDIENTE_APROBACION", "PROPUESTA"}:
         raise HTTPException(409, "La inscripción ya fue decidida")
     item.estado = "APROBADA" if aprobada else "RECHAZADA"
@@ -407,10 +442,11 @@ async def decidir_inscripcion(inscripcion_id: int, aprobada: bool, aprobador_emp
 
 @router.put("/sesiones/{sesion_id}/inscripciones/{inscripcion_id}/asistencia")
 async def registrar_asistencia(sesion_id: int, inscripcion_id: int, payload: AsistenciaIn,
-                               _=Depends(_permission("rrhh_capacitacion_impartir")),
+                               usuario: dict = Depends(_permission("rrhh_capacitacion_impartir")),
                                db: AsyncSession = Depends(get_session)):
     sesion = await _get(db, RrhhSesionCapacitacion, sesion_id)
     inscripcion = await _get(db, RrhhInscripcionCapacitacion, inscripcion_id)
+    await _assert_employee_scope(db, usuario, inscripcion.empleado_id, "rrhh_capacitacion_admin")
     if sesion.convocatoria_id != inscripcion.convocatoria_id:
         raise HTTPException(422, "La sesión y la inscripción no pertenecen a la misma convocatoria")
     estado = payload.estado.upper()
@@ -456,8 +492,8 @@ async def guardar_resultado(inscripcion_id: int, payload: ResultadoIn,
 
 
 @router.get("/empleados/{empleado_id}/historial")
-async def historial_empleado(empleado_id: int, _=Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhEmpleado, empleado_id)
+async def historial_empleado(empleado_id: int, usuario: dict = Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session)):
+    await _assert_employee_scope(db, usuario, empleado_id, "rrhh_capacitacion_admin")
     inscripciones = (await db.exec(select(RrhhInscripcionCapacitacion).where(
         RrhhInscripcionCapacitacion.empleado_id == empleado_id).order_by(
             RrhhInscripcionCapacitacion.fecha_solicitud.desc()))).all()
@@ -494,8 +530,8 @@ async def cambiar_estado_pdi(
 
 
 @router.get("/empleados/{empleado_id}/pdi")
-async def listar_pdi(empleado_id: int, _=Depends(_permission("rrhh_pdi")), db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhEmpleado, empleado_id)
+async def listar_pdi(empleado_id: int, usuario: dict = Depends(_permission("rrhh_pdi")), db: AsyncSession = Depends(get_session)):
+    await _assert_employee_scope(db, usuario, empleado_id, "rrhh_pdi_admin")
     return (await db.exec(select(RrhhPlanDesarrollo).where(
         RrhhPlanDesarrollo.empleado_id == empleado_id).order_by(RrhhPlanDesarrollo.fecha_inicio.desc()))).all()
 
@@ -573,8 +609,8 @@ async def validar_certificacion(
 
 
 @router.get("/empleados/{empleado_id}/certificaciones")
-async def listar_certificaciones(empleado_id: int, _=Depends(_permission("rrhh_certificaciones")), db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhEmpleado, empleado_id)
+async def listar_certificaciones(empleado_id: int, usuario: dict = Depends(_permission("rrhh_certificaciones")), db: AsyncSession = Depends(get_session)):
+    await _assert_employee_scope(db, usuario, empleado_id, "rrhh_certificaciones_admin")
     return (await db.exec(select(RrhhCertificacionEmpleado).where(
         RrhhCertificacionEmpleado.empleado_id == empleado_id).order_by(
             RrhhCertificacionEmpleado.fecha_emision.desc()))).all()
