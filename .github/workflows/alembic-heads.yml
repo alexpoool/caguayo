@@ -1,0 +1,59 @@
+name: Alembic migration graph
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "backend/alembic/**"
+      - "backend/scripts/check_migrations.sh"
+      - "backend/src/models/**"
+      - "backend/main.py"
+      - "backend/pyproject.toml"
+      - "backend/uv.lock"
+      - ".github/workflows/alembic-heads.yml"
+  push:
+    branches: [dev]
+    paths:
+      - "backend/alembic/**"
+      - "backend/scripts/check_migrations.sh"
+      - "backend/src/models/**"
+      - "backend/main.py"
+      - "backend/pyproject.toml"
+      - "backend/uv.lock"
+      - ".github/workflows/alembic-heads.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alembic-heads-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  single-head:
+    name: Require exactly one Alembic head
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install backend dependencies
+        run: uv sync --frozen
+
+      - name: Check Alembic heads
+        run: bash scripts/check_migrations.sh
