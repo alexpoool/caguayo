@@ -92,6 +92,25 @@ class RrhhContratoService:
             raise HTTPException(400, "Un empleado no puede ser su propio supervisor")
         if values.get("estado", obj.estado) not in ("activo", "suspendido", "finalizado", "cancelado"):
             raise HTTPException(400, "Estado de contrato inválido")
+        supervisor = values.get("supervisor", obj.supervisor)
+        if supervisor is not None and (
+            supervisor == obj.empleado_id or not await db.get(RrhhEmpleado, supervisor)
+        ):
+            raise HTTPException(400, "Supervisor inválido")
+        for campo, modelo, mensaje in (
+            ("puesto_id", RrhhPuesto, "El puesto no existe"),
+            ("departamento_id", RrhhDepartamento, "El departamento no existe"),
+            ("tipo_contrato_id", RrhhTipoContrato, "El tipo de contrato no existe"),
+        ):
+            valor = values.get(campo, getattr(obj, campo))
+            if valor is not None and not await db.get(modelo, valor):
+                raise HTTPException(404, mensaje)
+        horas = values.get("horas_a_trabajar", obj.horas_a_trabajar)
+        dias = values.get("dias_a_trabajar", obj.dias_a_trabajar)
+        if horas is not None and not 0 < horas <= 24:
+            raise HTTPException(400, "Las horas por día deben estar entre 0 y 24")
+        if dias is not None and not 0 < dias <= 31:
+            raise HTTPException(400, "Los días por mes deben estar entre 0 y 31")
         for key, value in values.items():
             setattr(obj, key, value)
         try:
