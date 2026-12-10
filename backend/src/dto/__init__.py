@@ -732,3 +732,5 @@ CompraRead.model_rebuild(
         "ClienteRead": ClienteRead,
     }
 )
+
+from .rrhh_contrato_dto import RrhhContratoCreate, RrhhContratoUpdate, RrhhContratoRead, RrhhAltaIntegradaCreate, RrhhAltaIntegradaRead
