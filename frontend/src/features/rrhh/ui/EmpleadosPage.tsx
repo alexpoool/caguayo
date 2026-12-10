@@ -1134,6 +1134,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
       </Modal>
 
       <EmpleadoContratoFormModal
+        key={formOpen ? 'alta-open' : 'alta-closed'}
         open={formOpen && editing === null}
         onClose={cerrarForm}
         saving={altaIntegradaMutation.isPending}
