@@ -196,7 +196,7 @@ class RrhhEmpleadoService:
             RrhhSolicitud.estado == "aprobada", RrhhSolicitud.fecha_inicio <= date.today(),
             RrhhSolicitud.fecha_fin >= date.today(),
         ).distinct())
-        return {row[0] for row in result.all()}
+        return set(result.all())
 
     @staticmethod
     def _datos_laborales(empleado: RrhhEmpleado, contrato: Optional[RrhhContrato], vacaciones=False) -> dict:
