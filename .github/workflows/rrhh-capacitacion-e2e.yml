@@ -34,6 +34,7 @@ jobs:
   chromium:
     name: Capacitación browser flows
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend
@@ -58,4 +59,4 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Run RRHH Capacitación E2E
-        run: pnpm e2e -- e2e/rrhh-capacitacion.spec.ts --project=chromium
+        run: pnpm exec playwright test e2e/rrhh-capacitacion.spec.ts --project=chromium --workers=1 --reporter=list
