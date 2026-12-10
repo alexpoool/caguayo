@@ -52,12 +52,14 @@ from src.dto import (
     RrhhEvaluacionReporte,
     RrhhEvaluacionEmpleadoReporte,
 )
+from src.services.rrhh_contrato_query import contratos_para_registros
 from src.models import (
     RrhhEvaluacion,
     RrhhEvaluacionObjetivo,
     RrhhObjetivo,
     RrhhEmpleado,
     RrhhDepartamento,
+    RrhhContrato,
     RrhhTipoEvaluacion,
     RrhhPeriodoEvaluacion,
     RrhhPagoResultadoEmpleado,
