@@ -30,6 +30,7 @@ from src.dto import (
     RrhhPagoResultadoCandidato,
     RrhhPagoResultadoPreview,
 )
+from src.services.rrhh_contrato_query import contratos_para_registros
 from src.models import (
     RrhhDepartamento,
     RrhhEmpleado,
@@ -148,9 +149,12 @@ class RrhhPagoResultadoService:
         )
         empleados = {e.id: e for e in empleados_res.all()}
 
+        contratos = await contratos_para_registros(
+            db, list(evaluaciones_por_empleado.values()), "empleado_id", "inicio_periodo"
+        )
         departamento_ids = {
-            e.departamento_id for e in empleados.values() if e.departamento_id
-        }
+            contrato.departamento_id for contrato in contratos.values() if contrato.departamento_id
+        } | {e.departamento_id for e in empleados.values() if e.departamento_id}
         departamentos: Dict[int, str] = {}
         if departamento_ids:
             deptos_res = await db.exec(
@@ -170,7 +174,9 @@ class RrhhPagoResultadoService:
                     "empleado_codigo": empleado.codigo_empleado if empleado else None,
                     "empleado_nombre": _nombre_completo(empleado),
                     "departamento_nombre": departamentos.get(
-                        empleado.departamento_id if empleado else None
+                        contratos[evaluacion.id].departamento_id
+                        if evaluacion.id in contratos
+                        else empleado.departamento_id if empleado else None
                     ),
                     "puntuacion": evaluacion.promedio_objetivos or CERO,
                     "puntuada": evaluacion.promedio_objetivos is not None,
