@@ -17,6 +17,14 @@ const input = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-
 const button = 'inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50';
 const empty = { codigo: '', nombre: '', descripcion: '', objetivos: '', modalidad: 'PRESENCIAL', duracion_horas: '1', requisitos: '' };
 
+function useSave(apiClient: Api, key: string, fn: () => Promise<unknown>, success: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationKey: [key], mutationFn: fn, onSuccess: () => {
+    toast.success(success);
+    qc.invalidateQueries({ queryKey: ['rrhh', 'capacitacion'] });
+  }, onError: (e: Error) => toast.error(e.message) });
+}
+
 export function CapacitacionPage({ apiClient }: { apiClient: Api }) {
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>('cursos');
@@ -39,17 +47,15 @@ export function CapacitacionPage({ apiClient }: { apiClient: Api }) {
   const sessions = useQuery({ queryKey: ['rrhh', 'capacitacion', 'sesiones', selected], queryFn: () => apiClient.get<Item[]>(`/rrhh/capacitacion/convocatorias/${selected}/sesiones`), enabled: !!selected });
   const enrollments = useQuery({ queryKey: ['rrhh', 'capacitacion', 'inscripciones', selected], queryFn: () => apiClient.get<Item[]>(`/rrhh/capacitacion/convocatorias/${selected}/inscripciones`), enabled: !!selected });
   const history = useQuery({ queryKey: ['rrhh', 'capacitacion', 'historial', employee], queryFn: () => apiClient.get<Item[]>(`/rrhh/capacitacion/empleados/${employee}/historial`), enabled: !!employee });
-  const refresh = () => qc.invalidateQueries({ queryKey: ['rrhh', 'capacitacion'] });
-  const useSave = (key: string, fn: () => Promise<unknown>, success: string) => useMutation({ mutationKey: [key], mutationFn: fn, onSuccess: () => { toast.success(success); refresh(); }, onError: (e: Error) => toast.error(e.message) });
-  const saveCourse = useSave('curso', () => apiClient.post('/rrhh/capacitacion/cursos', { ...curso, duracion_horas: Number(curso.duracion_horas) }), 'Curso creado');
+  const saveCourse = useSave(apiClient, 'curso', () => apiClient.post('/rrhh/capacitacion/cursos', { ...curso, duracion_horas: Number(curso.duracion_horas) }), 'Curso creado');
   const saveCall = mutate('convocatoria', () => apiClient.post('/rrhh/capacitacion/convocatorias', { ...conv, curso_id: Number(conv.curso_id), cupo: conv.cupo ? Number(conv.cupo) : null }), 'Convocatoria creada');
   const saveInstructor = mutate('instructor', () => apiClient.post('/rrhh/capacitacion/instructores', { ...instructor, empleado_id: instructor.tipo === 'INTERNO' ? Number(instructor.empleado_id) : null, nombre: instructor.tipo === 'EXTERNO' ? instructor.nombre : null }), 'Instructor registrado');
   const saveSession = mutate('sesion', () => apiClient.post(`/rrhh/capacitacion/convocatorias/${selected}/sesiones`, session), 'Sesión creada');
   const saveEnroll = mutate('inscripcion', () => apiClient.post(`/rrhh/capacitacion/convocatorias/${selected}/inscripciones`, { empleado_id: Number(enroll.empleado_id), justificacion: enroll.justificacion }), 'Inscripción registrada');
   const saveAttendance = mutate('asistencia', () => apiClient.put(`/rrhh/capacitacion/sesiones/${attendance.sesion_id}/inscripciones/${attendance.inscripcion_id}/asistencia`, { estado: attendance.estado, observaciones: attendance.observaciones }), 'Asistencia guardada');
   const saveResult = mutate('resultado', () => apiClient.put(`/rrhh/capacitacion/inscripciones/${result.inscripcion_id}/resultado`, { resultado: result.resultado, metodo_evaluacion: result.metodo_evaluacion, puntuacion: result.puntuacion ? Number(result.puntuacion) : null, observaciones: result.observaciones }), 'Resultado guardado');
-  const savePdi = mutate('pdi', () => apiClient.post(`/rrhh/capacitacion/empleados/${employee}/pdi`, { empleado_id: Number(employee), ...pdi }), 'Plan de desarrollo creado');
-  const saveAction = mutate('pdi-accion', () => apiClient.post(`/rrhh/capacitacion/pdi/${selected}/acciones`, action), 'Acción agregada');
+  const savePdi = mutate('pdi', () => apiClient.post(`/rrhh/capacitacion/empleados/${employee}/pdi`, { empleado_id: Number(employee), ...pdi, fecha_fin: pdi.fecha_fin || null }), 'Plan de desarrollo creado');
+  const saveAction = mutate('pdi-accion', () => apiClient.post(`/rrhh/capacitacion/pdi/${selected}/acciones`, { ...action, fecha_objetivo: action.fecha_objetivo || null }), 'Acción agregada');
   const saveCertificate = mutate('certificado', () => apiClient.post('/rrhh/capacitacion/certificaciones', { ...certificate, empleado_id: Number(certificate.empleado_id), inscripcion_id: certificate.inscripcion_id ? Number(certificate.inscripcion_id) : null, fecha_vencimiento: certificate.fecha_vencimiento || null }), 'Certificación registrada');
   const tabs: Array<[Tab, string, typeof BookOpen]> = [['cursos', 'Cursos', BookOpen], ['convocatorias', 'Convocatorias', CalendarDays], ['instructores', 'Instructores', Users], ['operacion', 'Participantes y sesiones', ClipboardCheck], ['pdi', 'Planes de desarrollo', Target], ['certificados', 'Certificaciones', Award]];
   const field = (label: string, value: string, change: (v: string) => void, type = 'text') => <label className="block text-sm">{label}<input className={input} type={type} value={value} onChange={e => change(e.target.value)} /></label>;
