@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import type { CasosUsoRrhh } from '../application/casos-uso';
+import type { RrhhContrato } from '../domain/rrhh';
 import { EmpleadoContratoFormModal } from './EmpleadoContratoFormModal';
 import { Button, Card, CardContent, CardHeader } from '@/shared/ui/components';
 
 export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<RrhhContrato | null>(null);
   const qc = useQueryClient();
   const { data: contratos = [], isLoading } = useQuery({
     queryKey: ['rrhh', 'contratos'],
@@ -30,6 +32,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   });
   const save = useMutation({
     mutationFn: async (data: { empleado: import('../domain/rrhh').RrhhEmpleadoCreate | null; empleadoId: number | null; contrato: import('../domain/rrhh').RrhhContratoCreate }) => {
+      if (editing) return casosUso.actualizarContrato(editing.id_contrato, data.contrato);
       if (data.empleadoId) return casosUso.crearContrato(data.empleadoId, data.contrato);
       if (data.empleado) return casosUso.crearEmpleadoConContrato({ empleado: data.empleado, contrato: data.contrato });
       throw new Error('Selecciona un empleado o completa los datos personales');
@@ -37,6 +40,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     onSuccess: () => {
       toast.success('Contrato guardado correctamente');
       setOpen(false);
+      setEditing(null);
       qc.invalidateQueries({ queryKey: ['rrhh', 'contratos'] });
       qc.invalidateQueries({ queryKey: ['rrhh', 'empleados'] });
     },
@@ -46,29 +50,29 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-xl font-bold">Contratos laborales</h1>
         <p className="text-sm text-gray-500">Historial, vigencias y renovaciones por empleado.</p></div>
-      <Button onClick={() => setOpen(true)}>Nuevo contrato</Button>
+      <Button onClick={() => { setEditing(null); setOpen(true); }}>Nuevo contrato</Button>
     </header>
     <Card><CardHeader><h2 className="font-semibold">Historial de contratos</h2></CardHeader>
       <CardContent><div className="overflow-x-auto">
         <table className="w-full text-sm"><thead><tr className="border-b text-left">
           <th className="p-2">Empleado</th><th className="p-2">Puesto</th><th className="p-2">Inicio</th>
-          <th className="p-2">Fin</th><th className="p-2">Salario</th><th className="p-2">Estado</th>
+          <th className="p-2">Fin</th><th className="p-2">Salario</th><th className="p-2">Estado</th><th className="p-2">Acciones</th>
         </tr></thead><tbody>
-          {isLoading ? <tr><td className="p-4" colSpan={6}>Cargando contratos…</td></tr> :
+          {isLoading ? <tr><td className="p-4" colSpan={7}>Cargando contratos…</td></tr> :
             contratos.map(c => <tr key={c.id_contrato} className="border-b">
               <td className="p-2"><strong>{c.empleado_nombre}</strong><div className="text-xs text-gray-500">{c.empleado_codigo}</div></td>
               <td className="p-2">{c.puesto_nombre ?? '—'}</td><td className="p-2">{c.fecha_inicio}</td>
               <td className="p-2">{c.fecha_fin ?? 'Vigente'}</td>
               <td className="p-2">{c.salario == null ? '—' : Number(c.salario).toFixed(2)}</td>
-              <td className="p-2 capitalize">{c.estado}</td>
+              <td className="p-2 capitalize">{c.estado}</td><td className="p-2"><Button size="sm" variant="outline" onClick={() => { setEditing(c); setOpen(true); }}>Editar</Button></td>
             </tr>)}
           {!isLoading && contratos.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-gray-500">No hay contratos registrados.</td></tr>}
         </tbody></table>
       </div></CardContent>
     </Card>
-    <EmpleadoContratoFormModal open={open} onClose={() => setOpen(false)}
+    <EmpleadoContratoFormModal key={editing?.id_contrato ?? (open ? 'new' : 'closed')} open={open} onClose={() => { setOpen(false); setEditing(null); }}
       saving={save.isPending} empleados={empleados} departamentos={departamentos}
-      puestos={puestos} tiposContrato={tiposContrato} titulo="Nuevo contrato o renovación"
+      puestos={puestos} tiposContrato={tiposContrato} titulo={editing ? 'Editar contrato' : 'Nuevo contrato o renovación'} initial={editing ?? undefined}
       onSubmit={data => save.mutate(data)} />
   </div>;
 }
