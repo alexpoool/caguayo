@@ -138,6 +138,7 @@ def _permission(code: str):
 
 @router.get("/cursos")
 async def listar_cursos(buscar: Optional[str] = None, activo: Optional[bool] = True,
+                        _=Depends(_permission("rrhh_cursos")),
                         db: AsyncSession = Depends(get_session)):
     stmt = select(RrhhCurso)
     if buscar:
@@ -195,7 +196,7 @@ async def desactivar_curso(curso_id: int, _=Depends(_permission("rrhh_cursos_adm
 
 
 @router.get("/cursos/{curso_id}/competencias")
-async def listar_curso_competencias(curso_id: int, db: AsyncSession = Depends(get_session)):
+async def listar_curso_competencias(curso_id: int, _=Depends(_permission("rrhh_cursos")), db: AsyncSession = Depends(get_session)):
     await _get(db, RrhhCurso, curso_id)
     return (await db.exec(select(RrhhCursoCompetencia).where(RrhhCursoCompetencia.curso_id == curso_id))).all()
 
@@ -222,7 +223,7 @@ async def agregar_curso_competencia(curso_id: int, payload: CursoCompetenciaIn,
 
 
 @router.get("/instructores")
-async def listar_instructores(db: AsyncSession = Depends(get_session)):
+async def listar_instructores(_=Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session)):
     return (await db.exec(select(RrhhInstructor).where(RrhhInstructor.activo.is_(True)).order_by(RrhhInstructor.nombre))).all()
 
 
@@ -272,7 +273,7 @@ async def crear_convocatoria(payload: ConvocatoriaIn, _=Depends(_permission("rrh
 
 
 @router.get("/convocatorias")
-async def listar_convocatorias(estado: Optional[str] = None, db: AsyncSession = Depends(get_session)):
+async def listar_convocatorias(estado: Optional[str] = None, _=Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session)):
     stmt = select(RrhhConvocatoria)
     if estado:
         stmt = stmt.where(RrhhConvocatoria.estado == estado.upper())
@@ -317,7 +318,7 @@ async def asignar_instructor(convocatoria_id: int, instructor_id: int,
 
 @router.get("/convocatorias/{convocatoria_id}/instructores")
 async def listar_instructores_convocatoria(
-    convocatoria_id: int, db: AsyncSession = Depends(get_session),
+    convocatoria_id: int, _=Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session),
 ):
     await _get(db, RrhhConvocatoria, convocatoria_id)
     stmt = (
@@ -345,7 +346,7 @@ async def crear_sesion(convocatoria_id: int, payload: SesionIn,
 
 
 @router.get("/convocatorias/{convocatoria_id}/sesiones")
-async def listar_sesiones(convocatoria_id: int, db: AsyncSession = Depends(get_session)):
+async def listar_sesiones(convocatoria_id: int, _=Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session)):
     await _get(db, RrhhConvocatoria, convocatoria_id)
     return (await db.exec(select(RrhhSesionCapacitacion).where(
         RrhhSesionCapacitacion.convocatoria_id == convocatoria_id).order_by(RrhhSesionCapacitacion.inicio))).all()
@@ -377,7 +378,7 @@ async def inscribir_empleado(convocatoria_id: int, payload: InscripcionIn,
 
 
 @router.get("/convocatorias/{convocatoria_id}/inscripciones")
-async def listar_inscripciones(convocatoria_id: int, db: AsyncSession = Depends(get_session)):
+async def listar_inscripciones(convocatoria_id: int, _=Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session)):
     await _get(db, RrhhConvocatoria, convocatoria_id)
     return (await db.exec(select(RrhhInscripcionCapacitacion).where(
         RrhhInscripcionCapacitacion.convocatoria_id == convocatoria_id
@@ -450,7 +451,7 @@ async def guardar_resultado(inscripcion_id: int, payload: ResultadoIn,
 
 
 @router.get("/empleados/{empleado_id}/historial")
-async def historial_empleado(empleado_id: int, db: AsyncSession = Depends(get_session)):
+async def historial_empleado(empleado_id: int, _=Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session)):
     await _get(db, RrhhEmpleado, empleado_id)
     inscripciones = (await db.exec(select(RrhhInscripcionCapacitacion).where(
         RrhhInscripcionCapacitacion.empleado_id == empleado_id).order_by(
@@ -472,7 +473,7 @@ async def crear_pdi(empleado_id: int, payload: PdiIn, _=Depends(_permission("rrh
 
 
 @router.get("/empleados/{empleado_id}/pdi")
-async def listar_pdi(empleado_id: int, db: AsyncSession = Depends(get_session)):
+async def listar_pdi(empleado_id: int, _=Depends(_permission("rrhh_pdi")), db: AsyncSession = Depends(get_session)):
     await _get(db, RrhhEmpleado, empleado_id)
     return (await db.exec(select(RrhhPlanDesarrollo).where(
         RrhhPlanDesarrollo.empleado_id == empleado_id).order_by(RrhhPlanDesarrollo.fecha_inicio.desc()))).all()
@@ -490,7 +491,7 @@ async def crear_accion_pdi(plan_id: int, payload: AccionIn, _=Depends(_permissio
 
 
 @router.get("/pdi/{plan_id}/acciones")
-async def listar_acciones_pdi(plan_id: int, db: AsyncSession = Depends(get_session)):
+async def listar_acciones_pdi(plan_id: int, _=Depends(_permission("rrhh_pdi")), db: AsyncSession = Depends(get_session)):
     await _get(db, RrhhPlanDesarrollo, plan_id)
     return (await db.exec(select(RrhhAccionDesarrollo).where(RrhhAccionDesarrollo.plan_id == plan_id))).all()
 
@@ -517,7 +518,7 @@ async def crear_certificacion(payload: CertificadoIn, _=Depends(_permission("rrh
 
 
 @router.get("/empleados/{empleado_id}/certificaciones")
-async def listar_certificaciones(empleado_id: int, db: AsyncSession = Depends(get_session)):
+async def listar_certificaciones(empleado_id: int, _=Depends(_permission("rrhh_certificaciones")), db: AsyncSession = Depends(get_session)):
     await _get(db, RrhhEmpleado, empleado_id)
     return (await db.exec(select(RrhhCertificacionEmpleado).where(
         RrhhCertificacionEmpleado.empleado_id == empleado_id).order_by(
