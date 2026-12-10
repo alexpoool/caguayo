@@ -37,7 +37,8 @@ from src.dto import (
     RrhhAsistenciaMarcacion,
     RrhhAsistenciaResumenDia,
 )
-from src.models import RrhhAsistencia, RrhhEmpleado, RrhhDepartamento
+from src.models import RrhhAsistencia, RrhhEmpleado, RrhhDepartamento, RrhhContrato
+from src.services.rrhh_contrato_query import contratos_vigentes, contratos_para_registros
 
 
 class RrhhAsistenciaService:
@@ -46,18 +47,26 @@ class RrhhAsistenciaService:
     # ── Validaciones ────────────────────────────────────────────────────────
 
     async def _verificar_empleado(
-        self, db: AsyncSession, empleado_id: int, solo_activo: bool = True
+        self, db: AsyncSession, empleado_id: int, solo_activo: bool = True,
+        fecha: Optional[date] = None,
     ) -> RrhhEmpleado:
         empleado = await db.get(RrhhEmpleado, empleado_id)
         if not empleado:
             raise HTTPException(status_code=404, detail="El empleado no existe")
-        if solo_activo and (
-            not empleado.activo or empleado.estado in ("suspendido", "terminado")
-        ):
-            raise HTTPException(
-                status_code=400,
-                detail="El empleado está inactivo, suspendido o terminado; no se le puede registrar asistencia",
+        if solo_activo:
+            contrato = (await contratos_vigentes(db, [empleado_id], fecha or date.today())).get(empleado_id)
+            estado = contrato.estado if contrato else empleado.estado
+            contrato_terminado_vigente = (
+                contrato is not None and contrato.estado == "finalizado"
+                and contrato.fecha_fin is not None and contrato.fecha_fin >= (fecha or date.today())
             )
+            if not empleado.activo or estado == "suspendido" or (
+                estado in ("terminado", "cancelado") and not contrato_terminado_vigente
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail="El empleado está inactivo, suspendido o terminado; no se le puede registrar asistencia",
+                )
         return empleado
 
     async def _buscar_marcacion(
@@ -91,30 +100,21 @@ class RrhhAsistenciaService:
     # ── Construcción del listado ────────────────────────────────────────────
 
     def _construir_listado(
-        self,
-        asistencia: RrhhAsistencia,
-        empleado: RrhhEmpleado,
-        departamento_nombre: Optional[str],
+        self, asistencia: RrhhAsistencia, empleado: RrhhEmpleado,
+        departamento_nombre: Optional[str], contrato: Optional[RrhhContrato] = None,
     ) -> RrhhAsistenciaListado:
-        """Aplica los cálculos derivados del horario del empleado.
-
-        El empleado con asistencia LIBRE no tiene horario pactado, así que
-        tardanza y extras quedan en 0.
-        """
-        horario_inicio = empleado.horario_inicio
-        horario_final = empleado.horario_final
-        horas_pactadas = (
-            None if empleado.tipo_asistencia == "LIBRE" else empleado.horas_a_trabajar
-        )
-
+        """Calcula tardanzas y extras con el contrato efectivo en la fecha."""
+        inicio = contrato.horario_inicio if contrato else empleado.horario_inicio
+        final = contrato.horario_final if contrato else empleado.horario_final
+        tipo = contrato.tipo_asistencia if contrato else empleado.tipo_asistencia
+        horas = contrato.horas_a_trabajar if contrato else empleado.horas_a_trabajar
+        horas_pactadas = None if tipo == "LIBRE" else horas
         return RrhhAsistenciaListado(
             **RrhhAsistenciaRead.model_validate(asistencia).model_dump(),
             empleado_codigo=empleado.codigo_empleado,
             empleado_nombre=f"{empleado.nombre} {empleado.apellido}".strip(),
-            departamento_nombre=departamento_nombre,
-            horario_inicio=horario_inicio,
-            horario_final=horario_final,
-            tardanza_minutos=calcular_tardanza(asistencia.hora_entrada, horario_inicio),
+            departamento_nombre=departamento_nombre, horario_inicio=inicio, horario_final=final,
+            tardanza_minutos=calcular_tardanza(asistencia.hora_entrada, inicio),
             horas_trabajadas_minutos=calcular_horas_trabajadas(
                 asistencia.hora_entrada, asistencia.hora_salida
             ),
