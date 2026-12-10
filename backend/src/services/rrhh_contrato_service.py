@@ -45,6 +45,8 @@ class RrhhContratoService:
             raise HTTPException(400, "Estado de contrato inválido")
         if data.tipo_asistencia not in ("LIBRE", "NO_LIBRE"):
             raise HTTPException(400, "Tipo de asistencia inválido")
+        if data.tipo_asistencia == "LIBRE":
+            data.horario_inicio = data.horario_final = None
         if data.supervisor is not None:
             if data.supervisor == empleado_id or not await db.get(RrhhEmpleado, data.supervisor):
                 raise HTTPException(400, "Supervisor inválido")
@@ -108,6 +110,14 @@ class RrhhContratoService:
             ))
             if otros.first():
                 raise HTTPException(409, "Para renovar un contrato crea uno nuevo; no reactives un contrato histórico.")
+        tipo_asistencia = values.get("tipo_asistencia", obj.tipo_asistencia)
+        if tipo_asistencia == "LIBRE":
+            values["horario_inicio"] = values["horario_final"] = None
+        else:
+            inicio_hora = values.get("horario_inicio", obj.horario_inicio)
+            fin_hora = values.get("horario_final", obj.horario_final)
+            if inicio_hora and fin_hora and inicio_hora == fin_hora:
+                raise HTTPException(400, "El horario de fin debe ser distinto al de inicio")
         supervisor = values.get("supervisor", obj.supervisor)
         if supervisor is not None and (
             supervisor == obj.empleado_id or not await db.get(RrhhEmpleado, supervisor)
