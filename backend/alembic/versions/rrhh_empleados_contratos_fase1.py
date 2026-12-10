@@ -29,8 +29,8 @@ def upgrade() -> None:
         sa.Column("salario", sa.Numeric(12, 2), nullable=True),
         sa.Column("estado", sa.String(20), nullable=False, server_default="activo"),
         sa.Column("tipo_asistencia", sa.String(20), nullable=False, server_default="NO_LIBRE"),
-        sa.Column("horas_a_trabajar", sa.Numeric(5, 2), nullable=True),
-        sa.Column("dias_a_trabajar", sa.Numeric(5, 2), nullable=True),
+        sa.Column("horas_a_trabajar", sa.Numeric(10, 2), nullable=True),
+        sa.Column("dias_a_trabajar", sa.Numeric(10, 2), nullable=True),
         sa.Column("horario_inicio", sa.Time(), nullable=True),
         sa.Column("horario_final", sa.Time(), nullable=True),
         sa.Column("observaciones", sa.Text(), nullable=True),
@@ -40,13 +40,17 @@ def upgrade() -> None:
         sa.CheckConstraint("fecha_fin IS NULL OR fecha_fin >= fecha_inicio", name="chk_rrhh_contratos_fechas"),
         sa.CheckConstraint("estado IN ('activo','suspendido','finalizado','cancelado')", name="chk_rrhh_contratos_estado"),
         sa.CheckConstraint("tipo_asistencia IN ('LIBRE','NO_LIBRE')", name="chk_rrhh_contratos_asistencia"),
-        sa.CheckConstraint("horas_a_trabajar IS NULL OR (horas_a_trabajar > 0 AND horas_a_trabajar <= 24)", name="chk_rrhh_contratos_horas"),
-        sa.CheckConstraint("dias_a_trabajar IS NULL OR (dias_a_trabajar > 0 AND dias_a_trabajar <= 31)", name="chk_rrhh_contratos_dias"),
+        sa.CheckConstraint("horas_a_trabajar IS NULL OR horas_a_trabajar > 0", name="chk_rrhh_contratos_horas"),
+        sa.CheckConstraint("dias_a_trabajar IS NULL OR dias_a_trabajar > 0", name="chk_rrhh_contratos_dias"),
         sa.CheckConstraint("horario_inicio IS NULL OR horario_final IS NULL OR horario_inicio <> horario_final", name="chk_rrhh_contratos_horario"),
     )
     op.create_index("ix_rrhh_contratos_empleado_id", "rrhh_contratos", ["empleado_id"])
     op.create_index("ix_rrhh_contratos_fecha_inicio", "rrhh_contratos", ["fecha_inicio"])
     op.create_index("ix_rrhh_contratos_estado", "rrhh_contratos", ["estado"])
+    op.create_index(
+        "uq_rrhh_contratos_unico_vigente", "rrhh_contratos", ["empleado_id"],
+        unique=True, postgresql_where=sa.text("estado IN ('activo','suspendido')"),
+    )
 
     # Backfill conservador: los campos laborales actuales se trasladan tal cual.
     # Vacaciones es una solicitud, no un estado de contrato.
@@ -75,6 +79,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_index("uq_rrhh_contratos_unico_vigente", table_name="rrhh_contratos")
     op.drop_index("ix_rrhh_contratos_estado", table_name="rrhh_contratos")
     op.drop_index("ix_rrhh_contratos_fecha_inicio", table_name="rrhh_contratos")
     op.drop_index("ix_rrhh_contratos_empleado_id", table_name="rrhh_contratos")
