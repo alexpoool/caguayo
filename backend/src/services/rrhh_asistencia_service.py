@@ -172,7 +172,14 @@ class RrhhAsistenciaService:
         if departamento_id is not None or buscar:
             statement = statement.join(RrhhEmpleado, RrhhAsistencia.empleado_id == RrhhEmpleado.id)
             if departamento_id is not None:
-                statement = statement.where(RrhhEmpleado.departamento_id == departamento_id)
+                contrato_depto = select(RrhhContrato.id_contrato).where(
+                    RrhhContrato.empleado_id == RrhhAsistencia.empleado_id,
+                    RrhhContrato.departamento_id == departamento_id,
+                    RrhhContrato.fecha_inicio <= RrhhAsistencia.fecha,
+                    or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= RrhhAsistencia.fecha),
+                    RrhhContrato.estado != "cancelado",
+                ).exists()
+                statement = statement.where(contrato_depto)
             if buscar:
                 term = f"%{buscar.strip()}%"
                 statement = statement.where(
@@ -200,8 +207,10 @@ class RrhhAsistenciaService:
             empleado = empleados.get(asistencia.empleado_id)
             if not empleado:
                 continue
-            nombre_depto = departamentos.get(empleado.departamento_id)
-            salidas.append(self._construir_listado(asistencia, empleado, nombre_depto))
+            contrato = resolucion["contratos"].get(asistencia.id)
+            depto_id = contrato.departamento_id if contrato else empleado.departamento_id
+            nombre_depto = departamentos.get(depto_id)
+            salidas.append(self._construir_listado(asistencia, empleado, nombre_depto, contrato))
         return salidas
 
     async def get(self, db: AsyncSession, id: int) -> RrhhAsistenciaListado:
@@ -209,11 +218,11 @@ class RrhhAsistenciaService:
         if not asistencia:
             raise HTTPException(status_code=404, detail=f"{self.model_name} no encontrado")
         empleado = await self._verificar_empleado(db, asistencia.empleado_id, solo_activo=False)
-        nombre_depto = None
-        if empleado.departamento_id:
-            departamento = await db.get(RrhhDepartamento, empleado.departamento_id)
-            nombre_depto = departamento.nombre if departamento else None
-        return self._construir_listado(asistencia, empleado, nombre_depto)
+        resolucion = await self._resolucion_lote(db, [asistencia])
+        contrato = resolucion["contratos"].get(asistencia.id)
+        depto_id = contrato.departamento_id if contrato else empleado.departamento_id
+        nombre_depto = resolucion["departamentos"].get(depto_id)
+        return self._construir_listado(asistencia, empleado, nombre_depto, contrato)
 
     # ── Escritura ───────────────────────────────────────────────────────────
 
