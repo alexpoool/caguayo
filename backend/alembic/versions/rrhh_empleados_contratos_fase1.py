@@ -50,6 +50,7 @@ def upgrade() -> None:
     op.create_index(
         "uq_rrhh_contratos_unico_vigente", "rrhh_contratos", ["empleado_id"],
         unique=True, postgresql_where=sa.text("estado IN ('activo','suspendido')"),
+        sqlite_where=sa.text("estado IN ('activo','suspendido')"),
     )
 
     # Backfill conservador: los campos laborales actuales se trasladan tal cual.
