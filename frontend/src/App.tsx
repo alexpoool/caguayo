@@ -81,6 +81,7 @@ import {
   cargarRrhhAsistencia,
   cargarRrhhAuditoria,
   cargarRrhhCatalogos,
+  cargarRrhhCompetencias,
   cargarRrhhEmpleados,
   cargarRrhhEvaluacionDetalle,
   cargarRrhhEvaluaciones,
@@ -167,6 +168,7 @@ const CertificacionesPage = lazy(() => cargarProyectosCertificaciones().then(m =
 const DJ08Page = lazy(() => cargarDj08().then(m => ({ default: m.DJ08PageContainer })));
 const RrhhHome = lazy(() => cargarRrhhHome().then(m => ({ default: m.RrhhHome })));
 const CatalogosPage = lazy(() => cargarRrhhCatalogos().then(m => ({ default: m.CatalogosPageContainer })));
+const CompetenciasPage = lazy(() => cargarRrhhCompetencias().then(m => ({ default: m.CompetenciasPageContainer })));
 const EmpleadosPage = lazy(() => cargarRrhhEmpleados().then(m => ({ default: m.EmpleadosPageContainer })));
 const AsistenciaPage = lazy(() => cargarRrhhAsistencia().then(m => ({ default: m.AsistenciaPageContainer })));
 const RrhhMovimientosPage = lazy(() => cargarRrhhMovimientos().then(m => ({ default: m.MovimientosPageContainer })));
@@ -970,6 +972,17 @@ function App() {
                     >
                       <ClipboardList className="w-6 h-6" />
                       Solicitudes
+                    </SidebarLink>
+                  </li>
+                  <li>
+                    <SidebarLink
+                      slim={slimSidebar}
+                      to="/rrhh/competencias"
+                      onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_competencias')}
+                    >
+                      <BookOpen className="w-6 h-6" />
+                      Competencias
                     </SidebarLink>
                   </li>
                   <li>
@@ -1812,6 +1825,14 @@ function App() {
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
                       <RedirectCatalogosRrhhLegacy />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/competencias"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/competencias">
+                      <CompetenciasPage />
                     </ProtectedRoute>
                   }
                 />
