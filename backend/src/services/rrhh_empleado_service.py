@@ -486,6 +486,8 @@ class RrhhEmpleadoService:
         await self._verificar_tipo_contrato(db, contrato_data.get("tipo_contrato_id"))
         await self._verificar_supervisor(db, contrato_data.get("supervisor"))
         await self._verificar_tipo_asistencia(contrato_data.get("tipo_asistencia"))
+        if contrato_data.get("tipo_asistencia") == "LIBRE":
+            contrato_data["horario_inicio"] = contrato_data["horario_final"] = None
         self._validar_horario(
             contrato_data.get("horario_inicio"), contrato_data.get("horario_final")
         )
