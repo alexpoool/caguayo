@@ -614,7 +614,6 @@ class TestPagoPorResultado:
         response = client.post(
             BASE_PAGOS,
             json={
-                "nomina_id": 1,
                 "periodo_evaluacion_id": 1,
                 "inicio_periodo": JUNIO[0],
                 "fin_periodo": JUNIO[1],
@@ -625,39 +624,51 @@ class TestPagoPorResultado:
         )
         assert response.status_code == 422, response.text
 
-    def test_crear_sin_nomina_422(self, client):
-        response = client.post(
-            BASE_PAGOS,
-            json={
-                "periodo_evaluacion_id": 1,
-                "inicio_periodo": JUNIO[0],
-                "fin_periodo": JUNIO[1],
-                "monto": 1000,
-                "empleado_ids": [1],
-            },
-        )
-        assert response.status_code == 422, response.text
-
-    def test_crear_con_nomina_inexistente_404(self, client):
-        response = client.post(
-            BASE_PAGOS,
-            json={
-                "nomina_id": 999999999,
-                "periodo_evaluacion_id": 1,
-                "inicio_periodo": JUNIO[0],
-                "fin_periodo": JUNIO[1],
-                "monto": 1000,
-                "empleado_ids": [1],
-            },
-        )
-        assert response.status_code == 404, response.text
-        assert "nómina" in response.json()["detail"].lower()
-
-    def test_pre_nomina_no_puede_generar_pago_400(self, client):
+    def test_pago_resultado_se_crea_sin_nomina(self, client):
         periodo = _crear_periodo(client)
         empleado = _crear_empleado(client)
-        nomina = None
+        evaluacion = None
+        pago_id = None
         try:
+            evaluacion = _crear_evaluacion(
+                client, empleado["id"], periodo["id_periodo_evaluacion"]
+            )
+            _puntuar_evaluacion(client, evaluacion["id"], empleado["id"], 4)
+            response = client.post(
+                BASE_PAGOS,
+                json={
+                    "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
+                    "inicio_periodo": JUNIO[0],
+                    "fin_periodo": JUNIO[1],
+                    "monto": 1000,
+                    "empleado_ids": [empleado["id"]],
+                },
+            )
+            assert response.status_code == 201, response.text
+            pago = response.json()
+            pago_id = pago["id_pago_x_resultado"]
+            assert "nomina_id" not in pago
+            assert len(pago["empleados"]) == 1
+        finally:
+            _limpiar(
+                client,
+                pagos=[pago_id] if pago_id else [],
+                evaluaciones=[evaluacion["id"]] if evaluacion else [],
+                empleados=[empleado["id"]],
+                periodo=periodo,
+            )
+
+    def test_pago_resultado_no_depende_del_estado_de_nomina(self, client):
+        periodo = _crear_periodo(client)
+        empleado = _crear_empleado(client)
+        evaluacion = None
+        nomina = None
+        pago_id = None
+        try:
+            evaluacion = _crear_evaluacion(
+                client, empleado["id"], periodo["id_periodo_evaluacion"]
+            )
+            _puntuar_evaluacion(client, evaluacion["id"], empleado["id"], 3)
             nomina = _crear_nomina(
                 client,
                 periodo["id_periodo_evaluacion"],
@@ -670,25 +681,26 @@ class TestPagoPorResultado:
                     "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
                     "inicio_periodo": JUNIO[0],
                     "fin_periodo": JUNIO[1],
-                    "monto": 1000,
+                    "monto": 500,
                     "empleado_ids": [empleado["id"]],
                 },
             )
-            assert response.status_code == 400, response.text
-            assert "confirmadas" in response.json()["detail"].lower()
+            assert response.status_code == 201, response.text
+            pago_id = response.json()["id_pago_x_resultado"]
         finally:
             _limpiar(
                 client,
+                pagos=[pago_id] if pago_id else [],
                 nominas=[nomina["id"]] if nomina else [],
+                evaluaciones=[evaluacion["id"]] if evaluacion else [],
                 empleados=[empleado["id"]],
                 periodo=periodo,
             )
 
-    def test_periodo_pagado_con_otra_nomina_409(self, client):
+    def test_periodo_pagado_solo_una_vez_409(self, client):
         periodo = _crear_periodo(client)
         empleados = []
         evaluaciones = []
-        nominas = []
         pagos = []
         try:
             for _ in range(2):
@@ -698,42 +710,22 @@ class TestPagoPorResultado:
                     client, empleado["id"], periodo["id_periodo_evaluacion"]
                 )
                 evaluaciones.append(evaluacion)
-                _puntuar_evaluacion(
-                    client, evaluacion["id"], empleado["id"], 4
-                )
+                _puntuar_evaluacion(client, evaluacion["id"], empleado["id"], 4)
 
-            for empleado in empleados:
-                nomina = _crear_nomina(
-                    client,
-                    periodo["id_periodo_evaluacion"],
-                    [empleado["id"]],
-                )
-                nominas.append(nomina["id"])
-
-            response = client.post(
-                BASE_PAGOS,
-                json={
-                    "nomina_id": nominas[0],
-                    "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
-                    "inicio_periodo": JUNIO[0],
-                    "fin_periodo": JUNIO[1],
-                    "monto": 1000,
-                    "empleado_ids": [empleados[0]["id"]],
-                },
-            )
+            payload = {
+                "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
+                "inicio_periodo": JUNIO[0],
+                "fin_periodo": JUNIO[1],
+                "monto": 1000,
+                "empleado_ids": [empleados[0]["id"]],
+            }
+            response = client.post(BASE_PAGOS, json=payload)
             assert response.status_code == 201, response.text
             pagos.append(response.json()["id_pago_x_resultado"])
 
             repetido = client.post(
                 BASE_PAGOS,
-                json={
-                    "nomina_id": nominas[1],
-                    "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
-                    "inicio_periodo": JUNIO[0],
-                    "fin_periodo": JUNIO[1],
-                    "monto": 1000,
-                    "empleado_ids": [empleados[1]["id"]],
-                },
+                json={**payload, "empleado_ids": [empleados[1]["id"]]},
             )
             assert repetido.status_code == 409, repetido.text
             assert "periodo" in repetido.json()["detail"].lower()
@@ -741,7 +733,6 @@ class TestPagoPorResultado:
             _limpiar(
                 client,
                 pagos=pagos,
-                nominas=nominas,
                 evaluaciones=[e["id"] for e in evaluaciones],
                 empleados=[e["id"] for e in empleados],
                 periodo=periodo,
