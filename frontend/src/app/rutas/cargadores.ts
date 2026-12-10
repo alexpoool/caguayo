@@ -49,6 +49,8 @@ export const cargarProyectosCertificaciones = () =>
 // RRHH: un chunk por página.
 export const cargarRrhhCatalogos = () =>
   import('../container/rrhh/CatalogosPageContainer');
+export const cargarRrhhCapacitacion = () =>
+  import('../container/rrhh/CapacitacionPageContainer');
 export const cargarRrhhCompetencias = () =>
   import('../container/rrhh/CompetenciasPageContainer');
 export const cargarRrhhEmpleados = () =>
