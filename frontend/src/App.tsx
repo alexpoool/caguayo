@@ -41,7 +41,8 @@ import {
   ScrollText,
   ShoppingBag,
   DatabaseBackup,
-  MessageCircle
+  MessageCircle,
+  Target
 } from 'lucide-react';
 
 import { LoginPage } from './features/auth/ui/LoginPage';
@@ -963,6 +964,17 @@ function App() {
                     >
                       <Banknote className="w-6 h-6" />
                       Nómina
+                    </SidebarLink>
+                  </li>
+                  <li>
+                    <SidebarLink
+                      slim={slimSidebar}
+                      to="/rrhh/pagos-resultado"
+                      onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_pagos')}
+                    >
+                      <Target className="w-6 h-6" />
+                      Pago por resultado
                     </SidebarLink>
                   </li>
                   <li>
