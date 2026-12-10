@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Modal, Button } from '@/shared/ui/components';
-import type { RrhhEmpleadoCreate, RrhhEmpleadoListado, RrhhContratoCreate } from '../domain/rrhh';
+import type { RrhhEmpleadoCreate, RrhhEmpleadoListado, RrhhContrato, RrhhContratoCreate } from '../domain/rrhh';
 
 type EnvioAlta = { empleado: RrhhEmpleadoCreate | null; empleadoId: number | null; contrato: RrhhContratoCreate };
 type Props = {
@@ -8,25 +8,25 @@ type Props = {
   empleados: RrhhEmpleadoListado[]; puestos: { id_puesto: number; nombre: string }[];
   departamentos: { id_departamento: number; nombre: string }[];
   tiposContrato: { id_tipo_contrato: number; nombre: string }[];
-  titulo?: string;
+  titulo?: string; initial?: RrhhContrato;
 };
 
 /** Formulario único usado desde Empleados y Contratos para altas y renovaciones. */
 export function EmpleadoContratoFormModal(p: Props) {
-  const [empleadoId, setEmpleadoId] = useState('');
+  const [empleadoId, setEmpleadoId] = useState(p.initial ? String(p.initial.empleado_id) : '');
   const [persona, setPersona] = useState<RrhhEmpleadoCreate>({
     codigo_empleado: '', nombre: '', apellido: '', carnet_identidad: '',
     correo: '', telefono: '', direccion: '', fecha_nacimiento: '',
   });
-  const [contrato, setContrato] = useState<RrhhContratoCreate>({
+  const [contrato, setContrato] = useState<RrhhContratoCreate>(() => p.initial ? ({\n    tipo_contrato_id: p.initial.tipo_contrato_id, puesto_id: p.initial.puesto_id,\n    puesto_descripcion: p.initial.puesto_descripcion, departamento_id: p.initial.departamento_id,\n    supervisor: p.initial.supervisor, fecha_inicio: p.initial.fecha_inicio, fecha_fin: p.initial.fecha_fin,\n    salario: p.initial.salario == null ? null : Number(p.initial.salario), estado: p.initial.estado,\n    tipo_asistencia: p.initial.tipo_asistencia, horas_a_trabajar: p.initial.horas_a_trabajar,\n    dias_a_trabajar: p.initial.dias_a_trabajar, horario_inicio: p.initial.horario_inicio,\n    horario_final: p.initial.horario_final, observaciones: p.initial.observaciones,\n  }) : ({
     tipo_contrato_id: null, puesto_id: null, puesto_descripcion: null,
     departamento_id: null, supervisor: null, fecha_inicio: new Date().toISOString().slice(0, 10),
     fecha_fin: null, salario: null, estado: 'activo', tipo_asistencia: 'NO_LIBRE',
     horas_a_trabajar: 8, dias_a_trabajar: 30, horario_inicio: null,
     horario_final: null, observaciones: null,
   });
-  const personaNueva = !empleadoId;
-  const setP = (key: keyof RrhhEmpleadoCreate, value: string) => setPersona(v => ({ ...v, [key]: value }));
+  const personaNueva = !empleadoId && !p.initial;
+  const setP = (key: 'codigo_empleado' | 'nombre' | 'apellido' | 'carnet_identidad' | 'correo' | 'telefono' | 'direccion' | 'fecha_nacimiento', value: string) => setPersona(v => ({ ...v, [key]: value }));
   const setC = (key: keyof RrhhContratoCreate, value: string | number | null) =>
     setContrato(v => ({ ...v, [key]: value } as RrhhContratoCreate));
   const enviar = (e: React.FormEvent) => {
@@ -41,7 +41,7 @@ export function EmpleadoContratoFormModal(p: Props) {
         <p className="text-sm text-gray-500">Los datos personales y las condiciones laborales se guardan por separado.</p></header>
       <section className="space-y-3">
         <h3 className="font-semibold">Empleado</h3>
-        <label className="block text-sm">Empleado existente (para renovación)
+        {!p.initial && <label className="block text-sm">Empleado existente (para renovación)
           <select className="mt-1 w-full rounded-md border p-2" value={empleadoId} onChange={e => setEmpleadoId(e.target.value)}>
             <option value="">Crear un empleado nuevo</option>
             {p.empleados.map(e => <option key={e.id} value={e.id}>{e.codigo_empleado} · {e.apellido}, {e.nombre}</option>)}
@@ -87,7 +87,7 @@ export function EmpleadoContratoFormModal(p: Props) {
       </section>
       <footer className="flex justify-end gap-2 border-t pt-4">
         <Button type="button" variant="outline" onClick={p.onClose}>Cancelar</Button>
-        <Button type="submit" disabled={p.saving}>{p.saving ? 'Guardando…' : 'Guardar empleado y contrato'}</Button>
+        <Button type="submit" disabled={p.saving}>{p.saving ? 'Guardando…' : 'Guardar contrato'}</Button>
       </footer>
     </form>
   </Modal>;
