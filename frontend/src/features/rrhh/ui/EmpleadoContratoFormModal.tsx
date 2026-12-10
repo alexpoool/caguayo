@@ -80,10 +80,10 @@ export function EmpleadoContratoFormModal(p: Props) {
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo label="Fecha de inicio *" value={contrato.fecha_inicio} onChange={v => setC('fecha_inicio', v)} type="date" required />
           <Campo label="Fecha de fin" value={contrato.fecha_fin ?? ''} onChange={v => setC('fecha_fin', v || null)} type="date" />
-          <Select label="Puesto" value={contrato.puesto_id} options={p.puestos.map(x => [x.id_puesto, x.nombre])} onChange={v => setC('puesto_id', v)} />
-          <Select label="Departamento" value={contrato.departamento_id} options={p.departamentos.map(x => [x.id_departamento, x.nombre])} onChange={v => setC('departamento_id', v)} />
-          <Select label="Tipo de contrato" value={contrato.tipo_contrato_id} options={p.tiposContrato.map(x => [x.id_tipo_contrato, x.nombre])} onChange={v => setC('tipo_contrato_id', v)} />
-          <Select label="Supervisor" value={contrato.supervisor} options={p.empleados.map(x => [x.id, `${x.apellido}, ${x.nombre}`])} onChange={v => setC('supervisor', v)} />
+          <Select label="Puesto" value={contrato.puesto_id} options={p.puestos.map(x => [x.id_puesto, x.nombre] as [number, string])} onChange={v => setC('puesto_id', v)} />
+          <Select label="Departamento" value={contrato.departamento_id} options={p.departamentos.map(x => [x.id_departamento, x.nombre] as [number, string])} onChange={v => setC('departamento_id', v)} />
+          <Select label="Tipo de contrato" value={contrato.tipo_contrato_id} options={p.tiposContrato.map(x => [x.id_tipo_contrato, x.nombre] as [number, string])} onChange={v => setC('tipo_contrato_id', v)} />
+          <Select label="Supervisor" value={contrato.supervisor} options={p.empleados.map(x => [x.id, `${x.apellido}, ${x.nombre}`] as [number, string])} onChange={v => setC('supervisor', v)} />
           <Campo label="Salario" value={contrato.salario == null ? '' : String(contrato.salario)} onChange={v => setC('salario', v === '' ? null : Number(v))} type="number" />
           <Campo label="Horas por día" value={String(contrato.horas_a_trabajar ?? '')} onChange={v => setC('horas_a_trabajar', v === '' ? null : Number(v))} type="number" />
           <Campo label="Días por mes" value={String(contrato.dias_a_trabajar ?? '')} onChange={v => setC('dias_a_trabajar', v === '' ? null : Number(v))} type="number" />
