@@ -11,7 +11,7 @@ from sqlmodel import Field, SQLModel
 class RrhhContrato(SQLModel, table=True):
     __tablename__ = "rrhh_contratos"
     __table_args__ = (
-        CheckConstraint("salario >= 0", name="chk_rrhh_contratos_salario"),
+        CheckConstraint("salario IS NULL OR salario >= 0", name="chk_rrhh_contratos_salario"),
         CheckConstraint(
             "fecha_fin IS NULL OR fecha_fin >= fecha_inicio",
             name="chk_rrhh_contratos_fechas",
@@ -58,7 +58,7 @@ class RrhhContrato(SQLModel, table=True):
     )
     fecha_inicio: date
     fecha_fin: Optional[date] = None
-    salario: Decimal = Field(sa_type=Numeric(12, 2), ge=0)
+    salario: Optional[Decimal] = Field(default=None, sa_type=Numeric(12, 2), ge=0)
     estado: str = Field(default="activo", max_length=20)
     tipo_asistencia: str = Field(default="NO_LIBRE", max_length=20)
     horas_a_trabajar: Optional[Decimal] = Field(
