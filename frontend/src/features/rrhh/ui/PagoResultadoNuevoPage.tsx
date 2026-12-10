@@ -95,16 +95,6 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
       casosUso.listarPeriodosEvaluacion({ limit: 500, activo: true }),
   });
 
-  const { data: pagosDeNomina = [] } = useQuery({
-    queryKey: ['rrhh', 'pagos-resultado', 'nomina', nominaId || null],
-    queryFn: () =>
-      casosUso.listarPagosResultado({
-        limit: 1,
-      }),
-    enabled: nominaId !== '',
-  });
-  const pagoExistente = pagosDeNomina[0] ?? null;
-
   const {
     data: preview,
     isLoading: cargandoPreview,
@@ -115,19 +105,6 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
     queryFn: () => casosUso.previewPagoResultado(Number(periodoId)),
     enabled: !!periodoId,
   });
-
-  // Al elegir una nómina se preselecciona su periodo (editable). El monto
-  // arranca en cero: el usuario decide cuánto repartir.
-  useEffect(() => {
-    if (!nominaSeleccionada) return;
-    if (nominaInicializada.current === nominaSeleccionada.id) return;
-    nominaInicializada.current = nominaSeleccionada.id;
-    setNominaId(nominaSeleccionada.id);
-    if (nominaSeleccionada.periodo_id) {
-      periodoInicializado.current = null;
-      setPeriodoId(nominaSeleccionada.periodo_id);
-    }
-  }, [nominaSeleccionada]);
 
   // Cada periodo solo admite un lote de pago por resultado.
   const periodosDisponibles = useMemo(
@@ -294,7 +271,7 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
             type="button"
             onClick={volver}
             className="rounded-md p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
-            title={nominaParam ? 'Volver a la nómina' : 'Volver al historial'}
+            title="Volver al historial"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
