@@ -1,9 +1,14 @@
 """Contratos de API de Gestión de Capacitación — Fase 2."""
 
 import pytest
+from types import SimpleNamespace
+from fastapi import HTTPException
 from pydantic import ValidationError
 
-from src.routes.rrhh_capacitacion import CursoIn, SesionIn, router
+from src.models import RrhhEmpleado, Usuario
+from src.routes.rrhh_capacitacion import (
+    CursoIn, SesionIn, _assert_employee_scope, router,
+)
 
 
 def route_contracts():
@@ -55,3 +60,62 @@ def test_course_requires_positive_duration():
 def test_session_requires_valid_datetime_values():
     with pytest.raises(ValidationError):
         SesionIn(titulo="Sesión", inicio="no-es-fecha", fin="tampoco")
+
+
+class _Result:
+    def __init__(self, values=None, first=None):
+        self.values = values or []
+        self.value = first
+
+    def all(self):
+        return self.values
+
+    def first(self):
+        return self.value
+
+
+class _ScopeDb:
+    def __init__(self, actor_department, target_department, permissions=None):
+        self.actor_department = actor_department
+        self.target_department = target_department
+        self.permissions = permissions or []
+        self.calls = 0
+
+    async def get(self, model, item_id):
+        if model is Usuario:
+            return SimpleNamespace(ci="12345678901", id_grupo=2)
+        if model is RrhhEmpleado:
+            return SimpleNamespace(id=item_id, departamento_id=self.target_department)
+        return None
+
+    async def exec(self, statement):
+        self.calls += 1
+        if self.calls == 1:
+            return _Result(values=self.permissions)
+        return _Result(first=SimpleNamespace(departamento_id=self.actor_department))
+
+
+@pytest.mark.asyncio
+async def test_employee_scope_allows_same_department():
+    db = _ScopeDb(actor_department=4, target_department=4)
+    await _assert_employee_scope(db, {"id_usuario": 7}, 22, "rrhh_capacitacion_admin")
+
+
+@pytest.mark.asyncio
+async def test_employee_scope_blocks_other_department():
+    db = _ScopeDb(actor_department=4, target_department=9)
+    with pytest.raises(HTTPException) as error:
+        await _assert_employee_scope(
+            db, {"id_usuario": 7}, 22, "rrhh_capacitacion_admin"
+        )
+    assert error.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_admin_permission_can_access_other_departments():
+    db = _ScopeDb(
+        actor_department=4,
+        target_department=9,
+        permissions=["rrhh_capacitacion_admin"],
+    )
+    await _assert_employee_scope(db, {"id_usuario": 7}, 22, "rrhh_capacitacion_admin")
