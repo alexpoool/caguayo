@@ -55,6 +55,10 @@ class RrhhContratoService:
             raise HTTPException(404, "El tipo de contrato no existe")
         if data.horario_inicio and data.horario_final and data.tipo_asistencia != "LIBRE" and data.horario_inicio == data.horario_final:
             raise HTTPException(400, "El horario de fin debe ser distinto al de inicio")
+        if data.horas_a_trabajar is not None and not 0 < data.horas_a_trabajar <= 24:
+            raise HTTPException(400, "Las horas por día deben estar entre 0 y 24")
+        if data.dias_a_trabajar is not None and not 0 < data.dias_a_trabajar <= 31:
+            raise HTTPException(400, "Los días por mes deben estar entre 0 y 31")
 
         if data.supervisor == empleado_id:
             raise HTTPException(400, "Un empleado no puede ser su propio supervisor")
