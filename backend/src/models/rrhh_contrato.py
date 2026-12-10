@@ -4,7 +4,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, Integer, Numeric, Text, Time, text
+from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, Integer, Numeric, String, Text, Time, text
 from sqlmodel import Field, SQLModel
 
 
@@ -33,8 +33,8 @@ class RrhhContrato(SQLModel, table=True):
     fecha_inicio: date
     fecha_fin: Optional[date] = None
     salario: Optional[Decimal] = Field(default=None, sa_type=Numeric(12, 2), ge=0)
-    estado: str = Field(default="activo", max_length=20)
-    tipo_asistencia: str = Field(default="NO_LIBRE", max_length=20)
+    estado: str = Field(default="activo", sa_column=Column(String(20), nullable=False, server_default=text("'activo'")))
+    tipo_asistencia: str = Field(default="NO_LIBRE", sa_column=Column(String(20), nullable=False, server_default=text("'NO_LIBRE'")) )
     horas_a_trabajar: Optional[Decimal] = Field(default=None, sa_type=Numeric(10, 2))
     dias_a_trabajar: Optional[Decimal] = Field(default=None, sa_type=Numeric(10, 2))
     horario_inicio: Optional[time] = Field(default=None, sa_type=Time)
