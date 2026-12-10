@@ -7,7 +7,7 @@ from typing import Optional
 from pydantic import Field as PydanticField
 from sqlmodel import SQLModel
 
-from .rrhh_empleado_dto import RrhhEmpleadoCreate
+from .rrhh_empleado_dto import RrhhEmpleadoCreate, RrhhEmpleadoRead
 
 
 class RrhhContratoCreate(SQLModel):
@@ -59,5 +59,5 @@ class RrhhAltaIntegradaCreate(SQLModel):
 
 
 class RrhhAltaIntegradaRead(SQLModel):
-    empleado: dict
+    empleado: RrhhEmpleadoRead
     contrato: RrhhContratoRead
