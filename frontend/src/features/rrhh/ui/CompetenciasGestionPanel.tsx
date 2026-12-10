@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/shared/infrastructure/http/api';
 import toast from 'react-hot-toast';
 
 type Competencia = { id: number; nombre: string; codigo: string };
@@ -16,7 +15,9 @@ type Valoracion = { id: number; competencia_id: number; escala_id: number; nivel
 const input = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm';
 const button = 'rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40';
 
-export function CompetenciasGestionPanel() {
+type Api = { get<T>(path: string, params?: Record<string, unknown>): Promise<T>; post<T = unknown>(path: string, body?: unknown): Promise<T>; put<T = unknown>(path: string, body: unknown): Promise<T>; delete<T = unknown>(path: string): Promise<T> };
+
+export function CompetenciasGestionPanel({ apiClient }: { apiClient: Api }) {
   const qc = useQueryClient();
   const [puestoId, setPuestoId] = useState('');
   const [empleadoId, setEmpleadoId] = useState('');
