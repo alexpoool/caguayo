@@ -5,15 +5,17 @@ from fastapi import HTTPException
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from src.models import RrhhContrato, RrhhEmpleado
+from src.models import RrhhContrato, RrhhEmpleado, RrhhPuesto, RrhhDepartamento, RrhhTipoContrato
 from src.dto.rrhh_contrato_dto import RrhhContratoCreate, RrhhContratoUpdate, RrhhContratoListado
 
 
 class RrhhContratoService:
     async def listar(self, db: AsyncSession, empleado_id=None, estado=None, skip=0, limit=100):
-        stmt = select(RrhhContrato, RrhhEmpleado).join(
-            RrhhEmpleado, RrhhEmpleado.id == RrhhContrato.empleado_id
-        )
+        stmt = select(RrhhContrato, RrhhEmpleado, RrhhPuesto, RrhhDepartamento, RrhhTipoContrato)
+        stmt = stmt.join(RrhhEmpleado, RrhhEmpleado.id == RrhhContrato.empleado_id)
+        stmt = stmt.outerjoin(RrhhPuesto, RrhhPuesto.id_puesto == RrhhContrato.puesto_id)
+        stmt = stmt.outerjoin(RrhhDepartamento, RrhhDepartamento.id_departamento == RrhhContrato.departamento_id)
+        stmt = stmt.outerjoin(RrhhTipoContrato, RrhhTipoContrato.id_tipo_contrato == RrhhContrato.tipo_contrato_id)
         if empleado_id is not None:
             stmt = stmt.where(RrhhContrato.empleado_id == empleado_id)
         if estado:
@@ -21,9 +23,10 @@ class RrhhContratoService:
         rows = (await db.exec(stmt.order_by(RrhhContrato.fecha_inicio.desc()).offset(skip).limit(limit))).all()
         return [RrhhContratoListado(
             **RrhhContrato.model_validate(c).model_dump(),
-            empleado_codigo=e.codigo_empleado,
-            empleado_nombre=f"{e.apellido}, {e.nombre}",
-        ) for c, e in rows]
+            empleado_codigo=e.codigo_empleado, empleado_nombre=f"{e.apellido}, {e.nombre}",
+            puesto_nombre=p.nombre if p else None, departamento_nombre=d.nombre if d else None,
+            tipo_contrato_nombre=t.nombre if t else None,
+        ) for c, e, p, d, t in rows]
 
     async def obtener(self, db: AsyncSession, contrato_id: int):
         obj = await db.get(RrhhContrato, contrato_id)
