@@ -1,0 +1,107 @@
+import { useState } from 'react';
+import { Modal, Button } from '@/shared/ui/components';
+import type { RrhhEmpleadoCreate, RrhhEmpleadoListado, RrhhContratoCreate } from '../domain/rrhh';
+
+type EnvioAlta = { empleado: RrhhEmpleadoCreate | null; empleadoId: number | null; contrato: RrhhContratoCreate };
+type Props = {
+  open: boolean; onClose: () => void; onSubmit: (data: EnvioAlta) => void; saving: boolean;
+  empleados: RrhhEmpleadoListado[]; puestos: { id_puesto: number; nombre: string }[];
+  departamentos: { id_departamento: number; nombre: string }[];
+  tiposContrato: { id_tipo_contrato: number; nombre: string }[];
+  titulo?: string;
+};
+
+/** Formulario único usado desde Empleados y Contratos para altas y renovaciones. */
+export function EmpleadoContratoFormModal(p: Props) {
+  const [empleadoId, setEmpleadoId] = useState('');
+  const [persona, setPersona] = useState<RrhhEmpleadoCreate>({
+    codigo_empleado: '', nombre: '', apellido: '', carnet_identidad: '',
+    correo: '', telefono: '', direccion: '', fecha_nacimiento: '',
+  });
+  const [contrato, setContrato] = useState<RrhhContratoCreate>({
+    tipo_contrato_id: null, puesto_id: null, puesto_descripcion: null,
+    departamento_id: null, supervisor: null, fecha_inicio: new Date().toISOString().slice(0, 10),
+    fecha_fin: null, salario: null, estado: 'activo', tipo_asistencia: 'NO_LIBRE',
+    horas_a_trabajar: 8, dias_a_trabajar: 30, horario_inicio: null,
+    horario_final: null, observaciones: null,
+  });
+  const personaNueva = !empleadoId;
+  const setP = (key: keyof RrhhEmpleadoCreate, value: string) => setPersona(v => ({ ...v, [key]: value }));
+  const setC = (key: keyof RrhhContratoCreate, value: string | number | null) =>
+    setContrato(v => ({ ...v, [key]: value } as RrhhContratoCreate));
+  const enviar = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (personaNueva && (!persona.codigo_empleado.trim() || !persona.nombre.trim() || !persona.apellido.trim())) return;
+    if (contrato.fecha_fin && contrato.fecha_fin < contrato.fecha_inicio) return;
+    p.onSubmit({ empleado: personaNueva ? persona : null, empleadoId: empleadoId ? Number(empleadoId) : null, contrato });
+  };
+  return <Modal isOpen={p.open} onClose={p.onClose} className="!max-w-4xl">
+    <form onSubmit={enviar} className="space-y-5 p-2">
+      <header><h2 className="text-xl font-bold">{p.titulo ?? 'Alta de empleado y contrato'}</h2>
+        <p className="text-sm text-gray-500">Los datos personales y las condiciones laborales se guardan por separado.</p></header>
+      <section className="space-y-3">
+        <h3 className="font-semibold">Empleado</h3>
+        <label className="block text-sm">Empleado existente (para renovación)
+          <select className="mt-1 w-full rounded-md border p-2" value={empleadoId} onChange={e => setEmpleadoId(e.target.value)}>
+            <option value="">Crear un empleado nuevo</option>
+            {p.empleados.map(e => <option key={e.id} value={e.id}>{e.codigo_empleado} · {e.apellido}, {e.nombre}</option>)}
+          </select>
+        </label>
+        {personaNueva && <div className="grid gap-3 sm:grid-cols-2">
+          <Campo label="Código *" value={persona.codigo_empleado} onChange={v => setP('codigo_empleado', v)} required />
+          <Campo label="Nombre *" value={persona.nombre} onChange={v => setP('nombre', v)} required />
+          <Campo label="Apellidos *" value={persona.apellido} onChange={v => setP('apellido', v)} required />
+          <Campo label="Carnet de identidad" value={persona.carnet_identidad ?? ''} onChange={v => setP('carnet_identidad', v)} />
+          <Campo label="Correo" value={persona.correo ?? ''} onChange={v => setP('correo', v)} type="email" />
+          <Campo label="Teléfono" value={persona.telefono ?? ''} onChange={v => setP('telefono', v)} />
+          <Campo label="Fecha de nacimiento" value={persona.fecha_nacimiento ?? ''} onChange={v => setP('fecha_nacimiento', v)} type="date" />
+          <Campo label="Dirección" value={persona.direccion ?? ''} onChange={v => setP('direccion', v)} />
+        </div>}
+      </section>
+      <section className="space-y-3">
+        <h3 className="font-semibold">Condiciones del contrato</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Campo label="Fecha de inicio *" value={contrato.fecha_inicio} onChange={v => setC('fecha_inicio', v)} type="date" required />
+          <Campo label="Fecha de fin" value={contrato.fecha_fin ?? ''} onChange={v => setC('fecha_fin', v || null)} type="date" />
+          <Select label="Puesto" value={contrato.puesto_id} options={p.puestos.map(x => [x.id_puesto, x.nombre])} onChange={v => setC('puesto_id', v)} />
+          <Select label="Departamento" value={contrato.departamento_id} options={p.departamentos.map(x => [x.id_departamento, x.nombre])} onChange={v => setC('departamento_id', v)} />
+          <Select label="Tipo de contrato" value={contrato.tipo_contrato_id} options={p.tiposContrato.map(x => [x.id_tipo_contrato, x.nombre])} onChange={v => setC('tipo_contrato_id', v)} />
+          <Campo label="Salario" value={contrato.salario == null ? '' : String(contrato.salario)} onChange={v => setC('salario', v === '' ? null : Number(v))} type="number" />
+          <Campo label="Horas por día" value={String(contrato.horas_a_trabajar ?? '')} onChange={v => setC('horas_a_trabajar', v === '' ? null : Number(v))} type="number" />
+          <Campo label="Días por mes" value={String(contrato.dias_a_trabajar ?? '')} onChange={v => setC('dias_a_trabajar', v === '' ? null : Number(v))} type="number" />
+          <Campo label="Horario inicio" value={contrato.horario_inicio ?? ''} onChange={v => setC('horario_inicio', v || null)} type="time" />
+          <Campo label="Horario fin" value={contrato.horario_final ?? ''} onChange={v => setC('horario_final', v || null)} type="time" />
+          <label className="text-sm">Estado
+            <select className="mt-1 w-full rounded-md border p-2" value={contrato.estado} onChange={e => setC('estado', e.target.value)}>
+              <option value="activo">Activo</option><option value="suspendido">Suspendido</option>
+              <option value="finalizado">Finalizado</option><option value="cancelado">Cancelado</option>
+            </select>
+          </label>
+          <label className="text-sm">Tipo de asistencia
+            <select className="mt-1 w-full rounded-md border p-2" value={contrato.tipo_asistencia} onChange={e => setC('tipo_asistencia', e.target.value)}>
+              <option value="NO_LIBRE">Horario fijo</option><option value="LIBRE">Horario libre</option>
+            </select>
+          </label>
+        </div>
+        <label className="block text-sm">Observaciones<textarea className="mt-1 w-full rounded-md border p-2" rows={2} value={contrato.observaciones ?? ''} onChange={e => setC('observaciones', e.target.value || null)} /></label>
+      </section>
+      <footer className="flex justify-end gap-2 border-t pt-4">
+        <Button type="button" variant="outline" onClick={p.onClose}>Cancelar</Button>
+        <Button type="submit" disabled={p.saving}>{p.saving ? 'Guardando…' : 'Guardar empleado y contrato'}</Button>
+      </footer>
+    </form>
+  </Modal>;
+}
+
+function Campo({ label, value, onChange, type = 'text', required = false }: {
+  label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean;
+}) {
+  return <label className="block text-sm">{label}<input className="mt-1 w-full rounded-md border p-2" value={value} type={type} required={required} onChange={e => onChange(e.target.value)} /></label>;
+}
+function Select({ label, value, options, onChange }: {
+  label: string; value: number | null; options: [number, string][]; onChange: (v: number | null) => void;
+}) {
+  return <label className="block text-sm">{label}<select className="mt-1 w-full rounded-md border p-2" value={value ?? ''} onChange={e => onChange(e.target.value ? Number(e.target.value) : null)}>
+    <option value="">Sin asignar</option>{options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+  </select></label>;
+}
