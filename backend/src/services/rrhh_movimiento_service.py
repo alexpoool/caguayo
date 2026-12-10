@@ -204,7 +204,7 @@ class RrhhMovimientoService:
         ids_tipo = {getattr(f, self.cfg.campo_tipo) for f in filas}
         res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(ids_empleado)))
         empleados = {e.id: e for e in res.all()}
-        contratos = await contratos_para_registros(db, filas, "empleados_id", "fin_periodo")
+        contratos = await contratos_para_registros(db, filas, "empleados_id", "fin_periodo", self.cfg.pk)
         depto_ids = {
             c.departamento_id for c in contratos.values() if c.departamento_id
         } | {e.departamento_id for e in empleados.values() if e.departamento_id}
@@ -501,7 +501,7 @@ class RrhhMovimientoService:
         ids_empleado = {f.empleados_id for f in filas}
         res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(ids_empleado)))
         empleados = {e.id: e for e in res.all()}
-        contratos = await contratos_para_registros(db, filas, "empleados_id", "fin_periodo")
+        contratos = await contratos_para_registros(db, filas, "empleados_id", "fin_periodo", config.pk)
 
         ids_tipo = {getattr(f, config.campo_tipo) for f in filas}
         res = await db.exec(
