@@ -59,7 +59,7 @@ export function CapacitacionPage({ apiClient }: { apiClient: Api }) {
   const cursos = useQuery({ queryKey: ['rrhh', 'capacitacion', 'cursos'], queryFn: () => apiClient.get<Curso[]>('/rrhh/capacitacion/cursos') });
   const calls = useQuery({ queryKey: ['rrhh', 'capacitacion', 'convocatorias'], queryFn: () => apiClient.get<Conv[]>('/rrhh/capacitacion/convocatorias') });
   const currencies = useQuery({ queryKey: ['rrhh', 'capacitacion', 'monedas'], queryFn: () => apiClient.get<Moneda[]>('/monedas', { limit: 1000 }) });
-  const people = useQuery({ queryKey: ['rrhh', 'capacitacion', 'empleados'], queryFn: () => apiClient.get<Employee[]>('/rrhh/empleados', { limit: 1000, activo: true }) });
+  const people = useQuery({ queryKey: ['rrhh', 'capacitacion', 'empleados'], queryFn: () => apiClient.get<Employee[]>('/rrhh/capacitacion/empleados') });
   const providers = useQuery({ queryKey: ['rrhh', 'capacitacion', 'proveedores'], queryFn: () => apiClient.get<Proveedor[]>('/clientes', { limit: 1000, tipo_relacion: 'PROVEEDOR' }) });
   const competencies = useQuery({ queryKey: ['rrhh', 'capacitacion', 'competencias'], queryFn: () => apiClient.get<Competencia[]>('/rrhh/competencias/catalogo') });
   const scales = useQuery({ queryKey: ['rrhh', 'capacitacion', 'escalas'], queryFn: () => apiClient.get<Escala[]>('/rrhh/competencias/escalas') });
