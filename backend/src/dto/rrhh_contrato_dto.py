@@ -18,7 +18,7 @@ class RrhhContratoCreate(SQLModel):
     supervisor: Optional[int] = None
     fecha_inicio: date
     fecha_fin: Optional[date] = None
-    salario: Decimal = PydanticField(ge=0, decimal_places=2, max_digits=12)
+    salario: Optional[Decimal] = PydanticField(default=None, ge=0, decimal_places=2, max_digits=12)
     estado: str = "activo"
     tipo_asistencia: str = "NO_LIBRE"
     horas_a_trabajar: Optional[Decimal] = None
@@ -36,7 +36,7 @@ class RrhhContratoUpdate(SQLModel):
     supervisor: Optional[int] = None
     fecha_inicio: Optional[date] = None
     fecha_fin: Optional[date] = None
-    salario: Optional[Decimal] = PydanticField(default=None, ge=0)
+    salario: Optional[Decimal] = PydanticField(default=None, ge=0, decimal_places=2, max_digits=12)
     estado: Optional[str] = None
     tipo_asistencia: Optional[str] = None
     horas_a_trabajar: Optional[Decimal] = None
