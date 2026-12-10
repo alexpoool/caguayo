@@ -36,5 +36,8 @@ def test_employee_development_and_certification_routes_exist():
     assert ("/rrhh/capacitacion/empleados/{empleado_id}/pdi", "GET") in routes
     assert ("/rrhh/capacitacion/empleados/{empleado_id}/pdi", "POST") in routes
     assert ("/rrhh/capacitacion/pdi/{plan_id}/acciones", "POST") in routes
+    assert ("/rrhh/capacitacion/pdi/{plan_id}/estado", "PUT") in routes
+    assert ("/rrhh/capacitacion/pdi/acciones/{accion_id}/estado", "PUT") in routes
+    assert ("/rrhh/capacitacion/certificaciones/{certificacion_id}/validar", "POST") in routes
     assert ("/rrhh/capacitacion/certificaciones", "POST") in routes
     assert ("/rrhh/capacitacion/empleados/{empleado_id}/certificaciones", "GET") in routes
