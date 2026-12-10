@@ -1029,17 +1029,30 @@ class RrhhNominaService:
         empleados = await self._empleados_por_id(
             db, {f.RrhhNominaEmpleado.empleados_id for f in filas}
         )
+        referencias = [
+            SimpleNamespace(
+                id=f.RrhhNominaEmpleado.id_nomina_empleado,
+                empleado_id=f.RrhhNominaEmpleado.empleados_id,
+                fecha=f.RrhhNomina.fin_periodo,
+            ) for f in filas
+        ]
+        contratos = await contratos_para_registros(db, referencias, "empleado_id", "fecha")
+        departamentos_por_fila = {}
+        for referencia in referencias:
+            contrato = contratos.get(referencia.id)
+            empleado = empleados.get(referencia.empleado_id)
+            departamentos_por_fila[referencia.id] = (
+                contrato.departamento_id if contrato
+                else empleado.departamento_id if empleado else None
+            )
         if departamento_id is not None:
             filas = [
-                f
-                for f in filas
-                if empleados.get(f.RrhhNominaEmpleado.empleados_id)
-                and empleados[f.RrhhNominaEmpleado.empleados_id].departamento_id
+                f for f in filas
+                if departamentos_por_fila.get(f.RrhhNominaEmpleado.id_nomina_empleado)
                 == departamento_id
             ]
-        departamentos = await self._departamentos_por_id(
-            db, {e.departamento_id for e in empleados.values() if e.departamento_id}
-        )
+        depto_ids = {d for d in departamentos_por_fila.values() if d}
+        departamentos = await self._departamentos_por_id(db, depto_ids)
 
         grupos: dict = {}
         nominas_vistas = set()
@@ -1048,11 +1061,7 @@ class RrhhNominaService:
             nomina = fila.RrhhNomina
             nominas_vistas.add(nomina.id)
             empleado = empleados.get(detalle.empleados_id)
-            clave = (
-                empleado.departamento_id
-                if empleado and empleado.departamento_id
-                else None
-            )
+            clave = departamentos_por_fila.get(detalle.id_nomina_empleado)
             grupo = grupos.setdefault(
                 clave,
                 {
