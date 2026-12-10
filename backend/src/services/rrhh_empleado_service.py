@@ -34,6 +34,7 @@ from src.dto import (
 )
 from src.models import (
     RrhhEmpleado,
+    RrhhContrato,
     RrhhDepartamento,
     RrhhPuesto,
     RrhhTipoContrato,
