@@ -1,4 +1,4 @@
-"""Contrato laboral histórico asociado a un expediente de empleado."""
+"""Contrato laboral histórico del módulo RRHH."""
 
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -12,69 +12,25 @@ class RrhhContrato(SQLModel, table=True):
     __tablename__ = "rrhh_contratos"
     __table_args__ = (
         CheckConstraint("salario IS NULL OR salario >= 0", name="chk_rrhh_contratos_salario"),
-        CheckConstraint(
-            "fecha_fin IS NULL OR fecha_fin >= fecha_inicio",
-            name="chk_rrhh_contratos_fechas",
-        ),
-        CheckConstraint(
-            "estado IN ('activo','suspendido','finalizado','cancelado')",
-            name="chk_rrhh_contratos_estado",
-        ),
+        CheckConstraint("fecha_fin IS NULL OR fecha_fin >= fecha_inicio", name="chk_rrhh_contratos_fechas"),
+        CheckConstraint("estado IN ('activo','suspendido','finalizado','cancelado')", name="chk_rrhh_contratos_estado"),
     )
-
     id_contrato: Optional[int] = Field(default=None, primary_key=True)
-    empleado_id: int = Field(
-        sa_column=Column(
-            Integer,
-            ForeignKey("empleados.id", ondelete="RESTRICT"),
-            nullable=False,
-            index=True,
-        )
-    )
-    tipo_contrato_id: Optional[int] = Field(
-        default=None,
-        sa_column=Column(
-            Integer,
-            ForeignKey("tipos_contrato.id_tipo_contrato", ondelete="SET NULL")
-        ),
-    )
-    puesto_id: Optional[int] = Field(
-        default=None,
-        sa_column=Column(
-            Integer, ForeignKey("puestos.id_puesto", ondelete="SET NULL")
-        ),
-    )
+    empleado_id: int = Field(sa_column=Column(Integer, ForeignKey("empleados.id", ondelete="RESTRICT"), nullable=False, index=True))
+    tipo_contrato_id: Optional[int] = Field(default=None, sa_column=Column(Integer, ForeignKey("tipos_contrato.id_tipo_contrato", ondelete="SET NULL")))
+    puesto_id: Optional[int] = Field(default=None, sa_column=Column(Integer, ForeignKey("puestos.id_puesto", ondelete="SET NULL")))
     puesto_descripcion: Optional[str] = None
-    departamento_id: Optional[int] = Field(
-        default=None,
-        sa_column=Column(
-            Integer,
-            ForeignKey("departamentos.id_departamento", ondelete="SET NULL"),
-        ),
-    )
-    supervisor: Optional[int] = Field(
-        default=None,
-        sa_column=Column(Integer, ForeignKey("empleados.id", ondelete="SET NULL")),
-    )
+    departamento_id: Optional[int] = Field(default=None, sa_column=Column(Integer, ForeignKey("departamentos.id_departamento", ondelete="SET NULL")))
+    supervisor: Optional[int] = Field(default=None, sa_column=Column(Integer, ForeignKey("empleados.id", ondelete="SET NULL")))
     fecha_inicio: date
     fecha_fin: Optional[date] = None
     salario: Optional[Decimal] = Field(default=None, sa_type=Numeric(12, 2), ge=0)
     estado: str = Field(default="activo", max_length=20)
     tipo_asistencia: str = Field(default="NO_LIBRE", max_length=20)
-    horas_a_trabajar: Optional[Decimal] = Field(
-        default=None, sa_type=Numeric(5, 2)
-    )
-    dias_a_trabajar: Optional[Decimal] = Field(
-        default=None, sa_type=Numeric(5, 2)
-    )
+    horas_a_trabajar: Optional[Decimal] = Field(default=None, sa_type=Numeric(5, 2))
+    dias_a_trabajar: Optional[Decimal] = Field(default=None, sa_type=Numeric(5, 2))
     horario_inicio: Optional[time] = Field(default=None, sa_type=Time)
     horario_final: Optional[time] = Field(default=None, sa_type=Time)
     observaciones: Optional[str] = None
-    created_at: datetime = Field(
-        default_factory=datetime.now,
-        sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")},
-    )
-    updated_at: datetime = Field(
-        default_factory=datetime.now,
-        sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")},
-    )
+    created_at: datetime = Field(default_factory=datetime.now, sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")})
+    updated_at: datetime = Field(default_factory=datetime.now, sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")})
