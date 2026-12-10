@@ -19,7 +19,7 @@ from types import SimpleNamespace
 from typing import List, Optional
 
 from fastapi import HTTPException
-from sqlmodel import select, func, or_
+from sqlmodel import select, func, or_, and_
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.dto import (
@@ -282,6 +282,34 @@ class RrhhEmpleadoService:
         detalle.usuario_vinculado = await self._usuario_vinculado(db, empleado.carnet_identidad)
         return detalle
 
+    @staticmethod
+    def _filtro_laboral(campo: str, valor):
+        existe = select(RrhhContrato.id_contrato).where(
+            RrhhContrato.empleado_id == RrhhEmpleado.id
+        ).exists()
+        coincide = select(RrhhContrato.id_contrato).where(
+            RrhhContrato.empleado_id == RrhhEmpleado.id,
+            getattr(RrhhContrato, campo) == valor,
+        ).exists()
+        return or_(coincide, and_(~existe, getattr(RrhhEmpleado, campo) == valor))
+
+    @staticmethod
+    def _filtro_estado(estado: str):
+        existe = select(RrhhContrato.id_contrato).where(
+            RrhhContrato.empleado_id == RrhhEmpleado.id
+        ).exists()
+        estados = {
+            "activo": ("activo",), "suspendido": ("suspendido",),
+            "terminado": ("finalizado", "cancelado"),
+        }
+        if estado == "vacaciones":
+            return and_(~existe, RrhhEmpleado.estado == "vacaciones")
+        coincide = select(RrhhContrato.id_contrato).where(
+            RrhhContrato.empleado_id == RrhhEmpleado.id,
+            RrhhContrato.estado.in_(estados[estado]),
+        ).exists()
+        return or_(coincide, and_(~existe, RrhhEmpleado.estado == estado))
+
     async def listar(
         self,
         db: AsyncSession,
@@ -311,15 +339,15 @@ class RrhhEmpleadoService:
                 )
             )
         if estado:
-            statement = statement.where(RrhhEmpleado.estado == estado)
+            statement = statement.where(self._filtro_estado(estado))
         if departamento_id is not None:
-            statement = statement.where(RrhhEmpleado.departamento_id == departamento_id)
+            statement = statement.where(self._filtro_laboral("departamento_id", departamento_id))
         if puesto_id is not None:
-            statement = statement.where(RrhhEmpleado.puesto_id == puesto_id)
+            statement = statement.where(self._filtro_laboral("puesto_id", puesto_id))
         if activo is not None:
             statement = statement.where(RrhhEmpleado.activo == activo)
         if tipo_asistencia is not None:
-            statement = statement.where(RrhhEmpleado.tipo_asistencia == tipo_asistencia)
+            statement = statement.where(self._filtro_laboral("tipo_asistencia", tipo_asistencia))
         # Orden: apellido (por defecto) o creación descendente (scroll tipo feed)
         if orden == "recientes":
             statement = statement.order_by(
