@@ -11,6 +11,7 @@ import {
   Clock,
   Home,
   Briefcase,
+  BookOpen,
   BarChart3,
   UserCircle,
   Settings,
