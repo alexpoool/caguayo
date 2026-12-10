@@ -506,6 +506,8 @@ class RrhhEmpleadoService:
         }
         for campo in campos_contrato:
             empleado_data.pop(campo, None)
+        # Compatibilidad de lectura: conserva la fecha de primera contratación.
+        empleado_data["fecha_contratacion"] = contrato_data["fecha_inicio"]
         empleado_data["codigo_empleado"] = codigo
         empleado_data["estado"] = {
             "activo": "activo", "suspendido": "suspendido",
