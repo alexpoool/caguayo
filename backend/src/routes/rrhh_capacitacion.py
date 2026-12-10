@@ -357,6 +357,14 @@ async def inscribir_empleado(convocatoria_id: int, payload: InscripcionIn,
     return item
 
 
+@router.get("/convocatorias/{convocatoria_id}/inscripciones")
+async def listar_inscripciones(convocatoria_id: int, db: AsyncSession = Depends(get_session)):
+    await _get(db, RrhhConvocatoria, convocatoria_id)
+    return (await db.exec(select(RrhhInscripcionCapacitacion).where(
+        RrhhInscripcionCapacitacion.convocatoria_id == convocatoria_id
+    ).order_by(RrhhInscripcionCapacitacion.fecha_solicitud.desc()))).all()
+
+
 @router.post("/inscripciones/{inscripcion_id}/decision")
 async def decidir_inscripcion(inscripcion_id: int, aprobada: bool, aprobador_empleado_id: Optional[int] = None,
                               _=Depends(_permission("rrhh_capacitacion_aprobar")),
