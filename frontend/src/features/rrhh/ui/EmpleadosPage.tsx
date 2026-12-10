@@ -332,6 +332,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     if (formData.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.correo)) {
       errs.correo = 'El correo no tiene un formato válido';
     }
+    if (!editing) {
     if (formData.tipo_asistencia !== 'LIBRE') {
       const ini = formData.horario_inicio;
       const fin = formData.horario_final;
@@ -356,6 +357,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
         formData.dias_a_trabajar > 31)
     ) {
       errs.dias_a_trabajar = 'Debe ser un entero entre 1 y 31';
+    }
     }
     setFormErrors(errs);
     return Object.keys(errs).length === 0;
