@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import select, or_, and_, or_, and_
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -87,6 +88,9 @@ class RrhhContratoService:
             await db.commit()
             await db.refresh(obj)
             return obj
+        except IntegrityError as exc:
+            await db.rollback()
+            raise HTTPException(409, "Ya existe un contrato vigente para este empleado") from exc
         except Exception:
             await db.rollback()
             raise
