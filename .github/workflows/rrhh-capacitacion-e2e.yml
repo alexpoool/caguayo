@@ -1,0 +1,61 @@
+name: RRHH Capacitación E2E
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "frontend/src/features/rrhh/ui/CapacitacionPage.tsx"
+      - "frontend/src/app/container/rrhh/CapacitacionPageContainer.tsx"
+      - "frontend/e2e/rrhh-capacitacion.spec.ts"
+      - "frontend/playwright.config.ts"
+      - "frontend/package.json"
+      - "frontend/pnpm-lock.yaml"
+      - ".github/workflows/rrhh-capacitacion-e2e.yml"
+  push:
+    branches: [dev]
+    paths:
+      - "frontend/src/features/rrhh/ui/CapacitacionPage.tsx"
+      - "frontend/src/app/container/rrhh/CapacitacionPageContainer.tsx"
+      - "frontend/e2e/rrhh-capacitacion.spec.ts"
+      - "frontend/playwright.config.ts"
+      - "frontend/package.json"
+      - "frontend/pnpm-lock.yaml"
+      - ".github/workflows/rrhh-capacitacion-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rrhh-capacitacion-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chromium:
+    name: Capacitación browser flows
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run RRHH Capacitación E2E
+        run: pnpm e2e -- e2e/rrhh-capacitacion.spec.ts --project=chromium
