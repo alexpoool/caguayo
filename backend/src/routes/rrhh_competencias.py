@@ -436,7 +436,7 @@ async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
     valoraciones = (await db.exec(
         select(RrhhCompetenciaEmpleado).where(
             RrhhCompetenciaEmpleado.empleado_id == empleado_id
-        ).order_by(RrhhCompetenciaEmpleado.fecha_valoracion.desc())
+        ).order_by(RrhhCompetenciaEmpleado.fecha_valoracion.desc().nullslast(), RrhhCompetenciaEmpleado.created_at.desc())
     )).all()
     resultado = []
     for requisito in requisitos:
