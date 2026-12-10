@@ -200,3 +200,5 @@ __all__ = [
     "RrhhAsistenciaCapacitacion", "RrhhResultadoCapacitacion", "RrhhCertificacionEmpleado",
     "RrhhPlanDesarrollo", "RrhhAccionDesarrollo",
 ]
+
+from .rrhh_contrato import RrhhContrato
