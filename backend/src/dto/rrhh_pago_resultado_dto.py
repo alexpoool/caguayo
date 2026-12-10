@@ -20,7 +20,6 @@ class RrhhPagoResultadoCreate(SQLModel):
     def redondear_importes(cls, value):
         return round_to_two_decimals(value) if value is not None else None
 
-    nomina_id: int = Field(ge=1)
     periodo_evaluacion_id: int
     descripcion: Optional[str] = None
     inicio_periodo: date
@@ -52,8 +51,6 @@ class RrhhPagoResultadoEmpleadoRead(SQLModel):
 
 class RrhhPagoResultadoRead(SQLModel):
     id_pago_x_resultado: int
-    nomina_id: Optional[int] = None
-    nomina_descripcion: Optional[str] = None
     periodo_evaluacion_id: int
     periodo_nombre: Optional[str] = None
     descripcion: Optional[str] = None
