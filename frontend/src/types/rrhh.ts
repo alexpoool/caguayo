@@ -1078,8 +1078,6 @@ export interface RrhhPagoResultado {
 
 export interface RrhhPagoResultadoListado {
   id_pago_x_resultado: number;
-  nomina_id: number | null;
-  nomina_descripcion: string | null;
   periodo_evaluacion_id: number;
   periodo_nombre: string | null;
   descripcion: string | null;
