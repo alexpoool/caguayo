@@ -14,6 +14,9 @@ class RrhhContrato(SQLModel, table=True):
         CheckConstraint("salario IS NULL OR salario >= 0", name="chk_rrhh_contratos_salario"),
         CheckConstraint("fecha_fin IS NULL OR fecha_fin >= fecha_inicio", name="chk_rrhh_contratos_fechas"),
         CheckConstraint("estado IN ('activo','suspendido','finalizado','cancelado')", name="chk_rrhh_contratos_estado"),
+        CheckConstraint("horas_a_trabajar IS NULL OR horas_a_trabajar > 0", name="chk_rrhh_contratos_horas"),
+        CheckConstraint("dias_a_trabajar IS NULL OR dias_a_trabajar > 0", name="chk_rrhh_contratos_dias"),
+        CheckConstraint("horario_inicio IS NULL OR horario_final IS NULL OR horario_inicio <> horario_final", name="chk_rrhh_contratos_horario"),
     )
     id_contrato: Optional[int] = Field(default=None, primary_key=True)
     empleado_id: int = Field(sa_column=Column(Integer, ForeignKey("empleados.id", ondelete="RESTRICT"), nullable=False, index=True))
@@ -27,8 +30,8 @@ class RrhhContrato(SQLModel, table=True):
     salario: Optional[Decimal] = Field(default=None, sa_type=Numeric(12, 2), ge=0)
     estado: str = Field(default="activo", max_length=20)
     tipo_asistencia: str = Field(default="NO_LIBRE", max_length=20)
-    horas_a_trabajar: Optional[Decimal] = Field(default=None, sa_type=Numeric(5, 2))
-    dias_a_trabajar: Optional[Decimal] = Field(default=None, sa_type=Numeric(5, 2))
+    horas_a_trabajar: Optional[Decimal] = Field(default=None, sa_type=Numeric(10, 2))
+    dias_a_trabajar: Optional[Decimal] = Field(default=None, sa_type=Numeric(10, 2))
     horario_inicio: Optional[time] = Field(default=None, sa_type=Time)
     horario_final: Optional[time] = Field(default=None, sa_type=Time)
     observaciones: Optional[str] = None
