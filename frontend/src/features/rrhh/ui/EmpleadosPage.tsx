@@ -1140,7 +1140,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
         open={formOpen && editing === null}
         onClose={cerrarForm}
         saving={altaIntegradaMutation.isPending}
-        empleados={[]}
+        empleados={candidatosSupervisor}
         departamentos={departamentos}
         puestos={puestos}
         tiposContrato={tiposContrato}
