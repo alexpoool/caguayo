@@ -42,7 +42,7 @@ import {
   ShoppingBag,
   DatabaseBackup,
   MessageCircle,
-  Target
+  Target,
 } from 'lucide-react';
 
 import { LoginPage } from './features/auth/ui/LoginPage';
