@@ -230,12 +230,14 @@ class RrhhAsistenciaService:
         self, db: AsyncSession, obj_in: RrhhAsistenciaCreate
     ) -> RrhhAsistenciaRead:
         """Alta o corrección: la BD ya garantiza una marcación por día."""
-        empleado = await self._verificar_empleado(db, obj_in.empleado_id)
+        empleado = await self._verificar_empleado(db, obj_in.empleado_id, fecha=obj_in.fecha)
+        contrato = (await contratos_vigentes(db, [obj_in.empleado_id], obj_in.fecha)).get(obj_in.empleado_id)
+        horario_inicio = contrato.horario_inicio if contrato else empleado.horario_inicio
         estado = obj_in.estado
 
         # Si no se envía estado, se deriva de la hora de entrada.
         if not obj_in.estado or obj_in.estado == "ausente":
-            estado = estado_derivado(obj_in.hora_entrada, empleado.horario_inicio)
+            estado = estado_derivado(obj_in.hora_entrada, horario_inicio)
 
         self._validar(estado, obj_in.hora_entrada, obj_in.hora_salida)
 
@@ -267,15 +269,17 @@ class RrhhAsistenciaService:
         self, db: AsyncSession, obj_in: RrhhAsistenciaMarcacion
     ) -> RrhhAsistenciaRead:
         """Marcación rápida: registra entrada o salida según el momento."""
-        empleado = await self._verificar_empleado(db, obj_in.empleado_id)
         fecha = obj_in.fecha or date.today()
+        empleado = await self._verificar_empleado(db, obj_in.empleado_id, fecha=fecha)
+        contrato = (await contratos_vigentes(db, [obj_in.empleado_id], fecha)).get(obj_in.empleado_id)
+        horario_inicio = contrato.horario_inicio if contrato else empleado.horario_inicio
         hora = obj_in.hora or datetime.now().time().replace(microsecond=0)
 
         existente = await self._buscar_marcacion(db, obj_in.empleado_id, fecha)
 
         if existente is None:
             # Primer registro del día: es la entrada.
-            estado = estado_derivado(hora, empleado.horario_inicio)
+            estado = estado_derivado(hora, horario_inicio)
             nueva = RrhhAsistencia(
                 empleado_id=obj_in.empleado_id,
                 fecha=fecha,
@@ -316,6 +320,9 @@ class RrhhAsistenciaService:
 
         empleado = await self._verificar_empleado(db, db_obj.empleado_id, solo_activo=False)
         data = obj_in.model_dump(exclude_unset=True)
+        fecha = data.get("fecha", db_obj.fecha)
+        contrato = (await contratos_vigentes(db, [db_obj.empleado_id], fecha)).get(db_obj.empleado_id)
+        horario_inicio = contrato.horario_inicio if contrato else empleado.horario_inicio
 
         estado = data.get("estado", db_obj.estado)
         entrada = data.get("hora_entrada", db_obj.hora_entrada)
@@ -324,7 +331,7 @@ class RrhhAsistenciaService:
 
         # Reevaluar la tardanza si cambia la hora de entrada.
         if "hora_entrada" in data and estado in ("presente", "tardanza"):
-            data["estado"] = estado_derivado(entrada, empleado.horario_inicio)
+            data["estado"] = estado_derivado(entrada, horario_inicio)
 
         for field, value in data.items():
             setattr(db_obj, field, value)
