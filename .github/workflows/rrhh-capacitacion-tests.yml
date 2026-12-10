@@ -8,6 +8,7 @@ on:
       - "backend/src/models/rrhh_capacitacion.py"
       - "backend/tests/test_rrhh_capacitacion_fase2.py"
       - "backend/alembic/versions/rrhh_capacitacion_fase2.py"
+      - "backend/scripts/prepare_rrhh_capacitacion_migration_test.py"
       - "backend/pyproject.toml"
       - "backend/uv.lock"
       - ".github/workflows/rrhh-capacitacion-tests.yml"
@@ -75,5 +76,8 @@ jobs:
       - name: Run Capacitación API tests
         run: uv run pytest tests/test_rrhh_capacitacion_fase2.py -q
 
-      - name: Validate fresh database bootstrap
+      - name: Prepare disposable database at Fase 1
+        run: uv run python scripts/prepare_rrhh_capacitacion_migration_test.py
+
+      - name: Validate incremental Fase 2 migration
         run: uv run alembic upgrade head
