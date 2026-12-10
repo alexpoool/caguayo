@@ -1,7 +1,7 @@
 """Consultas comunes para resolver el contrato efectivo por fecha."""
 
 from datetime import date
-from sqlmodel import select
+from sqlmodel import select, or_, and_
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.models import RrhhContrato
@@ -15,7 +15,10 @@ async def contratos_vigentes(db: AsyncSession, empleado_ids, fecha: date) -> dic
         RrhhContrato.empleado_id.in_(ids),
         RrhhContrato.fecha_inicio <= fecha,
         (RrhhContrato.fecha_fin.is_(None)) | (RrhhContrato.fecha_fin >= fecha),
-        RrhhContrato.estado != "cancelado",
+        or_(
+            RrhhContrato.estado.in_(("activo", "suspendido")),
+            and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= fecha),
+        ),
     ).order_by(RrhhContrato.fecha_inicio.desc(), RrhhContrato.id_contrato.desc()))
     encontrados = {}
     for contrato in result.all():
