@@ -179,7 +179,7 @@ def upgrade() -> None:
     for permiso in ("rrhh_cursos", "rrhh_cursos_admin", "rrhh_capacitacion", "rrhh_capacitacion_admin",
                     "rrhh_capacitacion_aprobar", "rrhh_capacitacion_impartir", "rrhh_pdi", "rrhh_pdi_admin",
                     "rrhh_certificaciones", "rrhh_certificaciones_admin"):
-        conn.execute(sa.text("INSERT INTO funcionalidad (nombre) SELECT :nombre WHERE NOT EXISTS (SELECT 1 FROM funcionalidad WHERE nombre=:nombre)"), {"nombre": permiso})
+        conn.execute(sa.text("INSERT INTO funcionalidad (nombre) SELECT CAST(:nombre AS VARCHAR(100)) WHERE NOT EXISTS (SELECT 1 FROM funcionalidad WHERE nombre=CAST(:nombre AS VARCHAR(100)))"), {"nombre": permiso})
     conn.execute(sa.text("""
         INSERT INTO grupo_funcionalidad (id_grupo, id_funcionalidad)
         SELECT g.id_grupo, f.id_funcionalidad FROM grupo g CROSS JOIN funcionalidad f
