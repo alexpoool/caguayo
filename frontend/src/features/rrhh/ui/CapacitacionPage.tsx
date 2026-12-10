@@ -10,7 +10,7 @@ type Api = {
 };
 type Curso = { id: number; codigo: string; nombre: string; modalidad: string; duracion_horas: string; activo: boolean; descripcion?: string | null; objetivos?: string | null; requisitos?: string | null };
 type Conv = { id: number; codigo: string; curso_id: number; nombre: string; estado: string; fecha_inicio: string; fecha_fin: string; cupo?: number | null };
-type Item = { id: number; nombre?: string; codigo?: string; estado?: string; empleado_id?: number; convocatoria_id?: number; instructor_id?: number; competencia_id?: number; nivel_objetivo_id?: number; inicio?: string; fin?: string; titulo?: string };
+type Item = { id: number; nombre?: string; codigo?: string; estado?: string; empleado_id?: number; convocatoria_id?: number; instructor_id?: number; competencia_id?: number; nivel_objetivo_id?: number; descripcion?: string; inicio?: string; fin?: string; titulo?: string };
 type Employee = { id: number; nombre: string; apellido: string; codigo_empleado?: string };
 type Proveedor = { id_cliente: number; nombre: string; estado?: string; tipo_relacion: string };
 type Tab = 'cursos' | 'convocatorias' | 'instructores' | 'operacion' | 'pdi' | 'certificados';
