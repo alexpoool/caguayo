@@ -162,6 +162,9 @@ class RrhhContratoService:
             await db.commit()
             await db.refresh(obj)
             return obj
+        except IntegrityError as exc:
+            await db.rollback()
+            raise HTTPException(409, "Ya existe otro contrato vigente para este empleado") from exc
         except Exception:
             await db.rollback()
             raise
