@@ -35,6 +35,7 @@ from src.domain.rrhh_asistencia_calc import (
     calcular_horas_extras,
     calcular_horas_trabajadas,
 )
+from src.services.rrhh_contrato_query import contratos_vigentes
 from src.domain.rrhh_nomina_calc import (
     impuesto_sobre_promedio,
     monto_aplicado,
@@ -763,6 +764,11 @@ class RrhhNominaService:
         if not empleados:
             return {}
         ids = {e.id for e in empleados}
+        contratos = await contratos_vigentes(db, ids, nomina.fin_periodo)
+        salario_por_empleado = {
+            e.id: (contratos[e.id].salario if e.id in contratos else e.salario)
+            for e in empleados
+        }
 
         # Horas trabajadas y extras del periodo, por empleado.
         minutos_trabajados: dict[int, int] = {}
@@ -783,10 +789,11 @@ class RrhhNominaService:
             trabajados = calcular_horas_trabajadas(
                 marcacion.hora_entrada, marcacion.hora_salida
             )
+            contrato = contratos.get(empleado.id)
+            tipo_asistencia = contrato.tipo_asistencia if contrato else empleado.tipo_asistencia
             horas_pactadas = (
-                None
-                if empleado.tipo_asistencia == "LIBRE"
-                else empleado.horas_a_trabajar
+                None if tipo_asistencia == "LIBRE"
+                else contrato.horas_a_trabajar if contrato else empleado.horas_a_trabajar
             )
             extras = calcular_horas_extras(
                 marcacion.hora_entrada,
@@ -801,18 +808,19 @@ class RrhhNominaService:
             )
 
         bonificaciones = await self._sumar_movimientos(
-            db, nomina, empleados, "bonificacion"
+            db, nomina, empleados, "bonificacion", salario_por_empleado
         )
         deducciones = await self._sumar_movimientos(
-            db, nomina, empleados, "deduccion"
+            db, nomina, empleados, "deduccion", salario_por_empleado
         )
 
         salida = {}
         for empleado in empleados:
+            contrato = contratos.get(empleado.id)
             tarifa = tarifa_hora(
-                empleado.salario,
-                empleado.horas_a_trabajar,
-                empleado.dias_a_trabajar,
+                salario_por_empleado.get(empleado.id),
+                contrato.horas_a_trabajar if contrato else empleado.horas_a_trabajar,
+                contrato.dias_a_trabajar if contrato else empleado.dias_a_trabajar,
             )
             base, extras = pago_por_horas(
                 minutos_trabajados.get(empleado.id, 0),
@@ -844,6 +852,7 @@ class RrhhNominaService:
         nomina: RrhhNomina,
         empleados: List[RrhhEmpleado],
         clase: str,
+        salario_por_empleado: Optional[dict] = None,
     ) -> dict:
         """Suma bonificaciones o deducciones del empleado dentro del periodo."""
         ids = {e.id for e in empleados}
@@ -892,7 +901,7 @@ class RrhhNominaService:
             monto = monto_aplicado(
                 movimiento.valor,
                 bool(tipo.es_porcentaje) if tipo else False,
-                empleado.salario,
+                (salario_por_empleado or {}).get(empleado.id, empleado.salario),
             )
             acumulado[empleado.id] = (
                 acumulado.get(empleado.id, CERO) + monto
