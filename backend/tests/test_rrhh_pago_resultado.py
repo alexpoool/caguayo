@@ -288,13 +288,6 @@ class TestPagoPorResultado:
                     )
                 )
 
-            nomina = _crear_nomina(
-                client,
-                periodo["id_periodo_evaluacion"],
-                [e["id"] for e in empleados],
-            )
-            nominas.append(nomina["id"])
-
             preview = client.get(
                 f"{BASE_PAGOS}/preview",
                 params={
@@ -400,7 +393,7 @@ class TestPagoPorResultado:
                 },
             )
             assert repetido.status_code == 409, repetido.text
-            assert "nómina" in repetido.json()["detail"]
+            assert "periodo" in repetido.json()["detail"].lower()
 
             # Al eliminar el lote el periodo vuelve a estar disponible.
             assert (
