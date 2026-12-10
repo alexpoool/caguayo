@@ -34,8 +34,8 @@ export function HomeDashboardPreview() {
   const chartData = available.map(module => ({ name: module.label, funcionalidades: module.count, color: module.color }));
 
   return (
-    <div className="min-h-full w-full space-y-5 bg-[#F4F7FF] p-1 sm:p-2">
-      <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-[#092E83] via-[#1256C8] to-[#3288F4] px-6 py-7 text-white shadow-lg sm:px-9 sm:py-8">
+    <div className="min-h-full w-full space-y-5 bg-brand-50 p-1 sm:p-2">
+      <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-brand-900 via-brand-700 to-brand-500 px-6 py-7 text-white shadow-lg sm:px-9 sm:py-8">
         <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border-[34px] border-white/10" />
         <div className="pointer-events-none absolute -bottom-36 right-1/4 h-72 w-72 rounded-full bg-blue-300/10 blur-2xl" />
         <div className="relative max-w-3xl">
@@ -82,7 +82,7 @@ export function HomeDashboardPreview() {
             <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 10, right: 12, left: -18, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke=PALETA.brand[100] />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={PALETA.brand[100]} />
                   <XAxis dataKey="name" tick={{ fill: PALETA.neutral.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
                   <YAxis allowDecimals={false} tick={{ fill: PALETA.neutral.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
                   <Tooltip cursor={{ fill: PALETA.brand[50] }} formatter={(value) => [value ?? 0, 'Funcionalidades']} />
