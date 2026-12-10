@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Plus, Search, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { apiClient } from '@/shared/infrastructure/http/api';
 import { CompetenciasGestionPanel } from './CompetenciasGestionPanel';
 
 type Competencia = { id: number; codigo: string; nombre: string; descripcion?: string | null; tipo: string; familia?: string | null; activo: boolean };
 type Escala = { id: number; nombre: string; tipo: string; descripcion?: string | null };
 type Nivel = { id: number; escala_id: number; codigo: string; etiqueta: string; valor?: number | null; orden: number };
 
-export function CompetenciasPage() {
+type Api = { get<T>(path: string, params?: Record<string, unknown>): Promise<T>; post<T = unknown>(path: string, body?: unknown): Promise<T> };
+
+export function CompetenciasPage({ apiClient }: { apiClient: Api }) {
   const qc = useQueryClient();
   const [buscar, setBuscar] = useState('');
   const [tipo, setTipo] = useState('TODAS');
@@ -47,7 +48,7 @@ export function CompetenciasPage() {
       <div className="rounded-xl bg-brand-50 p-3 text-brand-700"><BookOpen className="h-6 w-6" /></div>
       <div><h1 className="text-xl font-bold text-gray-900">Gestión de competencias</h1><p className="text-sm text-gray-500">Catálogo, escalas y niveles de dominio.</p></div>
     </header>
-    <CompetenciasGestionPanel />
+    <CompetenciasGestionPanel apiClient={apiClient} />
     <section className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,1fr)]">
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <h2 className="mb-4 font-semibold text-gray-900">Nueva competencia</h2>
