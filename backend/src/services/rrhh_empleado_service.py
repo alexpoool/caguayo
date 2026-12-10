@@ -580,6 +580,7 @@ class RrhhEmpleadoService:
             return await self._desactivar(db, db_obj, "Es responsable de un departamento")
 
         for modelo, campo in (
+            (RrhhContrato, RrhhContrato.empleado_id),
             (RrhhAsistencia, RrhhAsistencia.empleado_id),
             (RrhhDeduccion, RrhhDeduccion.empleados_id),
             (RrhhBonificacion, RrhhBonificacion.empleados_id),
