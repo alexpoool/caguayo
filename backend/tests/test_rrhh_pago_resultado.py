@@ -273,7 +273,6 @@ class TestPagoPorResultado:
         evaluaciones = []
         filas_puntuadas = []
         pagos = []
-        nominas = []
         try:
             # Tres empleados con notas 4, 2 y 3.
             for nota in (4, 2, 3):
@@ -445,7 +444,6 @@ class TestPagoPorResultado:
             _limpiar(
                 client,
                 pagos=pagos,
-                nominas=nominas,
                 evaluaciones=[e["id"] for e in evaluaciones],
                 empleados=[e["id"] for e in empleados],
                 periodo=periodo,
@@ -457,7 +455,6 @@ class TestPagoPorResultado:
         evaluaciones = []
         filas_puntuadas = []
         pagos = []
-        nominas = []
         try:
             # Notas 4, 2 y 3: coeficientes 1.3333, 0.6667 y 1.0000.
             for nota in (4, 2, 3):
@@ -472,13 +469,6 @@ class TestPagoPorResultado:
                         client, evaluacion["id"], empleado["id"], nota
                     )
                 )
-
-            nomina = _crear_nomina(
-                client,
-                periodo["id_periodo_evaluacion"],
-                [e["id"] for e in empleados],
-            )
-            nominas.append(nomina["id"])
 
             response = client.post(
                 BASE_PAGOS,
@@ -551,7 +541,6 @@ class TestPagoPorResultado:
             _limpiar(
                 client,
                 pagos=pagos,
-                nominas=nominas,
                 evaluaciones=[e["id"] for e in evaluaciones],
                 empleados=[e["id"] for e in empleados],
                 periodo=periodo,
@@ -562,16 +551,12 @@ class TestPagoPorResultado:
         empleado = _crear_empleado(client)
         evaluacion = None
         pago = None
-        nomina = None
         try:
             evaluacion = _crear_evaluacion(
                 client, empleado["id"], periodo["id_periodo_evaluacion"]
             )
             _puntuar_evaluacion(
                 client, evaluacion["id"], empleado["id"], 3
-            )
-            nomina = _crear_nomina(
-                client, periodo["id_periodo_evaluacion"], [empleado["id"]]
             )
             response = client.post(
                 BASE_PAGOS,
@@ -604,7 +589,6 @@ class TestPagoPorResultado:
             _limpiar(
                 client,
                 pagos=[pago["id_pago_x_resultado"]] if pago else [],
-                nominas=[nomina["id"]] if nomina else [],
                 evaluaciones=[evaluacion["id"]] if evaluacion else [],
                 empleados=[empleado["id"]],
                 periodo=periodo,
@@ -742,13 +726,9 @@ class TestPagoPorResultado:
         periodo = _crear_periodo(client)
         empleado = _crear_empleado(client)
         evaluacion = None
-        nomina = None
         try:
             evaluacion = _crear_evaluacion(
                 client, empleado["id"], periodo["id_periodo_evaluacion"]
-            )
-            nomina = _crear_nomina(
-                client, periodo["id_periodo_evaluacion"], [empleado["id"]]
             )
             response = client.post(
                 BASE_PAGOS,
@@ -765,7 +745,6 @@ class TestPagoPorResultado:
         finally:
             _limpiar(
                 client,
-                nominas=[nomina["id"]] if nomina else [],
                 evaluaciones=[evaluacion["id"]] if evaluacion else [],
                 empleados=[empleado["id"]],
                 periodo=periodo,
