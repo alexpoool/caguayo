@@ -40,8 +40,8 @@ export function CapacitacionPage({ apiClient }: { apiClient: Api }) {
   const enrollments = useQuery({ queryKey: ['rrhh', 'capacitacion', 'inscripciones', selected], queryFn: () => apiClient.get<Item[]>(`/rrhh/capacitacion/convocatorias/${selected}/inscripciones`), enabled: !!selected });
   const history = useQuery({ queryKey: ['rrhh', 'capacitacion', 'historial', employee], queryFn: () => apiClient.get<Item[]>(`/rrhh/capacitacion/empleados/${employee}/historial`), enabled: !!employee });
   const refresh = () => qc.invalidateQueries({ queryKey: ['rrhh', 'capacitacion'] });
-  const mutate = (key: string, fn: () => Promise<unknown>, success: string) => useMutation({ mutationKey: [key], mutationFn: fn, onSuccess: () => { toast.success(success); refresh(); }, onError: (e: Error) => toast.error(e.message) });
-  const saveCourse = mutate('curso', () => apiClient.post('/rrhh/capacitacion/cursos', { ...curso, duracion_horas: Number(curso.duracion_horas) }), 'Curso creado');
+  const useSave = (key: string, fn: () => Promise<unknown>, success: string) => useMutation({ mutationKey: [key], mutationFn: fn, onSuccess: () => { toast.success(success); refresh(); }, onError: (e: Error) => toast.error(e.message) });
+  const saveCourse = useSave('curso', () => apiClient.post('/rrhh/capacitacion/cursos', { ...curso, duracion_horas: Number(curso.duracion_horas) }), 'Curso creado');
   const saveCall = mutate('convocatoria', () => apiClient.post('/rrhh/capacitacion/convocatorias', { ...conv, curso_id: Number(conv.curso_id), cupo: conv.cupo ? Number(conv.cupo) : null }), 'Convocatoria creada');
   const saveInstructor = mutate('instructor', () => apiClient.post('/rrhh/capacitacion/instructores', { ...instructor, empleado_id: instructor.tipo === 'INTERNO' ? Number(instructor.empleado_id) : null, nombre: instructor.tipo === 'EXTERNO' ? instructor.nombre : null }), 'Instructor registrado');
   const saveSession = mutate('sesion', () => apiClient.post(`/rrhh/capacitacion/convocatorias/${selected}/sesiones`, session), 'Sesión creada');
