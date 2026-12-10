@@ -1046,7 +1046,7 @@ export function ProyectosPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       {detailModal.isOpen && detailModal.item && (
         <ModalOverlay isOpen={true} onClose={() => setDetailModal({ isOpen: false, item: null })} ariaLabel="Detalle de proyecto">
           <div className="relative bg-white shadow-2xl max-w-lg w-full max-h-[100dvh] overflow-auto animate-scale-in sm:max-h-[90dvh] sm:rounded-2xl border border-gray-200">
-            <div className="h-1.5 bg-gradient-to-r from-brand-600 via-brand-500 to-cyan-400" />
+            <div className="h-1.5 bg-gradient-to-r from-brand-600 via-brand-500 to-brand-400" />
             <div className="px-5 md:px-6 pt-5 pb-4 bg-gradient-to-br from-brand-50/80 via-white to-white border-b border-gray-100">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3 min-w-0">
