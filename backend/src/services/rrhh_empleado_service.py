@@ -212,10 +212,11 @@ class RrhhEmpleadoService:
             "horas_a_trabajar": contrato.horas_a_trabajar, "dias_a_trabajar": contrato.dias_a_trabajar,
             "horario_inicio": contrato.horario_inicio, "horario_final": contrato.horario_final,
             "estado": (
-                "activo" if contrato.estado == "finalizado" and contrato.fecha_fin
-                and contrato.fecha_fin >= date.today()
+                "terminado" if contrato.estado == "cancelado"
+                or (contrato.fecha_fin is not None and contrato.fecha_fin < date.today())
+                else "activo" if contrato.estado == "finalizado"
                 else {"activo": "activo", "suspendido": "suspendido",
-                      "finalizado": "terminado", "cancelado": "terminado"}[contrato.estado]
+                      "finalizado": "terminado"}[contrato.estado]
             ),
         })
         if vacaciones: data['estado'] = 'vacaciones'
@@ -317,9 +318,12 @@ class RrhhEmpleadoService:
         coincide = select(RrhhContrato.id_contrato).where(
             RrhhContrato.empleado_id == RrhhEmpleado.id,
             getattr(RrhhContrato, campo) == valor,
-            RrhhContrato.estado != "cancelado",
             RrhhContrato.fecha_inicio <= hoy,
-            or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy),
+            or_(
+                and_(RrhhContrato.estado.in_(("activo", "suspendido")),
+                     or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy)),
+                and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= hoy),
+            ),
         ).exists()
         return or_(coincide, and_(~existe, getattr(RrhhEmpleado, campo) == valor))
 
@@ -348,7 +352,11 @@ class RrhhEmpleadoService:
         if estado == "terminado":
             finalizado = select(RrhhContrato.id_contrato).where(
                 RrhhContrato.empleado_id == RrhhEmpleado.id,
-                RrhhContrato.estado.in_(("finalizado", "cancelado")),
+                or_(
+                    RrhhContrato.estado.in_(("finalizado", "cancelado")),
+                    and_(RrhhContrato.estado.in_(("activo", "suspendido")),
+                         RrhhContrato.fecha_fin < hoy),
+                ),
             ).exists()
             return or_(and_(finalizado, ~vigente), and_(~finalizado, RrhhEmpleado.estado == "terminado"))
         return or_(
