@@ -425,7 +425,10 @@ class RrhhMovimientoService:
         if empleado_ids:
             res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(empleado_ids)))
             empleados = {e.id: e for e in res.all()}
-            depto_ids = {e.departamento_id for e in empleados.values() if e.departamento_id}
+            contratos = await contratos_vigentes(db, empleado_ids, date.today())
+            depto_ids = {
+                c.departamento_id for c in contratos.values() if c.departamento_id
+            } | {e.departamento_id for e in empleados.values() if e.departamento_id}
             departamentos: dict[int, str] = {}
             if depto_ids:
                 res = await db.exec(
@@ -435,7 +438,7 @@ class RrhhMovimientoService:
                 )
                 departamentos = {row[0]: row[1] for row in res.all()}
         else:
-            empleados, departamentos = {}, {}
+            empleados, departamentos, contratos = {}, {}, {}
 
         filas = []
         total_deducciones = Decimal("0.00")
@@ -443,6 +446,9 @@ class RrhhMovimientoService:
 
         for empleado_id in sorted(empleado_ids):
             empleado = empleados.get(empleado_id)
+            contrato = contratos.get(empleado_id)
+            depto_id = contrato.departamento_id if contrato else (empleado.departamento_id if empleado else None)
+            salario = contrato.salario if contrato else (empleado.salario if empleado else None)
             total_d = deducciones.get(empleado_id, Decimal("0.00"))
             total_b = bonificaciones.get(empleado_id, Decimal("0.00"))
             total_deducciones += total_d
@@ -457,11 +463,9 @@ class RrhhMovimientoService:
                         else f"Empleado #{empleado_id}"
                     ),
                     departamento_nombre=(
-                        departamentos.get(empleado.departamento_id)
-                        if empleado and empleado.departamento_id
-                        else None
+                        departamentos.get(depto_id) if depto_id else None
                     ),
-                    salario=empleado.salario if empleado else None,
+                    salario=salario,
                     total_deducciones=total_d,
                     total_bonificaciones=total_b,
                     saldo=calcular_saldo(total_b, total_d),
