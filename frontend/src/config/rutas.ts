@@ -58,6 +58,7 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'rrhh_empleados',
     'rrhh_departamentos',
     'rrhh_puestos',
+    'rrhh_competencias',
     'rrhh_asistencia',
     'rrhh_solicitudes',
     'rrhh_deducciones',
