@@ -1,5 +1,5 @@
 """API de Gestión de Capacitación RRHH (Fase 2)."""
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
