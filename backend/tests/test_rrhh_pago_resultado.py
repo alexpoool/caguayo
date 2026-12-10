@@ -314,7 +314,6 @@ class TestPagoPorResultado:
             response = client.post(
                 BASE_PAGOS,
                 json={
-                    "nomina_id": nomina["id"],
                     "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
                     "descripcion": "Reparto de prueba",
                     "inicio_periodo": JUNIO[0],
@@ -327,8 +326,6 @@ class TestPagoPorResultado:
             pago = response.json()
             pagos.append(pago["id_pago_x_resultado"])
 
-            assert pago["nomina_id"] == nomina["id"]
-            assert pago["nomina_descripcion"] == nomina["descripcion"]
             # Sin indicarlo en el alta, el impuesto por defecto es 5 %.
             assert Decimal(pago["porcentaje_impuesto"]) == Decimal("5.00")
             assert Decimal(pago["promedio_general"]) == Decimal("3.0000")
@@ -395,7 +392,6 @@ class TestPagoPorResultado:
             repetido = client.post(
                 BASE_PAGOS,
                 json={
-                    "nomina_id": nomina["id"],
                     "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
                     "descripcion": "Segundo intento",
                     "inicio_periodo": JUNIO[0],
@@ -425,7 +421,6 @@ class TestPagoPorResultado:
             response = client.post(
                 BASE_PAGOS,
                 json={
-                    "nomina_id": nomina["id"],
                     "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
                     "descripcion": "Subconjunto",
                     "inicio_periodo": JUNIO[0],
@@ -488,7 +483,6 @@ class TestPagoPorResultado:
             response = client.post(
                 BASE_PAGOS,
                 json={
-                    "nomina_id": nomina["id"],
                     "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
                     "descripcion": "Reparto con impuesto",
                     "inicio_periodo": JUNIO[0],
@@ -582,7 +576,6 @@ class TestPagoPorResultado:
             response = client.post(
                 BASE_PAGOS,
                 json={
-                    "nomina_id": nomina["id"],
                     "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
                     "descripcion": "Lote para PDF",
                     "inicio_periodo": JUNIO[0],
@@ -674,7 +667,6 @@ class TestPagoPorResultado:
             response = client.post(
                 BASE_PAGOS,
                 json={
-                    "nomina_id": nomina["id"],
                     "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
                     "inicio_periodo": JUNIO[0],
                     "fin_periodo": JUNIO[1],
@@ -770,7 +762,6 @@ class TestPagoPorResultado:
             response = client.post(
                 BASE_PAGOS,
                 json={
-                    "nomina_id": nomina["id"],
                     "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
                     "inicio_periodo": JUNIO[0],
                     "fin_periodo": JUNIO[1],
@@ -789,7 +780,7 @@ class TestPagoPorResultado:
                 periodo=periodo,
             )
 
-    def test_nomina_confirmada_con_pago_no_se_elimina_409(self, client):
+    def test_pago_resultado_no_bloquea_anulacion_de_nomina(self, client):
         periodo = _crear_periodo(client)
         empleado = _crear_empleado(client)
         evaluacion = None
@@ -808,7 +799,6 @@ class TestPagoPorResultado:
             response = client.post(
                 BASE_PAGOS,
                 json={
-                    "nomina_id": nomina["id"],
                     "periodo_evaluacion_id": periodo["id_periodo_evaluacion"],
                     "inicio_periodo": JUNIO[0],
                     "fin_periodo": JUNIO[1],
@@ -819,19 +809,16 @@ class TestPagoPorResultado:
             assert response.status_code == 201, response.text
             pago_id = response.json()["id_pago_x_resultado"]
 
-            # Mientras el pago exista, la nómina no se puede eliminar.
-            bloqueado = client.delete(f"{BASE_NOMINA}/{nomina['id']}")
-            assert bloqueado.status_code == 409, bloqueado.text
-            assert "pago por resultado" in bloqueado.json()["detail"].lower()
-
-            # Al borrar el pago, la nómina confirmada se puede eliminar:
-            # queda ANULADA conservando el detalle (borrado lógico).
-            assert client.delete(f"{BASE_PAGOS}/{pago_id}").status_code == 200
-            pago_id = None
-            respuesta = client.delete(f"{BASE_NOMINA}/{nomina['id']}").json()
-            assert respuesta["accion"] == "anulada"
+            # Pago por resultado es independiente: anular Nómina no lo bloquea
+            # ni elimina el lote de reparto.
+            respuesta = client.delete(f"{BASE_NOMINA}/{nomina['id']}")
+            assert respuesta.status_code == 200, respuesta.text
+            assert respuesta.json()["accion"] == "anulada"
             nomina_db = client.get(f"{BASE_NOMINA}/{nomina['id']}").json()
             assert nomina_db["estado"] == "anulada"
+            pago = client.get(f"{BASE_PAGOS}/{pago_id}")
+            assert pago.status_code == 200, pago.text
+            assert pago.json()["id_pago_x_resultado"] == pago_id
         finally:
             _limpiar(
                 client,
