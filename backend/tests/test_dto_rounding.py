@@ -55,11 +55,6 @@ def _casos():
             "cantidad",
             "1.01",
         ),
-        "tipo_movimiento.factor": (
-            TipoMovimientoCreate(tipo="ENTRADA", factor="-1.005"),
-            "factor",
-            "-1.01",
-        ),
         "destino_ajuste.cantidad": (
             DestinoAjuste(id_dependencia=1, cantidad="3.333"),
             "cantidad",
@@ -138,3 +133,13 @@ def test_campo_cuantizado_a_dos_decimales(nombre):
 def test_campo_serializa_como_cadena(nombre):
     instancia, campo, esperado = _casos()[nombre]
     assert instancia.model_dump(mode="json")[campo] == esperado
+
+
+@pytest.mark.parametrize("factor", [-1, 1])
+def test_tipo_movimiento_factor_conserva_signo_entero(factor):
+    """El factor representa el signo del movimiento, no una cantidad decimal."""
+    instancia = TipoMovimientoCreate(tipo="MOVIMIENTO", factor=factor)
+
+    assert instancia.factor == factor
+    assert isinstance(instancia.factor, int)
+    assert instancia.model_dump(mode="json")["factor"] == factor
