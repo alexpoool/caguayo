@@ -28,7 +28,7 @@ from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import or_
+from sqlalchemy import or_, and_
 from sqlmodel import select, func
 from sqlmodel.ext.asyncio.session import AsyncSession
 
