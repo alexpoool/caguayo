@@ -81,6 +81,7 @@ export function EmpleadoContratoFormModal(p: Props) {
           <Campo label="Fecha de inicio *" value={contrato.fecha_inicio} onChange={v => setC('fecha_inicio', v)} type="date" required />
           <Campo label="Fecha de fin" value={contrato.fecha_fin ?? ''} onChange={v => setC('fecha_fin', v || null)} type="date" />
           <Select label="Puesto" value={contrato.puesto_id} options={p.puestos.map(x => [x.id_puesto, x.nombre] as [number, string])} onChange={v => setC('puesto_id', v)} />
+          <Campo label="Descripción del puesto" value={contrato.puesto_descripcion ?? ''} onChange={v => setC('puesto_descripcion', v || null)} />
           <Select label="Departamento" value={contrato.departamento_id} options={p.departamentos.map(x => [x.id_departamento, x.nombre] as [number, string])} onChange={v => setC('departamento_id', v)} />
           <Select label="Tipo de contrato" value={contrato.tipo_contrato_id} options={p.tiposContrato.map(x => [x.id_tipo_contrato, x.nombre] as [number, string])} onChange={v => setC('tipo_contrato_id', v)} />
           <Select label="Supervisor" value={contrato.supervisor} options={p.empleados.filter(x => x.id !== Number(empleadoId)).map(x => [x.id, `${x.apellido}, ${x.nombre}`] as [number, string])} onChange={v => setC('supervisor', v)} />
