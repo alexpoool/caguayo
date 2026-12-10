@@ -377,16 +377,11 @@ export function DependenciasPage({ casosUso }: { casosUso: CasosUsoAdministracio
       return;
     }
 
-    // Concatenar 53 al teléfono si no lo tiene ya
-    const telefonoConPrefijo = formData.telefono.startsWith("53")
-      ? formData.telefono
-      : "53" + formData.telefono;
-
     if (editingDependencia) {
       // Al editar, no enviamos las cuentas (se manejan por separado)
       const data = {
         ...formData,
-        telefono: telefonoConPrefijo,
+        telefono: formData.telefono,
         codigo_padre: formData.codigo_padre,
       };
       updateDependencia.mutate({ id: editingDependencia.id_dependencia, data });
@@ -394,7 +389,7 @@ export function DependenciasPage({ casosUso }: { casosUso: CasosUsoAdministracio
       // Al crear, enviamos dependencia y cuentas separados
       const dependenciaData = {
         ...formData,
-        telefono: telefonoConPrefijo,
+        telefono: formData.telefono,
         codigo_padre: formData.codigo_padre,
       };
       

@@ -78,6 +78,7 @@ export function CuentasClientePage({ casosUso }: { casosUso: CasosUsoTerceros })
 
   const [formData, setFormData] = useState({
     id_moneda: undefined as number | undefined,
+    id_tipo_cuenta: undefined as number | undefined,
     titular: "",
     banco: "",
     sucursal: undefined as number | undefined,
@@ -116,6 +117,14 @@ export function CuentasClientePage({ casosUso }: { casosUso: CasosUsoTerceros })
     queryKey: ["monedas"],
     queryFn: () => casosUso.listarMonedas(),
   });
+
+  const { data: tiposCuenta = [] } = useQuery({
+    queryKey: ["tipos-cuenta"],
+    queryFn: () => casosUso.listarTiposCuenta(),
+  });
+
+  const getTipoCuentaNombre = (cuenta: Cuenta) =>
+    tiposCuenta.find((tipo) => tipo.id_tipo_cuenta === cuenta.id_tipo_cuenta)?.nombre || "-";
 
   const filteredCuentas = useMemo(() => {
     if (!searchTerm) return cuentas;
@@ -212,6 +221,7 @@ export function CuentasClientePage({ casosUso }: { casosUso: CasosUsoTerceros })
   const resetForm = () => {
     setFormData({
       id_moneda: undefined,
+      id_tipo_cuenta: undefined,
       titular: "",
       banco: "",
       sucursal: undefined,
@@ -225,6 +235,7 @@ export function CuentasClientePage({ casosUso }: { casosUso: CasosUsoTerceros })
     setEditingCuenta(cuenta);
     setFormData({
       id_moneda: cuenta.id_moneda,
+      id_tipo_cuenta: cuenta.id_tipo_cuenta,
       titular: cuenta.titular,
       banco: cuenta.banco,
       sucursal: cuenta.sucursal,
@@ -354,6 +365,7 @@ export function CuentasClientePage({ casosUso }: { casosUso: CasosUsoTerceros })
               }
               fields={[
                 { label: 'Núm. cuenta', value: cuenta.numero_cuenta },
+                { label: 'Tipo de cuenta', value: getTipoCuentaNombre(cuenta) },
                 { label: 'Sucursal', value: cuenta.sucursal || '-' },
                 { label: 'Banco', value: cuenta.banco },
               ]}
@@ -403,6 +415,7 @@ export function CuentasClientePage({ casosUso }: { casosUso: CasosUsoTerceros })
                     Núm. Cuenta
                   </div>
                 </TableHead>
+                <TableHead>Tipo de cuenta</TableHead>
                 <TableHead>Sucursal</TableHead>
                 <TableHead>
                   <div className="flex items-center gap-2">
@@ -435,6 +448,7 @@ export function CuentasClientePage({ casosUso }: { casosUso: CasosUsoTerceros })
                     <TableCell>
                       <span className="font-mono text-sm">{cuenta.numero_cuenta}</span>
                     </TableCell>
+                    <TableCell>{getTipoCuentaNombre(cuenta)}</TableCell>
                     <TableCell>{cuenta.sucursal || "-"}</TableCell>
                     <TableCell>{getMonedaNombre(cuenta)}</TableCell>
                     <TableCell className="text-right">
@@ -538,6 +552,20 @@ export function CuentasClientePage({ casosUso }: { casosUso: CasosUsoTerceros })
                     <option key={m.id_moneda} value={m.id_moneda}>
                       {m.denominacion}
                     </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2 text-gray-700">Tipo de cuenta</Label>
+                <select
+                  className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
+                  value={formData.id_tipo_cuenta ?? ""}
+                  onChange={(e) => setFormData({ ...formData, id_tipo_cuenta: e.target.value ? Number(e.target.value) : undefined })}
+                >
+                  <option value="">Seleccione un tipo de cuenta</option>
+                  {tiposCuenta.map((tipo) => (
+                    <option key={tipo.id_tipo_cuenta} value={tipo.id_tipo_cuenta}>{tipo.nombre}</option>
                   ))}
                 </select>
               </div>

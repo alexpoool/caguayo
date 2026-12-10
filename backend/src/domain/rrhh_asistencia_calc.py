@@ -142,8 +142,8 @@ def validar_marcacion(
         )
     if requiere_horas(estado) and hora_entrada is None:
         return f"El estado «{estado}» requiere hora de entrada"
-    if hora_entrada is not None and hora_salida is not None and hora_salida <= hora_entrada:
-        return "La hora de salida debe ser posterior a la de entrada"
+    if hora_entrada is not None and hora_salida is not None and hora_salida == hora_entrada:
+        return "La hora de salida no puede coincidir con la de entrada"
     return None
 
 

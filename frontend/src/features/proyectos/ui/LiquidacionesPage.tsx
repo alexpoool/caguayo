@@ -47,6 +47,7 @@ import type {
   Cliente
 } from '../domain/proyectos';
 import { formatFecha, toISODateLocal} from '@/utils/fecha';
+import { escapeHtml } from '@/utils/sanitize';
 import { empresaActual } from '@/config/branding';
 
 type View = 'list' | 'form';
@@ -255,23 +256,9 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: solicitudes = [] } = useQuery({
-    queryKey: ['solicitudes-documentos'],
-    queryFn: () => casosUso.getProyectosServicio(0, 1000),
-    enabled: printModal.isOpen,
-    staleTime: 5 * 60 * 1000,
-  });
-
   const { data: usuarios = [] } = useQuery({
     queryKey: ['usuarios'],
     queryFn: () => casosUso.getUsuarios(),
-    enabled: printModal.isOpen,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const { data: etapas = [] } = useQuery({
-    queryKey: ['etapas-documentos', selectedSolicitud],
-    queryFn: () => selectedSolicitud ? casosUso.getEtapasByProyecto(selectedSolicitud) : casosUso.getAllEtapas(0, 1000),
     enabled: printModal.isOpen,
     staleTime: 5 * 60 * 1000,
   });
@@ -658,12 +645,72 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     return moneda ? moneda.simbolo : '';
   };
 
-  const generatePersonaLiquidacionHTML = (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, etapaDocumento?: Etapa, solicitudDocumento?: ProyectoServicio) => {
-    const realizador = selectedPersonaItem?.id_cliente === liquidacion.id_persona ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
-    const etapasAll = queryClient.getQueryData<Etapa[]>(['etapas-all']) || etapas;
-    const etapa = etapaDocumento || etapasAll.find((e: Etapa) => e.id_etapa === liquidacion.id_etapa);
-    const solicitud = solicitudDocumento || solicitudes.find((s: ProyectoServicio) => s.id_proyecto_servicio === etapa?.id_proyecto_servicio);
+  const generatePersonaLiquidacionHTML = async (liquidacion: PersonaLiquidacion, autorizadoPor: string, cargoAutorizado: string, revisadoPor: string, nombreCertificacion?: string, solicitudDocumento?: ProyectoServicio) => {
+    const solicitud = solicitudDocumento;
     const moneda = monedas.find((m: Moneda) => m.id_moneda === liquidacion.id_moneda);
+    const realizadorResumen = selectedPersonaItem?.id_cliente === liquidacion.id_persona ? selectedPersonaItem : personas.find((p: Cliente) => p.id_cliente === liquidacion.id_persona);
+    const [realizador, clienteProyecto] = await Promise.all([
+      liquidacion.id_persona
+        ? queryClient.fetchQuery({
+            queryKey: ['cliente-documento-realizador', liquidacion.id_persona],
+            queryFn: () => casosUso.getCliente(liquidacion.id_persona!),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => realizadorResumen)
+        : Promise.resolve(realizadorResumen),
+      solicitud?.id_cliente
+        ? queryClient.fetchQuery({
+            queryKey: ['cliente-documento-proyecto', solicitud.id_cliente],
+            queryFn: () => casosUso.getCliente(solicitud.id_cliente!),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => undefined)
+        : Promise.resolve(undefined),
+    ]);
+    let idContrato = solicitud?.id_contrato;
+    if (!idContrato && solicitud?.id_suplemento) {
+      const suplemento = await queryClient.fetchQuery({
+        queryKey: ['suplemento-documento', solicitud.id_suplemento],
+        queryFn: () => casosUso.getSuplemento(solicitud.id_suplemento!),
+        staleTime: 5 * 60 * 1000,
+      }).catch(() => undefined);
+      idContrato = suplemento?.id_contrato;
+    }
+    const [contrato, suplementosIniciales] = await Promise.all([
+      idContrato
+        ? queryClient.fetchQuery({
+            queryKey: ['contrato-documento', idContrato],
+            queryFn: () => casosUso.getContrato(idContrato!),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => undefined)
+        : Promise.resolve(undefined),
+      idContrato
+        ? queryClient.fetchQuery({
+            queryKey: ['suplementos-documento', idContrato, 0],
+            queryFn: () => casosUso.getSuplementosByContrato(idContrato!, 0, 100),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    const codigoContrato = contrato?.codigo || 'N/A';
+    const codigoProyecto = solicitud?.codigo_proyecto || solicitud?.codigo_solicitud || solicitud?.numero || '';
+    const simboloContrato = contrato?.moneda?.simbolo || moneda?.simbolo || '';
+    let valorContratoTotal = Number(contrato?.monto || 0);
+    valorContratoTotal += suplementosIniciales.reduce(
+      (total, suplemento) => total + Number(suplemento.monto || 0), 0,
+    );
+    let skipSuplementos = suplementosIniciales.length;
+    let paginaSuplementos = suplementosIniciales;
+    while (idContrato && paginaSuplementos.length === 100) {
+      paginaSuplementos = await queryClient.fetchQuery({
+        queryKey: ['suplementos-documento', idContrato, skipSuplementos],
+        queryFn: () => casosUso.getSuplementosByContrato(idContrato!, skipSuplementos, 100),
+        staleTime: 5 * 60 * 1000,
+      });
+      valorContratoTotal += paginaSuplementos.reduce(
+        (total, suplemento) => total + Number(suplemento.monto || 0), 0,
+      );
+      skipSuplementos += paginaSuplementos.length;
+    }
+    const valorContrato = contrato ? `${formatCifra(valorContratoTotal)} ${simboloContrato}`.trim() : 'N/A';
     
     const confectionadoPor = user ? `${user.nombre || ''} ${user.primer_apellido || ''}`.trim() : '';
     const cargoUsuario = user?.cargo || '';
@@ -676,36 +723,56 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     const empresaReeup = empresa?.reeup || '';
     
     const nombreRealizador = nombreMostrado(realizador) || 'N/A';
-    const cedulaRealizador = realizador?.nit || 'N/A';
-    const direccionRealizador = realizador?.direccion || '';
-    
-    const nombreEtapa = etapa?.nombre_etapa || `Etapa #${etapa?.numero_etapa || 'N/A'}`;
-    const codigoProyecto = solicitud?.codigo_proyecto || 'N/A';
-    const nombreTituloEtapa = (nombreCertificacion && etapa?.tipo_etapa === 'CERTIFICACIONES') ? nombreCertificacion : nombreEtapa;
-    const nombreMoneda = moneda?.nombre || '';
-    
+    const realizadorNatural = realizador?.cliente_natural;
+    const nombreRealizadorCompleto = realizadorNatural
+      ? [realizadorNatural.nombre, realizadorNatural.primer_apellido, realizadorNatural.segundo_apellido].filter(Boolean).join(' ')
+      : nombreRealizador;
+    const cuentaRealizador = realizador?.cuentas?.[0]
+      ? [realizador.cuentas[0].banco, realizador.cuentas[0].numero_cuenta].filter(Boolean).join(' - ')
+      : 'N/A';
+
+    const clienteNatural = clienteProyecto?.cliente_natural;
+    const nombreClienteCompleto = clienteProyecto
+      ? (clienteNatural
+          ? [clienteNatural.nombre, clienteNatural.primer_apellido, clienteNatural.segundo_apellido].filter(Boolean).join(' ')
+          : nombreMostrado(clienteProyecto))
+      : 'N/A';
+    const cuentaCliente = clienteProyecto?.cuentas?.[0]
+      ? [clienteProyecto.cuentas[0].banco, clienteProyecto.cuentas[0].numero_cuenta].filter(Boolean).join(' - ')
+      : 'N/A';
+
+    const nombreMoneda = moneda?.denominacion || '';
+
     const descripcionLiquidacion = liquidacion?.descripcion || '';
-    const observacionLiquidacion = liquidacion?.observacion || '';
-    const docPagoLiquidacion = liquidacion?.doc_pago_liquidacion || '';
+    const observacionLiquidacion = escapeHtml(liquidacion?.observacion || '');
     const referenciaBancaria = liquidacion?.referencia_bancaria || '';
     const facturaLiquidacion = liquidacion?.factura || '';
-    
+
+    // Mantener todos los cálculos en valores numéricos y formatear solo al imprimir.
+    const importeNumero = Number(liquidacion.importe || 0);
     const porcentajeAgenciaLocal = Number(liquidacion.porcentaje_agencia || 10);
-    const importeAgenciaLocal = formatCifra(liquidacion.importe_agencia || (liquidacion.importe * porcentajeAgenciaLocal / 100));
-    const devengado = formatCifra(liquidacion.devengado);
+    const importeAgenciaNumero = Number(liquidacion.importe_agencia ?? (importeNumero * porcentajeAgenciaLocal / 100));
+    const devengadoNumero = Number(liquidacion.devengado ?? (importeNumero - importeAgenciaNumero));
     const tributario = Number(liquidacion.tributario || 5);
-    const tributarioMonto = formatCifra(liquidacion.tributario_monto || (Number(devengado) * tributario / 100));
-    const comisionBancaria = formatCifra(liquidacion.comision_bancaria);
-    const gastoEmpresa = formatCifra(liquidacion.gasto_empresa);
-    const netoPagar = formatCifra(liquidacion.neto_pagar);
-    
-    const subtotal = formatCifra(Number(devengado) - Number(tributarioMonto));
-    const importe = formatCifra(liquidacion.importe);
-    
-    if (!liquidacion.fecha_liquidacion && liquidacion.confirmado) {
-      liquidacion.fecha_liquidacion = toISODateLocal();
-    }
-    const fechaEmision = formatFecha(liquidacion.fecha_emision) || 'N/A';
+    const tributarioMontoNumero = Number(liquidacion.tributario_monto ?? (devengadoNumero * tributario / 100));
+    const comisionBancariaNumero = Number(liquidacion.comision_bancaria || 0);
+    const gastoEmpresaNumero = Number(liquidacion.gasto_empresa || 0);
+    const subtotalNumero = devengadoNumero - tributarioMontoNumero;
+    const netoPagarNumero = Number(liquidacion.neto_pagar ?? (subtotalNumero - comisionBancariaNumero - gastoEmpresaNumero));
+    const importe = formatCifra(importeNumero);
+    const importeAgenciaLocal = formatCifra(importeAgenciaNumero);
+    const devengado = formatCifra(devengadoNumero);
+    const tributarioMonto = formatCifra(tributarioMontoNumero);
+    const comisionBancaria = formatCifra(comisionBancariaNumero);
+    const gastoEmpresa = formatCifra(gastoEmpresaNumero);
+    const subtotal = formatCifra(subtotalNumero);
+    const netoPagar = formatCifra(netoPagarNumero);
+
+    const direccionRealizador = [realizador?.direccion, realizador?.municipio?.nombre, realizador?.provincia?.nombre].filter(Boolean).join(', ');
+    const direccionCliente = [clienteProyecto?.direccion, clienteProyecto?.municipio?.nombre, clienteProyecto?.provincia?.nombre].filter(Boolean).join(', ');
+    const cuentaRealizadorTexto = cuentaRealizador || 'N/A';
+    const cuentaClienteTexto = cuentaCliente || 'N/A';
+
     const fechaLiquidacion = formatFecha(liquidacion.fecha_liquidacion) || 'N/A';
     
     return `<!DOCTYPE html>
@@ -721,27 +788,39 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .texto { font-family: 'Courier New', 'Monaco', monospace; font-size: 13px; line-height: 1.2; color: #111; }
         .header-tcp { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; gap: 15px; }
         .header-logo { display: flex; align-items: center; gap: 10px; min-width: 120px; }
-        .header-logo img { width: 160px; height: 160px; object-fit: contain; }
+        .header-logo img { width: 160px; height: 160px; object-fit: contain; background: transparent; mix-blend-mode: multiply; }
         .header-center { text-align: center; flex: 1; }
         .tcp-title { font-size: 26px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: black; }
         .nombre-titular { font-size: 15px; font-weight: bold; margin-top: 6px; }
         .direccion-contacto { font-size: 11.5px; margin-top: 6px; line-height: 1.2; }
         .telefonos { font-size: 12px; font-weight: 500; margin-top: 4px; }
         .email { font-size: 12px; color: black; }
-        .header-box { border: 2px solid black; background: white; padding: 10px 15px; min-width: 180px; border-radius: 4px; }
+        .header-box { width: 230px; flex: 0 0 230px; border: 2px solid black; background: white; padding: 10px 12px; min-width: 0; border-radius: 4px; }
         .header-box-title { font-size: 14px; font-weight: 800; text-transform: uppercase; color: black; margin-bottom: 6px; border-bottom: 1px solid black; padding-bottom: 4px; }
-        .header-box-row { font-size: 11px; margin-bottom: 3px; }
-        .header-box-row strong { font-weight: 700; }
+        .header-box-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 11px; margin-bottom: 3px; text-align: right; }
+        .header-box-row strong { flex: 0 0 auto; font-weight: 700; text-align: left; }
         .header-box-row.total-final { font-weight: 800; font-size: 13px; border-top: 1px solid #000; margin-top: 6px; padding-top: 6px; }
         .fila-fechas { display: flex; justify-content: space-between; margin: 18px 0 12px 0; border-bottom: none; padding-bottom: 12px; }
         .bloque-fecha { font-weight: 600; font-size: 13px; }
-        .info-proyecto { display: flex; flex-wrap: wrap; justify-content: space-between; background: white; padding: 12px; border: 1px solid black; margin-bottom: 20px; font-size: 12.5px; }
-        .proyecto-item { min-width: 180px; margin-bottom: 6px; }
-        .proyecto-item strong { font-weight: 800; }
-        .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 8px; margin-bottom: 20px; }
-        .cuadro-totales { width: 280px; border: 1px solid #111; background: #fefcf5; padding: 12px 15px; font-size: 13px; font-family: monospace; }
-        .linea-total { display: flex; justify-content: space-between; margin-bottom: 6px; }
-        .total-final { font-weight: 800; font-size: 15px; border-top: 1px solid #000; margin-top: 8px; padding-top: 6px; }
+        .info-personas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; margin-bottom: 16px; }
+        .info-proyecto { background: white; padding: 10px 12px; border: 1px solid #111; border-radius: 3px; font-size: 12.5px; min-width: 0; box-sizing: border-box; }
+        .info-proyecto-title { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 8px; font-weight: 800; text-transform: uppercase; text-align: center; border-bottom: 1px solid #111; padding-bottom: 6px; margin-bottom: 8px; }
+        .info-proyecto-title > span:first-child { grid-column: 2; }
+        .info-proyecto-code { grid-column: 3; justify-self: end; font-size: 10.5px; font-weight: 700; text-transform: none; white-space: nowrap; }
+        .info-proyecto-row { margin-bottom: 4px; }
+        .datos-persona { line-height: 1.5; min-width: 0; overflow: visible; overflow-wrap: anywhere; } .datos-persona > div { display: block; max-width: 100%; min-width: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; word-break: normal; }
+        .datos-persona > div { margin-bottom: 3px; }
+        .cuenta-persona { margin-top: 6px; }
+        .descripcion-resumen { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-top: 12px; margin-bottom: 20px; }
+        .texto-descripcion { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+        .texto-descripcion strong { font-weight: 800; }
+        .resumen-derecha { flex: 0 0 250px; margin-top: 0; }
+        .observaciones-documento { display: block; width: 100%; min-width: 0; height: auto; max-height: none; margin: 8px 0 12px; padding: 0; border: 0; font-size: 12px; line-height: 1.4; text-align: left; white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; word-break: break-word; }
+        .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 0; }
+        .cuadro-totales { width: 250px; flex: 0 0 250px; border: 2px solid #111; border-radius: 4px; background: white; padding: 12px 15px; font-size: 12px; font-family: monospace; box-sizing: border-box; }
+        .linea-total { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+        .linea-total span:last-child { text-align: right; white-space: nowrap; }
+        .total-final { font-weight: 800; font-size: 14px; border-top: 1px solid #000; margin-top: 8px; padding-top: 6px; }
         .devengado-total-row { font-weight: bold; border-top: 1px solid #333; margin-top: 6px; padding-top: 4px; }
         .firmas { display: flex; flex-direction: column; gap: 20px; margin-top: 32px; margin-bottom: 16px; }
         .fila-nombres { display: flex; justify-content: space-between; gap: 20px; }
@@ -750,13 +829,47 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         .bloque-firma p { margin: 2px 0; }
         .cargo { font-size: 10px; color: #2c2c2c; }
         .nota-revisado { margin-top: 18px; font-size: 10px; text-align: right; border-top: 1px solid #ddd; padding-top: 8px; font-style: italic; }
-        @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; margin-top: 15px; } .info-proyecto { flex-direction: column; } }
-        @page { margin: 0; }
+        @media screen and (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .descripcion-resumen { flex-direction: column; } .resumen-derecha { width: 100%; flex-basis: auto; } .info-personas { grid-template-columns: 1fr; } }
+        /* Las firmas ocupan una zona reservada en cada página impresa.
+           El footer permanece dentro del área imprimible para evitar recortes. */
+        @page { size: A4; margin: 8mm 8mm 12mm; }
         @media print {
-          body { background: white; display: block; padding: 0; min-height: auto; align-items: flex-start; }
-          .documento { max-width: none; box-shadow: none; border-radius: 0; padding: 1cm; padding-top: 240px; padding-bottom: 160px; }
-          .print-header { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; background: white; padding: 0.3cm 1cm 0 1cm; }
-          .print-footer { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000; background: white; padding: 0 1cm 0.3cm 1cm; }
+          html, body { width: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
+          body { background: white; display: block; min-height: 0; }
+          .documento { box-sizing: border-box; max-width: none; width: 100%; margin: 0; box-shadow: none; border-radius: 0; padding: 0; }
+          .print-header { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; break-after: avoid-page; page-break-after: avoid; }
+          /* Cabecera dimensionada para el ancho imprimible A4: evita que el
+             cuadro de Liquidación desborde el papel o quede recortado. */
+          .header-tcp { display: grid; grid-template-columns: 90px minmax(0, 1fr) 195px; gap: 8px; align-items: start; width: 100%; min-width: 0; break-inside: avoid-page; page-break-inside: avoid; }
+          .header-logo { min-width: 0; width: 90px; }
+          .header-logo img { display: block; width: 90px; height: 90px; max-width: 100%; object-fit: contain; }
+          .header-center { min-width: 0; overflow-wrap: anywhere; }
+          .tcp-title { font-size: 19px; letter-spacing: 0; overflow-wrap: anywhere; }
+          .nombre-titular { font-size: 12px; }
+          .direccion-contacto, .telefonos, .email { font-size: 9px; overflow-wrap: anywhere; }
+          .header-box { box-sizing: border-box; width: 195px; min-width: 0; flex: none; padding: 7px 8px; break-inside: avoid-page; page-break-inside: avoid; }
+          .header-box-title { font-size: 11px; }
+          .header-box-row { gap: 4px; font-size: 9px; line-height: 1.2; overflow-wrap: anywhere; }
+          .header-box-row strong { flex: 0 1 auto; }
+          .info-personas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; break-inside: auto; }
+          .info-proyecto { min-width: 0; break-inside: avoid-page; page-break-inside: avoid; }
+          /* Grid sustituye al flex en impresión para estabilizar la paginación. */
+          .descripcion-resumen { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: start; gap: 12px; margin: 10px 0 12px; break-inside: auto; page-break-inside: auto; }
+          .texto-descripcion { min-width: 0; overflow: visible; overflow-wrap: anywhere; }
+          .resumen-derecha { display: flex; justify-content: flex-end; width: 100%; min-width: 0; }
+          .cuadro-totales { box-sizing: border-box; width: 220px; max-width: 100%; flex: 0 1 220px; padding: 9px 10px; }
+          .documento, .observaciones-documento { height: auto !important; max-height: none !important; overflow: visible !important; }
+          /* Mantener las observaciones completas en una página cuando sea posible.
+             Si no caben en el espacio restante, el navegador las inicia en la siguiente. */
+          .observaciones-documento { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 8px 0 12px; padding: 0; border: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: avoid-page; page-break-inside: avoid; orphans: 2; widows: 2; }
+          /* El footer fijo se repite en cada página impresa; el margen inferior
+             de @page reserva su espacio y evita que tape el contenido. */
+          .print-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: block; width: auto; margin: 0; padding: 0; background: white; }
+          .firmas { display: flex; flex-direction: column; margin: 0; gap: 3mm; break-inside: avoid; page-break-inside: avoid; }
+          .fila-firmas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8mm !important; margin-top: 0 !important; break-inside: avoid-page; page-break-inside: avoid; }
+          .bloque-firma { min-width: 0; padding-top: 0; break-inside: avoid-page; page-break-inside: avoid; }
+          .bloque-firma div[style*="border-bottom"] { margin-top: 8px !important; }
+          .bloque-firma p { margin: 2px 0; }
         }
     </style>
 </head>
@@ -779,34 +892,52 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
             <div class="header-box-title">Liquidación</div>
             <div class="header-box-row"><strong>Número:</strong> ${liquidacion.numero || 'N/A'}</div>
             <div class="header-box-row"><strong>Moneda:</strong> ${nombreMoneda || 'N/A'}</div>
-            <div class="header-box-row" style="border-top: 1px solid black; padding-top: 4px; margin-top: 4px;"><strong>IMPORTE:</strong> ${importe}</div>
-            <div class="header-box-row"><span style="color: #666;">Importe comisión (${porcentajeAgenciaLocal}%):</span> -${importeAgenciaLocal}</div>
-            <div class="header-box-row" style="font-weight: bold; border-bottom: 1px solid #333; padding-bottom: 4px;"><strong>DEVENGADO:</strong> ${devengado}</div>
-            <div class="header-box-row"><span style="color: #666;">Tributario(${tributario}%):</span> -${tributarioMonto}</div>
-            <div class="header-box-row" style="font-weight: bold; border-bottom: 1px solid #333; padding-bottom: 4px;"><strong>SUBTOTAL:</strong> ${subtotal}</div>
-            <div class="header-box-row"><span style="color: #666;">Gasto Empresa:</span> -${gastoEmpresa}</div>
-            <div class="header-box-row"><span style="color: #666;">Comisión:</span> -${comisionBancaria}</div>
-            <div class="header-box-row total-final"><strong>NETO A PAGAR:</strong> ${netoPagar}</div>
+            <div class="header-box-row"><strong>Fecha:</strong> ${fechaLiquidacion}</div>
+            <div class="header-box-row" style="border-top: 1px solid black; padding-top: 4px; margin-top: 4px;"><strong>Código contrato:</strong> ${codigoContrato}</div>
+            <div class="header-box-row"><strong>Valor:</strong> ${valorContrato}</div>
+            <div class="header-box-row"><strong>Factura:</strong> ${facturaLiquidacion || 'N/A'}</div>
+            <div class="header-box-row"><strong>Ref. pago:</strong> ${referenciaBancaria || 'N/A'}</div>
         </div>
     </div>
     </div>
 
-    <div class="fila-fechas">
-        <span class="bloque-fecha"><strong>Fecha Emisión:</strong> ${fechaEmision}</span>
-        <span class="bloque-fecha"><strong>Fecha Liquidación:</strong> ${fechaLiquidacion}</span>
-        ${docPagoLiquidacion ? `<span class="bloque-fecha"><strong>Referencia de liquidación:</strong> ${docPagoLiquidacion}</span>` : ''}
+    <div class="info-personas">
+        <div class="info-proyecto">
+            <div class="info-proyecto-title"><span>Realizador</span></div>
+            <div class="info-proyecto-row datos-persona">
+                <div><strong>Nombre:</strong> ${nombreRealizadorCompleto || 'N/A'}</div>
+                <div><strong>Código:</strong> ${realizador?.codigo || 'N/A'}</div>
+                <div><strong>Dirección:</strong> ${direccionRealizador || 'N/A'}</div>
+            </div>
+            <div class="info-proyecto-row cuenta-persona"><strong>Cuenta bancaria:</strong> ${cuentaRealizadorTexto}</div>
+        </div>
+        <div class="info-proyecto">
+            <div class="info-proyecto-title"><span>Proyecto</span>${codigoProyecto ? `<span class="info-proyecto-code">${codigoProyecto}</span>` : '<span></span>'}</div>
+            <div class="info-proyecto-row datos-persona">
+                <div class="nombre-cliente-documento"><strong>Nombre:</strong> ${nombreClienteCompleto || 'N/A'}</div>
+                <div><strong>Código:</strong> ${clienteProyecto?.codigo || 'N/A'}</div>
+                <div><strong>Dirección:</strong> ${direccionCliente || 'N/A'}</div>
+            </div>
+            <div class="info-proyecto-row cuenta-persona"><strong>Cuenta bancaria:</strong> ${cuentaClienteTexto}</div>
+        </div>
     </div>
 
-    <div class="info-proyecto">
-        <div class="proyecto-item" style="width:100%;"><strong>Realizador:</strong> ${nombreRealizador}, <strong>CI:</strong> ${cedulaRealizador}, <strong>Dirección:</strong> ${direccionRealizador}</div>
-        <div class="proyecto-item" style="width: 100%;"><strong>Proyecto:</strong> ${codigoProyecto}, ${nombreTituloEtapa}</div>
-        ${descripcionLiquidacion ? `<div class="proyecto-item" style="width: 100%;"><strong>Descripción:</strong> ${descripcionLiquidacion}</div>` : ''}
-        ${observacionLiquidacion ? `<div class="proyecto-item" style="width: 100%;"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
-        ${referenciaBancaria ? `<div class="proyecto-item" style="width: 100%;"><strong>Referencia de pago:</strong> ${referenciaBancaria}</div>` : ''}
-        ${facturaLiquidacion ? `<div class="proyecto-item" style="width: 100%;"><strong>Factura:</strong> ${facturaLiquidacion}</div>` : ''}
+    <div class="descripcion-resumen">
+        <div class="texto-descripcion">${descripcionLiquidacion ? `<strong>Descripción:</strong> ${descripcionLiquidacion}` : ''}</div>
+        <div class="resumen-derecha">
+            <div class="cuadro-totales">
+                <div class="linea-total"><span>Importe:</span><span>${importe}</span></div>
+                <div class="linea-total"><span>Importe agencia (${porcentajeAgenciaLocal}%):</span><span>${importeAgenciaLocal}</span></div>
+                <div class="linea-total devengado-total-row"><span>Importe devengado:</span><span>${devengado}</span></div>
+                <div class="linea-total"><span>Tributario (${tributario}%):</span><span>${tributarioMonto}</span></div>
+                <div class="linea-total"><span>Subtotal:</span><span>${subtotal}</span></div>
+                <div class="linea-total"><span>Comisión bancaria:</span><span>${comisionBancaria}</span></div>
+                <div class="linea-total"><span>Gasto de empresa:</span><span>${gastoEmpresa}</span></div>
+                <div class="linea-total total-final"><span>Neto a pagar:</span><span>${netoPagar}</span></div>
+            </div>
+        </div>
     </div>
-
-    
+    ${observacionLiquidacion ? `<div class="observaciones-documento"><strong>Observaciones:</strong> ${observacionLiquidacion}</div>` : ''}
 
     <div class="print-footer">
     <div class="firmas">
@@ -850,84 +981,123 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 </html>`;
   };
 
+  const cargarDatosDocumento = async (liquidacion: PersonaLiquidacion) => {
+    const etapaDocumento = liquidacion.id_etapa
+      ? await queryClient.fetchQuery({
+          queryKey: ['etapa-documento', liquidacion.id_etapa],
+          queryFn: () => casosUso.getEtapa(liquidacion.id_etapa!),
+          staleTime: 5 * 60 * 1000,
+        }).catch(() => undefined)
+      : undefined;
+    const [solicitudDocumento, certificaciones] = await Promise.all([
+      etapaDocumento?.id_proyecto_servicio
+        ? queryClient.fetchQuery({
+            queryKey: ['solicitud-documento', etapaDocumento.id_proyecto_servicio],
+            queryFn: () => casosUso.getProyectoServicio(etapaDocumento.id_proyecto_servicio),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => undefined)
+        : Promise.resolve(undefined),
+      etapaDocumento?.tipo_etapa === 'CERTIFICACIONES'
+        ? queryClient.fetchQuery({
+            queryKey: ['certificaciones-documento', etapaDocumento.id_etapa],
+            queryFn: () => casosUso.getCertificacionesByEtapa(etapaDocumento.id_etapa),
+            staleTime: 5 * 60 * 1000,
+          }).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    return {
+      solicitudDocumento,
+      nombreCertificacion: certificaciones[0]?.nombre,
+    };
+  };
+
+  const mostrarCargaDocumento = (ventana: Window) => {
+    ventana.document.open();
+    ventana.document.write(
+      '<!doctype html><html lang="es"><meta charset="utf-8"><title>Preparando liquidación</title><body style="font-family:Arial,sans-serif;padding:32px;color:#334155"><p>Preparando documento de liquidación...</p></body></html>',
+    );
+    ventana.document.close();
+  };
+
+  const mostrarErrorDocumento = (ventana: Window) => {
+    ventana.document.body.innerHTML =
+      '<main style="font-family:Arial,sans-serif;padding:32px;color:#991b1b"><h2>No se pudo preparar el documento</h2><p>Vuelva a intentarlo. Si el problema continúa, revise la conexión con el servidor.</p></main>';
+  };
+
+  const esperarDocumentoListoParaImprimir = async (ventana: Window) => {
+    const documento = ventana.document;
+    const imagenes = Array.from(documento.images);
+    await Promise.all(imagenes.map((imagen) => {
+      if (imagen.complete) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        imagen.addEventListener('load', () => resolve(), { once: true });
+        imagen.addEventListener('error', () => resolve(), { once: true });
+      });
+    }));
+    if (documento.fonts?.ready) await documento.fonts.ready;
+    await new Promise<void>((resolve) => {
+      ventana.requestAnimationFrame(() => ventana.requestAnimationFrame(() => resolve()));
+    });
+  };
+
   const handlePrint = async () => {
     if (!printModal.liquidacion) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
+    const ventana = window.open('', '_blank');
+    if (!ventana) {
       toast.error('Bloqueador de popups detectado. Permita ventanas emergentes para este sitio.');
       return;
     }
-
-    let nombreCertificacion: string | undefined;
-    let etapaDocumento: Etapa | undefined;
-    let solicitudDocumento: ProyectoServicio | undefined;
-    const liquidacion = printModal.liquidacion;
-    if (liquidacion.id_etapa) {
-      etapaDocumento = await queryClient.fetchQuery({
-        queryKey: ['etapa-documento', liquidacion.id_etapa],
-        queryFn: () => casosUso.getEtapa(liquidacion.id_etapa!),
-        staleTime: 5 * 60 * 1000,
-      }).catch(() => undefined);
+    mostrarCargaDocumento(ventana);
+    try {
+      const liquidacion = printModal.liquidacion;
+      const datos = await cargarDatosDocumento(liquidacion);
+      const html = await generatePersonaLiquidacionHTML(
+        liquidacion,
+        printModal.autorizado_por,
+        printModal.cargo_autorizado || '',
+        printModal.revisado_por,
+        datos.nombreCertificacion,
+        datos.solicitudDocumento,
+      );
+      ventana.document.open();
+      ventana.document.write(html);
+      ventana.document.close();
+      await esperarDocumentoListoParaImprimir(ventana);
+      ventana.focus();
+      ventana.print();
+      setPrintModal({ isOpen: false, liquidacion: null, autorizado_por_id: null, autorizado_por: '', cargo_autorizado: '', revisado_por: '' });
+    } catch (error) {
+      mostrarErrorDocumento(ventana);
+      toast.error('No se pudo preparar el documento de liquidación');
+      console.error('Error al generar documento de liquidación:', error);
     }
-    if (etapaDocumento?.id_proyecto_servicio) {
-      solicitudDocumento = await queryClient.fetchQuery({
-        queryKey: ['solicitud-documento', etapaDocumento.id_proyecto_servicio],
-        queryFn: () => casosUso.getProyectoServicio(etapaDocumento!.id_proyecto_servicio),
-        staleTime: 5 * 60 * 1000,
-      }).catch(() => undefined);
-    }
-    if (etapaDocumento?.tipo_etapa === 'CERTIFICACIONES') {
-      const certs = await casosUso.getCertificacionesByEtapa(etapaDocumento.id_etapa);
-      if (certs.length > 0) nombreCertificacion = certs[0].nombre;
-    }
-    const html = generatePersonaLiquidacionHTML(
-      printModal.liquidacion, 
-      printModal.autorizado_por, 
-      printModal.cargo_autorizado || '', 
-      printModal.revisado_por,
-      nombreCertificacion,
-      etapaDocumento,
-      solicitudDocumento
-    );
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
-    printWindow.print();
-    setPrintModal({ isOpen: false, liquidacion: null, autorizado_por_id: null, autorizado_por: '', cargo_autorizado: '', revisado_por: '' });
   };
 
   const handleViewDocument = async (liquidacion: PersonaLiquidacion) => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
+    const ventana = window.open('', '_blank');
+    if (!ventana) {
       toast.error('Bloqueador de popups detectado. Permita ventanas emergentes para este sitio.');
       return;
     }
-
-    let nombreCertificacion: string | undefined;
-    let etapaDocumento: Etapa | undefined;
-    let solicitudDocumento: ProyectoServicio | undefined;
-    if (liquidacion.id_etapa) {
-      etapaDocumento = await queryClient.fetchQuery({
-        queryKey: ['etapa-documento', liquidacion.id_etapa],
-        queryFn: () => casosUso.getEtapa(liquidacion.id_etapa!),
-        staleTime: 5 * 60 * 1000,
-      }).catch(() => undefined);
+    mostrarCargaDocumento(ventana);
+    try {
+      const datos = await cargarDatosDocumento(liquidacion);
+      const html = await generatePersonaLiquidacionHTML(
+        liquidacion,
+        '',
+        '',
+        '',
+        datos.nombreCertificacion,
+        datos.solicitudDocumento,
+      );
+      ventana.document.open();
+      ventana.document.write(html);
+      ventana.document.close();
+    } catch (error) {
+      mostrarErrorDocumento(ventana);
+      toast.error('No se pudo preparar el documento de liquidación');
+      console.error('Error al previsualizar documento de liquidación:', error);
     }
-    if (etapaDocumento?.id_proyecto_servicio) {
-      solicitudDocumento = await queryClient.fetchQuery({
-        queryKey: ['solicitud-documento', etapaDocumento.id_proyecto_servicio],
-        queryFn: () => casosUso.getProyectoServicio(etapaDocumento!.id_proyecto_servicio),
-        staleTime: 5 * 60 * 1000,
-      }).catch(() => undefined);
-    }
-    if (etapaDocumento?.tipo_etapa === 'CERTIFICACIONES') {
-      const certs = await casosUso.getCertificacionesByEtapa(etapaDocumento.id_etapa);
-      if (certs.length > 0) nombreCertificacion = certs[0].nombre;
-    }
-    const html = generatePersonaLiquidacionHTML(liquidacion, '', '', '', nombreCertificacion, etapaDocumento, solicitudDocumento);
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
   };
 
   const filteredLiquidaciones = useMemo(

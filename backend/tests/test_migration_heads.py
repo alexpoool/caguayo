@@ -1,8 +1,6 @@
 """Una sola cabeza de Alembic.
 
-``round_business_numeric_2dp`` debe fusionar las cabezas previas; si apunta a
-revisiones que no son cabeza, ``alembic upgrade head`` falla con
-"Multiple head revisions are present".
+La última migración funcional debe ser la única cabeza de Alembic.
 """
 
 import ast
@@ -50,4 +48,4 @@ def _cabezas(revisiones):
 
 def test_hay_una_sola_cabeza():
     cabezas = _cabezas(_leer_revisiones())
-    assert cabezas == ["hide_personal_chats_20261201"], f"cabezas: {cabezas}"
+    assert cabezas == ["rrhh_turnos_nocturnos"], f"cabezas: {cabezas}"

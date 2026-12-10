@@ -68,3 +68,45 @@ Resultado local: 123 pruebas unitarias en verde (incluye `test_dto_validations` 
 - La migración no se ha ejecutado contra PostgreSQL en esta sesión. Antes de aplicarla se requiere respaldo verificado y ensayo sobre una copia real.
 - `backend/schema.sql` es un snapshot; para garantizar paridad total con el estado de todos los modelos debe regenerarse desde SQLModel en el entorno de desarrollo y compararse con las migraciones.
 - No se afirma que las pruebas previas (123 unitarias y frontend con una excepción ajena) validen estos cambios nuevos.
+
+
+## 2026-12-01 — Corrección de presentación decimal por módulos
+
+### Criterio aplicado
+- Se uniformó la presentación de cantidades comerciales, existencias, precios, importes y saldos a dos decimales en las pantallas y documentos de Compras, Ventas, Inventario, Reportes y Proyectos.
+- Se mantuvieron los cálculos internos con Decimal/valores originales; los cambios de interfaz se limitaron al formato de presentación.
+- Se habilitó la entrada de cantidades fraccionarias con paso de 0.01 en formularios comerciales de anexos, liquidaciones, ventas y movimientos de inventario, sustituyendo parseos enteros por decimales donde correspondía.
+- Se mantuvo la exclusión total de Ficha de Costo; no se modificaron sus modelos, DTO, cálculos, migraciones ni componentes.
+
+### Archivos frontend actualizados
+- Compras: creación y consulta de liquidaciones, productos en liquidación y anexos.
+- Ventas: ventas en efectivo, selector de productos, facturas, ofertas y sus detalles/documentos.
+- Inventario: movimientos, recepciones, formularios de movimiento/ajuste y listado de productos.
+- Reportes: movimientos por dependencia y por producto.
+- Proyectos: tareas por etapa y documento de factura.
+
+### Validación
+- Cambios registrados en esta revisión de la rama `dev`.
+- Pendiente ejecutar los chequeos TypeScript/lint y las suites frontend/backend en un entorno con dependencias instaladas; no se considera validado por CI hasta que esos procesos finalicen.
+
+
+## 2026-12-03 — Corrección en migración ETL: cálculo en liquidaciones
+
+### Reglas financieras confirmadas
+- `liquidacion.importe` y `persona_liquidacion.importe` conservan el importe bruto de `artista_liquidacion.importe`.
+- `comision_gestion_importe` / `importe_agencia` se calculan sobre el importe bruto: `importe * porcientocaguayo / 100`.
+- `tributario_monto` se calcula sobre `devengado`: `devengado * tributario / 100`.
+- `comision_bancaria` se transforma de porcentaje legado a importe monetario sobre el bruto: `importe * comision_bancaria_porcentaje / 100`.
+- Los porcentajes del dump se mantienen como porcentajes en sus campos de porcentaje. Los importes derivados se redondean a dos decimales con ROUND_HALF_UP.
+- `neto_pagar` se conserva como dato monetario independiente y no se sustituye por el bruto.
+
+### Saldo de proyectos
+- La Fase O ya calcula el saldo inicial con la suma de `neto_pagar`.
+- La Fase P ahora guarda el bruto en `persona_liquidacion.importe` y mantiene el neto en `neto_pagar`.
+- El repositorio de servicios descuenta `neto_pagar` de `persona_etapa.por_cobrar`; el verificador ETL comprueba el mismo invariante.
+- No se altera la fórmula financiera general del servicio; únicamente la base utilizada para calcular el total liquidado que reduce el saldo.
+
+### Validación
+- Se añadieron/actualizaron pruebas unitarias de conversión porcentual y separación entre bruto y neto.
+- No se ejecutó una base PostgreSQL ni el volcado comercial en esta sesión; las pruebas que dependen de `dumps/comercial.sql` requieren ese archivo.
+- No se creó pull request. El trabajo queda en la rama de corrección para revisión posterior.

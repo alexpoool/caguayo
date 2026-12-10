@@ -46,6 +46,8 @@ import {
   SearchSelect,
   IconButton,
   MobileRecordCard,
+  FilterButton,
+  FilterModal,
 } from '@/shared/ui/components';
 
 const hoyISO = () => toISODateLocal();
@@ -121,11 +123,16 @@ export function AsistenciaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   const [filtroDepto, setFiltroDepto] = useState<number | ''>('');
   const [filtroEstado, setFiltroEstado] = useState<RrhhEstadoAsistencia | ''>('');
-  const [filtroEmpleado, setFiltroEmpleado] = useState<number | ''>('');
+  const [filtroEmpleado] = useState<number | ''>('');
   const [busqueda, setBusqueda] = useState('');
   // Por defecto la tabla muestra el día de hoy; las fechas se pueden cambiar.
   const [desde, setDesde] = useState(hoyISO());
   const [hasta, setHasta] = useState(hoyISO());
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftDesde, setDraftDesde] = useState(hoyISO());
+  const [draftHasta, setDraftHasta] = useState(hoyISO());
+  const [draftFiltroEstado, setDraftFiltroEstado] = useState<RrhhEstadoAsistencia | ''>('');
+  const [draftFiltroDepto, setDraftFiltroDepto] = useState<number | ''>('');
   /** El resumen (del día o del rango filtrado) se abre en un modal. */
   const [modalResumen, setModalResumen] = useState(false);
 
@@ -402,13 +409,30 @@ export function AsistenciaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             : `Hoy, ${fmtFecha(hoy)}`;
 
   const limpiarFiltros = () => {
-    setBusqueda('');
-    setFiltroEstado('');
-    setFiltroDepto('');
-    setFiltroEmpleado('');
-    setDesde(hoy);
-    setHasta(hoy);
+    setDraftDesde(hoy);
+    setDraftHasta(hoy);
+    setDraftFiltroEstado('');
+    setDraftFiltroDepto('');
   };
+
+  const abrirFiltros = () => {
+    setDraftDesde(desde);
+    setDraftHasta(hasta);
+    setDraftFiltroEstado(filtroEstado);
+    setDraftFiltroDepto(filtroDepto);
+    setFilterOpen(true);
+  };
+
+  const aplicarFiltros = () => {
+    setDesde(draftDesde);
+    setHasta(draftHasta);
+    setFiltroEstado(draftFiltroEstado);
+    setFiltroDepto(draftFiltroDepto);
+    setFilterOpen(false);
+  };
+
+  const filtrosModalActivos =
+    desde !== hoy || hasta !== hoy || filtroEstado !== '' || filtroDepto !== '';
 
   // ── Estado del día elegido (empleado + fecha) ────────────────────────────
   const hayEntrada = Boolean(marcacionDia?.hora_entrada);
@@ -626,51 +650,50 @@ export function AsistenciaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 className="pl-9"
               />
             </div>
+            <FilterButton onClick={abrirFiltros} active={filtrosModalActivos} />
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <DateInput
-              value={desde}
-              onChange={(iso) => setDesde(iso)}
-              title="Desde"
-              wrapperClassName="w-44"
-            />
-            <DateInput
-              value={hasta}
-              onChange={(iso) => setHasta(iso)}
-              title="Hasta"
-              wrapperClassName="w-44"
-            />
-            <select
-              value={filtroEstado}
-              onChange={(e) => setFiltroEstado(e.target.value as RrhhEstadoAsistencia | '')}
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-            >
-              <option value="">Todos los estados</option>
-              {RRHH_ESTADOS_ASISTENCIA.map((e) => (
-                <option key={e.valor} value={e.valor}>
-                  {e.etiqueta}
-                </option>
-              ))}
-            </select>
-            <select
-              value={filtroDepto}
-              onChange={(e) => setFiltroDepto(e.target.value === '' ? '' : Number(e.target.value))}
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-            >
-              <option value="">Todos los departamentos</option>
-              {departamentos.map((d) => (
-                <option key={d.id_departamento} value={d.id_departamento}>
-                  {d.nombre}
-                </option>
-              ))}
-            </select>
-            {hayFiltroActivo && (
-              <Button variant="ghost" size="sm" onClick={limpiarFiltros}>
-                <X className="h-4 w-4" />
-                Limpiar
-              </Button>
-            )}
-          </div>
+          <FilterModal
+            isOpen={filterOpen}
+            onClose={() => setFilterOpen(false)}
+            onApply={aplicarFiltros}
+            onClear={limpiarFiltros}
+            title="Filtros de asistencia"
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="asistencia-desde">Desde</Label>
+                <DateInput value={draftDesde} onChange={setDraftDesde} title="Desde" wrapperClassName="mt-1 w-full" />
+              </div>
+              <div>
+                <Label htmlFor="asistencia-hasta">Hasta</Label>
+                <DateInput value={draftHasta} onChange={setDraftHasta} title="Hasta" wrapperClassName="mt-1 w-full" />
+              </div>
+              <div>
+                <Label htmlFor="asistencia-estado">Estado</Label>
+                <select
+                  id="asistencia-estado"
+                  value={draftFiltroEstado}
+                  onChange={(e) => setDraftFiltroEstado(e.target.value as RrhhEstadoAsistencia | '')}
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                >
+                  <option value="">Todos los estados</option>
+                  {RRHH_ESTADOS_ASISTENCIA.map((e) => <option key={e.valor} value={e.valor}>{e.etiqueta}</option>)}
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="asistencia-departamento">Departamento</Label>
+                <select
+                  id="asistencia-departamento"
+                  value={draftFiltroDepto}
+                  onChange={(e) => setDraftFiltroDepto(e.target.value === '' ? '' : Number(e.target.value))}
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                >
+                  <option value="">Todos los departamentos</option>
+                  {departamentos.map((d) => <option key={d.id_departamento} value={d.id_departamento}>{d.nombre}</option>)}
+                </select>
+              </div>
+            </div>
+          </FilterModal>
         </CardHeader>
         <CardContent>
           {isLoading ? (

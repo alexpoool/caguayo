@@ -9,6 +9,6 @@ export interface NuevaCuenta {
   id_moneda?: number;
   numero_cuenta: string;
   direccion: string;
-  tipo_cuenta?: string;
+  id_tipo_cuenta?: number;
   principal?: boolean;
 }

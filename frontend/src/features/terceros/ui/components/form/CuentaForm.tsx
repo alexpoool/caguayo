@@ -1,12 +1,13 @@
 import React from "react";
 import { Label, Input } from "@/shared/ui/components";
 import { Banknote, User, Landmark, Hash, Type, Globe } from "lucide-react";
-import type { Cuenta, Moneda } from "../../../domain/terceros";
+import type { Cuenta, Moneda, TipoCuenta } from "../../../domain/terceros";
 
 export interface CuentaFormProps {
   datos: Partial<Cuenta>;
   setDatos: React.Dispatch<React.SetStateAction<Partial<Cuenta>>>;
   monedas: Moneda[];
+  tiposCuenta: TipoCuenta[];
   formErrors?: Record<string, string>;
 }
 
@@ -14,6 +15,7 @@ export const CuentaForm: React.FC<CuentaFormProps> = ({
   datos,
   setDatos,
   monedas,
+  tiposCuenta,
   formErrors = {},
 }) => {
   return (
@@ -39,6 +41,18 @@ export const CuentaForm: React.FC<CuentaFormProps> = ({
               {m.denominacion}
             </option>
           ))}
+        </select>
+      </div>
+
+      <div className="space-y-2">
+        <Label className="flex items-center gap-2 text-gray-700">Tipo de cuenta</Label>
+        <select
+          className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
+          value={datos.id_tipo_cuenta ?? ""}
+          onChange={(e) => setDatos({ ...datos, id_tipo_cuenta: e.target.value ? Number(e.target.value) : undefined })}
+        >
+          <option value="">Seleccione un tipo de cuenta</option>
+          {tiposCuenta.map((tipo) => <option key={tipo.id_tipo_cuenta} value={tipo.id_tipo_cuenta}>{tipo.nombre}</option>)}
         </select>
       </div>
 

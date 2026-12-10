@@ -84,13 +84,9 @@ async def _recalcular_promedio(db: AsyncSession, evaluacion: RrhhEvaluacion) -> 
     evaluacion.updated_at = datetime.now()
     db.add(evaluacion)
 
-    # Los pagos por resultado del periodo se recalculan automáticamente.
-    if evaluacion.periodo_evaluacion_id:
-        from src.services.rrhh_pago_resultado_service import (
-            recalcular_lotes_periodo,
-        )
-
-        await recalcular_lotes_periodo(db, evaluacion.periodo_evaluacion_id)
+    # Los lotes de pago por resultado guardan una fotografía de las
+    # puntuaciones e importes al generarse. Editar una evaluación después
+    # no debe alterar pagos ya emitidos; los nuevos lotes usarán la nueva nota.
 
 
 async def recalcular_promedios_empleado(db: AsyncSession, empleado_id: int) -> None:
@@ -594,8 +590,6 @@ class RrhhEvaluacionService:
         evaluacion = await self._buscar_o_404(db, id)
         self._exigir_activa(evaluacion)
         datos = obj_in.model_dump(exclude_unset=True)
-        periodo_anterior = evaluacion.periodo_evaluacion_id
-
         # Los campos de periodo y unicidad se revalidan si cambian.
         if "evaluador_id" in datos:
             await self._validar_empleados_del_evaluador(db, datos["evaluador_id"])
@@ -641,18 +635,6 @@ class RrhhEvaluacionService:
         db.add(evaluacion)
         await db.commit()
         await db.refresh(evaluacion)
-
-        # Si cambió de periodo, los lotes de ambos periodos deben recalcularse.
-        if periodo_anterior != evaluacion.periodo_evaluacion_id:
-            from src.services.rrhh_pago_resultado_service import (
-                recalcular_lotes_periodo,
-            )
-
-            if periodo_anterior:
-                await recalcular_lotes_periodo(db, periodo_anterior)
-            if evaluacion.periodo_evaluacion_id:
-                await recalcular_lotes_periodo(db, evaluacion.periodo_evaluacion_id)
-            await db.commit()
 
         resolucion = await self._resolucion_listado(db, [evaluacion])
         return self._construir_listado(evaluacion, resolucion)

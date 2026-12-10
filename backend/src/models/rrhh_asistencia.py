@@ -15,7 +15,7 @@ class RrhhAsistencia(SQLModel, table=True):
     __tablename__ = "asistencia"
     __table_args__ = (
         CheckConstraint(
-            "hora_entrada IS NULL OR hora_salida IS NULL OR hora_salida > hora_entrada",
+            "hora_entrada IS NULL OR hora_salida IS NULL OR hora_salida <> hora_entrada",
             name="chk_asistencia_horas",
         ),
         CheckConstraint(

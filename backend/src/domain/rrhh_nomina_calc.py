@@ -20,6 +20,8 @@ la nómina. Ya no existen tablas puente: el detalle congelado vive en
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
+from src.core.config import settings
+
 DOS_DECIMALES = Decimal("0.01")
 
 # Un porcentaje no puede superar el 100 % del salario.
@@ -164,9 +166,9 @@ def neto(bruto: Decimal, deducciones: Decimal) -> Decimal:
 # Cálculo del lote de nómina (Fase 6 v2)
 # ═══════════════════════════════════════════════════════════════════════════
 
-# Salario medio del país con el que se calcula el tramo gravable del impuesto.
-# Es una variable global porque se actualiza cada año (decisión del usuario).
-SALARIO_PROMEDIO = Decimal("3920.00")
+# Salario promedio de referencia para el cálculo fiscal. Se configura por
+# despliegue con RRHH_SALARIO_PROMEDIO y conserva el valor histórico por defecto.
+SALARIO_PROMEDIO = settings.RRHH_SALARIO_PROMEDIO
 
 
 def pago_por_horas(

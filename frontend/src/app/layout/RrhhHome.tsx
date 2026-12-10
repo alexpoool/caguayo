@@ -1,13 +1,10 @@
 import { Link } from 'react-router-dom';
 import {
   Users,
-  Building2,
-  Briefcase,
   Clock,
   TrendingUp,
   ClipboardList,
   FileText,
-  Settings,
   CalendarDays,
   Award,
   BarChart3,
@@ -25,31 +22,6 @@ interface SubmoduloCard {
 }
 
 const SUBMODULOS: SubmoduloCard[] = [
-  {
-    id: 'catalogos',
-    nombre: 'Catálogos',
-    descripcion:
-      'Contratos, bonificaciones, deducciones, pagos, departamentos, puestos, tipos de evaluación y calificaciones.',
-    icon: <Settings className="h-5 w-5" />,
-    fase: 1,
-    ruta: '/rrhh/catalogos',
-  },
-  {
-    id: 'departamentos',
-    nombre: 'Departamentos',
-    descripcion: 'Estructura de departamentos y sus responsables.',
-    icon: <Building2 className="h-5 w-5" />,
-    fase: 2,
-    ruta: '/rrhh/catalogos?tab=departamentos',
-  },
-  {
-    id: 'puestos',
-    nombre: 'Puestos',
-    descripcion: 'Puestos de trabajo y rangos salariales.',
-    icon: <Briefcase className="h-5 w-5" />,
-    fase: 2,
-    ruta: '/rrhh/catalogos?tab=puestos',
-  },
   {
     id: 'empleados',
     nombre: 'Empleados',

@@ -1,176 +1,133 @@
 #!/usr/bin/env bash
-# =============================================================================
-#  🌴 Caguayo — Script de Desarrollo
-#  Menú clásico: ERP + Kafka opcional
-# =============================================================================
-
-# ── Colores y formato ──────────────────────────────────────────────────────
-R='\033[1;31m'    # Rojo bold
-G='\033[1;32m'    # Verde bold
-Y='\033[1;33m'    # Amarillo bold
-B='\033[1;34m'    # Azul bold
-M='\033[1;35m'    # Magenta bold
-C='\033[1;36m'    # Cian bold
-W='\033[1;37m'    # Blanco bold
-D='\033[0m'       # Reset
-DIM='\033[2m'     # Dim
-UL='\033[4m'      # Underline
-BG_R='\033[41m'   # Background rojo
-BG_G='\033[42m'   # Background verde
-BG_B='\033[44m'   # Background azul
-BG_M='\033[45m'   # Background magenta
-BG_C='\033[46m'   # Background cian
-
-# El menú clásico delega operaciones al gestor seguro de este checkout.
+# Caguayo dashboard; scripts/dev.py remains the service manager.
+set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+SESSION="caguayo-dev-$(printf '%s' "$ROOT_DIR" | cksum | awk '{print $1}')"
+LOG_VIEWER="$ROOT_DIR/scripts/dev-logs.sh"
 
-print_banner() {
-  echo ""
-  echo -e "${BG_M}${W}                                                                    ${D}"
-  echo -e "${BG_M}${W}   🌴  C A G U A Y O   —   SISTEMA DE GESTIÓN  🌴               ${D}"
-  echo -e "${BG_M}${W}                                                                    ${D}"
-  echo ""
-}
-
-section() {
-  echo ""
-  echo -e "${B}   ┌─────────────────────────────────────────────────────────┐${D}"
-  echo -e "${B}   │${D}  $1"
-  echo -e "${B}   └─────────────────────────────────────────────────────────┘${D}"
-  echo ""
-}
-
-ok() {
-  echo -e "   ${BG_G}${W} ✔ ${D} ${G}$1${D}"
-}
-
-warn() {
-  echo -e "   ${Y}⚠ ${D} ${Y}$1${D}"
-}
-
-fail() {
-  echo -e "   ${BG_R}${W} ✘ ${D} ${R}$1${D}"
-}
-
-info() {
-  echo -e "   ${C}ℹ ${D} ${DIM}$1${D}"
-}
-
-step() {
-  echo -e "   ${M}▸${D} ${W}$1${D} ${DIM}...${D}"
-}
+# Colores del menú: se desactivan en salidas no interactivas y con NO_COLOR.
+if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-}" != "dumb" ]] && command -v tput >/dev/null 2>&1; then
+  # Obtener secuencias reales según la capacidad de la terminal/tmux.
+  C_RESET="$(tput sgr0 2>/dev/null || true)"
+  C_BOLD="$(tput bold 2>/dev/null || true)"
+  C_DIM="$(tput dim 2>/dev/null || true)"
+  C_CYAN="$(tput setaf 6 2>/dev/null || true)"
+  C_BLUE="$(tput setaf 4 2>/dev/null || true)"
+  C_GREEN="$(tput setaf 2 2>/dev/null || true)"
+  C_MAGENTA="$(tput setaf 5 2>/dev/null || true)"
+  C_RED="$(tput setaf 1 2>/dev/null || true)"
+else
+  C_RESET='' C_BOLD='' C_DIM='' C_CYAN='' C_BLUE=''
+  C_GREEN='' C_MAGENTA='' C_RED=''
+fi
 
 run_dev() (
   cd "$ROOT_DIR/backend" || exit 1
-  if [[ -x .venv/bin/python ]]; then
-    exec .venv/bin/python "$ROOT_DIR/scripts/dev.py" "$@"
-  fi
-  if ! command -v uv >/dev/null 2>&1; then
-    fail "Instala uv y ejecuta uv sync desde backend."
-    exit 1
-  fi
+  if [[ -x .venv/bin/python ]]; then exec .venv/bin/python "$ROOT_DIR/scripts/dev.py" "$@"; fi
+  command -v uv >/dev/null 2>&1 || { printf 'Falta uv; ejecuta uv sync en backend.\n'; exit 1; }
   exec uv run --no-sync python "$ROOT_DIR/scripts/dev.py" "$@"
 )
+run_action() { run_dev "$@" || printf "\n  La operación terminó con errores. Revisa el panel de logs.\n"; }
+line() { printf '%b%s%b\n' "$C_DIM" '------------------------------------------------------------' "$C_RESET"; }
+menu_title() { printf '\n%b%b%s%b\n' "$C_BOLD" "$C_CYAN" "$1" "$C_RESET"; }
+menu_option() { printf '  %b%2s.%b %b%s%b\n' "$C_MAGENTA" "$1" "$C_RESET" "$C_GREEN" "$2" "$C_RESET"; }
+pause() { printf '\n  Pulsa Enter para volver al menú... '; read -r _ || true; }
 
-do_start() {
-  section "🚀 ${W}Iniciando Backend + Frontend${D}"
-  # Como en el lanzador clásico, no bloquear el ERP por migraciones de mensajería.
-  # El gestor sigue comprobando PostgreSQL y muestra las migraciones pendientes.
-  if run_dev start --allow-unmigrated "$@"; then
-    ok "Sistema activo"
-    info "Frontend: http://localhost:5173"
-    info "Backend:  http://localhost:8000"
-    info "API Docs: http://localhost:8000/docs"
-    info "Kafka es opcional; no se inicia con el ERP."
-    return 0
+menu() {
+  local choice database
+  while true; do
+    clear 2>/dev/null || true
+    menu_title 'CAGUAYO | ENTORNO DE DESARROLLO'
+    line
+    printf '  %bProyecto:%b %s\n' "$C_BLUE" "$C_RESET" "$ROOT_DIR"
+    line
+    menu_title 'SERVICIOS ERP'
+    menu_option 1 'Iniciar Backend + Frontend'
+    menu_option 2 'Detener servicios'
+    menu_option 3 'Reiniciar servicios'
+    menu_option 4 'Consultar estado'
+    menu_title 'HERRAMIENTAS'
+    menu_option 5 'Diagnóstico de PostgreSQL'
+    menu_option 6 'Kafka: estado'
+    menu_option 7 'Kafka: iniciar'
+    menu_option 8 'Kafka: detener'
+    menu_option 9 'Kafka: logs'
+    menu_option 10 'Migrar base de datos'
+    menu_title 'VISOR'
+    menu_option 11 'Enfocar panel de logs'
+    printf '  %b 0.%b %bSalir (los servicios permanecen activos)%b\n' "$C_RED" "$C_RESET" "$C_DIM" "$C_RESET"
+    line
+    printf '  Selecciona una opción: '
+    read -r choice || choice=0
+    case "$choice" in
+      1) run_action start --allow-unmigrated ;;
+      2) run_action stop ;;
+      3) run_action restart --allow-unmigrated ;;
+      4) run_action status ;;
+      5) run_action doctor ;;
+      6) run_action kafka status ;;
+      7) run_action kafka start ;;
+      8) run_action kafka stop ;;
+      9) run_action kafka logs ;;
+      10)
+        printf '  Nombre de la base de datos: '
+        read -r database || database=""
+        [[ -n "$database" ]] && run_action migrate "$database" || printf '  Operación cancelada.\n'
+        ;;
+      11)
+        # Salir de copy-mode: si el panel quedó congelado al hacer scroll, los
+        # logs seguirían sin verse aunque el visor esté activo.
+        tmux select-pane -t "$SESSION:dashboard.1" 2>/dev/null || true
+        tmux send-keys -t "$SESSION:dashboard.1" -X cancel 2>/dev/null || true
+        ;;
+      0)
+        printf '\n  Dashboard cerrado. Los servicios continúan activos.\n'
+        tmux kill-session -t "$SESSION" 2>/dev/null || true
+        return 0
+        ;;
+      *) printf '\n  Opción no válida.\n' ;;
+    esac
+    pause
+  done
+}
+
+launch_dashboard() {
+  command -v tmux >/dev/null 2>&1 || {
+    printf 'No se encontró tmux. Instálalo para usar el dashboard dividido.\n'
+    printf 'Ubuntu/Debian: sudo apt install tmux\nFedora: sudo dnf install tmux\nArch: sudo pacman -S tmux\n'
+    exit 1
+  }
+  [[ -z "${TMUX:-}" ]] || { printf 'Ejecuta scripts/dev.sh desde una terminal fuera de tmux.\n'; exit 1; }
+  if tmux has-session -t "$SESSION" 2>/dev/null; then exec tmux attach-session -t "$SESSION"; fi
+
+  tmux new-session -d -s "$SESSION" -n dashboard "bash '$ROOT_DIR/scripts/dev.sh' --menu"
+  tmux split-window -h -p 60 -t "$SESSION:dashboard" "bash '$LOG_VIEWER' '$ROOT_DIR'"
+  tmux set-option -t "$SESSION" mouse on
+  tmux set-option -t "$SESSION" status off
+  tmux set-window-option -t "$SESSION:dashboard" pane-border-status top
+  tmux set-window-option -t "$SESSION:dashboard" pane-border-format ' #{pane_title} '
+  tmux set-window-option -t "$SESSION:dashboard" mode-keys vi
+  tmux set-window-option -t "$SESSION:dashboard" pane-border-style default
+  tmux set-window-option -t "$SESSION:dashboard" pane-active-border-style default
+
+  local clipboard=""
+  if command -v wl-copy >/dev/null 2>&1; then clipboard="wl-copy"
+  elif command -v xclip >/dev/null 2>&1; then clipboard="xclip -selection clipboard"
+  elif command -v xsel >/dev/null 2>&1; then clipboard="xsel --clipboard --input"
+  elif command -v pbcopy >/dev/null 2>&1; then clipboard="pbcopy"
   fi
-  fail "No se pudo iniciar el ERP. Consulta logs."
-  return 1
+  if [[ -n "$clipboard" ]]; then
+    tmux set-option -t "$SESSION" set-clipboard on
+    tmux bind-key -T copy-mode-vi y send-keys -X copy-pipe-and-cancel "$clipboard"
+    tmux bind-key -T copy-mode-vi MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel "$clipboard"
+  fi
+  tmux select-pane -t "$SESSION:dashboard.0" -T 'CAGUAYO | CONTROL'
+  tmux select-pane -t "$SESSION:dashboard.1" -T 'CAGUAYO | LOGS'
+  tmux select-pane -t "$SESSION:dashboard.0"
+  exec tmux attach-session -t "$SESSION"
 }
 
-do_stop() {
-  section "🛑 ${W}Deteniendo servicios${D}"
-  run_dev stop
-}
-
-do_restart() {
-  section "🔄 ${W}Reiniciando servicios${D}"
-  run_dev restart --allow-unmigrated "$@"
-}
-
-do_status() {
-  section "📊 ${W}Estado de servicios${D}"
-  run_dev status
-}
-
-do_kafka() {
-  section "Kafka · $1"
-  run_dev kafka "$@"
-}
-
-cleanup() {
-  trap - INT TERM
-  echo ""
-  do_stop || { fail "No se pudieron detener todos los servicios del ERP."; exit 1; }
-  echo -e "${M}   🌴 ¡Hasta luego!${D}"
-  info "Kafka conserva su estado; usa Kafka stop para detenerlo."
-  exit 0
-}
-
-# Los comandos directos mantienen la compatibilidad con setup.sh y Termux.
-if (( $# > 0 )); then
-  case "$1" in
-    start) shift; run_dev start --allow-unmigrated "$@" ;;
-    restart) shift; run_dev restart --allow-unmigrated "$@" ;;
-    *) run_dev "$@" ;;
-  esac
-  exit $?
-fi
-
-# No abrir el menú si no hay terminal interactiva.
-if [[ ! -t 0 ]]; then
-  run_dev --help
-  exit 2
-fi
-
-print_banner
-
-show_menu() {
-  echo -e "   ${C}╔═══════════════════════════════════════════════════════╗${D}"
-  echo -e "   ${C}║${D}  ${W}1)${D}  ${G}▶ Start${D}    Iniciar servicios                      ${C}║${D}"
-  echo -e "   ${C}║${D}  ${W}2)${D}  ${R}■ Stop${D}     Detener servicios                     ${C}║${D}"
-  echo -e "   ${C}║${D}  ${W}3)${D}  ${Y}↻ Restart${D}  Reiniciar servicios                   ${C}║${D}"
-  echo -e "   ${C}║${D}  ${W}4)${D}  ${B}📊 Status${D}  Ver estado de servicios                ${C}║${D}"
-  echo -e "   ${C}║${D}  ${W}5)${D}  ${M}✕ Exit${D}     Salir y detener el ERP                 ${C}║${D}"
-  echo -e "   ${C}╠════════════ Kafka (opcional) ═════════════════════════╣${D}"
-  echo -e "   ${C}║${D}  ${W}6)${D}  ${G}▶ Kafka Start${D}   Iniciar broker                   ${C}║${D}"
-  echo -e "   ${C}║${D}  ${W}7)${D}  ${R}■ Kafka Stop${D}    Detener broker                   ${C}║${D}"
-  echo -e "   ${C}║${D}  ${W}8)${D}  ${B}Kafka Status${D}    Estado del broker                ${C}║${D}"
-  echo -e "   ${C}║${D}  ${W}9)${D}  ${B}Kafka Logs${D}      Registros del broker             ${C}║${D}"
-  echo -e "   ${C}╠═══════════════════════════════════════════════════════╣${D}"
-  echo -e "   ${C}║${D}  ${W}10)${D} Logs    Registros del ERP                         ${C}║${D}"
-  echo -e "   ${C}║${D}  ${W}11)${D} Doctor  Diagnosticar PostgreSQL                    ${C}║${D}"
-  echo -e "   ${C}╚═══════════════════════════════════════════════════════╝${D}"
-  echo -ne "   ${DIM}Selecciona una opción:${D} "
-}
-
-trap cleanup INT TERM
-while true; do
-  show_menu
-  read -r choice || cleanup
-  case "$choice" in
-    1|start|Start) do_start ;;
-    2|stop|Stop) do_stop ;;
-    3|restart|Restart) do_restart ;;
-    4|status|Status) do_status ;;
-    0|5|exit|Exit|quit|Quit) cleanup ;;
-    6) do_kafka start ;;
-    7) do_kafka stop ;;
-    8) do_kafka status ;;
-    9) do_kafka logs ;;
-    10|logs) run_dev logs all ;;
-    11|doctor) run_dev doctor ;;
-    *) warn "Opción no válida" ;;
-  esac
-  echo ""
-done
+if [[ $# -gt 0 && "$1" != "--menu" ]]; then run_dev "$@"; exit $?; fi
+if [[ "${1:-}" == "--menu" ]]; then menu; exit $?; fi
+if [[ ! -t 0 ]]; then run_dev --help; exit 2; fi
+launch_dashboard

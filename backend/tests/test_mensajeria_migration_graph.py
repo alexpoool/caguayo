@@ -15,7 +15,7 @@ def test_merge_mensajeria_uses_only_effective_heads():
         "rename_comision_gestion",
         "add_liquidacion_referencias",
     }
-    assert script.get_heads() == ["hide_personal_chats_20261201"]
+    assert script.get_heads() == ["rrhh_turnos_nocturnos"]
 
     def ancestors(revision):
         seen = set()

@@ -31,6 +31,7 @@ import {
   MobileRecordCard,
 } from "@/shared/ui/components";
 import type { Grupo, GrupoCreate, GrupoUpdate } from "../domain/administracion";
+import { FUNCIONALIDADES_CATALOGO, FUNCIONALIDADES_POR_MODULO, MODULOS_GESTION } from "@/config/rutas";
 
 const GRUPO_FORM_ID = "grupo-form";
 
@@ -39,83 +40,10 @@ interface Modulo {
   funcionalidades: string[];
 }
 
-const MODULOS: Modulo[] = [
-  {
-    nombre: "Compra",
-    funcionalidades: [
-      "proveedores",
-      "convenios",
-      "anexos",
-      "productos_liquidacion",
-      "liquidaciones",
-    ],
-  },
-  {
-    nombre: "Venta",
-    funcionalidades: [
-      "clientes",
-      "contratos",
-      "suplementos",
-      "facturas",
-      "venta_efectivo",
-    ],
-  },
-  {
-    nombre: "Proyectos",
-    funcionalidades: [
-      "servicios",
-      "solicitudes",
-      "realizadores",
-      "proyectos",
-      "facturas_servicio",
-      "ofertas",
-      "pre_facturas",
-      "liquidaciones_servicio",
-    ],
-  },
-  {
-    nombre: "Inventario",
-    funcionalidades: ["movimientos", "pendientes", "productos"],
-  },
-  {
-    nombre: "Administración",
-    funcionalidades: ["usuarios", "grupos", "monedas", "dependencias", "configuracion", "cuentas", "backups"],
-  },
-  {
-    nombre: "Reportes",
-    funcionalidades: [
-      "reporte_existencias",
-      "reporte_movimientos_dependencia",
-      "reporte_movimientos_producto",
-      "reporte_proveedores",
-      "reporte_clientes",
-      "reporte_proyectos",
-      "reporte_creadores",
-      "reporte_desempeno",
-      "reporte_liquidaciones",
-      "reporte_onat",
-      "reporte_mincult",
-    ],
-  },
-  {
-    nombre: "RRHH",
-    funcionalidades: [
-      "rrhh_empleados",
-      "rrhh_departamentos",
-      "rrhh_puestos",
-      "rrhh_asistencia",
-      "rrhh_solicitudes",
-      "rrhh_deducciones",
-      "rrhh_bonificaciones",
-      "rrhh_nomina",
-      "rrhh_pagos",
-      "rrhh_evaluaciones",
-      "rrhh_catalogos",
-      "rrhh_reportes",
-      "rrhh_auditoria",
-    ],
-  },
-];
+const MODULOS: Modulo[] = MODULOS_GESTION.map(({ id, label }) => ({
+  nombre: label,
+  funcionalidades: [...new Set(FUNCIONALIDADES_POR_MODULO[id])],
+}));
 
 export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
   const queryClient = useQueryClient();
@@ -147,7 +75,20 @@ export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
 
   const { data: funcionalidades = [] } = useQuery({
     queryKey: ["funcionalidades"],
-    queryFn: () => casosUso.getFuncionalidades(),
+    queryFn: async () => {
+      const catalogoBackend = await casosUso.getCatalogoFuncionalidades();
+      const frontend = [...FUNCIONALIDADES_CATALOGO].sort();
+      const backend = [...catalogoBackend].sort();
+      if (
+        frontend.length !== backend.length ||
+        frontend.some((nombre, index) => nombre !== backend[index])
+      ) {
+        throw new Error(
+          "El catálogo de funcionalidades del frontend no coincide con el backend",
+        );
+      }
+      return casosUso.asegurarFuncionalidades(frontend);
+    },
   });
 
   const { data: usuarios = [] } = useQuery({
@@ -237,8 +178,25 @@ export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
       const newFuncionalidades = [...new Set([...current, ...funcsDelModulo])];
       setGrupoForm({ ...grupoForm, funcionalidades: newFuncionalidades });
     } else {
+      // Una misma funcionalidad puede aparecer en varios sidebars (por ejemplo,
+      // Proveedores en Terceros y Compra). Conservamos ese permiso compartido
+      // cuando el otro módulo mantiene seleccionadas funcionalidades propias.
+      const compartidasConOtrosModulos = new Set<number>();
+      for (const otro of MODULOS.filter((item) => item.nombre !== modulo.nombre)) {
+        const idsOtroModulo = funcionalidades
+          .filter((f) => otro.funcionalidades.includes(f.nombre))
+          .map((f) => f.id_funcionalidad);
+        const conservaAccesoPropio = idsOtroModulo.some(
+          (id) => current.includes(id) && !funcsDelModulo.includes(id),
+        );
+        if (conservaAccesoPropio) {
+          idsOtroModulo
+            .filter((id) => funcsDelModulo.includes(id) && current.includes(id))
+            .forEach((id) => compartidasConOtrosModulos.add(id));
+        }
+      }
       const newFuncionalidades = current.filter(
-        (id) => !funcsDelModulo.includes(id)
+        (id) => !funcsDelModulo.includes(id) || compartidasConOtrosModulos.has(id),
       );
       setGrupoForm({ ...grupoForm, funcionalidades: newFuncionalidades });
     }

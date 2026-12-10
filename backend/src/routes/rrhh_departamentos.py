@@ -7,7 +7,7 @@ Prefijo `/rrhh/departamentos` y `/rrhh/puestos`. Siguen el patrón del proyecto:
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
-from src.utils.auth import verify_auth
+from src.utils.auth import require_funcionalidad, verify_auth
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.database.connection import get_session
@@ -64,6 +64,7 @@ async def obtener_departamento(
 )
 async def crear_departamento(
     departamento: RrhhDepartamentoCreate,
+    _usuario: dict = Depends(require_funcionalidad("rrhh_catalogos")),
     db: AsyncSession = Depends(get_session),
 ):
     return await rrhh_departamento_service.create(db, departamento)
@@ -75,6 +76,7 @@ async def crear_departamento(
 async def actualizar_departamento(
     departamento_id: int,
     departamento: RrhhDepartamentoUpdate,
+    _usuario: dict = Depends(require_funcionalidad("rrhh_catalogos")),
     db: AsyncSession = Depends(get_session),
 ):
     return await rrhh_departamento_service.update(db, departamento_id, departamento)
@@ -83,6 +85,7 @@ async def actualizar_departamento(
 @rrhh_departamentos_router.delete("/{departamento_id}")
 async def eliminar_departamento(
     departamento_id: int,
+    _usuario: dict = Depends(require_funcionalidad("rrhh_catalogos")),
     db: AsyncSession = Depends(get_session),
 ):
     """Elimina el departamento; si tiene puestos o empleados, lo desactiva."""
@@ -120,6 +123,7 @@ async def obtener_puesto(
 @rrhh_puestos_router.post("", response_model=RrhhPuestoRead, status_code=201)
 async def crear_puesto(
     puesto: RrhhPuestoCreate,
+    _usuario: dict = Depends(require_funcionalidad("rrhh_catalogos")),
     db: AsyncSession = Depends(get_session),
 ):
     return await rrhh_puesto_service.create(db, puesto)
@@ -129,6 +133,7 @@ async def crear_puesto(
 async def actualizar_puesto(
     puesto_id: int,
     puesto: RrhhPuestoUpdate,
+    _usuario: dict = Depends(require_funcionalidad("rrhh_catalogos")),
     db: AsyncSession = Depends(get_session),
 ):
     return await rrhh_puesto_service.update(db, puesto_id, puesto)
@@ -137,6 +142,7 @@ async def actualizar_puesto(
 @rrhh_puestos_router.delete("/{puesto_id}")
 async def eliminar_puesto(
     puesto_id: int,
+    _usuario: dict = Depends(require_funcionalidad("rrhh_catalogos")),
     db: AsyncSession = Depends(get_session),
 ):
     """Elimina el puesto; si tiene empleados asignados, lo desactiva."""

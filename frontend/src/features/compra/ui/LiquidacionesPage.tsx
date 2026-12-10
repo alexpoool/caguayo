@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { formatCifra } from '@/utils/decimal';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -214,7 +215,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
         <tr>
           <td>${escapeHtml(String(p.codigo || 'N/A'))}</td>
           <td>${escapeHtml(p.producto?.nombre || 'Producto')}</td>
-          <td class="cantidad">${p.cantidad || 0}</td>
+          <td class="cantidad">${Number(p.cantidad || 0).toFixed(2)}</td>
           <td class="precio">${Number(p.precio || 0).toFixed(2)}</td>
           <td class="devengado-col">${toFixed(mul(Number(p.precio || 0), p.cantidad || 0), 2)}</td>
         </tr>
@@ -287,6 +288,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
         .total-final { font-weight: 800; font-size: 15px; border-top: 1px solid #000; margin-top: 8px; padding-top: 6px; }
         .devengado-total-row { font-weight: bold; border-top: 1px solid #333; margin-top: 6px; padding-top: 4px; }
         .tabla-wrapper { margin: 14px 0; }
+        .observaciones-documento { display: block; width: 100%; min-width: 0; height: auto; max-height: none; margin: 8px 0 12px; padding: 8px 12px; border: 1px solid #ccc; font-size: 12px; line-height: 1.4; text-align: left; white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; word-break: break-word; }
         .tabla-productos { flex: 1; width: 100%; border-collapse: collapse; font-size: 12.5px; }
         .tabla-productos th, .tabla-productos td { border: 1px solid #222; padding: 8px 6px; vertical-align: top; }
         .tabla-productos th { background-color: #eae7db; font-weight: 700; text-align: center; }
@@ -298,12 +300,21 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
         .bloque-firma p { margin: 2px 0; }
         .cargo { font-size: 10px; color: #2c2c2c; }
         @media (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; } .firmas { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; margin-top: 15px; } .info-proyecto { flex-direction: column; } }
-        @page { margin: 0; }
+        @page { margin: 1cm; }
         @media print {
           body { background: white; display: block; padding: 0; min-height: auto; align-items: flex-start; }
-          .documento { max-width: none; box-shadow: none; border-radius: 0; padding: 1cm; padding-top: 240px; padding-bottom: 160px; }
-          .print-header { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; background: white; padding: 0.3cm 1cm 0 1cm; }
-          .print-footer { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000; background: white; padding: 0 1cm 0.3cm 1cm; }
+          .documento { max-width: none; width: 100%; box-shadow: none; border-radius: 0; padding: 0; }
+          /* El encabezado y el pie permanecen en el flujo: los elementos fixed
+             se superponían al contenido y recortaban el cuadro de Liquidación. */
+          .print-header { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; break-after: avoid-page; page-break-after: avoid; }
+          .header-tcp { align-items: flex-start; break-inside: avoid-page; page-break-inside: avoid; }
+          .header-box { flex: 0 0 auto; min-width: 180px; break-inside: avoid-page; page-break-inside: avoid; }
+          /* Las observaciones pueden ocupar varias páginas: no forzar el bloque
+             completo en una sola página, porque el navegador puede recortarlo. */
+          .documento, .observaciones-documento { height: auto !important; max-height: none !important; overflow: visible !important; }
+          .observaciones-documento { display: block; width: 100%; min-width: 0; margin: 8px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: auto; page-break-inside: auto; orphans: 2; widows: 2; }
+          .print-footer { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; margin-top: 24px; }
+          .firmas, .fila-firmas, .bloque-firma { break-inside: avoid-page; page-break-inside: avoid; }
         }
     </style>
 </head>
@@ -337,6 +348,11 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
         </div>
     </div>
     </div>
+
+    ${observacionLiquidacion ? `
+    <div class="observaciones-documento">
+        <strong>Observaciones:</strong> ${observacionLiquidacion}
+    </div>` : ''}
 
     <div class="fila-fechas">
         <span class="bloque-fecha"><strong>Fecha Emisión:</strong> ${fechaEmision}</span>
@@ -376,11 +392,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
             </tbody>
         </table>
     </div>
-
-    ${observacionLiquidacion ? `
-    <div style="margin-top: 14px; padding: 10px 12px; border: 1px solid #ccc; font-size: 12px;">
-        <strong>Observaciones:</strong> ${observacionLiquidacion}
-    </div>` : ''}
 
     <div class="print-footer">
     <div class="firmas">
@@ -551,11 +562,11 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
               fields={[
                 {
                   label: 'Importe',
-                  value: liquidacion.importe?.toLocaleString(),
+                  value: formatCifra(liquidacion.importe),
                 },
                 {
                   label: 'Neto a pagar',
-                  value: liquidacion.neto_pagar?.toLocaleString(),
+                  value: formatCifra(liquidacion.neto_pagar),
                 },
               ]}
               onOpen={() => setDetailModal({ isOpen: true, item: liquidacion })}
@@ -660,8 +671,8 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
                       </span>
                     </TableCell>
                     <TableCell>{getClienteNombre(liquidacion.id_cliente) || nombreMostrado(liquidacion.cliente) || 'N/A'}</TableCell>
-                    <TableCell className="font-medium text-gray-900">{liquidacion.importe?.toLocaleString()}</TableCell>
-                    <TableCell className="font-medium text-gray-900">{liquidacion.neto_pagar?.toLocaleString()}</TableCell>
+                    <TableCell className="font-medium text-gray-900">{formatCifra(liquidacion.importe)}</TableCell>
+                    <TableCell className="font-medium text-gray-900">{formatCifra(liquidacion.neto_pagar)}</TableCell>
                     <TableCell>
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                         liquidacion.liquidada ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
@@ -831,23 +842,23 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
                 <div className="space-y-2">
                   <div className="flex justify-between">
                     <span className="text-gray-600">Importe:</span>
-                    <span>{selectedLiquidacion.importe?.toLocaleString()}</span>
+                    <span>{formatCifra(selectedLiquidacion.importe)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Tributario:</span>
-                    <span>- {selectedLiquidacion.tributario?.toLocaleString()}</span>
+                    <span>- {formatCifra(selectedLiquidacion.tributario)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Comisión Bancaria:</span>
-                    <span>- {selectedLiquidacion.comision_bancaria?.toLocaleString()}</span>
+                    <span>- {formatCifra(selectedLiquidacion.comision_bancaria)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Gasto Empresa:</span>
-                    <span>- {selectedLiquidacion.gasto_empresa?.toLocaleString()}</span>
+                    <span>- {formatCifra(selectedLiquidacion.gasto_empresa)}</span>
                   </div>
                   <div className="flex justify-between border-t pt-2 font-bold">
                     <span>Neto a Pagar:</span>
-                    <span className="text-green-600">{selectedLiquidacion.neto_pagar?.toLocaleString()}</span>
+                    <span className="text-green-600">{formatCifra(selectedLiquidacion.neto_pagar)}</span>
                   </div>
                 </div>
               </div>
@@ -907,11 +918,11 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
                 </div>
                 <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-4 rounded-xl border border-green-100">
                   <p className="text-xs text-green-600 uppercase tracking-wider mb-1">Importe</p>
-                  <p className="font-bold text-green-900 text-xl">{detailModal.item.importe?.toLocaleString()}</p>
+                  <p className="font-bold text-green-900 text-xl">{formatCifra(detailModal.item.importe)}</p>
                 </div>
                 <div className="bg-gradient-to-br from-lime-50 to-green-50 p-4 rounded-xl border border-lime-100">
                   <p className="text-xs text-lime-600 uppercase tracking-wider mb-1">Neto a Pagar</p>
-                  <p className="font-bold text-lime-900 text-xl">{detailModal.item.neto_pagar?.toLocaleString()}</p>
+                  <p className="font-bold text-lime-900 text-xl">{formatCifra(detailModal.item.neto_pagar)}</p>
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -932,7 +943,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
                   <div className="space-y-1 text-sm">
                     {detailModal.item.gasto_empresa ? <div className="flex justify-between"><span>Gasto Empresa (%)</span><span className="text-red-600">-{detailModal.item.gasto_empresa}%</span></div> : null}
                     {detailModal.item.comision_bancaria ? <div className="flex justify-between"><span>Comisión Bancaria (%)</span><span className="text-red-600">-{detailModal.item.comision_bancaria}%</span></div> : null}
-                    {detailModal.item.devengado ? <div className="flex justify-between font-medium"><span>Devengado</span><span className="text-brand-600">{detailModal.item.devengado?.toLocaleString()}</span></div> : null}
+                    {detailModal.item.devengado ? <div className="flex justify-between font-medium"><span>Devengado</span><span className="text-brand-600">{formatCifra(detailModal.item.devengado)}</span></div> : null}
                     {detailModal.item.tributario ? <div className="flex justify-between"><span>Tributario (%)</span><span className="text-red-600">-{detailModal.item.tributario}%</span></div> : null}
                   </div>
                 </div>
@@ -945,10 +956,10 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
                       <div key={pel.id_producto_en_liquidacion} className="py-2.5 flex justify-between items-center gap-4">
                         <div className="flex-1 min-w-0">
                           <p className="font-medium text-gray-900 truncate">{pel.producto?.nombre || `Producto ${pel.id_producto}`}</p>
-                          <p className="text-xs text-gray-500">{pel.codigo} · {pel.cantidad} × {Number(pel.precio).toLocaleString()}</p>
+                          <p className="text-xs text-gray-500">{pel.codigo} · {formatCifra(pel.cantidad)} × {formatCifra(pel.precio)}</p>
                         </div>
                         <div className="text-right flex-shrink-0">
-                          <p className="font-semibold text-gray-900">{(pel.cantidad * Number(pel.precio)).toLocaleString()}</p>
+                          <p className="font-semibold text-gray-900">{formatCifra(pel.cantidad * Number(pel.precio))}</p>
                           <span className="inline-block text-[10px] px-1.5 py-0.5 rounded bg-gray-200 text-gray-700">{pel.tipo_compra}</span>
                         </div>
                       </div>

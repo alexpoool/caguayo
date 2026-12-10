@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatCifra } from '@/utils/decimal';
 import { Search, X, Eye } from 'lucide-react';
 import { Input, Label, ModalOverlay } from '@/shared/ui/components';
 import type { Productos } from '@/types';
@@ -75,7 +76,7 @@ export function ProductSelector({
                         {pr?.nombre || `Producto #${p.id_producto}`}
                       </p>
                       <p className="text-xs text-gray-500">
-                        {pr?.codigo || '-'} · Stock {stock}
+                        {pr?.codigo || '-'} · Stock {formatCifra(stock)}
                       </p>
                     </div>
                     <button
@@ -95,7 +96,7 @@ export function ProductSelector({
                       Cantidad
                       <Input
                         type="number"
-                        min="1"
+                        min="0.01" step="0.01"
                         value={p.cantidad}
                         onChange={(e: any) =>
                           onUpdateCantidad(p.id_producto, Number(e.target.value) || 1)
@@ -170,7 +171,7 @@ export function ProductSelector({
                       <div className="flex justify-center">
                         <Input
                           type="number"
-                          min="1"
+                          min="0.01" step="0.01"
                           value={p.cantidad}
                           onChange={(e: any) =>
                             onUpdateCantidad(p.id_producto, Number(e.target.value) || 1)
@@ -263,7 +264,7 @@ export function ProductSelector({
             productosFiltrados.slice(0, 50).map((p) => {
               const stock = (p as any).cantidad ?? 0;
               const stockStatus = stock === 0 ? 'text-red-500' : stock < 5 ? 'text-yellow-500' : 'text-green-500';
-              const stockText = `${stock}`;
+              const stockText = formatCifra(stock);
               
               return (
                 <button
@@ -320,7 +321,7 @@ export function ProductSelector({
               ) : (
                 productos.map((p) => {
                   const stock = (p as any).cantidad ?? 0;
-                  const stockText = `${stock}`;
+                  const stockText = formatCifra(stock);
                   const stockColor = stock === 0 ? 'text-red-500' : stock < 5 ? 'text-yellow-600' : 'text-green-600';
                   return (
                     <button

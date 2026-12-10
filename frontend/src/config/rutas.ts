@@ -16,38 +16,40 @@ export type Modulo =
  * Se mantiene aquí para que el sidebar y el guard de rutas usen la misma fuente.
  */
 export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
-  inventario: ['movimientos', 'pendientes', 'productos'],
-  terceros: ['clientes', 'contratos', 'proveedores', 'convenios', 'reporte_desempeno'],
-  compra: ['proveedores', 'anexos', 'liquidaciones', 'productos_liquidacion'],
-  venta: ['clientes', 'facturas', 'venta_efectivo', 'ofertas_tienda'],
+  // Cada lista representa las entradas reales del sidebar del módulo.
+  inventario: [
+    'movimientos', 'pendientes', 'productos',
+    'reporte_existencias', 'reporte_movimientos_dependencia', 'reporte_movimientos_producto',
+  ],
+  terceros: [
+    'clientes', 'contratos', 'proveedores', 'convenios',
+    'reporte_clientes', 'reporte_proveedores', 'reporte_creadores', 'reporte_desempeno',
+  ],
+  compra: [
+    'anexos', 'liquidaciones', 'productos_liquidacion',
+    'reporte_liquidaciones',
+  ],
+  venta: [
+    'venta_efectivo', 'ofertas_tienda', 'pre_facturas_tienda', 'facturas',
+  ],
   proyecto: [
-    'servicios',
-    'solicitudes',
-    'proyectos',
-    'facturas_servicio',
-    'ofertas',
-    'pre_facturas',
-    'liquidaciones_servicio',
+    'servicios', 'proyectos', 'solicitudes', 'liquidaciones_servicio',
+    'ofertas', 'pre_facturas', 'facturas_servicio', 'reporte_proyectos', 'reporte_creadores',
   ],
   reportes: [
-    'reporte_existencias',
-    'reporte_movimientos_dependencia',
-    'reporte_movimientos_producto',
-    'reporte_proveedores',
-    'reporte_clientes',
-    'reporte_proyectos',
-    'reporte_creadores',
-    'reporte_liquidaciones',
-    'reporte_onat',
-    'reporte_mincult',
+    'reporte_existencias', 'reporte_movimientos_dependencia', 'reporte_movimientos_producto',
+    'reporte_proveedores', 'reporte_clientes', 'reporte_proyectos', 'reporte_creadores',
+    'reporte_desempeno', 'reporte_liquidaciones', 'reporte_onat', 'reporte_mincult',
   ],
   administracion: [
     'configuracion',
+    'backups',
     'monedas',
     'usuarios',
     'grupos',
     'dependencias',
     'cuentas',
+    'rrhh_catalogos',
   ],
   home: [],
   dj08: [],
@@ -63,11 +65,32 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'rrhh_nomina',
     'rrhh_pagos',
     'rrhh_evaluaciones',
-    'rrhh_catalogos',
     'rrhh_reportes',
     'rrhh_auditoria',
   ],
 };
+
+/** Lista única de claves técnicas declaradas por el frontend. */
+export const FUNCIONALIDADES_CATALOGO: string[] = [
+  ...new Set(Object.values(FUNCIONALIDADES_POR_MODULO).flat()),
+].sort();
+
+/** Los módulos que aparecen en el headbar. Grupos y panel de accesos usan esta lista. */
+export const MODULOS_HEADBAR = [
+  { id: 'terceros', label: 'Terceros' },
+  { id: 'compra', label: 'Compra' },
+  { id: 'venta', label: 'Tienda' },
+  { id: 'proyecto', label: 'Proyectos' },
+  { id: 'inventario', label: 'Inventario' },
+  { id: 'reportes', label: 'Reportes' },
+  { id: 'rrhh', label: 'RRHH' },
+] as const;
+
+/** Todos los módulos que pueden conceder permisos desde Administración. */
+export const MODULOS_GESTION = [
+  { id: "administracion", label: "Administración" },
+  ...MODULOS_HEADBAR,
+] as const;
 
 export interface RutaConfig {
   path: string;
@@ -116,28 +139,21 @@ const RUTAS_BASE: RutaConfig[] = [
 
   // Compra
   { path: '/compra', modulo: 'compra', funcionalidades: FUNCIONALIDADES_POR_MODULO.compra, exact: true },
-  { path: '/compra/clientes', modulo: 'compra', funcionalidades: ['proveedores'] },
-  { path: '/compra/proveedores', modulo: 'compra', funcionalidades: ['proveedores'] },
   { path: '/compra/convenios', modulo: 'compra', funcionalidades: ['convenios'] },
   { path: '/compra/anexos', modulo: 'compra', funcionalidades: ['anexos'] },
   { path: '/compra/liquidaciones', modulo: 'compra', funcionalidades: ['liquidaciones'] },
   { path: '/compra/productos-liquidacion', modulo: 'compra', funcionalidades: ['productos_liquidacion'] },
-  { path: '/compra/cuentas', modulo: 'compra', funcionalidades: ['proveedores', 'liquidaciones'] },
-  { path: '/compra/reporte-proveedores', modulo: 'compra', funcionalidades: ['reporte_proveedores'] },
   { path: '/compra/resumen-liquidaciones', modulo: 'compra', funcionalidades: ['reporte_liquidaciones'] },
 
   // Tienda / Ventas
   { path: '/venta', modulo: 'venta', funcionalidades: FUNCIONALIDADES_POR_MODULO.venta, exact: true },
   { path: '/ventas/operaciones', modulo: 'venta', funcionalidades: FUNCIONALIDADES_POR_MODULO.venta },
-  { path: '/venta/clientes', modulo: 'venta', funcionalidades: ['clientes'] },
   { path: '/ventas/contratos', modulo: 'venta', funcionalidades: ['contratos'] },
   { path: '/ventas/suplementos', modulo: 'venta', funcionalidades: ['contratos'] },
   { path: '/ventas/facturas', modulo: 'venta', funcionalidades: ['facturas'] },
   { path: '/ventas/ofertas', modulo: 'venta', funcionalidades: ['ofertas_tienda'] },
   { path: '/ventas/pre-facturas', modulo: 'venta', funcionalidades: ['pre_facturas_tienda'] },
   { path: '/ventas/efectivo', modulo: 'venta', funcionalidades: ['venta_efectivo'] },
-  { path: '/ventas/cuentas', modulo: 'venta', funcionalidades: ['clientes', 'facturas'] },
-  { path: '/ventas/registro-clientes', modulo: 'venta', funcionalidades: ['reporte_clientes'] },
 
   // Proyectos
   { path: '/proyecto', modulo: 'proyecto', funcionalidades: FUNCIONALIDADES_POR_MODULO.proyecto, exact: true },
@@ -179,14 +195,15 @@ const RUTAS_BASE: RutaConfig[] = [
   { path: '/usuarios-credenciales', modulo: 'administracion', funcionalidades: ['usuarios'] },
   { path: '/grupos', modulo: 'administracion', funcionalidades: ['grupos'] },
   { path: '/dependencias', modulo: 'administracion', funcionalidades: ['dependencias'] },
-  { path: '/respaldos', modulo: 'administracion', funcionalidades: ['configuracion'] },
+  { path: '/respaldos', modulo: 'administracion', funcionalidades: ['backups'] },
   { path: '/cuentas', modulo: 'administracion', funcionalidades: ['cuentas'] },
 
   // RRHH
   { path: '/rrhh', modulo: 'rrhh', funcionalidades: FUNCIONALIDADES_POR_MODULO.rrhh, exact: true },
-  { path: '/rrhh/departamentos', modulo: 'rrhh', funcionalidades: ['rrhh_catalogos'] },
-  { path: '/rrhh/puestos', modulo: 'rrhh', funcionalidades: ['rrhh_catalogos'] },
-  { path: '/rrhh/catalogos', modulo: 'rrhh', funcionalidades: ['rrhh_catalogos'] },
+  // Compatibilidad: las rutas heredadas de catálogos ahora pertenecen a Administración.
+  { path: '/rrhh/departamentos', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
+  { path: '/rrhh/puestos', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
+  { path: '/rrhh/catalogos', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
   { path: '/rrhh/empleados', modulo: 'rrhh', funcionalidades: ['rrhh_empleados'] },
   { path: '/rrhh/asistencia', modulo: 'rrhh', funcionalidades: ['rrhh_asistencia'] },
   { path: '/rrhh/movimientos', modulo: 'rrhh', funcionalidades: FUNCIONALIDADES_POR_MODULO.rrhh },

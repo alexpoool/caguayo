@@ -18,6 +18,7 @@ from src.models.cliente_natural import ClienteNatural
 from src.models.cliente_tcp import ClienteTCP
 from src.models.servicio import (
     ProyectoServicio,
+    TareaEtapa,
     PersonaEtapa,
     Certificacion,
     FacturaServicio,
@@ -410,14 +411,32 @@ class EtapaService:
 
 class TareaEtapaService:
     @staticmethod
-    async def create(db: AsyncSession, data: TareaEtapaCreate) -> TareaEtapaRead:
+    async def create(
+        db: AsyncSession,
+        data: TareaEtapaCreate,
+        denominacion: Optional[str] = None,
+    ) -> TareaEtapaRead:
         if not data.codigo_extendido and data.id_servicio:
             servicio = await servicio_repo.get(db, data.id_servicio)
             if servicio:
                 data.codigo_extendido = servicio.codigo_servicio
 
-        t = await tarea_etapa_repo.create(db, obj_in=data)
-        return TareaEtapaRead(**t.model_dump())
+        anio = datetime.now().year
+        await db.exec(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+            params={"lock_key": f"tareas_etapa.codigo_tarea.{anio}"},
+        )
+        secuencia = await siguiente_secuencia_anio(
+            db, "tareas_etapa", "codigo_tarea", anio
+        )
+        tarea = TareaEtapa(**data.model_dump())
+        tarea.codigo_tarea = generar_codigo_correlativo(
+            denominacion or "", anio, secuencia
+        )
+        db.add(tarea)
+        await db.commit()
+        await db.refresh(tarea)
+        return TareaEtapaRead(**tarea.model_dump())
 
     @staticmethod
     async def get_by_etapa(db: AsyncSession, id_etapa: int) -> List[TareaEtapaRead]:
@@ -585,7 +604,7 @@ class PersonaEtapaService:
             return None
 
         pagado_result = await db.exec(
-            select(func.coalesce(func.sum(PersonaLiquidacion.importe), 0)).where(
+            select(func.coalesce(func.sum(PersonaLiquidacion.neto_pagar), 0)).where(
                 PersonaLiquidacion.id_etapa == id_etapa,
                 PersonaLiquidacion.id_persona == id_persona,
                 PersonaLiquidacion.id_moneda == id_moneda,
@@ -597,7 +616,7 @@ class PersonaEtapaService:
         nuevo_cobro = nuevos_datos.get("cobro", obj.cobro)
         if nuevo_cobro is not None and Decimal(str(nuevo_cobro)) < pagado:
             raise BusinessLogicError(
-                "El cobro no puede ser inferior al importe de las liquidaciones confirmadas."
+                "El cobro no puede ser inferior al neto de las liquidaciones confirmadas."
             )
 
         nuevo_id_persona = nuevos_datos.pop("id_persona", id_persona)
@@ -1389,7 +1408,6 @@ class PersonaLiquidacionService:
         )
 
         update_data = PersonaLiquidacionUpdate(
-            numero=data.numero,
             id_etapa=data.id_etapa,
             id_persona=data.id_persona,
             importe=importe,

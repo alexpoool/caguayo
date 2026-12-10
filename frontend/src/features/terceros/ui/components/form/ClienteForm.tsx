@@ -92,6 +92,7 @@ export const ClienteForm: React.FC<ClienteFormProps> = ({
     queryFn: () => casosUso.listarMonedas(),
     enabled: !monedasProp?.length,
   });
+  const { data: tiposCuenta = [] } = useQuery({ queryKey: ["catalogos", "tipos-cuenta"], queryFn: () => casosUso.listarTiposCuenta() });
 
   const localProvincias = provincias?.length ? provincias : provinciasApi;
   const localTiposEntidad = tiposEntidad?.length ? tiposEntidad : tiposEntidadApi;
@@ -465,6 +466,7 @@ export const ClienteForm: React.FC<ClienteFormProps> = ({
     if (!editingCliente || cuentasTouched) {
       payload.cuentas = cuentas.map((c) => ({
         id_moneda: c.id_moneda,
+        id_tipo_cuenta: c.id_tipo_cuenta,
         titular: c.titular,
         banco: c.banco,
         sucursal: c.sucursal,
@@ -990,6 +992,7 @@ export const ClienteForm: React.FC<ClienteFormProps> = ({
               datos={cuentaDraft}
               setDatos={setCuentaDraft}
               monedas={localMonedas}
+              tiposCuenta={tiposCuenta}
               formErrors={cuentaErrors}
             />
           </div>
