@@ -432,7 +432,7 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                         className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50"
                       >
                         <MoreVertical className="h-4 w-4" />
-                        Pagos
+                        Pagos salariales
                       </Button>
                       <IconButton
                         label="Descargar nómina"
@@ -531,7 +531,7 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                           <Button
                             variant="outline"
                             size="sm"
-                            title="Opciones de pago"
+                            title="Pagos salariales"
                             onClick={(e) => {
                               e.stopPropagation();
                               const r = (
@@ -651,7 +651,7 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
             style={{ top: menuPagos.y, left: menuPagos.x }}
           >
             <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-              Pagos
+              Pagos salariales
             </div>
             <button
               type="button"
