@@ -5,7 +5,7 @@ import type { RrhhEmpleadoCreate, RrhhEmpleadoListado, RrhhContrato, RrhhContrat
 type EnvioAlta = { empleado: RrhhEmpleadoCreate | null; empleadoId: number | null; contrato: RrhhContratoCreate };
 type Props = {
   open: boolean; onClose: () => void; onSubmit: (data: EnvioAlta) => void; saving: boolean;
-  empleados: Pick<RrhhEmpleadoListado, 'id' | 'codigo_empleado' | 'nombre' | 'apellido'>[]; puestos: { id_puesto: number; nombre: string }[];
+  empleados: { id: number; codigo_empleado: string | null; nombre: string; apellido: string }[]; puestos: { id_puesto: number; nombre: string }[];
   departamentos: { id_departamento: number; nombre: string }[];
   tiposContrato: { id_tipo_contrato: number; nombre: string }[];
   titulo?: string; initial?: RrhhContrato;
