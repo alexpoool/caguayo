@@ -411,3 +411,65 @@ async def eliminar_evidencia(evidencia_id: int, _user=Depends(permiso), db: Asyn
     await db.delete(item)
     await db.commit()
     return {"ok": True}
+
+
+@router.get("/empleados/{empleado_id}/brecha")
+async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depends(get_session)):
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    if not empleado.puesto_id:
+        return {"empleado_id": empleado_id, "perfil": None, "brechas": []}
+    hoy = date.today()
+    perfil = (await db.exec(
+        select(RrhhVersionPerfilPuesto).where(
+            RrhhVersionPerfilPuesto.puesto_id == empleado.puesto_id,
+            RrhhVersionPerfilPuesto.estado == "VIGENTE",
+            RrhhVersionPerfilPuesto.fecha_inicio <= hoy,
+        ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc())
+    )).first()
+    if not perfil or (perfil.fecha_fin and perfil.fecha_fin < hoy):
+        return {"empleado_id": empleado_id, "perfil": None, "brechas": []}
+    requisitos = (await db.exec(
+        select(RrhhPerfilPuestoCompetencia).where(
+            RrhhPerfilPuestoCompetencia.version_perfil_id == perfil.id
+        )
+    )).all()
+    valoraciones = (await db.exec(
+        select(RrhhCompetenciaEmpleado).where(
+            RrhhCompetenciaEmpleado.empleado_id == empleado_id
+        ).order_by(RrhhCompetenciaEmpleado.fecha_valoracion.desc())
+    )).all()
+    resultado = []
+    for requisito in requisitos:
+        valoracion = next((v for v in valoraciones
+                           if v.competencia_id == requisito.competencia_id
+                           and v.estado_valoracion == "VIGENTE"
+                           and v.escala_id == requisito.escala_id), None)
+        nivel_requerido = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
+        nivel_actual = await db.get(RrhhNivelEscala, valoracion.nivel_id) if valoracion and valoracion.nivel_id else None
+        brecha = None
+        comparabilidad = "SIN_VALORACION"
+        if valoracion:
+            comparabilidad = "NO_COMPARABLE"
+            if (nivel_actual and nivel_actual.valor is not None
+                    and nivel_requerido.valor is not None):
+                brecha = nivel_actual.valor - nivel_requerido.valor
+                comparabilidad = "COMPARABLE"
+        resultado.append({
+            "competencia_id": requisito.competencia_id,
+            "escala_id": requisito.escala_id,
+            "nivel_requerido_id": requisito.nivel_requerido_id,
+            "nivel_actual_id": nivel_actual.id if nivel_actual else None,
+            "estado_valoracion": valoracion.estado_valoracion if valoracion else "NO_EVALUADO",
+            "comparabilidad": comparabilidad,
+            "brecha_numerica": brecha,
+            "obligatoria": requisito.obligatoria,
+            "peso": requisito.peso,
+            "criticidad": requisito.criticidad,
+        })
+    return {
+        "empleado_id": empleado_id,
+        "perfil": {"id": perfil.id, "puesto_id": perfil.puesto_id,
+                   "numero_version": perfil.numero_version,
+                   "fecha_inicio": perfil.fecha_inicio, "fecha_fin": perfil.fecha_fin},
+        "brechas": resultado,
+    }
