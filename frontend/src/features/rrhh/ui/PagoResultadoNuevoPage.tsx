@@ -211,7 +211,6 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
   const createMutation = useMutation({
     mutationFn: () =>
       casosUso.crearPagoResultado({
-        nomina_id: Number(nominaId),
         periodo_evaluacion_id: Number(periodoId),
         descripcion: descripcion.trim() || null,
         inicio_periodo: inicio,
@@ -661,9 +660,6 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
             type="submit"
             disabled={
               createMutation.isPending ||
-              nominaId === '' ||
-              sinPeriodo ||
-              Boolean(pagoExistente) ||
               !periodoId ||
               yaPagado ||
               calculo.filas.length === 0
