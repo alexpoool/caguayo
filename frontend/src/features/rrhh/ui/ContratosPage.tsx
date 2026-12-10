@@ -55,13 +55,13 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     <Card><CardHeader><h2 className="font-semibold">Historial de contratos</h2></CardHeader>
       <CardContent><div className="overflow-x-auto">
         <table className="w-full text-sm"><thead><tr className="border-b text-left">
-          <th className="p-2">Empleado</th><th className="p-2">Puesto</th><th className="p-2">Inicio</th>
+          <th className="p-2">Empleado</th><th className="p-2">Puesto</th><th className="p-2">Departamento</th><th className="p-2">Tipo</th><th className="p-2">Inicio</th>
           <th className="p-2">Fin</th><th className="p-2">Salario</th><th className="p-2">Estado</th><th className="p-2">Acciones</th>
         </tr></thead><tbody>
-          {isLoading ? <tr><td className="p-4" colSpan={7}>Cargando contratos…</td></tr> :
+          {isLoading ? <tr><td className="p-4" colSpan={9}>Cargando contratos…</td></tr> :
             contratos.map(c => <tr key={c.id_contrato} className="border-b">
               <td className="p-2"><strong>{c.empleado_nombre}</strong><div className="text-xs text-gray-500">{c.empleado_codigo}</div></td>
-              <td className="p-2">{c.puesto_nombre ?? '—'}</td><td className="p-2">{c.fecha_inicio}</td>
+              <td className="p-2">{c.puesto_nombre ?? c.puesto_descripcion ?? '—'}</td><td className="p-2">{c.departamento_nombre ?? '—'}</td><td className="p-2">{c.tipo_contrato_nombre ?? '—'}</td><td className="p-2">{c.fecha_inicio}</td>
               <td className="p-2">{c.fecha_fin ?? 'Vigente'}</td>
               <td className="p-2">{c.salario == null ? '—' : Number(c.salario).toFixed(2)}</td>
               <td className="p-2 capitalize">{c.estado}</td><td className="p-2"><Button size="sm" variant="outline" onClick={() => { setEditing(c); setOpen(true); }}>Editar</Button></td>
