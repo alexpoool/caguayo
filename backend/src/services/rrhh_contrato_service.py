@@ -40,6 +40,22 @@ class RrhhContratoService:
             raise HTTPException(404, "Empleado no encontrado")
         if data.fecha_fin and data.fecha_fin < data.fecha_inicio:
             raise HTTPException(400, "La fecha fin no puede ser anterior al inicio")
+        if data.estado not in ("activo", "suspendido", "finalizado", "cancelado"):
+            raise HTTPException(400, "Estado de contrato inválido")
+        if data.tipo_asistencia not in ("LIBRE", "NO_LIBRE"):
+            raise HTTPException(400, "Tipo de asistencia inválido")
+        if data.supervisor is not None:
+            if data.supervisor == empleado_id or not await db.get(RrhhEmpleado, data.supervisor):
+                raise HTTPException(400, "Supervisor inválido")
+        if data.puesto_id is not None and not await db.get(RrhhPuesto, data.puesto_id):
+            raise HTTPException(404, "El puesto no existe")
+        if data.departamento_id is not None and not await db.get(RrhhDepartamento, data.departamento_id):
+            raise HTTPException(404, "El departamento no existe")
+        if data.tipo_contrato_id is not None and not await db.get(RrhhTipoContrato, data.tipo_contrato_id):
+            raise HTTPException(404, "El tipo de contrato no existe")
+        if data.horario_inicio and data.horario_final and data.tipo_asistencia != "LIBRE" and data.horario_inicio == data.horario_final:
+            raise HTTPException(400, "El horario de fin debe ser distinto al de inicio")
+
         if data.supervisor == empleado_id:
             raise HTTPException(400, "Un empleado no puede ser su propio supervisor")
         try:
@@ -55,7 +71,7 @@ class RrhhContratoService:
                     previo.estado = "finalizado"
             obj = RrhhContrato(empleado_id=empleado_id, **data.model_dump())
             db.add(obj)
-            empleado.estado = "suspendido" if data.estado == "suspendido" else "activo"
+            empleado.estado = {"activo": "activo", "suspendido": "suspendido", "finalizado": "terminado", "cancelado": "terminado"}[data.estado]
             db.add(empleado)
             await db.commit()
             await db.refresh(obj)
