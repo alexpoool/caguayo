@@ -35,6 +35,7 @@ def test_training_operations_routes_exist():
 
 def test_employee_development_and_certification_routes_exist():
     routes = route_contracts()
+    assert ("/rrhh/capacitacion/empleados", "GET") in routes
     assert ("/rrhh/capacitacion/empleados/{empleado_id}/historial", "GET") in routes
     assert ("/rrhh/capacitacion/empleados/{empleado_id}/pdi", "GET") in routes
     assert ("/rrhh/capacitacion/empleados/{empleado_id}/pdi", "POST") in routes
