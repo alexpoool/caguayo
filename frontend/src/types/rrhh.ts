@@ -1149,3 +1149,31 @@ export interface RrhhAuditoriaFila {
   /** User-Agent recortado; se muestra en la fila expandida. */
   navegador: string | null;
 }
+
+
+// ── Contratos laborales ────────────────────────────────────────────────────
+export type RrhhEstadoContrato = 'activo' | 'suspendido' | 'finalizado' | 'cancelado';
+export interface RrhhContrato {
+  id_contrato: number; empleado_id: number; tipo_contrato_id: number | null;
+  puesto_id: number | null; puesto_descripcion: string | null;
+  departamento_id: number | null; supervisor: number | null;
+  fecha_inicio: string; fecha_fin: string | null; salario: number | string | null;
+  estado: RrhhEstadoContrato; tipo_asistencia: RrhhTipoAsistencia;
+  horas_a_trabajar: number | null; dias_a_trabajar: number | null;
+  horario_inicio: string | null; horario_final: string | null;
+  observaciones: string | null; empleado_codigo?: string | null;
+  empleado_nombre?: string; puesto_nombre?: string | null;
+  departamento_nombre?: string | null; tipo_contrato_nombre?: string | null;
+}
+export type RrhhContratoCreate = Omit<RrhhContrato,
+  'id_contrato' | 'empleado_id' | 'empleado_codigo' | 'empleado_nombre' |
+  'puesto_nombre' | 'departamento_nombre' | 'tipo_contrato_nombre'>;
+export type RrhhContratoUpdate = Partial<RrhhContratoCreate>;
+export interface RrhhAltaIntegradaCreate {
+  empleado: RrhhEmpleadoCreate;
+  contrato: RrhhContratoCreate;
+}
+export interface RrhhAltaIntegradaRead {
+  empleado: RrhhEmpleado;
+  contrato: RrhhContrato;
+}
