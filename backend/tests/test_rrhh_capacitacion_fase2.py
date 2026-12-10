@@ -21,6 +21,7 @@ def test_training_operations_routes_exist():
     routes = route_contracts()
     assert ("/rrhh/capacitacion/convocatorias", "GET") in routes
     assert ("/rrhh/capacitacion/convocatorias", "POST") in routes
+    assert ("/rrhh/capacitacion/convocatorias/{convocatoria_id}/instructores", "GET") in routes
     assert ("/rrhh/capacitacion/convocatorias/{convocatoria_id}/sesiones", "GET") in routes
     assert ("/rrhh/capacitacion/convocatorias/{convocatoria_id}/inscripciones", "GET") in routes
     assert ("/rrhh/capacitacion/convocatorias/{convocatoria_id}/inscripciones", "POST") in routes
