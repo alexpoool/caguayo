@@ -59,15 +59,16 @@ class RrhhContratoService:
         if data.supervisor == empleado_id:
             raise HTTPException(400, "Un empleado no puede ser su propio supervisor")
         try:
-            if data.estado == "activo":
+            if data.estado in ("activo", "suspendido"):
                 previos = (await db.exec(select(RrhhContrato).where(
                     RrhhContrato.empleado_id == empleado_id,
-                    RrhhContrato.estado == "activo",
+                    RrhhContrato.estado.in_(("activo", "suspendido")),
                 ).order_by(RrhhContrato.fecha_inicio.desc()))).all()
                 for previo in previos:
                     if previo.fecha_inicio >= data.fecha_inicio:
                         raise HTTPException(409, "La renovación debe comenzar después del contrato vigente")
-                    previo.fecha_fin = data.fecha_inicio - timedelta(days=1)
+                    if previo.fecha_fin is None or previo.fecha_fin >= data.fecha_inicio:
+                        previo.fecha_fin = data.fecha_inicio - timedelta(days=1)
                     previo.estado = "finalizado"
             obj = RrhhContrato(empleado_id=empleado_id, **data.model_dump())
             db.add(obj)
