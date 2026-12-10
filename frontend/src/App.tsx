@@ -11,6 +11,7 @@ import {
   Clock,
   Home,
   Briefcase,
+  GraduationCap,
   BookOpen,
   BarChart3,
   UserCircle,
@@ -83,6 +84,7 @@ import {
   cargarRrhhAuditoria,
   cargarRrhhCatalogos,
   cargarRrhhCompetencias,
+  cargarRrhhCapacitacion,
   cargarRrhhEmpleados,
   cargarRrhhEvaluacionDetalle,
   cargarRrhhEvaluaciones,
@@ -170,6 +172,7 @@ const DJ08Page = lazy(() => cargarDj08().then(m => ({ default: m.DJ08PageContain
 const RrhhHome = lazy(() => cargarRrhhHome().then(m => ({ default: m.RrhhHome })));
 const CatalogosPage = lazy(() => cargarRrhhCatalogos().then(m => ({ default: m.CatalogosPageContainer })));
 const CompetenciasPage = lazy(() => cargarRrhhCompetencias().then(m => ({ default: m.CompetenciasPageContainer })));
+const CapacitacionPage = lazy(() => cargarRrhhCapacitacion().then(m => ({ default: m.CapacitacionPageContainer })));
 const EmpleadosPage = lazy(() => cargarRrhhEmpleados().then(m => ({ default: m.EmpleadosPageContainer })));
 const AsistenciaPage = lazy(() => cargarRrhhAsistencia().then(m => ({ default: m.AsistenciaPageContainer })));
 const RrhhMovimientosPage = lazy(() => cargarRrhhMovimientos().then(m => ({ default: m.MovimientosPageContainer })));
@@ -973,6 +976,17 @@ function App() {
                     >
                       <ClipboardList className="w-6 h-6" />
                       Solicitudes
+                    </SidebarLink>
+                  </li>
+                  <li>
+                    <SidebarLink
+                      slim={slimSidebar}
+                      to="/rrhh/capacitacion"
+                      onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_capacitacion') && !hasFuncionalidad('rrhh_capacitacion_admin') && !hasFuncionalidad('rrhh_cursos') && !hasFuncionalidad('rrhh_cursos_admin')}
+                    >
+                      <GraduationCap className="w-6 h-6" />
+                      Capacitación
                     </SidebarLink>
                   </li>
                   <li>
@@ -1826,6 +1840,14 @@ function App() {
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
                       <RedirectCatalogosRrhhLegacy />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/capacitacion"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion">
+                      <CapacitacionPage />
                     </ProtectedRoute>
                   }
                 />
