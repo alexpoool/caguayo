@@ -90,3 +90,74 @@ test('Capacitación no desborda horizontalmente en móvil, tablet y escritorio',
     expect(overflow, 'desborde a ' + width + 'px').toBeLessThanOrEqual(1);
   }
 });
+
+
+test('crea un curso y asocia una competencia con nivel objetivo', async ({ page }) => {
+  let cursoCreado: Record<string, unknown> | null = null;
+  let asociacion: Record<string, unknown> | null = null;
+
+  await page.route('**/api/v1/rrhh/capacitacion/cursos', async route => {
+    if (route.request().method() === 'POST') {
+      const payload = route.request().postDataJSON();
+      cursoCreado = {
+        id: 1,
+        ...payload,
+        activo: true,
+      };
+      await route.fulfill({ status: 201, json: cursoCreado });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      json: cursoCreado ? [cursoCreado] : [],
+    });
+  });
+  await page.route('**/api/v1/rrhh/competencias/catalogo', route =>
+    route.fulfill({
+      status: 200,
+      json: [{ id: 7, codigo: 'COMP-07', nombre: 'Comunicación' }],
+    }),
+  );
+  await page.route('**/api/v1/rrhh/competencias/escalas', route =>
+    route.fulfill({
+      status: 200,
+      json: [{ id: 2, nombre: 'Escala institucional' }],
+    }),
+  );
+  await page.route('**/api/v1/rrhh/competencias/escalas/2/niveles', route =>
+    route.fulfill({
+      status: 200,
+      json: [{ id: 5, codigo: 'N1', etiqueta: 'Básico', escala_id: 2 }],
+    }),
+  );
+  await page.route('**/api/v1/rrhh/capacitacion/cursos/1/competencias', route =>
+    route.fulfill({ status: 200, json: [] }),
+  );
+  await page.route('**/api/v1/rrhh/capacitacion/cursos/1/competencias', async route => {
+    if (route.request().method() === 'POST') {
+      asociacion = route.request().postDataJSON();
+      await route.fulfill({ status: 201, json: { id: 1, ...asociacion } });
+      return;
+    }
+    await route.fulfill({ status: 200, json: [] });
+  });
+
+  await page.goto('/rrhh/capacitacion');
+  await page.getByLabel('Código').fill('CUR-001');
+  await page.getByLabel('Nombre').fill('Curso demo');
+  await page.getByLabel('Duración (horas)').fill('8');
+  await page.getByRole('button', { name: 'Crear curso' }).click();
+
+  await expect(page.getByRole('button', { name: /Curso demo/ })).toBeVisible();
+  await page.getByRole('button', { name: /Curso demo/ }).click();
+  await page.getByLabel('Escala').selectOption('2');
+  await page.getByLabel('Competencia').selectOption('7');
+  await page.getByLabel('Nivel objetivo').selectOption('5');
+  await page.getByRole('button', { name: 'Asociar competencia' }).click();
+
+  await expect.poll(() => asociacion).toMatchObject({
+    competencia_id: 7,
+    escala_id: 2,
+    nivel_objetivo_id: 5,
+  });
+});
