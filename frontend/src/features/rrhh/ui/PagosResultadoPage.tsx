@@ -6,7 +6,6 @@ import { useNavigate } from 'react-router-dom';
 import type { RrhhPagoResultadoListado } from '../domain/rrhh';
 import {
   AlertCircle,
-  ArrowLeft,
   Eye,
   FileDown,
   Loader2,
@@ -123,14 +122,6 @@ export function PagosResultadoPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     <div className="space-y-4 animate-fade-in-up">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/rrhh/nomina')}
-            className="rounded-md p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
-            title="Volver a Nómina"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
           <div className="rounded bg-gradient-to-br from-brand-500 to-brand-600 p-2 shadow-lg">
             <Target className="h-5 w-5 text-white" />
           </div>
@@ -212,8 +203,8 @@ export function PagosResultadoPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             <div className="flex flex-col items-center gap-3 py-12 text-center">
               <Target className="h-10 w-10 text-gray-300" />
               <p className="text-sm text-gray-600">
-                Aún no hay pagos por resultado. Crea el primero eligiendo una
-                nómina confirmada y su periodo.
+                Aún no hay pagos por resultado. Crea el primero seleccionando
+                un periodo de evaluación.
               </p>
               <CreateButton
                 label="Nuevo pago"
@@ -235,11 +226,6 @@ export function PagosResultadoPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                         <Users className="h-3 w-3" />
                         {pago.empleados_count} empleado(s)
                       </span>
-                      {pago.nomina_id && (
-                        <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-600">
-                          Nómina #{pago.nomina_id}
-                        </span>
-                      )}
                     </>
                   }
                   fields={[
@@ -296,7 +282,6 @@ export function PagosResultadoPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Periodo</TableHead>
-                    <TableHead>Nómina</TableHead>
                     <TableHead>Rango</TableHead>
                     <TableHead className="text-center">Empleados</TableHead>
                     <TableHead className="text-right">Monto</TableHead>
@@ -319,26 +304,6 @@ export function PagosResultadoPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                         <div className="text-xs text-gray-500">
                           {pago.descripcion || `Lote #${pago.id_pago_x_resultado}`}
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        {pago.nomina_id ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              navigate(`/rrhh/nomina/${pago.nomina_id}`)
-                            }
-                            className="text-left text-sm font-medium text-brand-700 hover:underline"
-                            title="Ver nómina"
-                          >
-                            {pago.nomina_descripcion ||
-                              `Nómina #${pago.nomina_id}`}
-                            <span className="block text-xs font-normal text-gray-500">
-                              #{pago.nomina_id}
-                            </span>
-                          </button>
-                        ) : (
-                          <span className="text-sm text-gray-400">—</span>
-                        )}
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-gray-600">
                         {fmtFecha(pago.inicio_periodo)} –{' '}

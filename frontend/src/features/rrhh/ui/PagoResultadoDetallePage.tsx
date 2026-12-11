@@ -135,20 +135,6 @@ export function PagoResultadoDetallePage({ casosUso }: { casosUso: CasosUsoRrhh 
               <span>
                 {data?.periodo_nombre || 'Detalle del reparto por empleado'}
               </span>
-              {data?.nomina_id && (
-                <>
-                  <span className="text-gray-300">·</span>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/rrhh/nomina/${data.nomina_id}`)}
-                    className="font-medium text-brand-700 hover:underline"
-                    title="Ver nómina"
-                  >
-                    Nómina{' '}
-                    {data.nomina_descripcion || `#${data.nomina_id}`}
-                  </button>
-                </>
-              )}
             </p>
           </div>
         </div>

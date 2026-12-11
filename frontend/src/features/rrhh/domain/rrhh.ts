@@ -166,7 +166,7 @@ export interface RrhhRepositorio {
   quitarObjetivoEvaluacion: (evaluacionId: number, filaId: number) => Promise<{ mensaje: string; id: number; }>;
   reporteEvaluaciones: (params?: { empleado_id?: number; departamento_id?: number; desde?: string; hasta?: string; }) => Promise<RrhhEvaluacionReporte>;
   previewPagoResultado: (periodoEvaluacionId: number) => Promise<RrhhPagoResultadoPreview>;
-  listarPagosResultado: (params?: { skip?: number; limit?: number; periodo_evaluacion_id?: number; nomina_id?: number; }) => Promise<RrhhPagoResultadoListado[]>;
+  listarPagosResultado: (params?: { skip?: number; limit?: number; periodo_evaluacion_id?: number; }) => Promise<RrhhPagoResultadoListado[]>;
   getPagoResultado: (id: number) => Promise<RrhhPagoResultado>;
   descargarDocumentoPagoResultado: (id: number) => Promise<{ blob: Blob; nombre: string; }>;
   crearPagoResultado: (data: RrhhPagoResultadoCreate) => Promise<RrhhPagoResultado>;

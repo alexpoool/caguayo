@@ -21,14 +21,12 @@ import {
   Calculator,
   CheckCircle2,
   FileDown,
-  FileText,
   Loader2,
   MoreVertical,
   Pencil,
   Plus,
   RefreshCw,
   Search,
-  Target,
   Trash2,
   Wallet,
   X,
@@ -171,17 +169,11 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
   const [aConfirmar, setAConfirmar] = useState<RrhhNominaListado | null>(null);
   const [aEliminar, setAEliminar] = useState<RrhhNominaListado | null>(null);
   const [descargando, setDescargando] = useState<number | null>(null);
-  const [descargandoResultado, setDescargandoResultado] = useState<
-    number | null
-  >(null);
-
-  // Menú flotante de pagos (Salario / Resultado), con el mismo patrón que el
+  // Menú flotante de pagos salariales, con el mismo patrón que el
   // menú de opciones de Empleados: portal a `document.body` y posición fija.
   const [menuPagos, setMenuPagos] = useState<{
     id: number;
     estado: RrhhEstadoNomina;
-    periodoId: number | null;
-    pagoResultadoId: number | null;
     cantidadPagos: number;
     totalPagado: number | string;
     x: number;
@@ -306,31 +298,6 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
     }
   };
 
-  const descargarPagoResultado = async (nomina: RrhhNominaListado) => {
-    if (!nomina.pago_resultado_id || descargandoResultado !== null) return;
-    setDescargandoResultado(nomina.id);
-    try {
-      const { blob, nombre } =
-        await casosUso.descargarDocumentoPagoResultado(
-          nomina.pago_resultado_id
-        );
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = nombre;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo descargar el pago por resultado'
-      );
-    } finally {
-      setDescargandoResultado(null);
-    }
-  };
-
   const hayFiltros = buscar.trim() !== '' || estado !== '';
 
   return (
@@ -449,9 +416,6 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                               : {
                                   id: fila.id,
                                   estado: fila.estado,
-                                  periodoId: fila.periodo_id,
-                                  pagoResultadoId:
-                                    fila.pago_resultado_id ?? null,
                                   cantidadPagos: fila.cantidad_pagos,
                                   totalPagado: fila.total_pagado,
                                   x: r.left,
@@ -468,7 +432,7 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                         className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50"
                       >
                         <MoreVertical className="h-4 w-4" />
-                        Pagos
+                        Pagos salariales
                       </Button>
                       <IconButton
                         label="Descargar nómina"
@@ -482,20 +446,7 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                         onClick={() => descargarNomina(fila)}
                         disabled={descargando !== null}
                       />
-                      {fila.pago_resultado_id && (
-                        <IconButton
-                          label="Descargar pago por resultado"
-                          icon={
-                            descargandoResultado === fila.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <FileText className="h-4 w-4" />
-                            )
-                          }
-                          onClick={() => descargarPagoResultado(fila)}
-                          disabled={descargandoResultado !== null}
-                        />
-                      )}
+
                       <IconButton
                         label={
                           fila.estado === 'nomina'
@@ -580,7 +531,7 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                           <Button
                             variant="outline"
                             size="sm"
-                            title="Opciones de pago"
+                            title="Pagos salariales"
                             onClick={(e) => {
                               e.stopPropagation();
                               const r = (
@@ -592,9 +543,6 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                                   : {
                                       id: fila.id,
                                       estado: fila.estado,
-                                      periodoId: fila.periodo_id,
-                                      pagoResultadoId:
-                                        fila.pago_resultado_id ?? null,
                                       cantidadPagos: fila.cantidad_pagos,
                                       totalPagado: fila.total_pagado,
                                       x: r.left,
@@ -628,19 +576,6 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                             <FileDown className="h-4 w-4" />
                           )}
                         </ActionButton>
-                        {fila.pago_resultado_id && (
-                          <ActionButton
-                            titulo="Descargar pago por resultado"
-                            onClick={() => descargarPagoResultado(fila)}
-                            disabled={descargandoResultado !== null}
-                          >
-                            {descargandoResultado === fila.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <FileText className="h-4 w-4" />
-                            )}
-                          </ActionButton>
-                        )}
                         <ActionButton
                           titulo={
                             fila.estado === 'nomina'
@@ -716,7 +651,7 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
             style={{ top: menuPagos.y, left: menuPagos.x }}
           >
             <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-              Pagos
+              Pagos salariales
             </div>
             <button
               type="button"
@@ -738,34 +673,6 @@ function ListaNominas({ onNueva }: { onNueva: () => void }) {
                 <span className="text-xs font-semibold tabular-nums text-gray-500">
                   {menuPagos.cantidadPagos} ·{' '}
                   {fmtMoneda(menuPagos.totalPagado)}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              disabled={
-                menuPagos.estado !== 'nomina' || !menuPagos.periodoId
-              }
-              title={
-                menuPagos.estado !== 'nomina'
-                  ? 'Confirma la nómina para generar el pago por resultado'
-                  : !menuPagos.periodoId
-                    ? 'La nómina no tiene periodo; asígnale uno antes de pagar'
-                    : 'Crear el pago por resultado de esta nómina'
-              }
-              onClick={() => {
-                setMenuPagos(null);
-                navigate(
-                  `/rrhh/pagos-resultado/nuevo?nomina=${menuPagos.id}`
-                );
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-transparent disabled:hover:text-gray-400"
-            >
-              <Target className="h-4 w-4 text-emerald-600" />
-              <span className="flex-1 text-left">Resultado</span>
-              {menuPagos.pagoResultadoId && (
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                  Pagado
                 </span>
               )}
             </button>
