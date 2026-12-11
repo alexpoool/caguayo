@@ -90,7 +90,7 @@ class RrhhConvocatoria(SQLModel, table=True):
 class RrhhConvocatoriaInstructor(SQLModel, table=True):
     __tablename__ = "rrhh_convocatorias_instructores"
     __table_args__ = (
-        UniqueConstraint("convocatoria_id", "instructor_id", name="uq_rrhh_conv_instructor"),
+        UniqueConstraint("convocatoria_id", "instructor_id", "tipo_instructor", name="uq_rrhh_conv_instructor_tipo"),
         CheckConstraint("tipo_instructor IN ('COORDINADOR','EVALUADOR','INSTRUCTOR')", name="ck_rrhh_conv_instructor_rol"),
     )
     id: Optional[int] = Field(default=None, primary_key=True)
