@@ -139,3 +139,9 @@ def test_convocatoria_autosuperacion_and_instructor_roles_constraints():
         "COORDINADOR", "EVALUADOR", "INSTRUCTOR",
     ))
     assert not RrhhConvocatoriaInstructor.__table__.c.tipo_instructor.nullable
+    unique_columns = {
+        tuple(column.name for column in constraint.columns)
+        for constraint in RrhhConvocatoriaInstructor.__table__.constraints
+        if getattr(constraint, "name", None) == "uq_rrhh_conv_instructor_tipo"
+    }
+    assert ("convocatoria_id", "instructor_id", "tipo_instructor") in unique_columns
