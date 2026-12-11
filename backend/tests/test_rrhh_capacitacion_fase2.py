@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from src.models import RrhhEmpleado, Usuario
+from src.models import (\n    RrhhEmpleado, Usuario, RrhhConvocatoria, RrhhConvocatoriaInstructor,\n)
 from src.routes.rrhh_capacitacion import (
     CursoIn, SesionIn, _assert_employee_scope, router,
 )
@@ -120,3 +120,22 @@ async def test_admin_permission_can_access_other_departments():
         permissions=["rrhh_capacitacion_admin"],
     )
     await _assert_employee_scope(db, {"id_usuario": 7}, 22, "rrhh_capacitacion_admin")
+
+
+
+def test_convocatoria_autosuperacion_and_instructor_roles_constraints():
+    constraints = {
+        item.name: str(item.sqltext)
+        for item in RrhhConvocatoria.__table__.constraints
+        if getattr(item, "name", None) == "ck_rrhh_convocatoria_modalidad"
+    }
+    roles = {
+        item.name: str(item.sqltext)
+        for item in RrhhConvocatoriaInstructor.__table__.constraints
+        if getattr(item, "name", None) == "ck_rrhh_conv_instructor_rol"
+    }
+    assert "AUTOSUPERACION" in constraints["ck_rrhh_convocatoria_modalidad"]
+    assert all(value in roles["ck_rrhh_conv_instructor_rol"] for value in (
+        "COORDINADOR", "EVALUADOR", "INSTRUCTOR",
+    ))
+    assert not RrhhConvocatoriaInstructor.__table__.c.tipo_instructor.nullable
