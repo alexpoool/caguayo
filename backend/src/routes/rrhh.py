@@ -91,8 +91,8 @@ _SUBMODULOS = [
     ),
     RrhhSubmodulo(
         id="pagos",
-        nombre="Pagos",
-        descripcion="Registro de pagos y comprobantes",
+        nombre="Pago por resultado",
+        descripcion="Gestión independiente de pagos según evaluación del desempeño",
         funcionalidad="rrhh_pagos",
         fase=6,
     ),

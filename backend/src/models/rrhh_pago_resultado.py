@@ -1,6 +1,6 @@
 """Pago por resultado: lote por periodo de evaluación y detalle por empleado.
 
-Cada lote pertenece a una **nómina** concreta (`nomina_id`, UNIQUE) y reparte
+Cada lote pertenece a un periodo de evaluación y reparte
 un monto total entre los empleados evaluados en un periodo:
 
 - `promedio_general` y `suma_coeficientes_empleados` se calculan (no vienen
@@ -42,10 +42,6 @@ class RrhhPagoResultado(SQLModel, table=True):
             "periodo_evaluacion_id",
             name="uq_pago_resultado_periodo",
         ),
-        UniqueConstraint(
-            "nomina_id",
-            name="uq_pago_resultado_nomina",
-        ),
         CheckConstraint("fin_periodo >= inicio_periodo", name="chk_pago_resultado_fechas"),
         CheckConstraint("monto > 0", name="chk_pago_resultado_monto"),
         CheckConstraint(
@@ -75,19 +71,12 @@ class RrhhPagoResultado(SQLModel, table=True):
             nullable=False,
         )
     )
-    # Nómina de origen. Nullable solo para el pago histórico creado antes de
-    # existir la relación; el DTO de alta la exige.
-    nomina_id: Optional[int] = Field(
+    # Referencia histórica sin FK: no participa en consultas ni reglas de negocio.
+    # Se mapea para mantener sincronizado el esquema legado y evitar drops automáticos.
+    nomina_id_legacy: Optional[int] = Field(
         default=None,
-        sa_column=Column(
-            Integer,
-            ForeignKey(
-                "nomina.id",
-                ondelete="RESTRICT",
-                name="fk_pago_resultado_nomina",
-            ),
-            nullable=True,
-        ),
+        sa_column=Column("nomina_id", Integer, nullable=True),
+        exclude=True,
     )
     descripcion: Optional[str] = None
     inicio_periodo: date = Field(sa_column=Column(Date, nullable=False))
