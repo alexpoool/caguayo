@@ -66,7 +66,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
               <td className="p-2">{c.salario == null ? '—' : Number(c.salario).toFixed(2)}</td>
               <td className="p-2 capitalize">{c.estado}</td><td className="p-2"><Button size="sm" variant="outline" onClick={() => { setEditing(c); setOpen(true); }}>Editar</Button></td>
             </tr>)}
-          {!isLoading && contratos.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-gray-500">No hay contratos registrados.</td></tr>}
+          {!isLoading && contratos.length === 0 && <tr><td colSpan={9} className="p-6 text-center text-gray-500">No hay contratos registrados.</td></tr>}
         </tbody></table>
       </div></CardContent>
     </Card>
