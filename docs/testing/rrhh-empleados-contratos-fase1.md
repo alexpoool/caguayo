@@ -1,26 +1,31 @@
 # Pruebas — RRHH Empleados y Contratos Fase 1
 
-## Cobertura añadida
-- Alta integrada crea expediente y contrato en una sola transacción.
-- Un fallo de commit ejecuta rollback.
-- Renovación cierra el contrato anterior y reutiliza el mismo empleado.
+## Cobertura
+- Alta integrada crea empleado y primer contrato.
+- Un fallo de commit revierte la transacción.
+- Renovación cierra el contrato previo y reutiliza el empleado.
+- Contratos finalizados sin fecha fin proyectan estado terminado.
+- Se rechazan periodos contractuales solapados.
 
-## Ejecución segura
-Desde `backend`, con la configuración de pruebas y una base aislada:
-
+## Ejecución local
+Desde `backend`, con dependencias instaladas y configuración de pruebas:
 ```bash
 uv run pytest tests/test_rrhh_empleado_contrato.py -q
 ```
+Nunca ejecutar la suite con una URL de producción.
 
-Nunca ejecutar la suite con una URL de producción. El `conftest.py` general puede limpiar datos de RRHH.
+## Validación PostgreSQL
+El workflow `.github/workflows/rrhh-empleados-contratos-tests.yml` usa una base desechable:
+1. Prepara el esquema en `rrhh_competencias_fase1` y siembra un empleado legado.
+2. Ejecuta `uv run alembic upgrade head`.
+3. Verifica que el backfill conserva salario y fecha de contratación.
+4. Ejecuta `uv run alembic downgrade rrhh_capacitacion_fase2`.
+5. Verifica que se restaura la información laboral legacy y se elimina la tabla nueva.
 
-## Validaciones de integración antes de cerrar la PR
-- `uv run alembic heads`: una sola cabeza.
-- `uv run alembic upgrade head` y `uv run alembic downgrade -1` en una BD temporal.
-- Comparar cantidad de empleados y contratos tras el backfill.
-- Verificar que todas las FK históricas siguen apuntando a `empleados.id`.
-- Probar alta, rollback, renovación, asistencia por fecha y nómina con salario contractual.
-- Ejecutar typecheck, lint, tests y build de frontend.
-
-## Criterio de aceptación
-Ningún expediente nuevo puede quedar sin su primer contrato; una renovación nunca crea otro empleado y los importes históricos de nómina no se recalculan.
+## Criterios de aceptación
+- Un solo head Alembic.
+- Ningún alta deja un expediente sin contrato inicial.
+- Renovar no duplica al empleado ni permite solapamientos.
+- Las FK históricas siguen apuntando a `empleados.id`.
+- Los importes históricos de nómina permanecen intactos.
+- Frontend: typecheck, lint, tests y build.
