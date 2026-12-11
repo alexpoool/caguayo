@@ -69,20 +69,31 @@ class RrhhContratoService:
         if data.supervisor == empleado_id:
             raise HTTPException(400, "Un empleado no puede ser su propio supervisor")
         try:
-            if data.estado in ("activo", "suspendido"):
-                previos = (await db.exec(select(RrhhContrato).where(
-                    RrhhContrato.empleado_id == empleado_id,
-                    or_(
-                        RrhhContrato.estado.in_(("activo", "suspendido")),
-                        and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= data.fecha_inicio),
-                    ),
-                ).order_by(RrhhContrato.fecha_inicio.desc()))).all()
-                for previo in previos:
-                    if previo.fecha_inicio >= data.fecha_inicio:
-                        raise HTTPException(409, "La renovación debe comenzar después del contrato vigente")
-                    if previo.fecha_fin is None or previo.fecha_fin >= data.fecha_inicio:
-                        previo.fecha_fin = data.fecha_inicio - timedelta(days=1)
-                    previo.estado = "finalizado"
+            existentes = (await db.exec(select(RrhhContrato).where(
+                RrhhContrato.empleado_id == empleado_id,
+            ).order_by(RrhhContrato.fecha_inicio.desc()))).all()
+            nuevo_fin = data.fecha_fin or date.max
+            for previo in existentes:
+                # Un contrato finalizado/cancelado sin fecha fin es histórico:
+                # la fecha exacta de cierre no existía en el modelo anterior.
+                previo_fin = previo.fecha_fin or (
+                    date.max if previo.estado in ("activo", "suspendido")
+                    else previo.fecha_inicio
+                )
+                solapa = previo.fecha_inicio <= nuevo_fin and previo_fin >= data.fecha_inicio
+                if not solapa:
+                    continue
+                puede_cerrar = (
+                    data.estado in ("activo", "suspendido")
+                    and previo.estado in ("activo", "suspendido")
+                    and previo.fecha_inicio < data.fecha_inicio
+                )
+                if not puede_cerrar:
+                    raise HTTPException(
+                        409, "El periodo del contrato se solapa con otro contrato del empleado"
+                    )
+                previo.fecha_fin = data.fecha_inicio - timedelta(days=1)
+                previo.estado = "finalizado"
             obj = RrhhContrato(empleado_id=empleado_id, **data.model_dump())
             db.add(obj)
             empleado.estado = {"activo": "activo", "suspendido": "suspendido", "finalizado": "terminado", "cancelado": "terminado"}[data.estado]
@@ -116,6 +127,20 @@ class RrhhContratoService:
             ))
             if otros.first():
                 raise HTTPException(409, "Para renovar un contrato crea uno nuevo; no reactives un contrato histórico.")
+        otros_periodos = (await db.exec(select(RrhhContrato).where(
+            RrhhContrato.empleado_id == obj.empleado_id,
+            RrhhContrato.id_contrato != contrato_id,
+        ))).all()
+        nuevo_fin = fin or date.max
+        for otro in otros_periodos:
+            otro_fin = otro.fecha_fin or (
+                date.max if otro.estado in ("activo", "suspendido")
+                else otro.fecha_inicio
+            )
+            if otro.fecha_inicio <= nuevo_fin and otro_fin >= inicio:
+                raise HTTPException(
+                    409, "El periodo del contrato se solapa con otro contrato del empleado"
+                )
         tipo_asistencia = values.get("tipo_asistencia", obj.tipo_asistencia)
         if tipo_asistencia == "LIBRE":
             values["horario_inicio"] = values["horario_final"] = None
