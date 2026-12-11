@@ -212,11 +212,11 @@ class RrhhEmpleadoService:
             "horas_a_trabajar": contrato.horas_a_trabajar, "dias_a_trabajar": contrato.dias_a_trabajar,
             "horario_inicio": contrato.horario_inicio, "horario_final": contrato.horario_final,
             "estado": (
-                "terminado" if contrato.estado == "cancelado"
-                or (contrato.fecha_fin is not None and contrato.fecha_fin < date.today())
+                "terminado" if contrato.estado in ("finalizado", "cancelado")
+                and (contrato.fecha_fin is None or contrato.fecha_fin < date.today())
                 else "activo" if contrato.estado == "finalizado"
-                else {"activo": "activo", "suspendido": "suspendido",
-                      "finalizado": "terminado"}[contrato.estado]
+                else "terminado" if contrato.estado == "cancelado"
+                else {"activo": "activo", "suspendido": "suspendido"}[contrato.estado]
             ),
         })
         if vacaciones: data['estado'] = 'vacaciones'
