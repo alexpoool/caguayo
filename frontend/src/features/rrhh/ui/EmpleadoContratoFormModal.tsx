@@ -102,7 +102,7 @@ export function EmpleadoContratoFormModal(p: Props) {
       </section>
       <footer className="flex justify-end gap-2 border-t pt-4">
         <Button type="button" variant="outline" onClick={p.onClose}>Cancelar</Button>
-        <Button type="submit" disabled={p.saving}>{p.saving ? 'Guardando…' : p.initial ? 'Guardar cambios' : 'Guardar empleado y contrato'}</Button>
+        <Button type="submit" disabled={p.saving}>{p.saving ? 'Guardando…' : p.initial ? 'Guardar cambios' : empleadoId ? 'Guardar contrato' : 'Guardar empleado y contrato'}</Button>
       </footer>
     </form>
   </Modal>;
