@@ -77,6 +77,37 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # La estructura anterior solo admite una asignación laboral por empleado.
+    # Restauramos la más reciente antes de eliminar el historial nuevo.
+    op.execute(sa.text("""
+        WITH contratos_recientes AS (
+            SELECT *, ROW_NUMBER() OVER (
+                PARTITION BY empleado_id
+                ORDER BY fecha_inicio DESC, id_contrato DESC
+            ) AS orden
+            FROM rrhh_contratos
+        )
+        UPDATE empleados AS e SET
+            puesto_id = c.puesto_id,
+            puesto_descripcion = c.puesto_descripcion,
+            departamento_id = c.departamento_id,
+            tipo_contrato_id = c.tipo_contrato_id,
+            supervisor = c.supervisor,
+            fecha_contratacion = c.fecha_inicio,
+            salario = c.salario,
+            tipo_asistencia = c.tipo_asistencia,
+            horas_a_trabajar = c.horas_a_trabajar,
+            dias_a_trabajar = c.dias_a_trabajar,
+            horario_inicio = c.horario_inicio,
+            horario_final = c.horario_final,
+            estado = CASE c.estado
+                WHEN 'activo' THEN 'activo'
+                WHEN 'suspendido' THEN 'suspendido'
+                ELSE 'terminado'
+            END
+        FROM contratos_recientes AS c
+        WHERE c.orden = 1 AND c.empleado_id = e.id
+    """))
     op.drop_index("uq_rrhh_contratos_unico_vigente", table_name="rrhh_contratos")
     op.drop_index("ix_rrhh_contratos_estado", table_name="rrhh_contratos")
     op.drop_index("ix_rrhh_contratos_fecha_inicio", table_name="rrhh_contratos")
