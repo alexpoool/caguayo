@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from fastapi import HTTPException
 
 from src.dto.rrhh_contrato_dto import RrhhContratoCreate
 from src.dto.rrhh_empleado_dto import RrhhEmpleadoCreate
@@ -113,3 +114,34 @@ async def test_renovacion_cierra_contrato_anterior_y_reutiliza_empleado():
     assert previo.fecha_fin == date(2026, 12, 31)
     assert nuevo.empleado_id == empleado.id == 41
     assert empleado.estado == "activo"
+
+
+
+def test_contrato_finalizado_sin_fecha_fin_proyecta_empleado_terminado():
+    empleado = RrhhEmpleado(
+        id=41, codigo_empleado="EMP-AT-01", nombre="Ana", apellido="Pérez",
+        fecha_contratacion=date(2026, 1, 1),
+    )
+    contrato = RrhhContrato(
+        id_contrato=9, empleado_id=41, fecha_inicio=date(2026, 1, 1),
+        fecha_fin=None, estado="finalizado",
+    )
+    datos = RrhhEmpleadoService._datos_laborales(empleado, contrato)
+    assert datos["estado"] == "terminado"
+
+
+@pytest.mark.asyncio
+async def test_no_permite_contratos_con_periodos_solapados():
+    from src.services.rrhh_contrato_service import RrhhContratoService
+
+    empleado = RrhhEmpleado(id=41, codigo_empleado="EMP-AT-01", nombre="Ana", apellido="Pérez")
+    previo = RrhhContrato(
+        id_contrato=9, empleado_id=41, fecha_inicio=date(2026, 1, 1),
+        fecha_fin=date(2026, 12, 31), salario=Decimal("1000.00"), estado="finalizado",
+    )
+    db = RenewalSession(empleado, previo)
+    data = RrhhContratoCreate(fecha_inicio=date(2026, 6, 1), salario=Decimal("1350.00"))
+    with pytest.raises(HTTPException) as error:
+        await RrhhContratoService().crear(db, 41, data)
+    assert error.value.status_code == 409
+    assert db.rolled_back
