@@ -5,7 +5,9 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from src.models import (\n    RrhhEmpleado, Usuario, RrhhConvocatoria, RrhhConvocatoriaInstructor,\n)
+from src.models import (
+    RrhhEmpleado, Usuario, RrhhConvocatoria, RrhhConvocatoriaInstructor,
+)
 from src.routes.rrhh_capacitacion import (
     CursoIn, SesionIn, _assert_employee_scope, router,
 )
