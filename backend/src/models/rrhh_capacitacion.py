@@ -65,6 +65,7 @@ class RrhhConvocatoria(SQLModel, table=True):
         UniqueConstraint("codigo", name="uq_rrhh_convocatoria_codigo"),
         CheckConstraint("estado IN ('BORRADOR','PENDIENTE_APROBACION','APROBADA','ABIERTA','EN_CURSO','FINALIZADA','CANCELADA')", name="ck_rrhh_convocatoria_estado"),
         CheckConstraint("fecha_fin >= fecha_inicio", name="ck_rrhh_convocatoria_fechas"),
+        CheckConstraint("modalidad IN ('PRESENCIAL','DISTANCIA','MIXTA','AUTOSUPERACION')", name="ck_rrhh_convocatoria_modalidad"),
         CheckConstraint("cupo IS NULL OR cupo > 0", name="ck_rrhh_convocatoria_cupo"),
         CheckConstraint("costo_previsto IS NULL OR costo_previsto >= 0", name="ck_rrhh_convocatoria_costo"),
     )
@@ -88,10 +89,14 @@ class RrhhConvocatoria(SQLModel, table=True):
 
 class RrhhConvocatoriaInstructor(SQLModel, table=True):
     __tablename__ = "rrhh_convocatorias_instructores"
-    __table_args__ = (UniqueConstraint("convocatoria_id", "instructor_id", name="uq_rrhh_conv_instructor"),)
+    __table_args__ = (
+        UniqueConstraint("convocatoria_id", "instructor_id", "tipo_instructor", name="uq_rrhh_conv_instructor_tipo"),
+        CheckConstraint("tipo_instructor IN ('COORDINADOR','EVALUADOR','INSTRUCTOR')", name="ck_rrhh_conv_instructor_rol"),
+    )
     id: Optional[int] = Field(default=None, primary_key=True)
     convocatoria_id: int = Field(foreign_key="rrhh_convocatorias.id", index=True)
     instructor_id: int = Field(foreign_key="rrhh_instructores.id", index=True)
+    tipo_instructor: str = Field(default="INSTRUCTOR", max_length=20)
 
 
 class RrhhSesionCapacitacion(SQLModel, table=True):

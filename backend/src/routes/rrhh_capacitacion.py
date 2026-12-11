@@ -304,7 +304,7 @@ async def crear_convocatoria(payload: ConvocatoriaIn, _=Depends(_permission("rrh
     await _get(db, RrhhCurso, payload.curso_id)
     if payload.fecha_fin < payload.fecha_inicio:
         raise HTTPException(422, "La fecha final no puede ser anterior a la inicial")
-    if payload.modalidad.upper() not in {"PRESENCIAL", "DISTANCIA", "MIXTA"}:
+    if payload.modalidad.upper() not in {"PRESENCIAL", "DISTANCIA", "MIXTA", "AUTOSUPERACION"}:
         raise HTTPException(422, "Modalidad no válida")
     if payload.costo_previsto is not None and payload.moneda_id is None:
         raise HTTPException(422, "Debe seleccionar la moneda del costo previsto")
@@ -347,14 +347,19 @@ async def cambiar_estado_convocatoria(convocatoria_id: int, estado: str,
 
 
 @router.post("/convocatorias/{convocatoria_id}/instructores", status_code=201)
-async def asignar_instructor(convocatoria_id: int, instructor_id: int,
+async def asignar_instructor(convocatoria_id: int, instructor_id: int, tipo_instructor: str = "INSTRUCTOR",
                              _=Depends(_permission("rrhh_capacitacion_admin")),
                              db: AsyncSession = Depends(get_session)):
     await _get(db, RrhhConvocatoria, convocatoria_id)
     instructor = await _get(db, RrhhInstructor, instructor_id)
     if not instructor.activo:
         raise HTTPException(409, "El instructor está inactivo")
-    item = RrhhConvocatoriaInstructor(convocatoria_id=convocatoria_id, instructor_id=instructor_id)
+    rol = tipo_instructor.strip().upper()
+    if rol not in {"COORDINADOR", "EVALUADOR", "INSTRUCTOR"}:
+        raise HTTPException(422, "Tipo de instructor no válido")
+    item = RrhhConvocatoriaInstructor(
+        convocatoria_id=convocatoria_id, instructor_id=instructor_id, tipo_instructor=rol
+    )
     db.add(item)
     try:
         await db.commit()
@@ -370,13 +375,24 @@ async def listar_instructores_convocatoria(
 ):
     await _get(db, RrhhConvocatoria, convocatoria_id)
     stmt = (
-        select(RrhhInstructor)
-        .join(RrhhConvocatoriaInstructor,
+        select(RrhhConvocatoriaInstructor, RrhhInstructor)
+        .join(RrhhInstructor,
               RrhhConvocatoriaInstructor.instructor_id == RrhhInstructor.id)
         .where(RrhhConvocatoriaInstructor.convocatoria_id == convocatoria_id)
         .order_by(RrhhInstructor.nombre)
     )
-    return (await db.exec(stmt)).all()
+    rows = (await db.exec(stmt)).all()
+    return [
+        {
+            "id": assignment.id,
+            "instructor_id": instructor.id,
+            "nombre": instructor.nombre,
+            "tipo": instructor.tipo,
+            "tipo_instructor": assignment.tipo_instructor,
+            "especialidad": instructor.especialidad,
+        }
+        for assignment, instructor in rows
+    ]
 
 
 @router.post("/convocatorias/{convocatoria_id}/sesiones", status_code=201)
