@@ -54,9 +54,11 @@ from src.models import (
     RrhhSolicitud,
     RrhhEmpleado,
     RrhhDepartamento,
+    RrhhContrato,
     LogEntry,
 )
 from src.models.usuarios import Usuario
+from src.services.rrhh_contrato_query import contratos_para_registros
 
 CERO = 0
 
@@ -251,9 +253,13 @@ class RrhhSolicitudService:
             res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(ids)))
             empleados = {e.id: e for e in res.all()}
 
+        contratos = await contratos_para_registros(db, solicitudes, "empleado_id", "fecha_inicio")
         # Los supervisores también hacen falta (para precargar quién aprueba).
         supervisor_ids = {
-            e.supervisor for e in empleados.values() if e.supervisor
+            contratos[s.id].supervisor if s.id in contratos else empleados[s.empleado_id].supervisor
+            for s in solicitudes
+            if (contratos.get(s.id) and contratos[s.id].supervisor)
+            or (s.empleado_id in empleados and empleados[s.empleado_id].supervisor)
         }
         if supervisor_ids:
             res = await db.exec(
@@ -261,7 +267,9 @@ class RrhhSolicitudService:
             )
             empleados.update({e.id: e for e in res.all()})
 
-        depto_ids = {e.departamento_id for e in empleados.values() if e.departamento_id}
+        depto_ids = {
+            c.departamento_id for c in contratos.values() if c.departamento_id
+        } | {e.departamento_id for e in empleados.values() if e.departamento_id}
         departamentos: dict[int, str] = {}
         if depto_ids:
             res = await db.exec(
@@ -271,7 +279,7 @@ class RrhhSolicitudService:
             )
             departamentos = {row[0]: row[1] for row in res.all()}
 
-        return {"empleados": empleados, "departamentos": departamentos}
+        return {"empleados": empleados, "departamentos": departamentos, "contratos": contratos}
 
     def _construir_listado(
         self, solicitud: RrhhSolicitud, resolucion: dict
@@ -279,14 +287,13 @@ class RrhhSolicitudService:
         empleados = resolucion["empleados"]
         solicitante = empleados.get(solicitud.empleado_id)
         decisor = empleados.get(solicitud.aprobado_por) if solicitud.aprobado_por else None
-        supervisor = (
-            empleados.get(solicitante.supervisor)
-            if solicitante and solicitante.supervisor
-            else None
-        )
+        contrato = resolucion["contratos"].get(solicitud.id)
+        supervisor_id = contrato.supervisor if contrato else (solicitante.supervisor if solicitante else None)
+        supervisor = empleados.get(supervisor_id) if supervisor_id else None
         nombre_depto = None
-        if solicitante and solicitante.departamento_id:
-            nombre_depto = resolucion["departamentos"].get(solicitante.departamento_id)
+        departamento_id = contrato.departamento_id if contrato else (solicitante.departamento_id if solicitante else None)
+        if departamento_id:
+            nombre_depto = resolucion["departamentos"].get(departamento_id)
 
         return RrhhSolicitudListado(
             **RrhhSolicitud.model_validate(
@@ -297,9 +304,7 @@ class RrhhSolicitudService:
             departamento_nombre=nombre_depto,
             aprobador_nombre=self._nombre_completo(decisor),
             supervisor_id=(
-                solicitante.supervisor
-                if solicitante and solicitante.supervisor
-                else None
+                supervisor_id
             ),
             supervisor_nombre=self._nombre_completo(supervisor),
             dias=dias_solicitados(solicitud.fecha_inicio, solicitud.fecha_fin),
@@ -347,9 +352,14 @@ class RrhhSolicitudService:
                 RrhhEmpleado, RrhhSolicitud.empleado_id == RrhhEmpleado.id
             )
             if departamento_id is not None:
-                statement = statement.where(
-                    RrhhEmpleado.departamento_id == departamento_id
-                )
+                contrato_depto = select(RrhhContrato.id_contrato).where(
+                    RrhhContrato.empleado_id == RrhhSolicitud.empleado_id,
+                    RrhhContrato.departamento_id == departamento_id,
+                    RrhhContrato.fecha_inicio <= RrhhSolicitud.fecha_inicio,
+                    or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= RrhhSolicitud.fecha_inicio),
+                    RrhhContrato.estado != "cancelado",
+                ).exists()
+                statement = statement.where(contrato_depto)
             if buscar:
                 term = f"%{buscar.strip()}%"
                 statement = statement.where(
@@ -679,9 +689,14 @@ class RrhhSolicitudService:
         if empleado_id is not None:
             statement = statement.where(RrhhSolicitud.empleado_id == empleado_id)
         if departamento_id is not None:
-            statement = statement.join(
-                RrhhEmpleado, RrhhSolicitud.empleado_id == RrhhEmpleado.id
-            ).where(RrhhEmpleado.departamento_id == departamento_id)
+            contrato_depto = select(RrhhContrato.id_contrato).where(
+                RrhhContrato.empleado_id == RrhhSolicitud.empleado_id,
+                RrhhContrato.departamento_id == departamento_id,
+                RrhhContrato.fecha_inicio <= RrhhSolicitud.fecha_inicio,
+                or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= RrhhSolicitud.fecha_inicio),
+                RrhhContrato.estado != "cancelado",
+            ).exists()
+            statement = statement.where(contrato_depto)
 
         statement = statement.order_by(RrhhSolicitud.fecha_inicio, RrhhSolicitud.id)
         result = await db.exec(statement)

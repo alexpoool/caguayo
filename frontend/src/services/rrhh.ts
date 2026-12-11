@@ -22,6 +22,11 @@ import type {
 	RrhhTipoAsistencia,
 	RrhhEmpleadoDetalle,
 	RrhhEmpleadoBusqueda,
+	RrhhContrato,
+	RrhhContratoCreate,
+	RrhhContratoUpdate,
+	RrhhAltaIntegradaCreate,
+	RrhhAltaIntegradaRead,
 	RrhhTipoContrato,
 	RrhhTipoDeduccion,
 	RrhhTipoBonificacion,
@@ -133,6 +138,22 @@ export const rrhhService = {
 
 	getEmpleado: async (id: number): Promise<RrhhEmpleadoDetalle> => {
 		return await apiClient.get(`/rrhh/empleados/${id}`);
+	},
+
+	crearEmpleadoConContrato: async (data: RrhhAltaIntegradaCreate): Promise<RrhhAltaIntegradaRead> => {
+		return await apiClient.post("/rrhh/empleados/alta-integrada", data);
+	},
+
+	listarContratos: async (params?: { empleado_id?: number; estado?: string; skip?: number; limit?: number }): Promise<RrhhContrato[]> => {
+		return await apiClient.get("/rrhh/contratos", params);
+	},
+
+	crearContrato: async (empleadoId: number, data: RrhhContratoCreate): Promise<RrhhContrato> => {
+		return await apiClient.post(`/rrhh/contratos/empleado/${empleadoId}`, data);
+	},
+
+	actualizarContrato: async (id: number, data: RrhhContratoUpdate): Promise<RrhhContrato> => {
+		return await apiClient.put(`/rrhh/contratos/${id}`, data);
 	},
 
 	createEmpleado: async (data: RrhhEmpleadoCreate): Promise<RrhhEmpleado> => {

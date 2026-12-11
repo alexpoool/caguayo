@@ -16,3 +16,4 @@ export { ObjetivosPageContainer } from './rrhh/ObjetivosPageContainer';
 export { ReportesPageContainer } from './rrhh/ReportesPageContainer';
 export { AuditoriaPageContainer } from './rrhh/AuditoriaPageContainer';
 export { PuestosPageContainer } from './rrhh/PuestosPageContainer';
+export { ContratosPageContainer } from './rrhh/ContratosPageContainer';

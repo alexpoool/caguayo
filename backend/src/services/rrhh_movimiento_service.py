@@ -30,6 +30,7 @@ from fastapi import HTTPException
 from sqlmodel import select, or_
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from src.services.rrhh_contrato_query import contratos_para_registros, contratos_vigentes
 from src.domain.rrhh_nomina_calc import (
     monto_aplicado,
     periodos_solapan,
@@ -199,44 +200,37 @@ class RrhhMovimientoService:
     # ── Resolución en lote ──────────────────────────────────────────────────
 
     async def _resolucion_lote(self, db: AsyncSession, filas: List) -> dict:
-        """Carga empleados, departamentos y tipos en lote (sin N+1)."""
         ids_empleado = {getattr(f, "empleados_id") for f in filas}
         ids_tipo = {getattr(f, self.cfg.campo_tipo) for f in filas}
-
-        empleados: dict[int, RrhhEmpleado] = {}
-        if ids_empleado:
-            res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(ids_empleado)))
-            empleados = {e.id: e for e in res.all()}
-
-        depto_ids = {e.departamento_id for e in empleados.values() if e.departamento_id}
-        departamentos: dict[int, str] = {}
+        res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(ids_empleado)))
+        empleados = {e.id: e for e in res.all()}
+        contratos = await contratos_para_registros(db, filas, "empleados_id", "fin_periodo", self.cfg.pk)
+        depto_ids = {
+            c.departamento_id for c in contratos.values() if c.departamento_id
+        } | {e.departamento_id for e in empleados.values() if e.departamento_id}
+        departamentos = {}
         if depto_ids:
-            res = await db.exec(
-                select(RrhhDepartamento.id_departamento, RrhhDepartamento.nombre).where(
-                    RrhhDepartamento.id_departamento.in_(depto_ids)
-                )
-            )
+            res = await db.exec(select(RrhhDepartamento.id_departamento, RrhhDepartamento.nombre).where(
+                RrhhDepartamento.id_departamento.in_(depto_ids)
+            ))
             departamentos = {row[0]: row[1] for row in res.all()}
-
-        tipos: dict[int, object] = {}
+        tipos = {}
         if ids_tipo:
-            res = await db.exec(
-                select(self.cfg.modelo_tipo).where(
-                    getattr(self.cfg.modelo_tipo, self.cfg.pk_tipo).in_(ids_tipo)
-                )
-            )
-            tipos = {
-                getattr(t, self.cfg.pk_tipo): t for t in res.all()
-            }
-
-        return {"empleados": empleados, "departamentos": departamentos, "tipos": tipos}
+            res = await db.exec(select(self.cfg.modelo_tipo).where(
+                getattr(self.cfg.modelo_tipo, self.cfg.pk_tipo).in_(ids_tipo)
+            ))
+            tipos = {getattr(t, self.cfg.pk_tipo): t for t in res.all()}
+        return {"empleados": empleados, "contratos": contratos,
+                "departamentos": departamentos, "tipos": tipos}
 
     def _construir_listado(self, fila, resolucion: dict) -> dict:
         """Combina el registro con sus nombres y el monto calculado."""
         empleado = resolucion["empleados"].get(getattr(fila, "empleados_id"))
         tipo = resolucion["tipos"].get(getattr(fila, self.cfg.campo_tipo))
         es_porcentaje = bool(tipo.es_porcentaje) if tipo else False
-        salario = empleado.salario if empleado else None
+        contrato = resolucion["contratos"].get(getattr(fila, self.cfg.pk))
+        depto_id = contrato.departamento_id if contrato else (empleado.departamento_id if empleado else None)
+        salario = contrato.salario if contrato else (empleado.salario if empleado else None)
 
         datos = {
             "empleado_id": fila.empleados_id,
@@ -251,9 +245,7 @@ class RrhhMovimientoService:
                 f"{empleado.nombre} {empleado.apellido}".strip() if empleado else None
             ),
             "departamento_nombre": (
-                resolucion["departamentos"].get(empleado.departamento_id)
-                if empleado and empleado.departamento_id
-                else None
+                resolucion["departamentos"].get(depto_id) if depto_id else None
             ),
             "tipo_nombre": tipo.nombre if tipo else None,
             "es_porcentaje": es_porcentaje,
@@ -433,7 +425,10 @@ class RrhhMovimientoService:
         if empleado_ids:
             res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(empleado_ids)))
             empleados = {e.id: e for e in res.all()}
-            depto_ids = {e.departamento_id for e in empleados.values() if e.departamento_id}
+            contratos = await contratos_vigentes(db, empleado_ids, date.today())
+            depto_ids = {
+                c.departamento_id for c in contratos.values() if c.departamento_id
+            } | {e.departamento_id for e in empleados.values() if e.departamento_id}
             departamentos: dict[int, str] = {}
             if depto_ids:
                 res = await db.exec(
@@ -443,7 +438,7 @@ class RrhhMovimientoService:
                 )
                 departamentos = {row[0]: row[1] for row in res.all()}
         else:
-            empleados, departamentos = {}, {}
+            empleados, departamentos, contratos = {}, {}, {}
 
         filas = []
         total_deducciones = Decimal("0.00")
@@ -451,6 +446,9 @@ class RrhhMovimientoService:
 
         for empleado_id in sorted(empleado_ids):
             empleado = empleados.get(empleado_id)
+            contrato = contratos.get(empleado_id)
+            depto_id = contrato.departamento_id if contrato else (empleado.departamento_id if empleado else None)
+            salario = contrato.salario if contrato else (empleado.salario if empleado else None)
             total_d = deducciones.get(empleado_id, Decimal("0.00"))
             total_b = bonificaciones.get(empleado_id, Decimal("0.00"))
             total_deducciones += total_d
@@ -465,11 +463,9 @@ class RrhhMovimientoService:
                         else f"Empleado #{empleado_id}"
                     ),
                     departamento_nombre=(
-                        departamentos.get(empleado.departamento_id)
-                        if empleado and empleado.departamento_id
-                        else None
+                        departamentos.get(depto_id) if depto_id else None
                     ),
-                    salario=empleado.salario if empleado else None,
+                    salario=salario,
                     total_deducciones=total_d,
                     total_bonificaciones=total_b,
                     saldo=calcular_saldo(total_b, total_d),
@@ -509,6 +505,7 @@ class RrhhMovimientoService:
         ids_empleado = {f.empleados_id for f in filas}
         res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(ids_empleado)))
         empleados = {e.id: e for e in res.all()}
+        contratos = await contratos_para_registros(db, filas, "empleados_id", "fin_periodo", config.pk)
 
         ids_tipo = {getattr(f, config.campo_tipo) for f in filas}
         res = await db.exec(
@@ -524,9 +521,9 @@ class RrhhMovimientoService:
             empleado = empleados.get(fila.empleados_id)
             tipo = tipos.get(getattr(fila, config.campo_tipo))
             es_porcentaje = bool(tipo.es_porcentaje) if tipo else False
-            monto = monto_aplicado(
-                fila.valor, es_porcentaje, empleado.salario if empleado else None
-            )
+            contrato = contratos.get(getattr(fila, config.pk))
+            salario = contrato.salario if contrato else (empleado.salario if empleado else None)
+            monto = monto_aplicado(fila.valor, es_porcentaje, salario)
             totales[fila.empleados_id] = totales.get(fila.empleados_id, Decimal("0.00")) + monto
             conteos[fila.empleados_id] = conteos.get(fila.empleados_id, 0) + 1
         return totales, conteos

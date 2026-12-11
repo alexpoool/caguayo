@@ -10,13 +10,14 @@ Reglas de negocio de esta fase:
   de servicio con mensaje claro).
 """
 
+from datetime import date
 from typing import List, Optional
 
 from fastapi import HTTPException
-from sqlmodel import select, func
+from sqlmodel import select, func, or_, and_
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from src.models import RrhhDepartamento, RrhhPuesto, RrhhEmpleado
+from src.models import RrhhDepartamento, RrhhPuesto, RrhhEmpleado, RrhhContrato
 from src.dto import (
     RrhhDepartamentoCreate,
     RrhhDepartamentoUpdate,
@@ -114,10 +115,18 @@ class RrhhDepartamentoService:
         )
         conteo_puestos = {row[0]: row[1] for row in puestos_res.all()}
 
+        hoy = date.today()
         empleados_res = await db.exec(
-            select(RrhhEmpleado.departamento_id, func.count())
-            .where(RrhhEmpleado.departamento_id.in_(ids))
-            .group_by(RrhhEmpleado.departamento_id)
+            select(RrhhContrato.departamento_id, func.count())
+            .where(
+                RrhhContrato.departamento_id.in_(ids),
+                RrhhContrato.fecha_inicio <= hoy,
+                or_(
+                    and_(RrhhContrato.estado.in_(("activo", "suspendido")),
+                         or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy)),
+                    and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= hoy),
+                ),
+            ).group_by(RrhhContrato.departamento_id)
         )
         conteo_empleados = {row[0]: row[1] for row in empleados_res.all()}
 
@@ -172,8 +181,8 @@ class RrhhDepartamentoService:
             )
         )
         empleados = await db.exec(
-            select(func.count()).select_from(RrhhEmpleado).where(
-                RrhhEmpleado.departamento_id == id
+            select(func.count()).select_from(RrhhContrato).where(
+                RrhhContrato.departamento_id == id
             )
         )
         tiene_puestos = (puestos.one() or 0) > 0
@@ -214,8 +223,12 @@ class RrhhDepartamentoService:
         ]
 
         empleados_result = await db.exec(
-            select(func.count()).select_from(RrhhEmpleado).where(
-                RrhhEmpleado.departamento_id == departamento.id_departamento
+            select(func.count()).select_from(RrhhContrato).where(
+                RrhhContrato.departamento_id == departamento.id_departamento,
+                RrhhContrato.fecha_inicio <= date.today(),
+                or_(and_(RrhhContrato.estado.in_(("activo", "suspendido")),
+                         or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= date.today())),
+                    and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= date.today())),
             )
         )
         detalle.total_empleados = empleados_result.one() or 0
@@ -285,10 +298,18 @@ class RrhhPuestoService:
             )
             nombres_deptos = {row[0]: row[1] for row in deps.all()}
 
+        hoy = date.today()
         empleados_res = await db.exec(
-            select(RrhhEmpleado.puesto_id, func.count())
-            .where(RrhhEmpleado.puesto_id.in_(ids))
-            .group_by(RrhhEmpleado.puesto_id)
+            select(RrhhContrato.puesto_id, func.count())
+            .where(
+                RrhhContrato.puesto_id.in_(ids),
+                RrhhContrato.fecha_inicio <= hoy,
+                or_(
+                    and_(RrhhContrato.estado.in_(("activo", "suspendido")),
+                         or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= hoy)),
+                    and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= hoy),
+                ),
+            ).group_by(RrhhContrato.puesto_id)
         )
         conteo_empleados = {row[0]: row[1] for row in empleados_res.all()}
 
@@ -338,8 +359,8 @@ class RrhhPuestoService:
             raise HTTPException(status_code=404, detail=f"{self.model_name} no encontrado")
 
         empleados = await db.exec(
-            select(func.count()).select_from(RrhhEmpleado).where(
-                RrhhEmpleado.puesto_id == id
+            select(func.count()).select_from(RrhhContrato).where(
+                RrhhContrato.puesto_id == id
             )
         )
         if (empleados.one() or 0) > 0:
@@ -364,7 +385,14 @@ class RrhhPuestoService:
             raise HTTPException(status_code=404, detail=f"{self.model_name} no encontrado")
         result = await db.exec(
             select(RrhhEmpleado)
-            .where(RrhhEmpleado.puesto_id == id)
+            .join(RrhhContrato, RrhhContrato.empleado_id == RrhhEmpleado.id)
+            .where(
+                RrhhContrato.puesto_id == id,
+                RrhhContrato.fecha_inicio <= date.today(),
+                or_(and_(RrhhContrato.estado.in_(("activo", "suspendido")),
+                         or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= date.today())),
+                    and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= date.today())),
+            )
             .order_by(RrhhEmpleado.apellido, RrhhEmpleado.nombre)
         )
         return [
@@ -388,8 +416,12 @@ class RrhhPuestoService:
             if departamento:
                 detalle.departamento_nombre = departamento.nombre
         empleados_result = await db.exec(
-            select(func.count()).select_from(RrhhEmpleado).where(
-                RrhhEmpleado.puesto_id == puesto.id_puesto
+            select(func.count()).select_from(RrhhContrato).where(
+                RrhhContrato.puesto_id == puesto.id_puesto,
+                RrhhContrato.fecha_inicio <= date.today(),
+                or_(and_(RrhhContrato.estado.in_(("activo", "suspendido")),
+                         or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= date.today())),
+                    and_(RrhhContrato.estado == "finalizado", RrhhContrato.fecha_fin >= date.today())),
             )
         )
         detalle.total_empleados = empleados_result.one() or 0

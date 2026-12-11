@@ -86,6 +86,7 @@ import {
   cargarRrhhCompetencias,
   cargarRrhhCapacitacion,
   cargarRrhhEmpleados,
+  cargarRrhhContratos,
   cargarRrhhEvaluacionDetalle,
   cargarRrhhEvaluaciones,
   cargarRrhhHome,
@@ -174,6 +175,7 @@ const CatalogosPage = lazy(() => cargarRrhhCatalogos().then(m => ({ default: m.C
 const CompetenciasPage = lazy(() => cargarRrhhCompetencias().then(m => ({ default: m.CompetenciasPageContainer })));
 const CapacitacionPage = lazy(() => cargarRrhhCapacitacion().then(m => ({ default: m.CapacitacionPageContainer })));
 const EmpleadosPage = lazy(() => cargarRrhhEmpleados().then(m => ({ default: m.EmpleadosPageContainer })));
+const ContratosRrhhPage = lazy(() => cargarRrhhContratos().then(m => ({ default: m.ContratosPageContainer })));
 const AsistenciaPage = lazy(() => cargarRrhhAsistencia().then(m => ({ default: m.AsistenciaPageContainer })));
 const RrhhMovimientosPage = lazy(() => cargarRrhhMovimientos().then(m => ({ default: m.MovimientosPageContainer })));
 const NominaPage = lazy(() => cargarRrhhNomina().then(m => ({ default: m.NominaPageContainer })));
@@ -934,6 +936,13 @@ function App() {
               )}
               {moduloActivo === 'rrhh' && (
                 <ul className="space-y-1 px-3">
+                  <li>
+                    <SidebarLink slim={slimSidebar} to="/rrhh/contratos" onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_empleados')}>
+                      <FileText className="w-6 h-6" />
+                      Contratos
+                    </SidebarLink>
+                  </li>
                   <li>
                     <SidebarLink
                       slim={slimSidebar}
@@ -1864,6 +1873,14 @@ function App() {
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/empleados">
                       <EmpleadosPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/contratos"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/contratos">
+                      <ContratosRrhhPage />
                     </ProtectedRoute>
                   }
                 />

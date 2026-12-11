@@ -1,0 +1,85 @@
+name: RRHH Empleados y Contratos
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "backend/src/services/rrhh_contrato_service.py"
+      - "backend/src/services/rrhh_empleado_service.py"
+      - "backend/src/services/rrhh_contrato_query.py"
+      - "backend/src/models/rrhh_contrato.py"
+      - "backend/tests/test_rrhh_empleado_contrato.py"
+      - "backend/alembic/versions/rrhh_empleados_contratos_fase1.py"
+      - "backend/scripts/*rrhh*contratos*"
+      - "backend/scripts/prepare_rrhh_capacitacion_migration_test.py"
+      - "backend/pyproject.toml"
+      - "backend/uv.lock"
+      - ".github/workflows/rrhh-empleados-contratos-tests.yml"
+  push:
+    branches: [dev]
+    paths:
+      - "backend/src/services/rrhh_contrato_service.py"
+      - "backend/src/services/rrhh_empleado_service.py"
+      - "backend/src/services/rrhh_contrato_query.py"
+      - "backend/src/models/rrhh_contrato.py"
+      - "backend/tests/test_rrhh_empleado_contrato.py"
+      - "backend/alembic/versions/rrhh_empleados_contratos_fase1.py"
+      - "backend/scripts/*rrhh*contratos*"
+      - "backend/scripts/prepare_rrhh_capacitacion_migration_test.py"
+      - "backend/pyproject.toml"
+      - "backend/uv.lock"
+      - ".github/workflows/rrhh-empleados-contratos-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: Backend, backfill and PostgreSQL rollback
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/caguayo_test
+      AUTH_DATABASE: caguayo_test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: caguayo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d caguayo_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install backend dependencies
+        run: uv sync --frozen
+      - name: Run employee-contract unit tests
+        run: uv run pytest tests/test_rrhh_empleado_contrato.py -q
+      - name: Prepare disposable schema at Competencias Fase 1
+        run: uv run python scripts/prepare_rrhh_capacitacion_migration_test.py
+      - name: Seed legacy employee
+        run: uv run python scripts/seed_rrhh_empleados_contratos_migration_test.py
+      - name: Apply migrations through head
+        run: uv run alembic upgrade head
+      - name: Verify backfill and schema
+        run: uv run python scripts/verify_rrhh_empleados_contratos_migration.py
+      - name: Verify downgrade preserves legacy data
+        run: |
+          uv run alembic downgrade rrhh_capacitacion_fase2
+          uv run python scripts/verify_rrhh_empleados_contratos_downgrade.py

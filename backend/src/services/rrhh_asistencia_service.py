@@ -37,7 +37,8 @@ from src.dto import (
     RrhhAsistenciaMarcacion,
     RrhhAsistenciaResumenDia,
 )
-from src.models import RrhhAsistencia, RrhhEmpleado, RrhhDepartamento
+from src.models import RrhhAsistencia, RrhhEmpleado, RrhhDepartamento, RrhhContrato
+from src.services.rrhh_contrato_query import contratos_vigentes, contratos_para_registros
 
 
 class RrhhAsistenciaService:
@@ -46,18 +47,35 @@ class RrhhAsistenciaService:
     # ── Validaciones ────────────────────────────────────────────────────────
 
     async def _verificar_empleado(
-        self, db: AsyncSession, empleado_id: int, solo_activo: bool = True
+        self, db: AsyncSession, empleado_id: int, solo_activo: bool = True,
+        fecha: Optional[date] = None,
     ) -> RrhhEmpleado:
         empleado = await db.get(RrhhEmpleado, empleado_id)
         if not empleado:
             raise HTTPException(status_code=404, detail="El empleado no existe")
-        if solo_activo and (
-            not empleado.activo or empleado.estado in ("suspendido", "terminado")
-        ):
-            raise HTTPException(
-                status_code=400,
-                detail="El empleado está inactivo, suspendido o terminado; no se le puede registrar asistencia",
+        if solo_activo:
+            fecha_efectiva = fecha or date.today()
+            contrato = (await contratos_vigentes(db, [empleado_id], fecha_efectiva)).get(empleado_id)
+            ultimo = None
+            if contrato is None:
+                result = await db.exec(select(RrhhContrato).where(
+                    RrhhContrato.empleado_id == empleado_id
+                ).order_by(RrhhContrato.fecha_inicio.desc(), RrhhContrato.id_contrato.desc()).limit(1))
+                ultimo = result.first()
+            estado = contrato.estado if contrato else (
+                "terminado" if ultimo else empleado.estado
             )
+            contrato_terminado_vigente = (
+                contrato is not None and contrato.estado == "finalizado"
+                and contrato.fecha_fin is not None and contrato.fecha_fin >= fecha_efectiva
+            )
+            if not empleado.activo or estado == "suspendido" or (
+                estado in ("terminado", "cancelado") and not contrato_terminado_vigente
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail="El empleado está inactivo, suspendido o terminado; no se le puede registrar asistencia",
+                )
         return empleado
 
     async def _buscar_marcacion(
@@ -91,30 +109,21 @@ class RrhhAsistenciaService:
     # ── Construcción del listado ────────────────────────────────────────────
 
     def _construir_listado(
-        self,
-        asistencia: RrhhAsistencia,
-        empleado: RrhhEmpleado,
-        departamento_nombre: Optional[str],
+        self, asistencia: RrhhAsistencia, empleado: RrhhEmpleado,
+        departamento_nombre: Optional[str], contrato: Optional[RrhhContrato] = None,
     ) -> RrhhAsistenciaListado:
-        """Aplica los cálculos derivados del horario del empleado.
-
-        El empleado con asistencia LIBRE no tiene horario pactado, así que
-        tardanza y extras quedan en 0.
-        """
-        horario_inicio = empleado.horario_inicio
-        horario_final = empleado.horario_final
-        horas_pactadas = (
-            None if empleado.tipo_asistencia == "LIBRE" else empleado.horas_a_trabajar
-        )
-
+        """Calcula tardanzas y extras con el contrato efectivo en la fecha."""
+        inicio = contrato.horario_inicio if contrato else empleado.horario_inicio
+        final = contrato.horario_final if contrato else empleado.horario_final
+        tipo = contrato.tipo_asistencia if contrato else empleado.tipo_asistencia
+        horas = contrato.horas_a_trabajar if contrato else empleado.horas_a_trabajar
+        horas_pactadas = None if tipo == "LIBRE" else horas
         return RrhhAsistenciaListado(
             **RrhhAsistenciaRead.model_validate(asistencia).model_dump(),
             empleado_codigo=empleado.codigo_empleado,
             empleado_nombre=f"{empleado.nombre} {empleado.apellido}".strip(),
-            departamento_nombre=departamento_nombre,
-            horario_inicio=horario_inicio,
-            horario_final=horario_final,
-            tardanza_minutos=calcular_tardanza(asistencia.hora_entrada, horario_inicio),
+            departamento_nombre=departamento_nombre, horario_inicio=inicio, horario_final=final,
+            tardanza_minutos=calcular_tardanza(asistencia.hora_entrada, inicio),
             horas_trabajadas_minutos=calcular_horas_trabajadas(
                 asistencia.hora_entrada, asistencia.hora_salida
             ),
@@ -126,24 +135,20 @@ class RrhhAsistenciaService:
     async def _resolucion_lote(
         self, db: AsyncSession, asistencias: List[RrhhAsistencia]
     ) -> dict:
-        """Carga empleados y departamentos en lote (3 consultas fijas, no N+1)."""
-        empleado_ids = {a.empleado_id for a in asistencias}
-        empleados: dict[int, RrhhEmpleado] = {}
-        if empleado_ids:
-            res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(empleado_ids)))
-            empleados = {e.id: e for e in res.all()}
-
-        depto_ids = {e.departamento_id for e in empleados.values() if e.departamento_id}
-        departamentos: dict[int, str] = {}
+        ids = {a.empleado_id for a in asistencias}
+        res = await db.exec(select(RrhhEmpleado).where(RrhhEmpleado.id.in_(ids)))
+        empleados = {e.id: e for e in res.all()}
+        contratos = await contratos_para_registros(db, asistencias, "empleado_id", "fecha")
+        depto_ids = {
+            c.departamento_id for c in contratos.values() if c.departamento_id
+        } | {e.departamento_id for e in empleados.values() if e.departamento_id}
+        departamentos = {}
         if depto_ids:
-            res = await db.exec(
-                select(RrhhDepartamento.id_departamento, RrhhDepartamento.nombre).where(
-                    RrhhDepartamento.id_departamento.in_(depto_ids)
-                )
-            )
+            res = await db.exec(select(RrhhDepartamento.id_departamento, RrhhDepartamento.nombre).where(
+                RrhhDepartamento.id_departamento.in_(depto_ids)
+            ))
             departamentos = {row[0]: row[1] for row in res.all()}
-
-        return {"empleados": empleados, "departamentos": departamentos}
+        return {"empleados": empleados, "contratos": contratos, "departamentos": departamentos}
 
     # ── Lectura ─────────────────────────────────────────────────────────────
 
@@ -176,7 +181,14 @@ class RrhhAsistenciaService:
         if departamento_id is not None or buscar:
             statement = statement.join(RrhhEmpleado, RrhhAsistencia.empleado_id == RrhhEmpleado.id)
             if departamento_id is not None:
-                statement = statement.where(RrhhEmpleado.departamento_id == departamento_id)
+                contrato_depto = select(RrhhContrato.id_contrato).where(
+                    RrhhContrato.empleado_id == RrhhAsistencia.empleado_id,
+                    RrhhContrato.departamento_id == departamento_id,
+                    RrhhContrato.fecha_inicio <= RrhhAsistencia.fecha,
+                    or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= RrhhAsistencia.fecha),
+                    RrhhContrato.estado != "cancelado",
+                ).exists()
+                statement = statement.where(contrato_depto)
             if buscar:
                 term = f"%{buscar.strip()}%"
                 statement = statement.where(
@@ -204,8 +216,10 @@ class RrhhAsistenciaService:
             empleado = empleados.get(asistencia.empleado_id)
             if not empleado:
                 continue
-            nombre_depto = departamentos.get(empleado.departamento_id)
-            salidas.append(self._construir_listado(asistencia, empleado, nombre_depto))
+            contrato = resolucion["contratos"].get(asistencia.id)
+            depto_id = contrato.departamento_id if contrato else empleado.departamento_id
+            nombre_depto = departamentos.get(depto_id)
+            salidas.append(self._construir_listado(asistencia, empleado, nombre_depto, contrato))
         return salidas
 
     async def get(self, db: AsyncSession, id: int) -> RrhhAsistenciaListado:
@@ -213,11 +227,11 @@ class RrhhAsistenciaService:
         if not asistencia:
             raise HTTPException(status_code=404, detail=f"{self.model_name} no encontrado")
         empleado = await self._verificar_empleado(db, asistencia.empleado_id, solo_activo=False)
-        nombre_depto = None
-        if empleado.departamento_id:
-            departamento = await db.get(RrhhDepartamento, empleado.departamento_id)
-            nombre_depto = departamento.nombre if departamento else None
-        return self._construir_listado(asistencia, empleado, nombre_depto)
+        resolucion = await self._resolucion_lote(db, [asistencia])
+        contrato = resolucion["contratos"].get(asistencia.id)
+        depto_id = contrato.departamento_id if contrato else empleado.departamento_id
+        nombre_depto = resolucion["departamentos"].get(depto_id)
+        return self._construir_listado(asistencia, empleado, nombre_depto, contrato)
 
     # ── Escritura ───────────────────────────────────────────────────────────
 
@@ -225,12 +239,14 @@ class RrhhAsistenciaService:
         self, db: AsyncSession, obj_in: RrhhAsistenciaCreate
     ) -> RrhhAsistenciaRead:
         """Alta o corrección: la BD ya garantiza una marcación por día."""
-        empleado = await self._verificar_empleado(db, obj_in.empleado_id)
+        empleado = await self._verificar_empleado(db, obj_in.empleado_id, fecha=obj_in.fecha)
+        contrato = (await contratos_vigentes(db, [obj_in.empleado_id], obj_in.fecha)).get(obj_in.empleado_id)
+        horario_inicio = contrato.horario_inicio if contrato else empleado.horario_inicio
         estado = obj_in.estado
 
         # Si no se envía estado, se deriva de la hora de entrada.
         if not obj_in.estado or obj_in.estado == "ausente":
-            estado = estado_derivado(obj_in.hora_entrada, empleado.horario_inicio)
+            estado = estado_derivado(obj_in.hora_entrada, horario_inicio)
 
         self._validar(estado, obj_in.hora_entrada, obj_in.hora_salida)
 
@@ -262,15 +278,17 @@ class RrhhAsistenciaService:
         self, db: AsyncSession, obj_in: RrhhAsistenciaMarcacion
     ) -> RrhhAsistenciaRead:
         """Marcación rápida: registra entrada o salida según el momento."""
-        empleado = await self._verificar_empleado(db, obj_in.empleado_id)
         fecha = obj_in.fecha or date.today()
+        empleado = await self._verificar_empleado(db, obj_in.empleado_id, fecha=fecha)
+        contrato = (await contratos_vigentes(db, [obj_in.empleado_id], fecha)).get(obj_in.empleado_id)
+        horario_inicio = contrato.horario_inicio if contrato else empleado.horario_inicio
         hora = obj_in.hora or datetime.now().time().replace(microsecond=0)
 
         existente = await self._buscar_marcacion(db, obj_in.empleado_id, fecha)
 
         if existente is None:
             # Primer registro del día: es la entrada.
-            estado = estado_derivado(hora, empleado.horario_inicio)
+            estado = estado_derivado(hora, horario_inicio)
             nueva = RrhhAsistencia(
                 empleado_id=obj_in.empleado_id,
                 fecha=fecha,
@@ -311,6 +329,9 @@ class RrhhAsistenciaService:
 
         empleado = await self._verificar_empleado(db, db_obj.empleado_id, solo_activo=False)
         data = obj_in.model_dump(exclude_unset=True)
+        fecha = data.get("fecha", db_obj.fecha)
+        contrato = (await contratos_vigentes(db, [db_obj.empleado_id], fecha)).get(db_obj.empleado_id)
+        horario_inicio = contrato.horario_inicio if contrato else empleado.horario_inicio
 
         estado = data.get("estado", db_obj.estado)
         entrada = data.get("hora_entrada", db_obj.hora_entrada)
@@ -319,7 +340,7 @@ class RrhhAsistenciaService:
 
         # Reevaluar la tardanza si cambia la hora de entrada.
         if "hora_entrada" in data and estado in ("presente", "tardanza"):
-            data["estado"] = estado_derivado(entrada, empleado.horario_inicio)
+            data["estado"] = estado_derivado(entrada, horario_inicio)
 
         for field, value in data.items():
             setattr(db_obj, field, value)
@@ -376,9 +397,14 @@ class RrhhAsistenciaService:
                 RrhhEmpleado, RrhhAsistencia.empleado_id == RrhhEmpleado.id
             )
             if departamento_id is not None:
-                statement = statement.where(
-                    RrhhEmpleado.departamento_id == departamento_id
-                )
+                contrato_depto = select(RrhhContrato.id_contrato).where(
+                    RrhhContrato.empleado_id == RrhhAsistencia.empleado_id,
+                    RrhhContrato.departamento_id == departamento_id,
+                    RrhhContrato.fecha_inicio <= RrhhAsistencia.fecha,
+                    or_(RrhhContrato.fecha_fin.is_(None), RrhhContrato.fecha_fin >= RrhhAsistencia.fecha),
+                    RrhhContrato.estado != "cancelado",
+                ).exists()
+                statement = statement.where(contrato_depto)
             if buscar:
                 term = f"%{buscar.strip()}%"
                 statement = statement.where(

@@ -28,6 +28,11 @@ import type {
   RrhhEmpleadoListado,
   RrhhEmpleadoLite,
   RrhhEmpleadoUpdate,
+  RrhhContrato,
+  RrhhContratoCreate,
+  RrhhContratoUpdate,
+  RrhhAltaIntegradaCreate,
+  RrhhAltaIntegradaRead,
   RrhhEstadoAsistencia,
   RrhhEstadoNomina,
   RrhhEvaluacionCreate,
@@ -83,6 +88,10 @@ export interface RrhhRepositorio {
   candidatosEmpleados: (q: string, tipo_asistencia?: RrhhTipoAsistencia) => Promise<RrhhEmpleadoBusqueda[]>;
   getEmpleado: (id: number) => Promise<RrhhEmpleadoDetalle>;
   createEmpleado: (data: RrhhEmpleadoCreate) => Promise<RrhhEmpleado>;
+  crearEmpleadoConContrato: (data: RrhhAltaIntegradaCreate) => Promise<RrhhAltaIntegradaRead>;
+  listarContratos: (params?: { empleado_id?: number; estado?: string; skip?: number; limit?: number }) => Promise<RrhhContrato[]>;
+  crearContrato: (empleadoId: number, data: RrhhContratoCreate) => Promise<RrhhContrato>;
+  actualizarContrato: (id: number, data: RrhhContratoUpdate) => Promise<RrhhContrato>;
   updateEmpleado: (id: number, data: RrhhEmpleadoUpdate) => Promise<RrhhEmpleado>;
   deleteEmpleado: (id: number) => Promise<RrhhEliminarResponse>;
   listarCatalogo: (config: RrhhCatalogoConfig, params?: { skip?: number; limit?: number; activo?: boolean; buscar?: string; }) => Promise<RrhhCatalogo[]>;

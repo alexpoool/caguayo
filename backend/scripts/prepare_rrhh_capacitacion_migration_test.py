@@ -11,6 +11,7 @@ from sqlmodel import SQLModel
 from src.models import SQLModel as _registered_models  # noqa: F401
 
 NEW_TABLES = (
+    "rrhh_contratos",
     "rrhh_acciones_desarrollo",
     "rrhh_planes_desarrollo",
     "rrhh_certificaciones_empleado",

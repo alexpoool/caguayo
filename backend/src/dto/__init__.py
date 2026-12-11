@@ -642,6 +642,12 @@ __all__ = [
     "RrhhEmpleadoListado",
     "RrhhEmpleadoDetalle",
     "RrhhEmpleadoBusqueda",
+    "RrhhContratoCreate",
+    "RrhhContratoUpdate",
+    "RrhhContratoRead",
+    "RrhhContratoListado",
+    "RrhhAltaIntegradaCreate",
+    "RrhhAltaIntegradaRead",
     "ESTADOS_EMPLEADO",
     "TIPOS_ASISTENCIA",
     "ORDENES_LISTADO",
@@ -732,3 +738,5 @@ CompraRead.model_rebuild(
         "ClienteRead": ClienteRead,
     }
 )
+
+from .rrhh_contrato_dto import RrhhContratoCreate, RrhhContratoUpdate, RrhhContratoRead, RrhhAltaIntegradaCreate, RrhhAltaIntegradaRead
