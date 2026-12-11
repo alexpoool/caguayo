@@ -2,7 +2,7 @@
 import os
 from sqlalchemy import create_engine, text
 
-CODE = "EMP-CONTRATOS-MIGRATION-CI"
+CODE = "CTR-MIG-TEST-01"
 
 
 def main() -> None:
