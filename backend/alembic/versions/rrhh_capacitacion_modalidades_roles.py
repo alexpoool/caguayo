@@ -21,6 +21,11 @@ def upgrade() -> None:
             "tipo_instructor", sa.String(20), nullable=False,
             server_default="INSTRUCTOR",
         ))
+        batch.drop_constraint("uq_rrhh_conv_instructor", type_="unique")
+        batch.create_unique_constraint(
+            "uq_rrhh_conv_instructor_tipo",
+            ["convocatoria_id", "instructor_id", "tipo_instructor"],
+        )
         batch.create_check_constraint(
             "ck_rrhh_conv_instructor_rol",
             "tipo_instructor IN ('COORDINADOR','EVALUADOR','INSTRUCTOR')",
@@ -31,6 +36,10 @@ def upgrade() -> None:
 def downgrade() -> None:
     with op.batch_alter_table("rrhh_convocatorias_instructores") as batch:
         batch.drop_constraint("ck_rrhh_conv_instructor_rol", type_="check")
+        batch.drop_constraint("uq_rrhh_conv_instructor_tipo", type_="unique")
+        batch.create_unique_constraint(
+            "uq_rrhh_conv_instructor", ["convocatoria_id", "instructor_id"]
+        )
         batch.drop_column("tipo_instructor")
     with op.batch_alter_table("rrhh_convocatorias") as batch:
         batch.drop_constraint("ck_rrhh_convocatoria_modalidad", type_="check")
