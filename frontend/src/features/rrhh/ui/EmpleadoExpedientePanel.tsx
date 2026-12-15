@@ -265,7 +265,12 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
             <form onSubmit={(e) => { e.preventDefault(); registrarCompetencia.mutate(); }}
               className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2">
               <label className="space-y-1 text-xs text-gray-600">Competencia
-                <select required value={valoracion.competencia_id} onChange={(e) => setValoracion({ ...valoracion, competencia_id: e.target.value })}
+                <select required value={valoracion.competencia_id} onChange={(e) => {
+                  const existente = (competencias.data ?? []).find((item) => item.competencia_id === Number(e.target.value));
+                  setValoracion({ ...valoracion, competencia_id: e.target.value,
+                    escala_id: existente ? String(existente.escala_id) : '',
+                    nivel_id: existente?.nivel_id ? String(existente.nivel_id) : '' });
+                }}
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
                   <option value="">Seleccionar competencia</option>
                   {(catalogoCompetencias.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.codigo} — {x.nombre}</option>)}
