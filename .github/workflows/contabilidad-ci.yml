@@ -74,6 +74,47 @@ jobs:
         working-directory: backend
         run: uv run alembic current
 
+      - name: Inicializar datos mínimos de oficina para las pruebas
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # La base del servicio PostgreSQL de Actions es efímera.
+          # Se utiliza el inicializador oficial del proyecto para crear
+          # la dependencia matriz y el administrador con relaciones válidas.
+          ADMIN_PASSWORD_HASH="$(uv run python -c 'from src.services.auth_service import get_password_hash; print(get_password_hash("admin123"))')"
+          uv run python -m scripts.init_office "$AUTH_DATABASE" --admin-password "$ADMIN_PASSWORD_HASH"
+
+          # Fallar pronto si el inicializador no dejó las relaciones requeridas.
+          uv run python -c '
+          import os
+          import psycopg2
+
+          conn = psycopg2.connect(
+              host=os.environ["ADMIN_DB_HOST"],
+              port=os.environ["ADMIN_DB_PORT"],
+              user=os.environ["ADMIN_DB_USER"],
+              password=os.environ["ADMIN_DB_PASSWORD"],
+              dbname=os.environ["AUTH_DATABASE"],
+          )
+          try:
+              with conn.cursor() as cur:
+                  cur.execute("""
+                      SELECT u.alias, g.nombre, d.nombre
+                      FROM usuarios u
+                      JOIN grupo g ON g.id_grupo = u.id_grupo
+                      JOIN dependencia d ON d.id_dependencia = u.id_dependencia
+                      WHERE u.alias = %s
+                  """, ("admin",))
+                  row = cur.fetchone()
+                  assert row is not None, "No se creó el administrador de CI con sus relaciones"
+                  assert row[1] == "ADMINISTRADOR", f"Grupo inesperado: {row[1]}"
+                  print(f"Administrador de CI preparado: {row[0]} / {row[1]} / {row[2]}")
+          finally:
+              conn.close()
+          '
+
       - name: Comprobar sintaxis Python del backend
         working-directory: backend
         run: uv run python -m compileall -q src tests
@@ -105,14 +146,59 @@ jobs:
         working-directory: frontend
         run: pnpm install --frozen-lockfile
 
-      - name: Ejecutar comprobaciones completas del frontend
+      # Se separan las comprobaciones que antes estaban encadenadas en
+      # "pnpm check". Así una falla de arquitectura no oculta los resultados
+      # de UI, paleta, pruebas, build, tamaño o medición de carga.
+      - name: Verificar tipos TypeScript
+        if: ${{ !cancelled() }}
         working-directory: frontend
-        run: pnpm check
+        run: pnpm typecheck
+
+      - name: Ejecutar ESLint
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm lint
+
+      - name: Verificar arquitectura por capas
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm check:arch
+
+      - name: Verificar botones y controles de interfaz
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm check:ui
+
+      - name: Verificar paleta de colores
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm check:palette
+
+      - name: Ejecutar pruebas unitarias
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm test
+
+      - name: Compilar frontend para producción
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm build
+
+      - name: Verificar tamaño del bundle
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm check:size
+
+      - name: Medir carga del frontend
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm medir:carga
 
       - name: Ejecutar pruebas end-to-end de Playwright
+        if: ${{ !cancelled() }}
         working-directory: frontend
         run: |
-          if find . -maxdepth 3 -type f \( -name 'playwright.config.*' -o -name 'playwright-ct.config.*' \) | grep -q .; then
+          if find . -maxdepth 3 -type f \\( -name 'playwright.config.*' -o -name 'playwright-ct.config.*' \\) | grep -q .; then
             pnpm exec playwright install --with-deps chromium
             pnpm e2e
           else
