@@ -81,8 +81,57 @@ export * from '@/types/rrhh';
 import type { Moneda } from '@/types/moneda';
 export type { Moneda };
 
+export type RrhhTipoAcreditacion = { id: number; codigo: string; nombre: string; descripcion?: string | null; requiere_vencimiento: boolean; activo: boolean };
+export type RrhhAcreditacion = {
+  id: number; empleado_id: number; tipo_id: number; nombre: string; institucion?: string | null;
+  numero?: string | null; fecha_emision: string; fecha_vencimiento?: string | null; origen: string;
+  estado_validacion: string; archivo_referencia?: string | null; observaciones?: string | null; curso_id?: number | null;
+};
+export type RrhhAcreditacionFila = { acreditacion: RrhhAcreditacion; tipo_nombre: string };
+export type RrhhCursoOpcion = { id: number; codigo: string; nombre: string };
+export type RrhhCompetenciaCatalogo = { id: number; codigo: string; nombre: string; activo: boolean };
+export type RrhhEscalaCompetencia = { id: number; nombre: string; tipo: string };
+export type RrhhNivelCompetencia = { id: number; escala_id: number; etiqueta: string; codigo: string; orden: number };
+export type RrhhCompetenciaEmpleado = {
+  id: number; competencia_id: number; escala_id: number; nivel_id?: number | null;
+  estado_valoracion: string; fecha_valoracion?: string | null; fuente: string;
+};
+export type RrhhHistorialCompetencia = {
+  id: number; competencia_empleado_id: number; nivel_anterior_id?: number | null;
+  nivel_nuevo_id?: number | null; estado_anterior?: string | null; estado_nuevo: string;
+  fuente: string; fecha_cambio: string; observaciones?: string | null;
+};
+export type RrhhAcreditacionPayload = {
+  tipo_id: number; nombre: string; institucion?: string | null; numero?: string | null;
+  fecha_emision: string; fecha_vencimiento?: string | null; origen: string;
+  archivo_referencia?: string | null; observaciones?: string | null; curso_id?: number | null;
+};
+export type RrhhValoracionCompetenciaPayload = {
+  competencia_id: number; escala_id: number; nivel_id: number; estado_valoracion: string;
+  fecha_valoracion: string; fuente: string; observaciones?: string | null;
+};
+export type RrhhActualizarValoracionPayload = {
+  nivel_id: number; estado_valoracion: string; fecha_valoracion: string;
+  fuente: string; observaciones?: string | null;
+};
+
 /** Puerto de persistencia de RRHH. Adaptador heredado transitorio. */
 export interface RrhhRepositorio {
+  listarTiposAcreditacion: () => Promise<RrhhTipoAcreditacion[]>;
+  listarCursosAcreditacion: () => Promise<RrhhCursoOpcion[]>;
+  listarAcreditacionesEmpleado: (empleadoId: number) => Promise<RrhhAcreditacionFila[]>;
+  crearAcreditacionEmpleado: (empleadoId: number, data: RrhhAcreditacionPayload) => Promise<RrhhAcreditacion>;
+  actualizarAcreditacion: (id: number, data: RrhhAcreditacionPayload) => Promise<RrhhAcreditacion>;
+  validarAcreditacion: (id: number) => Promise<RrhhAcreditacion>;
+  rechazarAcreditacion: (id: number) => Promise<RrhhAcreditacion>;
+  listarCompetenciasEmpleado: (empleadoId: number) => Promise<RrhhCompetenciaEmpleado[]>;
+  listarCatalogoCompetencias: () => Promise<RrhhCompetenciaCatalogo[]>;
+  listarEscalasCompetencias: () => Promise<RrhhEscalaCompetencia[]>;
+  listarNivelesCompetencia: (escalaId: number) => Promise<RrhhNivelCompetencia[]>;
+  listarHistorialCompetenciasEmpleado: (empleadoId: number) => Promise<RrhhHistorialCompetencia[]>;
+  registrarCompetenciaEmpleado: (empleadoId: number, data: RrhhValoracionCompetenciaPayload) => Promise<RrhhCompetenciaEmpleado>;
+  actualizarValoracionCompetencia: (id: number, data: RrhhActualizarValoracionPayload) => Promise<RrhhCompetenciaEmpleado>;
+
   listarEmpleados: (params?: { skip?: number; limit?: number; buscar?: string; estado?: string; departamento_id?: number; puesto_id?: number; activo?: boolean; orden?: "apellido" | "recientes"; }) => Promise<RrhhEmpleadoListado[]>;
   buscarEmpleados: (q: string) => Promise<RrhhEmpleadoBusqueda[]>;
   candidatosEmpleados: (q: string, tipo_asistencia?: RrhhTipoAsistencia) => Promise<RrhhEmpleadoBusqueda[]>;
