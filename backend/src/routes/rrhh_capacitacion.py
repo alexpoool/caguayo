@@ -499,7 +499,7 @@ async def listar_asistencias_convocatoria(
     )
     if department_id is not None:
         stmt = stmt.where(RrhhEmpleado.departamento_id == department_id)
-    return (await db.exec(stmt.order_by(RrhhAsistenciaConvocatoria.id)).all())
+    return (await db.exec(stmt.order_by(RrhhAsistenciaConvocatoria.id))).all()
 
 
 @router.put("/inscripciones/{inscripcion_id}/resultado")
