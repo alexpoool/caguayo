@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/shared/infrastructure/http/api';
+import { competenciasApi } from '../application/competencias-api';
 import toast from 'react-hot-toast';
 
 type Competencia = { id: number; nombre: string; codigo: string };
@@ -27,55 +27,55 @@ export function CompetenciasGestionPanel() {
   const [evidencia, setEvidencia] = useState({ tipo: 'DOCUMENTO', nombre_archivo: '', referencia_documento: '', descripcion: '', fecha_emision: '', fecha_vencimiento: '' });
   const [valoracion, setValoracion] = useState({ nivel_id: '', estado_valoracion: 'NO_EVALUADO', fuente: 'MANUAL', fecha_valoracion: new Date().toISOString().slice(0, 10), observaciones: '' });
 
-  const puestos = useQuery({ queryKey: ['rrhh', 'competencias', 'puestos'], queryFn: () => apiClient.get<Puesto[]>('/rrhh/puestos', { limit: 500, activo: true }) });
-  const empleados = useQuery({ queryKey: ['rrhh', 'competencias', 'empleados'], queryFn: () => apiClient.get<Empleado[]>('/rrhh/empleados', { limit: 1000, activo: true }) });
-  const competencias = useQuery({ queryKey: ['rrhh', 'competencias', 'activas'], queryFn: () => apiClient.get<Competencia[]>('/rrhh/competencias/catalogo') });
-  const escalas = useQuery({ queryKey: ['rrhh', 'competencias', 'escalas'], queryFn: () => apiClient.get<Escala[]>('/rrhh/competencias/escalas') });
-  const niveles = useQuery({ queryKey: ['rrhh', 'competencias', 'niveles', escalaId], queryFn: () => apiClient.get<Nivel[]>(`/rrhh/competencias/escalas/${escalaId}/niveles`), enabled: !!escalaId });
-  const perfiles = useQuery({ queryKey: ['rrhh', 'competencias', 'perfiles', puestoId], queryFn: () => apiClient.get<Perfil[]>('/rrhh/competencias/perfiles', { puesto_id: Number(puestoId) }), enabled: !!puestoId });
-  const detalle = useQuery({ queryKey: ['rrhh', 'competencias', 'perfil', perfilId], queryFn: () => apiClient.get<{ perfil: Perfil; requisitos: Array<{ id: number; competencia_id: number; escala_id: number; nivel_requerido_id: number; obligatoria: boolean; peso?: number; criticidad: string }> }>(`/rrhh/competencias/perfiles/${perfilId}`), enabled: perfilId !== null });
-  const valoraciones = useQuery({ queryKey: ['rrhh', 'competencias', 'empleado', empleadoId], queryFn: () => apiClient.get<Valoracion[]>(`/rrhh/competencias/empleados/${empleadoId}`), enabled: !!empleadoId });
-  const evidencias = useQuery({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId], queryFn: () => apiClient.get<Evidencia[]>(`/rrhh/competencias/valoraciones/${valoracionId}/evidencias`), enabled: valoracionId !== null });
-  const brecha = useQuery({ queryKey: ['rrhh', 'competencias', 'brecha', empleadoId], queryFn: () => apiClient.get<{ perfil: { numero_version: number; fecha_inicio: string } | null; brechas: Brecha[] }>(`/rrhh/competencias/empleados/${empleadoId}/brecha`), enabled: !!empleadoId });
-  const historial = useQuery({ queryKey: ['rrhh', 'competencias', 'historial', empleadoId], queryFn: () => apiClient.get<Array<{ id: number; estado_anterior?: string; estado_nuevo: string; fuente: string; fecha_cambio: string; observaciones?: string }>>(`/rrhh/competencias/empleados/${empleadoId}/historial`), enabled: !!empleadoId });
+  const puestos = useQuery({ queryKey: ['rrhh', 'competencias', 'puestos'], queryFn: () => competenciasApi.get<Puesto[]>('/rrhh/puestos', { limit: 500, activo: true }) });
+  const empleados = useQuery({ queryKey: ['rrhh', 'competencias', 'empleados'], queryFn: () => competenciasApi.get<Empleado[]>('/rrhh/empleados', { limit: 1000, activo: true }) });
+  const competencias = useQuery({ queryKey: ['rrhh', 'competencias', 'activas'], queryFn: () => competenciasApi.get<Competencia[]>('/rrhh/competencias/catalogo') });
+  const escalas = useQuery({ queryKey: ['rrhh', 'competencias', 'escalas'], queryFn: () => competenciasApi.get<Escala[]>('/rrhh/competencias/escalas') });
+  const niveles = useQuery({ queryKey: ['rrhh', 'competencias', 'niveles', escalaId], queryFn: () => competenciasApi.get<Nivel[]>(`/rrhh/competencias/escalas/${escalaId}/niveles`), enabled: !!escalaId });
+  const perfiles = useQuery({ queryKey: ['rrhh', 'competencias', 'perfiles', puestoId], queryFn: () => competenciasApi.get<Perfil[]>('/rrhh/competencias/perfiles', { puesto_id: Number(puestoId) }), enabled: !!puestoId });
+  const detalle = useQuery({ queryKey: ['rrhh', 'competencias', 'perfil', perfilId], queryFn: () => competenciasApi.get<{ perfil: Perfil; requisitos: Array<{ id: number; competencia_id: number; escala_id: number; nivel_requerido_id: number; obligatoria: boolean; peso?: number; criticidad: string }> }>(`/rrhh/competencias/perfiles/${perfilId}`), enabled: perfilId !== null });
+  const valoraciones = useQuery({ queryKey: ['rrhh', 'competencias', 'empleado', empleadoId], queryFn: () => competenciasApi.get<Valoracion[]>(`/rrhh/competencias/empleados/${empleadoId}`), enabled: !!empleadoId });
+  const evidencias = useQuery({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId], queryFn: () => competenciasApi.get<Evidencia[]>(`/rrhh/competencias/valoraciones/${valoracionId}/evidencias`), enabled: valoracionId !== null });
+  const brecha = useQuery({ queryKey: ['rrhh', 'competencias', 'brecha', empleadoId], queryFn: () => competenciasApi.get<{ perfil: { numero_version: number; fecha_inicio: string } | null; brechas: Brecha[] }>(`/rrhh/competencias/empleados/${empleadoId}/brecha`), enabled: !!empleadoId });
+  const historial = useQuery({ queryKey: ['rrhh', 'competencias', 'historial', empleadoId], queryFn: () => competenciasApi.get<Array<{ id: number; estado_anterior?: string; estado_nuevo: string; fuente: string; fecha_cambio: string; observaciones?: string }>>(`/rrhh/competencias/empleados/${empleadoId}/historial`), enabled: !!empleadoId });
 
   const crearPerfil = useMutation({
-    mutationFn: () => apiClient.post<Perfil>('/rrhh/competencias/perfiles', { puesto_id: Number(puestoId), fecha_inicio: new Date().toISOString().slice(0, 10) }),
+    mutationFn: () => competenciasApi.post<Perfil>('/rrhh/competencias/perfiles', { puesto_id: Number(puestoId), fecha_inicio: new Date().toISOString().slice(0, 10) }),
     onSuccess: p => { setPerfilId(p.id); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'perfiles'] }); toast.success('Borrador de perfil creado'); },
     onError: (e: Error) => toast.error(e.message),
   });
   const agregar = useMutation({
-    mutationFn: () => apiClient.post('/rrhh/competencias/perfiles/' + perfilId + '/requisitos', { ...requisito, competencia_id: Number(requisito.competencia_id), escala_id: Number(escalaId), nivel_requerido_id: Number(requisito.nivel_requerido_id), peso: Number(requisito.peso) }),
+    mutationFn: () => competenciasApi.post('/rrhh/competencias/perfiles/' + perfilId + '/requisitos', { ...requisito, competencia_id: Number(requisito.competencia_id), escala_id: Number(escalaId), nivel_requerido_id: Number(requisito.nivel_requerido_id), peso: Number(requisito.peso) }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'perfil', perfilId] }); toast.success('Competencia agregada al perfil'); },
     onError: (e: Error) => toast.error(e.message),
   });
   const publicar = useMutation({
-    mutationFn: () => apiClient.post('/rrhh/competencias/perfiles/' + perfilId + '/publicar', {}),
+    mutationFn: () => competenciasApi.post('/rrhh/competencias/perfiles/' + perfilId + '/publicar', {}),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'perfil', perfilId] }); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'perfiles'] }); toast.success('Perfil publicado'); },
     onError: (e: Error) => toast.error(e.message),
   });
   const quitar = useMutation({
-    mutationFn: (id: number) => apiClient.delete('/rrhh/competencias/perfiles/' + perfilId + '/requisitos/' + id),
+    mutationFn: (id: number) => competenciasApi.delete('/rrhh/competencias/perfiles/' + perfilId + '/requisitos/' + id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'perfil', perfilId] }); toast.success('Requisito eliminado'); },
     onError: (e: Error) => toast.error(e.message),
   });
   const crearEvidencia = useMutation({
-    mutationFn: () => apiClient.post<Evidencia>(`/rrhh/competencias/valoraciones/${valoracionId}/evidencias`, { ...evidencia, fecha_emision: evidencia.fecha_emision || null, fecha_vencimiento: evidencia.fecha_vencimiento || null }),
+    mutationFn: () => competenciasApi.post<Evidencia>(`/rrhh/competencias/valoraciones/${valoracionId}/evidencias`, { ...evidencia, fecha_emision: evidencia.fecha_emision || null, fecha_vencimiento: evidencia.fecha_vencimiento || null }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId] }); setEvidencia({ tipo: 'DOCUMENTO', nombre_archivo: '', referencia_documento: '', descripcion: '', fecha_emision: '', fecha_vencimiento: '' }); toast.success('Evidencia registrada'); },
     onError: (e: Error) => toast.error(e.message),
   });
   const validarEvidencia = useMutation({
-    mutationFn: (id: number) => apiClient.post(`/rrhh/competencias/evidencias/${id}/validar`, {}),
+    mutationFn: (id: number) => competenciasApi.post(`/rrhh/competencias/evidencias/${id}/validar`, {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId] }),
     onError: (e: Error) => toast.error(e.message),
   });
   const eliminarEvidencia = useMutation({
-    mutationFn: (id: number) => apiClient.delete(`/rrhh/competencias/evidencias/${id}`),
+    mutationFn: (id: number) => competenciasApi.delete(`/rrhh/competencias/evidencias/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId] }),
     onError: (e: Error) => toast.error(e.message),
   });
   const actualizar = useMutation({
-    mutationFn: () => apiClient.put('/rrhh/competencias/valoraciones/' + valoracionId, { nivel_id: valoracion.nivel_id ? Number(valoracion.nivel_id) : null, estado_valoracion: valoracion.estado_valoracion, fecha_valoracion: valoracion.fecha_valoracion || null, fuente: valoracion.fuente, observaciones: valoracion.observaciones || null }),
+    mutationFn: () => competenciasApi.put('/rrhh/competencias/valoraciones/' + valoracionId, { nivel_id: valoracion.nivel_id ? Number(valoracion.nivel_id) : null, estado_valoracion: valoracion.estado_valoracion, fecha_valoracion: valoracion.fecha_valoracion || null, fuente: valoracion.fuente, observaciones: valoracion.observaciones || null }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'empleado', empleadoId] }); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'historial', empleadoId] }); toast.success('Valoración actualizada y guardada en el historial'); setValoracionId(null); },
     onError: (e: Error) => toast.error(e.message),
   });
