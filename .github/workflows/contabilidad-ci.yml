@@ -39,6 +39,10 @@ jobs:
       AUTH_DATABASE: caguayo_test
       SECRET_KEY: ci-only-secret-not-for-production
       SQL_ECHO: "false"
+      ADMIN_DB_HOST: localhost
+      ADMIN_DB_PORT: "5432"
+      ADMIN_DB_USER: postgres
+      ADMIN_DB_PASSWORD: postgres
     steps:
       - name: Descargar código
         uses: actions/checkout@v4
@@ -85,17 +89,17 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v4
 
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-
-      - name: Configurar pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 12.23.0
 
       - name: Instalar dependencias del frontend
         working-directory: frontend
