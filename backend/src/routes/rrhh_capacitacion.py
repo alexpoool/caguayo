@@ -12,8 +12,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.database.connection import get_session
 from src.models import (
     RrhhCurso, RrhhCursoCompetencia, RrhhInstructor, RrhhConvocatoria,
-    RrhhConvocatoriaInstructor, RrhhSesionCapacitacion,
-    RrhhInscripcionCapacitacion, RrhhAsistenciaCapacitacion, RrhhAsistenciaConvocatoria,
+    RrhhConvocatoriaInstructor, RrhhInscripcionCapacitacion,
+    RrhhAsistenciaConvocatoria,
     RrhhResultadoCapacitacion, RrhhCertificacionEmpleado,
     RrhhPlanDesarrollo, RrhhAccionDesarrollo, RrhhEmpleado, Cliente,
     RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala, Moneda,
@@ -64,15 +64,6 @@ class ConvocatoriaIn(BaseModel):
     costo_previsto: Optional[Decimal] = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     moneda_id: Optional[int] = None
     responsable_empleado_id: Optional[int] = None
-    observaciones: Optional[str] = None
-
-
-class SesionIn(BaseModel):
-    titulo: str
-    inicio: datetime
-    fin: datetime
-    lugar: Optional[str] = None
-    enlace: Optional[str] = None
     observaciones: Optional[str] = None
 
 
