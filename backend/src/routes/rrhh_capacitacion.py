@@ -13,7 +13,7 @@ from src.database.connection import get_session
 from src.models import (
     RrhhCurso, RrhhCursoCompetencia, RrhhInstructor, RrhhConvocatoria,
     RrhhConvocatoriaInstructor, RrhhSesionCapacitacion,
-    RrhhInscripcionCapacitacion, RrhhAsistenciaCapacitacion,
+    RrhhInscripcionCapacitacion, RrhhAsistenciaCapacitacion, RrhhAsistenciaConvocatoria,
     RrhhResultadoCapacitacion, RrhhCertificacionEmpleado,
     RrhhPlanDesarrollo, RrhhAccionDesarrollo, RrhhEmpleado, Cliente,
     RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala, Moneda,
@@ -395,27 +395,6 @@ async def listar_instructores_convocatoria(
     ]
 
 
-@router.post("/convocatorias/{convocatoria_id}/sesiones", status_code=201)
-async def crear_sesion(convocatoria_id: int, payload: SesionIn,
-                       _=Depends(_permission("rrhh_capacitacion_admin")),
-                       db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhConvocatoria, convocatoria_id)
-    if payload.fin <= payload.inicio:
-        raise HTTPException(422, "La hora final debe ser posterior al inicio")
-    item = RrhhSesionCapacitacion(convocatoria_id=convocatoria_id, **payload.model_dump())
-    db.add(item)
-    await db.commit()
-    await db.refresh(item)
-    return item
-
-
-@router.get("/convocatorias/{convocatoria_id}/sesiones")
-async def listar_sesiones(convocatoria_id: int, _=Depends(_permission("rrhh_capacitacion")), db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhConvocatoria, convocatoria_id)
-    return (await db.exec(select(RrhhSesionCapacitacion).where(
-        RrhhSesionCapacitacion.convocatoria_id == convocatoria_id).order_by(RrhhSesionCapacitacion.inicio))).all()
-
-
 @router.post("/convocatorias/{convocatoria_id}/inscripciones", status_code=201)
 async def inscribir_empleado(convocatoria_id: int, payload: InscripcionIn,
                              _=Depends(_permission("rrhh_capacitacion_admin")),
@@ -467,31 +446,60 @@ async def decidir_inscripcion(inscripcion_id: int, aprobada: bool, aprobador_emp
     return item
 
 
-@router.put("/sesiones/{sesion_id}/inscripciones/{inscripcion_id}/asistencia")
-async def registrar_asistencia(sesion_id: int, inscripcion_id: int, payload: AsistenciaIn,
-                               usuario: dict = Depends(_permission("rrhh_capacitacion_impartir")),
-                               db: AsyncSession = Depends(get_session)):
-    sesion = await _get(db, RrhhSesionCapacitacion, sesion_id)
+@router.put("/convocatorias/{convocatoria_id}/inscripciones/{inscripcion_id}/asistencia")
+async def registrar_asistencia(
+    convocatoria_id: int, inscripcion_id: int, payload: AsistenciaIn,
+    usuario: dict = Depends(_permission("rrhh_capacitacion_impartir")),
+    db: AsyncSession = Depends(get_session),
+):
+    await _get(db, RrhhConvocatoria, convocatoria_id)
     inscripcion = await _get(db, RrhhInscripcionCapacitacion, inscripcion_id)
     await _assert_employee_scope(db, usuario, inscripcion.empleado_id, "rrhh_capacitacion_admin")
-    if sesion.convocatoria_id != inscripcion.convocatoria_id:
-        raise HTTPException(422, "La sesión y la inscripción no pertenecen a la misma convocatoria")
-    estado = payload.estado.upper()
-    if estado not in {"PRESENTE", "AUSENTE", "JUSTIFICADO", "TARDANZA"}:
+    if inscripcion.convocatoria_id != convocatoria_id:
+        raise HTTPException(422, "La inscripción no pertenece a esta convocatoria")
+    estado = payload.estado.strip().upper()
+    if estado not in {"PRESENTE", "AUSENTE", "JUSTIFICADO", "TARDANZA", "NO_APLICA"}:
         raise HTTPException(422, "Estado de asistencia no válido")
-    item = (await db.exec(select(RrhhAsistenciaCapacitacion).where(
-        RrhhAsistenciaCapacitacion.sesion_id == sesion_id,
-        RrhhAsistenciaCapacitacion.inscripcion_id == inscripcion_id))).first()
+    item = (await db.exec(select(RrhhAsistenciaConvocatoria).where(
+        RrhhAsistenciaConvocatoria.convocatoria_id == convocatoria_id,
+        RrhhAsistenciaConvocatoria.inscripcion_id == inscripcion_id,
+    ))).first()
     if item is None:
-        item = RrhhAsistenciaCapacitacion(sesion_id=sesion_id, inscripcion_id=inscripcion_id, **{**payload.model_dump(), "estado": estado})
-        db.add(item)
+        item = RrhhAsistenciaConvocatoria(
+            convocatoria_id=convocatoria_id,
+            inscripcion_id=inscripcion_id,
+            estado=estado,
+            observaciones=payload.observaciones,
+            registrado_por=payload.registrado_por,
+        )
     else:
         item.estado = estado
         item.observaciones = payload.observaciones
         item.registrado_por = payload.registrado_por
+    db.add(item)
     await db.commit()
     await db.refresh(item)
     return item
+
+
+@router.get("/convocatorias/{convocatoria_id}/asistencias")
+async def listar_asistencias_convocatoria(
+    convocatoria_id: int,
+    usuario: dict = Depends(_permission("rrhh_capacitacion")),
+    db: AsyncSession = Depends(get_session),
+):
+    await _get(db, RrhhConvocatoria, convocatoria_id)
+    department_id = await _department_scope(db, usuario, "rrhh_capacitacion_admin")
+    stmt = (
+        select(RrhhAsistenciaConvocatoria)
+        .join(RrhhInscripcionCapacitacion,
+              RrhhInscripcionCapacitacion.id == RrhhAsistenciaConvocatoria.inscripcion_id)
+        .join(RrhhEmpleado, RrhhEmpleado.id == RrhhInscripcionCapacitacion.empleado_id)
+        .where(RrhhAsistenciaConvocatoria.convocatoria_id == convocatoria_id)
+    )
+    if department_id is not None:
+        stmt = stmt.where(RrhhEmpleado.departamento_id == department_id)
+    return (await db.exec(stmt.order_by(RrhhAsistenciaConvocatoria.id)).all())
 
 
 @router.put("/inscripciones/{inscripcion_id}/resultado")
