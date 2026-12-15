@@ -19,20 +19,24 @@ Definir y ejecutar las adaptaciones necesarias en Caguayo antes de implementar e
 
 ## Fases y tareas
 
-### Fase 0 — Cerrar el diagnóstico funcional y técnico
+### Fase 0 — Diagnóstico funcional y técnico
 
-- [ ] Inventariar todos los modelos SQLModel y sus tablas reales.
-- [ ] Inventariar rutas/endpoints, servicios, repositorios, esquemas Pydantic y tareas asíncronas relacionados con dinero.
-- [ ] Inventariar formularios, vistas, reportes y acciones del frontend para facturas, pagos, compras, ventas, servicios, liquidaciones, cuentas y movimientos.
-- [ ] Revisar permisos por grupo/funcionalidad y determinar quién crea, revisa, confirma, anula y consulta.
-- [ ] Revisar migraciones Alembic, creación de esquemas nuevos, seeds y diferencias entre bases centrales y tenants.
-- [ ] Identificar reglas actuales de cálculo de saldos, pagado, pendiente, anticipos, inventario y liquidaciones.
-- [ ] Ejecutar consultas de calidad sobre datos reales: nulos, duplicados, importes negativos, monedas faltantes, estados desconocidos, relaciones huérfanas y diferencias entre acumulados y detalles.
-- [ ] Elaborar matriz de trazabilidad: pantalla → endpoint → servicio → modelo → tabla → migración → permisos.
-- [ ] Clasificar cada hallazgo: reutilizar, ampliar, crear, unificar o retirar.
-- [ ] Aprobar el diagnóstico detallado antes de tocar el esquema.
+<badge>Inspección estática completada</badge>
 
-**Salida:** inventario completo validado y backlog técnico priorizado.
+- [x] Revisar los principales modelos SQLModel y tablas financieras.
+- [x] Identificar rutas y servicios de facturación general, pagos, compras y servicios/liquidaciones.
+- [x] Revisar mecanismos de autenticación, funcionalidades y grupos.
+- [x] Revisar configuración de Alembic y estrategia de bootstrap de bases nuevas.
+- [x] Identificar duplicidad de acumulados y problemas de integridad en pagos.
+- [x] Elaborar auditoría estática y backlog priorizado en [AUDITORIA-FUNCIONAL-TECNICA.md](./AUDITORIA-FUNCIONAL-TECNICA.md).
+- [ ] Completar trazabilidad de todas las pantallas y acciones frontend.
+- [ ] Ejecutar pruebas backend y frontend.
+- [ ] Validar autenticación, autorización y aislamiento mediante pruebas API.
+- [ ] Comparar esquema y revisiones Alembic en base central y tenants reales.
+- [ ] Ejecutar consultas de calidad sobre datos reales.
+- [ ] Aprobar formalmente la auditoría con evidencia de ejecución.
+
+**Salida parcial obtenida:** inventario estático y backlog priorizado. La fase 0 no se considera certificada hasta completar los puntos pendientes.
 
 ### Fase 1 — Reglas comunes de documentos y trazabilidad
 
@@ -187,17 +191,7 @@ El desarrollo contable puede comenzar cuando se cumpla todo lo siguiente:
 
 ## Fuera del alcance de este plan
 
-Este plan no implementa todavía:
-
-- Plan de cuentas.
-- Comprobantes/asientos contables.
-- Débitos y créditos.
-- Libros diario y mayor.
-- Balance de comprobación.
-- Estados financieros.
-- Cierres contables ni reglas de contabilización específicas.
-
-Estos elementos pertenecen al módulo de contabilidad y se diseñarán después de preparar sus fuentes.
+Este plan no implementa todavía plan de cuentas, asientos, débitos/créditos, libros diario/mayor, balance de comprobación, estados financieros ni cierres contables. Estos elementos pertenecen al módulo de contabilidad y se diseñarán después de preparar sus fuentes.
 
 ## Forma de ejecución
 
@@ -209,4 +203,5 @@ Estos elementos pertenecen al módulo de contabilidad y se diseñarán después 
 
 ## Referencia principal
 
-El diagnóstico relacionado está en [DIAGNOSTICO-INTEGRAL.md](./DIAGNOSTICO-INTEGRAL.md).
+- [Diagnóstico integral](./DIAGNOSTICO-INTEGRAL.md).
+- [Auditoría funcional y técnica](./AUDITORIA-FUNCIONAL-TECNICA.md).
