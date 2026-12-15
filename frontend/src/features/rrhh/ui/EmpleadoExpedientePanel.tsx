@@ -14,6 +14,7 @@ type TipoAcreditacion = { id: number; codigo: string; nombre: string };
 type Competencia = { id: number; codigo: string; nombre: string; activo: boolean };
 type Escala = { id: number; nombre: string; tipo: string };
 type Nivel = { id: number; escala_id: number; etiqueta: string; codigo: string; orden: number };
+type HistorialCompetencia = { id: number; competencia_empleado_id: number; nivel_anterior_id?: number | null; nivel_nuevo_id?: number | null; estado_anterior?: string | null; estado_nuevo: string; fuente: string; fecha_cambio: string; observaciones?: string | null };
 type CompetenciaEmpleado = {
   id: number; competencia_id: number; escala_id: number; nivel_id?: number | null;
   estado_valoracion: string; fecha_valoracion?: string | null; fuente: string;
@@ -46,6 +47,11 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
   const competencias = useQuery({
     queryKey: ['rrhh', 'expediente', empleadoId, 'competencias'],
     queryFn: () => apiClient.get<CompetenciaEmpleado[]>(`/rrhh/competencias/empleados/${empleadoId}`),
+    enabled: tab === 'competencias',
+  });
+  const historialCompetencias = useQuery({
+    queryKey: ['rrhh', 'expediente', empleadoId, 'historial-competencias'],
+    queryFn: () => apiClient.get<HistorialCompetencia[]>(`/rrhh/competencias/empleados/${empleadoId}/historial`),
     enabled: tab === 'competencias',
   });
   const catalogoCompetencias = useQuery({
@@ -89,17 +95,28 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
     onError: (error: Error) => toast.error(error.message || 'No se pudo registrar la acreditación'),
   });
   const registrarCompetencia = useMutation({
-    mutationFn: () => apiClient.post(`/rrhh/competencias/empleados/${empleadoId}`, {
-      competencia_id: Number(valoracion.competencia_id), escala_id: Number(valoracion.escala_id),
-      nivel_id: Number(valoracion.nivel_id), estado_valoracion: 'VIGENTE',
-      fecha_valoracion: valoracion.fecha_valoracion, fuente: 'MANUAL',
-      observaciones: valoracion.observaciones || null,
-    }),
+    mutationFn: () => {
+      const existente = (competencias.data ?? []).find((item) => item.competencia_id === Number(valoracion.competencia_id));
+      const payload = {
+        competencia_id: Number(valoracion.competencia_id), escala_id: Number(valoracion.escala_id),
+        nivel_id: Number(valoracion.nivel_id), estado_valoracion: 'VIGENTE',
+        fecha_valoracion: valoracion.fecha_valoracion, fuente: 'MANUAL',
+        observaciones: valoracion.observaciones || null,
+      };
+      return existente
+        ? apiClient.put(`/rrhh/competencias/valoraciones/${existente.id}`, {
+            nivel_id: payload.nivel_id, estado_valoracion: payload.estado_valoracion,
+            fecha_valoracion: payload.fecha_valoracion, fuente: payload.fuente,
+            observaciones: payload.observaciones,
+          })
+        : apiClient.post(`/rrhh/competencias/empleados/${empleadoId}`, payload);
+    },
     onSuccess: () => {
       toast.success('Competencia registrada');
       setValoracionOpen(false);
       setValoracion({ competencia_id: '', escala_id: '', nivel_id: '', fecha_valoracion: new Date().toISOString().slice(0, 10), observaciones: '' });
       qc.invalidateQueries({ queryKey: ['rrhh', 'expediente', empleadoId, 'competencias'] });
+      qc.invalidateQueries({ queryKey: ['rrhh', 'expediente', empleadoId, 'historial-competencias'] });
     },
     onError: (error: Error) => toast.error(error.message || 'No se pudo registrar la competencia'),
   });
@@ -296,6 +313,19 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
                 </tr>)}</tbody>
               </table>
             </div>}
+          <div className="border-t border-gray-200 pt-3">
+            <h4 className="mb-2 text-xs font-semibold text-gray-700">Historial de evaluaciones</h4>
+            {historialCompetencias.isLoading ? <p className="text-xs text-gray-500">Cargando historial…</p> :
+              (historialCompetencias.data ?? []).length === 0 ? <p className="text-xs text-gray-500">Sin cambios históricos registrados.</p> :
+              <div className="space-y-2">
+                {(historialCompetencias.data ?? []).slice(0, 10).map((h) => (
+                  <div key={h.id} className="flex flex-wrap justify-between gap-2 rounded-md bg-gray-50 px-3 py-2 text-xs">
+                    <span className="text-gray-700">{h.estado_anterior ?? 'Inicial'} → <strong>{h.estado_nuevo}</strong> · {h.fuente}</span>
+                    <span className="text-gray-500">{new Date(h.fecha_cambio).toLocaleDateString('es-CU')}</span>
+                  </div>
+                ))}
+              </div>}
+          </div>
           <p className="text-xs text-gray-500">Las competencias y sus evaluaciones históricas se administran en el módulo Competencias. Esta vista reúne el estado del empleado en su expediente.</p>
         </div>
       )}
