@@ -13,6 +13,7 @@ import {
   Briefcase,
   GraduationCap,
   BookOpen,
+  CalendarDays,
   BarChart3,
   UserCircle,
   Settings,
