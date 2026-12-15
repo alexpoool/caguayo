@@ -66,6 +66,7 @@ import {
 } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
 import { EmpleadoContratoFormModal } from './EmpleadoContratoFormModal';
+import { EmpleadoExpedientePanel } from './EmpleadoExpedientePanel';
 
 const fmtHora = (v: string | null | undefined) =>
   v ? v.slice(0, 5) : null;
@@ -1327,6 +1328,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                   />
                 </div>
               </section>
+              <EmpleadoExpedientePanel empleadoId={detalle.id} />
             </div>
           </>
         )}
