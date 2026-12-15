@@ -1,24 +1,30 @@
-# Navegación de Capacitación
+# Navegación y formularios de Capacitación
 
-## Páginas y sidebar
-- Capacitación ofrece accesos directos a Cursos, Convocatorias y Certificaciones.
-- Cada acceso abre una ruta y una página independiente; no hay botones internos para cambiar entre páginas.
+## Páginas
+- Capacitación ofrece accesos a Cursos, Convocatorias y Certificaciones.
+- Cada página tiene un único encabezado principal: icono, título y subtítulo. No se repite un segundo título/subtítulo inmediatamente debajo.
 - Instructores y Participantes no aparecen en el sidebar: se abren desde Opciones de la fila de convocatoria.
-- Planes de desarrollo conserva su ruta propia y no se mezcla con el catálogo ni con la operación de convocatorias.
+- Planes de desarrollo conserva su ruta propia.
 
-## Convocatorias y contexto
+## Formularios y modales
+- Los formularios de alta y edición se abren en modales siguiendo el patrón visual y de interacción de Nómina.
+- El modal tiene encabezado propio, contenido desplazable, acción de guardar y cierre explícito.
+- Crear y editar cursos utiliza el mismo modal contextual.
+- Crear convocatorias, registrar instructores, inscribir participantes, registrar asistencia, evaluar participantes, crear PDI, crear acciones de desarrollo y registrar certificaciones se realiza en modales.
+- Asignar instructores a una convocatoria y cambiar el estado de una convocatoria también se realiza en modales.
+- Los listados permanecen visibles fuera de los modales y se actualizan al guardar.
+
+## Rutas y contexto
 - Cursos: `/rrhh/capacitacion/cursos`.
 - Convocatorias: `/rrhh/capacitacion/convocatorias`.
 - Certificaciones: `/rrhh/capacitacion/certificaciones`.
 - Instructores: `/rrhh/capacitacion/convocatorias/:convocatoriaId/instructores`.
 - Participantes: `/rrhh/capacitacion/convocatorias/:convocatoriaId/participantes`.
-- Las opciones de cada fila navegan a la página asociada usando el ID de esa convocatoria.
-- Las páginas de Instructores y Participantes muestran el contexto seleccionado y permiten volver al listado de convocatorias.
+- Opciones de la convocatoria navega con su ID y conserva el contexto de gestión.
 - La ruta histórica `/rrhh/capacitacion` redirige a Cursos.
 
-## Reglas preservadas
+## Compatibilidad
 - Se reutilizan endpoints, modelos y consultas existentes.
-- No se incorporan sesiones.
+- No se incorporan sesiones ni migraciones.
 - Se mantienen modalidades PRESENCIAL, DISTANCIA, MIXTA y AUTOSUPERACION.
 - Se mantienen los roles COORDINADOR, EVALUADOR e INSTRUCTOR.
-- La convocatoria continúa siendo el contexto de instructores y participantes.
