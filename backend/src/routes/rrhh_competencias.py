@@ -311,6 +311,12 @@ async def registrar_competencia_empleado(empleado_id: int, payload: ValoracionIn
         raise HTTPException(422, "Una valoración vigente requiere nivel")
     if payload.estado_valoracion != "VIGENTE" and nivel is not None:
         raise HTTPException(422, "Solo una valoración vigente puede tener nivel")
+    existente = (await db.exec(select(RrhhCompetenciaEmpleado).where(
+        RrhhCompetenciaEmpleado.empleado_id == empleado_id,
+        RrhhCompetenciaEmpleado.competencia_id == payload.competencia_id,
+    ))).first()
+    if existente:
+        raise HTTPException(409, "El empleado ya tiene esta competencia registrada; actualice su valoración para conservar el historial")
     item = RrhhCompetenciaEmpleado(empleado_id=empleado_id, **payload.model_dump())
     db.add(item)
     await db.flush()
