@@ -2,12 +2,14 @@ name: RRHH Capacitación API tests
 
 on:
   pull_request:
-    branches: [dev]
+    branches: [dev, feat/rrhh-fase1-expediente-acreditaciones]
     paths:
       - "backend/src/routes/rrhh_capacitacion.py"
       - "backend/src/models/rrhh_capacitacion.py"
       - "backend/tests/test_rrhh_capacitacion_fase2.py"
       - "backend/alembic/versions/rrhh_capacitacion_fase2.py"
+      - "backend/alembic/versions/rrhh_capacitacion_sin_sesiones_f2.py"
+      - "backend/src/models/__init__.py"
       - "backend/alembic/versions/rrhh_capacitacion_sin_sesiones_f2.py"
       - "backend/src/models/__init__.py"
       - "backend/scripts/prepare_rrhh_capacitacion_migration_test.py"
@@ -16,7 +18,7 @@ on:
       - "backend/uv.lock"
       - ".github/workflows/rrhh-capacitacion-tests.yml"
   push:
-    branches: [dev]
+    branches: [dev, feat/rrhh-fase1-expediente-acreditaciones]
     paths:
       - "backend/src/routes/rrhh_capacitacion.py"
       - "backend/src/models/rrhh_capacitacion.py"
