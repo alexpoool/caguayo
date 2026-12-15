@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [dev, feat/rrhh-fase1-expediente-acreditaciones]
     paths:
+      - "frontend/src/features/rrhh/ui/CapacitacionPage.tsx"
       - "backend/src/routes/rrhh_capacitacion.py"
       - "backend/src/models/rrhh_capacitacion.py"
       - "backend/tests/test_rrhh_capacitacion_fase2.py"
