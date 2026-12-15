@@ -1328,7 +1328,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                   />
                 </div>
               </section>
-              <EmpleadoExpedientePanel empleadoId={detalle.id} />
+              <EmpleadoExpedientePanel empleadoId={detalle.id} casosUso={casosUso} />
             </div>
           </>
         )}
