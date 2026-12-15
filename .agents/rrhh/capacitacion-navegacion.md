@@ -7,12 +7,12 @@
 - Planes de desarrollo conserva su ruta propia.
 
 ## Formularios y modales
-- Los formularios de alta y edición se abren en modales siguiendo el patrón visual y de interacción de Nómina.
-- El modal tiene encabezado propio, contenido desplazable, acción de guardar y cierre explícito.
+- Los formularios se abren en modales siguiendo el patrón visual y de interacción de Nómina.
+- Cada modal tiene encabezado propio, contenido desplazable, acción de guardar y cierre explícito.
 - Crear y editar cursos utiliza el mismo modal contextual.
-- Crear convocatorias, registrar instructores, inscribir participantes, registrar asistencia, evaluar participantes, crear PDI, crear acciones de desarrollo y registrar certificaciones se realiza en modales.
-- Asignar instructores a una convocatoria y cambiar el estado de una convocatoria también se realiza en modales.
+- Asociar competencias objetivo, crear convocatorias, registrar instructores, asignar instructores, cambiar el estado de convocatoria, inscribir participantes, registrar asistencia, evaluar participantes, crear PDI, crear acciones de desarrollo y registrar certificaciones se realiza en modales.
 - Los listados permanecen visibles fuera de los modales y se actualizan al guardar.
+- Los modales se cierran al guardar correctamente; si ocurre un error, permanecen abiertos.
 
 ## Rutas y contexto
 - Cursos: `/rrhh/capacitacion/cursos`.
