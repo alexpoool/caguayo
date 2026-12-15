@@ -70,6 +70,7 @@ from .rrhh_capacitacion import (
     RrhhAsistenciaCapacitacion, RrhhResultadoCapacitacion, RrhhCertificacionEmpleado,
     RrhhPlanDesarrollo, RrhhAccionDesarrollo,
 )
+from .rrhh_acreditacion import RrhhTipoAcreditacion, RrhhAcreditacionEmpleado
 from .rrhh_competencias import (
     RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala,
     RrhhVersionPerfilPuesto, RrhhPerfilPuestoCompetencia,
