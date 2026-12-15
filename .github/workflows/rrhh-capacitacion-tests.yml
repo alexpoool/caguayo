@@ -16,7 +16,7 @@ on:
       - "backend/uv.lock"
       - ".github/workflows/rrhh-capacitacion-tests.yml"
   push:
-    branches: [dev, feat/rrhh-fase1-expediente-acreditaciones]
+    branches: [dev, feat/rrhh-fase1-expediente-acreditaciones, feat/rrhh-fase2-sin-sesiones]
     paths:
       - "backend/src/routes/rrhh_capacitacion.py"
       - "backend/src/models/rrhh_capacitacion.py"
