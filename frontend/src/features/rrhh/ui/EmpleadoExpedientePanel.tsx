@@ -23,6 +23,7 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
   const qc = useQueryClient();
   const [tab, setTab] = useState<'acreditaciones' | 'competencias'>('acreditaciones');
   const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [valoracionOpen, setValoracionOpen] = useState(false);
   const [valoracion, setValoracion] = useState({ competencia_id: '', escala_id: '', nivel_id: '', fecha_valoracion: new Date().toISOString().slice(0, 10), observaciones: '' });
   const [form, setForm] = useState({
@@ -59,7 +60,13 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
     enabled: tab === 'competencias' && Boolean(valoracion.escala_id),
   });
   const crear = useMutation({
-    mutationFn: () => apiClient.post<Acreditacion>(`/rrhh/acreditaciones/empleados/${empleadoId}`, {
+    mutationFn: () => editingId
+      ? apiClient.put<Acreditacion>(`/rrhh/acreditaciones/${editingId}`, {
+          ...form, tipo_id: Number(form.tipo_id), fecha_vencimiento: form.fecha_vencimiento || null,
+          institucion: form.institucion || null, numero: form.numero || null,
+          archivo_referencia: form.archivo_referencia || null, observaciones: form.observaciones || null,
+        })
+      : apiClient.post<Acreditacion>(`/rrhh/acreditaciones/empleados/${empleadoId}`, {
       ...form, tipo_id: Number(form.tipo_id),
       fecha_vencimiento: form.fecha_vencimiento || null,
       institucion: form.institucion || null, numero: form.numero || null,
@@ -67,8 +74,9 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
       observaciones: form.observaciones || null,
     }),
     onSuccess: () => {
-      toast.success('Acreditación registrada');
+      toast.success(editingId ? 'Acreditación actualizada' : 'Acreditación registrada');
       setFormOpen(false);
+      setEditingId(null);
       setForm({ tipo_id: '', nombre: '', institucion: '', numero: '',
         fecha_emision: new Date().toISOString().slice(0, 10),
         fecha_vencimiento: '', origen: 'EXTERNA', archivo_referencia: '', observaciones: '' });
@@ -90,6 +98,11 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
       qc.invalidateQueries({ queryKey: ['rrhh', 'expediente', empleadoId, 'competencias'] });
     },
     onError: (error: Error) => toast.error(error.message || 'No se pudo registrar la competencia'),
+  });
+  const rechazar = useMutation({
+    mutationFn: (id: number) => apiClient.post(`/rrhh/acreditaciones/${id}/rechazar`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['rrhh', 'expediente', empleadoId, 'acreditaciones'] }),
+    onError: (error: Error) => toast.error(error.message),
   });
   const validar = useMutation({
     mutationFn: (id: number) => apiClient.post(`/rrhh/acreditaciones/${id}/validar`, {}),
@@ -120,7 +133,7 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
       {tab === 'acreditaciones' && (
         <div className="space-y-3">
           <div className="flex justify-end">
-            <button type="button" onClick={() => setFormOpen((v) => !v)}
+            <button type="button" onClick={() => { setEditingId(null); setFormOpen((v) => !v); }}
               className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-3 py-2 text-xs font-medium text-white hover:bg-brand-700">
               <Plus className="h-4 w-4" /> Nueva acreditación
             </button>
@@ -171,9 +184,9 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm" rows={2} />
               </label>
               <div className="flex justify-end gap-2 sm:col-span-2">
-                <button type="button" onClick={() => setFormOpen(false)} className="rounded-md border px-3 py-2 text-xs">Cancelar</button>
+                <button type="button" onClick={() => { setFormOpen(false); setEditingId(null); }} className="rounded-md border px-3 py-2 text-xs">Cancelar</button>
                 <button disabled={crear.isPending || !form.tipo_id} className="rounded-md bg-brand-600 px-3 py-2 text-xs font-medium text-white disabled:opacity-50">
-                  {crear.isPending ? 'Guardando…' : 'Guardar acreditación'}
+                  {crear.isPending ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Guardar acreditación'}
                 </button>
               </div>
             </form>
@@ -190,8 +203,21 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
                     <td className="p-3"><div className="font-medium text-gray-800">{a.nombre}</div><div className="text-gray-400">{fila.tipo_nombre}</div></td>
                     <td className="p-3">{a.institucion || '—'}</td><td className="p-3">{a.fecha_emision}</td>
                     <td className="p-3"><span className="rounded-full bg-gray-100 px-2 py-1">{a.estado_validacion}</span></td>
-                    <td className="p-3">{a.estado_validacion === 'PENDIENTE' ?
-                      <button type="button" disabled={validar.isPending} onClick={() => validar.mutate(a.id)} className="text-brand-700 hover:underline">Validar</button> : '—'}</td>
+                    <td className="p-3">
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => {
+                          setEditingId(a.id); setFormOpen(true);
+                          setForm({ tipo_id: String((tipos.data ?? []).find((t) => t.nombre === fila.tipo_nombre)?.id ?? ''),
+                            nombre: a.nombre, institucion: a.institucion ?? '', numero: a.numero ?? '',
+                            fecha_emision: a.fecha_emision, fecha_vencimiento: a.fecha_vencimiento ?? '',
+                            origen: a.origen, archivo_referencia: a.archivo_referencia ?? '', observaciones: '' });
+                        }} className="text-brand-700 hover:underline">Editar</button>
+                        {a.estado_validacion === 'PENDIENTE' && <>
+                          <button type="button" disabled={validar.isPending} onClick={() => validar.mutate(a.id)} className="text-emerald-700 hover:underline">Validar</button>
+                          <button type="button" disabled={rechazar.isPending} onClick={() => rechazar.mutate(a.id)} className="text-red-700 hover:underline">Rechazar</button>
+                        </>}
+                      </div>
+                    </td>
                   </tr>;
                 })}</tbody>
               </table>
