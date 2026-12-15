@@ -1,0 +1,19 @@
+# Preparación para el módulo de contabilidad
+
+Esta carpeta contiene el plan de trabajo previo al desarrollo del módulo de contabilidad del ERP Caguayo.
+
+## Documento principal
+
+- [Plan maestro de preparación](PLAN_MAESTRO_PRECONTABILIDAD.md): diagnóstico, áreas funcionales que deben fortalecerse, regulación cubana que debe verificarse, arquitectura, integraciones, pruebas, fases y criterios de preparación.
+
+## Propósito
+
+La contabilidad no debe construirse sobre operaciones que puedan alterarse sin trazabilidad, saldos que no puedan reconstruirse o módulos que no generen información económica fiable. Esta etapa prepara el ERP para que los hechos económicos se registren correctamente en sus módulos de origen y puedan integrarse posteriormente con el módulo contable.
+
+## Regla de trabajo
+
+El plan no significa que las tareas estén realizadas. Cada punto debe pasar por inspección del código y la base de datos, definición funcional cuando corresponda, implementación aprobada y pruebas con evidencia. No se debe iniciar el desarrollo del módulo contable hasta cumplir los criterios de salida establecidos en el plan.
+
+## Alcance de la rama
+
+La rama `pre-contabilidad` se utiliza para diagnosticar, documentar y preparar los módulos existentes. Los cambios funcionales se realizarán de forma incremental y mediante Pull Requests dirigidos a `dev`, conforme a las instrucciones del repositorio.

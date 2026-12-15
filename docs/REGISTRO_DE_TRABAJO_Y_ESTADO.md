@@ -110,3 +110,20 @@ Resultado local: 123 pruebas unitarias en verde (incluye `test_dto_validations` 
 - Se añadieron/actualizaron pruebas unitarias de conversión porcentual y separación entre bruto y neto.
 - No se ejecutó una base PostgreSQL ni el volcado comercial en esta sesión; las pruebas que dependen de `dumps/comercial.sql` requieren ese archivo.
 - No se creó pull request. El trabajo queda en la rama de corrección para revisión posterior.
+
+
+## 2026-12-15 — Plan maestro de preparación para el módulo de contabilidad
+
+### Documentación incorporada
+- Se creó `docs/pre-contabilidad/README.md` como índice de la etapa.
+- Se creó `docs/pre-contabilidad/PLAN_MAESTRO_PRECONTABILIDAD.md` con el alcance, diagnóstico requerido, áreas funcionales, arquitectura, regulación, pruebas, fases y criterios de salida antes de desarrollar contabilidad.
+- El plan integra la propuesta funcional de facturación y el análisis previo del sistema, distinguiendo los hallazgos preliminares de los aspectos que todavía deben comprobarse en una auditoría completa.
+
+### Alcance de esta revisión
+- Solo se modificó documentación.
+- No se modificaron modelos, migraciones, servicios, API, frontend, mobile ni datos.
+- No se declara completada la auditoría ni se certifica el cumplimiento normativo.
+- La ejecución del plan comienza por el diagnóstico verificable del estado actual y la recopilación de decisiones de negocio pendientes.
+
+### Estado
+Documentación inicial creada en la rama `pre-contabilidad`. Pendiente revisar el plan, completar el diagnóstico técnico y registrar evidencias, responsables, decisiones y resultados de cada fase.
