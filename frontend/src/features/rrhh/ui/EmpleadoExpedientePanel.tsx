@@ -71,7 +71,7 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
           archivo_referencia: form.archivo_referencia || null, observaciones: form.observaciones || null,
         })
       : apiClient.post<Acreditacion>(`/rrhh/acreditaciones/empleados/${empleadoId}`, {
-      ...form, tipo_id: Number(form.tipo_id),
+      ...form, tipo_id: Number(form.tipo_id), curso_id: form.curso_id ? Number(form.curso_id) : null,
       fecha_vencimiento: form.fecha_vencimiento || null,
       institucion: form.institucion || null, numero: form.numero || null,
       archivo_referencia: form.archivo_referencia || null,
@@ -137,7 +137,7 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
       {tab === 'acreditaciones' && (
         <div className="space-y-3">
           <div className="flex justify-end">
-            <button type="button" onClick={() => { setEditingId(null); setFormOpen((v) => !v); }}
+            <button type="button" onClick={() => { setEditingId(null); setForm({ tipo_id: '', nombre: '', institucion: '', numero: '', fecha_emision: new Date().toISOString().slice(0, 10), fecha_vencimiento: '', origen: 'EXTERNA', archivo_referencia: '', observaciones: '', curso_id: '' }); setFormOpen((v) => !v); }}
               className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-3 py-2 text-xs font-medium text-white hover:bg-brand-700">
               <Plus className="h-4 w-4" /> Nueva acreditación
             </button>
