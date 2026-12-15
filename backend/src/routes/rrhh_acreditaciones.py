@@ -160,6 +160,8 @@ async def rechazar_acreditacion(acreditacion_id: int, _user=Depends(admin),
     item = await db.get(RrhhAcreditacionEmpleado, acreditacion_id)
     if item is None:
         raise HTTPException(404, "Acreditación no encontrada")
+    if item.estado_validacion != "PENDIENTE":
+        raise HTTPException(409, "Solo se pueden rechazar acreditaciones pendientes")
     item.estado_validacion = "RECHAZADA"
     db.add(item)
     await db.commit()
@@ -173,6 +175,8 @@ async def validar_acreditacion(acreditacion_id: int, _user=Depends(admin),
     item = await db.get(RrhhAcreditacionEmpleado, acreditacion_id)
     if item is None:
         raise HTTPException(404, "Acreditación no encontrada")
+    if item.estado_validacion != "PENDIENTE":
+        raise HTTPException(409, "Solo se pueden validar acreditaciones pendientes")
     item.estado_validacion = "VALIDADA"
     db.add(item)
     await db.commit()
