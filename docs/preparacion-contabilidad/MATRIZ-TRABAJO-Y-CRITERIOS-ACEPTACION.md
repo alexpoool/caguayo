@@ -26,7 +26,7 @@ Estados: Pendiente, En análisis, En curso, Bloqueado y Verificado. Verificado e
 
 | ID | Prioridad | Problema | Trabajo necesario | Prueba exigida | Criterio de aceptación |
 |---|---|---|---|---|---|
-| CI-01 | P0 | Detección Playwright rompe Bash | Corregir `find`, validar YAML/Bash y ejecutar Chromium | Log Actions con `pnpm e2e` ejecutado | E2E se ejecuta sin error de shell ni omisión silenciosa |
+| CI-01 | P0 | Detección Playwright rompe Bash | Corregido el escapado de `find` en commit `a0976295`; falta estabilizar el entorno y las pruebas E2E | [Actions #11](https://github.com/alexpoool/caguayo/actions/runs/49601128985): `pnpm e2e` se ejecutó | Parcial: detección corregida; aceptación completa pendiente de E2E estable y verde |
 | BE-01 | P0 | 135 fallos backend | Agrupar por causa y reparar fixtures, datos y contratos reales | Suite completa y resultados por prueba | Todas las pruebas aplicables pasan; skips justificados |
 | BE-02 | P0 | `KeyError: 'Formal'` | Revisar catálogo/seed/fixture RRHH y expectativa | Test aislado y suite RRHH | Dato de referencia reproducible y test funcional válido |
 | BE-03 | P0 | Repositorio/import de solicitud de servicio | Contrastar módulo, servicio, repositorio e imports | Tests del repositorio y consumidores | Import y contrato coherentes; sin mocks que oculten ausencia |
@@ -83,5 +83,6 @@ Las tareas se implementarán en cambios pequeños, con commits revisables; el or
 | Fecha | Commit | CI | Resultado |
 |---|---|---|---|
 | 2026-12-15 | `c021c7621e23019c9196340d289f5fcf242c8f9c` | [#10](https://github.com/alexpoool/caguayo/actions/runs/49597561798) | Fallida: backend 851/990; frontend falló arquitectura, paleta, unit tests, medición de carga y Playwright |
+| 2026-12-15 | `a0976295e6fa18c0911eb038c2f57b61029ace0f` | [#11](https://github.com/alexpoool/caguayo/actions/runs/49601128985) | Fallida: backend 851/990; frontend con 5 unit tests y 12 E2E fallidos; Playwright ya se ejecuta. Ver análisis detallado en `RESULTADOS-CI-2026-12-15.md` |
 
 Añadir una fila por ejecución. No marcar tareas verificadas sin commit y evidencia de prueba.
