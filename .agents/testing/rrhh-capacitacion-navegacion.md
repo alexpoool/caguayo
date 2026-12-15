@@ -1,21 +1,22 @@
-# Pruebas — Navegación de Capacitación
+# Pruebas — Navegación y formularios de Capacitación
 
 ## Manual
-1. Entrar en RRHH y comprobar que Capacitación muestra Cursos, Convocatorias y Certificaciones.
-2. Confirmar que Instructores y Participantes no aparecen en el sidebar.
-3. Abrir Cursos y verificar su propia ruta, título, búsqueda, Nuevo y tabla.
-4. Abrir Convocatorias y verificar su propia ruta, título, búsqueda, Nueva convocatoria y tabla.
-5. Crear una convocatoria con cada modalidad soportada, incluyendo Autosuperación.
-6. Abrir Opciones de una convocatoria y seleccionar Instructores.
-7. Confirmar que abre la ruta `/convocatorias/:id/instructores`, muestra el ID correcto y permite gestionar asignaciones.
-8. Volver a Convocatorias, abrir Opciones y seleccionar Participantes.
-9. Confirmar que abre `/convocatorias/:id/participantes`, conserva la convocatoria correcta y permite gestionar inscripciones, asistencia y resultados.
-10. Abrir Certificaciones desde el sidebar y verificar que es una página independiente.
-11. Abrir una URL antigua `/rrhh/capacitacion` y confirmar la redirección a Cursos.
-12. Probar búsqueda, formularios y navegación con sidebar expandido/compacto.
+1. Verificar que Cursos, Convocatorias y Certificaciones abren páginas independientes.
+2. Comprobar que cada página presenta un solo encabezado principal con icono, título y subtítulo.
+3. Confirmar que Instructores y Participantes no aparecen en el sidebar.
+4. Abrir Nuevo curso y Editar curso; ambos deben abrir el mismo modal y guardar correctamente.
+5. Asociar una competencia objetivo desde su modal.
+6. Abrir Nueva convocatoria y verificar que Autosuperación continúa disponible.
+7. Abrir Opciones de una convocatoria y entrar en Instructores y Participantes; ambas rutas deben conservar el ID.
+8. En Instructores, comprobar que Nuevo instructor, Asignar instructor y Cambiar estado abren modales.
+9. En Participantes, comprobar que Inscribir participante, Registrar asistencia y Evaluar participante abren modales; el listado permanece visible fuera de ellos.
+10. En Certificaciones, comprobar que Nueva certificación abre modal y que el listado permanece visible al cerrar el modal.
+11. En Planes de desarrollo, comprobar que Nuevo PDI y Nueva acción abren modales.
+12. Verificar que los modales se cierran manualmente y después de guardar correctamente; ante error permanecen abiertos.
+13. Confirmar que búsquedas, aprobaciones, validaciones y listados siguen funcionando.
 
 ## Regresión
-- Confirmar que se mantienen los endpoints de cursos, convocatorias, instructores, inscripciones, asistencias, resultados y certificaciones.
-- Confirmar que no aparecen opciones de Sesiones.
-- Confirmar que permisos RRHH existentes controlan todas las rutas nuevas.
-- Confirmar que el ID de convocatoria de la URL es el utilizado en las consultas y mutaciones de instructores y participantes.
+- Reutilizar endpoints y modelos existentes, sin migraciones.
+- No introducir sesiones.
+- Mantener permisos RRHH y parámetros de convocatoria.
+- Verificar typecheck, lint, pruebas E2E y build de frontend.

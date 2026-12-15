@@ -1,12 +1,22 @@
-# Guía de pruebas — Navegación de Capacitación
+# Pruebas — Navegación y formularios de Capacitación
 
-1. Verificar Capacitación en el sidebar de RRHH con Cursos y Convocatorias.
-2. Verificar en Cursos el título, buscador, botón Nuevo y tabla.
-3. Crear, editar y desactivar cursos; comprobar actualización del listado.
-4. Seleccionar un curso y asociar una competencia objetivo.
-5. Verificar en Convocatorias el título, buscador, botón Nueva convocatoria y tabla.
-6. Crear convocatorias con Presencial, Distancia, Mixta y Autosuperación.
-7. Abrir el menú Opciones de una convocatoria.
-8. Comprobar que Instructores conserva la convocatoria seleccionada.
-9. Comprobar que Participantes conserva la convocatoria seleccionada.
-10. Confirmar que no existe gestión de sesiones y que permisos/endpoints actuales se mantienen.
+## Manual
+1. Verificar que Cursos, Convocatorias y Certificaciones abren páginas independientes.
+2. Comprobar que cada página presenta un solo encabezado principal con icono, título y subtítulo.
+3. Confirmar que Instructores y Participantes no aparecen en el sidebar.
+4. Abrir Nuevo curso y Editar curso; ambos deben abrir el mismo modal y guardar correctamente.
+5. Asociar una competencia objetivo desde su modal.
+6. Abrir Nueva convocatoria y verificar que Autosuperación continúa disponible.
+7. Abrir Opciones de una convocatoria y entrar en Instructores y Participantes; ambas rutas deben conservar el ID.
+8. En Instructores, comprobar que Nuevo instructor, Asignar instructor y Cambiar estado abren modales.
+9. En Participantes, comprobar que Inscribir participante, Registrar asistencia y Evaluar participante abren modales; el listado permanece visible fuera de ellos.
+10. En Certificaciones, comprobar que Nueva certificación abre modal y que el listado permanece visible al cerrar el modal.
+11. En Planes de desarrollo, comprobar que Nuevo PDI y Nueva acción abren modales.
+12. Verificar que los modales se cierran manualmente y después de guardar correctamente; ante error permanecen abiertos.
+13. Confirmar que búsquedas, aprobaciones, validaciones y listados siguen funcionando.
+
+## Regresión
+- Reutilizar endpoints y modelos existentes, sin migraciones.
+- No introducir sesiones.
+- Mantener permisos RRHH y parámetros de convocatoria.
+- Verificar typecheck, lint, pruebas E2E y build de frontend.
