@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -12,6 +13,7 @@ import {
   AlertCircle,
   Loader2,
   Search,
+  BookOpen,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -46,10 +48,14 @@ const fmtMoneda = (v: number | null | undefined) =>
 
 export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const departamentoInicial = Number(searchParams.get('departamento_id'));
+  const filtroInicial = Number.isInteger(departamentoInicial) && departamentoInicial > 0 ? departamentoInicial : ''; 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RrhhPuesto | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [filtroDepto, setFiltroDepto] = useState<number | ''>('');
+  const [filtroDepto, setFiltroDepto] = useState<number | ''>(filtroInicial);
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftFiltroDepto, setDraftFiltroDepto] = useState<number | ''>('');
   const [confirmModal, setConfirmModal] = useState<{
@@ -95,7 +101,7 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     setFormData({
       nombre: '',
       descripcion: '',
-      departamento_id: null,
+      departamento_id: filtroDepto === '' ? null : filtroDepto,
       salario_minimo: null,
       salario_maximo: null,
     });
@@ -246,6 +252,11 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                       actions={
                         <>
                           <IconButton
+                            label="Gestionar competencias del puesto"
+                            icon={<BookOpen className="h-4 w-4" />}
+                            onClick={() => navigate(`/rrhh/puestos/${p.id_puesto}/competencias`)}
+                          />
+                          <IconButton
                             label="Editar puesto"
                             icon={<Edit className="h-4 w-4" />}
                             onClick={() => handleEditar(p)}
@@ -268,6 +279,7 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                     <TableHead>Nombre</TableHead>
                     <TableHead>Descripción</TableHead>
                     <TableHead>Departamento</TableHead>
+                    <TableHead className="text-center">Competencias</TableHead>
                     <TableHead className="text-right">Salario mínimo</TableHead>
                     <TableHead className="text-right">Salario máximo</TableHead>
                     <TableHead className="text-center">Empleados</TableHead>
@@ -284,6 +296,11 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                       </TableCell>
                       <TableCell className="text-gray-600">
                         {p.departamento_nombre || 'Sin departamento'}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Link to={`/rrhh/puestos/${p.id_puesto}/competencias`} className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline">
+                          <BookOpen className="h-4 w-4" /> Ver competencias
+                        </Link>
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {fmtMoneda(p.salario_minimo)}

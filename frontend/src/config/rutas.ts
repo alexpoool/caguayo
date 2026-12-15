@@ -206,8 +206,9 @@ const RUTAS_BASE: RutaConfig[] = [
   // RRHH
   { path: '/rrhh', modulo: 'rrhh', funcionalidades: FUNCIONALIDADES_POR_MODULO.rrhh, exact: true },
   // Compatibilidad: las rutas heredadas de catálogos ahora pertenecen a Administración.
-  { path: '/rrhh/departamentos', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
-  { path: '/rrhh/puestos', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
+  { path: '/rrhh/puestos/:puestoId/competencias', modulo: 'rrhh', funcionalidades: ['rrhh_competencias'] },
+  { path: '/rrhh/departamentos', modulo: 'rrhh', funcionalidades: ['rrhh_departamentos'] },
+  { path: '/rrhh/puestos', modulo: 'rrhh', funcionalidades: ['rrhh_puestos'] },
   { path: '/rrhh/catalogos', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
   { path: '/rrhh/competencias', modulo: 'rrhh', funcionalidades: ['rrhh_competencias'] },
   { path: '/rrhh/capacitacion', modulo: 'rrhh', funcionalidades: ['rrhh_capacitacion', 'rrhh_capacitacion_admin', 'rrhh_cursos', 'rrhh_cursos_admin'] },

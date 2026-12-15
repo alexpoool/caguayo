@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { CasosUsoRrhh } from '../application/casos-uso';
@@ -11,6 +12,7 @@ import {
   Edit,
   Trash2,
   Building2,
+  Briefcase,
   Save,
   X,
   AlertCircle,
@@ -50,6 +52,7 @@ interface Props {
 
 export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RrhhDepartamento | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -273,6 +276,12 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                           />
                         )}
                         <IconButton
+                          label="Ver puestos del departamento"
+                          icon={<Briefcase className="h-4 w-4" />}
+                          className="text-brand-600"
+                          onClick={() => navigate(`/rrhh/puestos?departamento_id=${dep.id_departamento}`)}
+                        />
+                        <IconButton
                           label="Editar departamento"
                           icon={<Edit className="h-4 w-4" />}
                           className="text-brand-600"
@@ -317,8 +326,10 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                       <TableCell className="text-gray-600">
                         {dep.responsable_nombre || 'Sin asignar'}
                       </TableCell>
-                      <TableCell className="text-center text-gray-600">
-                        {dep.total_puestos}
+                      <TableCell className="text-center">
+                        <Link to={`/rrhh/puestos?departamento_id=${dep.id_departamento}`} className="font-semibold text-brand-700 hover:underline">
+                          {dep.total_puestos} · Ver puestos
+                        </Link>
                       </TableCell>
                       <TableCell className="text-center text-gray-600">
                         {dep.total_empleados}

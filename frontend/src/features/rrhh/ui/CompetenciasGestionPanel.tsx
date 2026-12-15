@@ -17,9 +17,9 @@ const button = 'rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-whi
 
 type Api = { get<T>(path: string, params?: Record<string, unknown>): Promise<T>; post<T = unknown>(path: string, body?: unknown): Promise<T>; put<T = unknown>(path: string, body: unknown): Promise<T>; delete<T = unknown>(path: string): Promise<T> };
 
-export function CompetenciasGestionPanel({ apiClient }: { apiClient: Api }) {
+export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfiles = false }: { apiClient: Api; puestoInicial?: number; soloPerfiles?: boolean }) {
   const qc = useQueryClient();
-  const [puestoId, setPuestoId] = useState('');
+  const [puestoId, setPuestoId] = useState(puestoInicial ? String(puestoInicial) : '');
   const [empleadoId, setEmpleadoId] = useState('');
   const [perfilId, setPerfilId] = useState<number | null>(null);
   const [escalaId, setEscalaId] = useState('');
@@ -95,7 +95,7 @@ export function CompetenciasGestionPanel({ apiClient }: { apiClient: Api }) {
   return <section className="grid gap-5 xl:grid-cols-2">
     <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
       <div><h2 className="font-semibold text-gray-900">Perfiles por puesto</h2><p className="text-xs text-gray-500">Crea versiones, define requisitos y publica perfiles.</p></div>
-      <label className="block text-sm">Puesto<select className={input} value={puestoId} onChange={e => { setPuestoId(e.target.value); setPerfilId(null); }}><option value="">Seleccionar puesto</option>{(puestos.data || []).map(p => <option key={p.id_puesto} value={p.id_puesto}>{p.nombre}{p.departamento_nombre ? ` · ${p.departamento_nombre}` : ""}</option>)}</select></label>
+      {soloPerfiles ? <p className="text-sm text-gray-600">Puesto seleccionado: <strong>{(puestos.data || []).find(p => p.id_puesto === puestoInicial)?.nombre || `#${puestoInicial}`}</strong></p> : <label className="block text-sm">Puesto<select className={input} value={puestoId} onChange={e => { setPuestoId(e.target.value); setPerfilId(null); }}><option value="">Seleccionar puesto</option>{(puestos.data || []).map(p => <option key={p.id_puesto} value={p.id_puesto}>{p.nombre}{p.departamento_nombre ? ` · ${p.departamento_nombre}` : ""}</option>)}</select></label>}
       <button className={button} disabled={!puestoId || crearPerfil.isPending} onClick={() => crearPerfil.mutate()}>Crear nueva versión</button>
       <div className="space-y-2">{(perfiles.data || []).map(p => <button key={p.id} onClick={() => setPerfilId(p.id)} className={`w-full rounded-lg border p-3 text-left text-sm ${perfilId === p.id ? 'border-brand-500 bg-brand-50' : 'border-gray-200'}`}>Versión {p.numero_version} · {p.estado} · {p.fecha_inicio}</button>)}</div>
       {detalle.data && <div className="space-y-3 border-t pt-3">
@@ -111,7 +111,7 @@ export function CompetenciasGestionPanel({ apiClient }: { apiClient: Api }) {
         {detalle.data.perfil.estado === 'BORRADOR' && <button className={button} disabled={!detalle.data.requisitos.length || publicar.isPending} onClick={() => publicar.mutate()}>Publicar versión</button>}
       </div>}
     </div>
-    <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+    {!soloPerfiles && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
       <div><h2 className="font-semibold text-gray-900">Valoraciones del empleado</h2><p className="text-xs text-gray-500">Las modificaciones conservan estado anterior y nuevo en el historial.</p></div>
       <label className="block text-sm">Empleado<select className={input} value={empleadoId} onChange={e => { setEmpleadoId(e.target.value); setValoracionId(null); }}><option value="">Seleccionar empleado</option>{(empleados.data || []).map(e => <option key={e.id} value={e.id}>{e.codigo_empleado ? `${e.codigo_empleado} · ` : ""}{e.nombre} {e.apellido}</option>)}</select></label>
       <div className="space-y-2">{(valoraciones.data || []).map(v => <button key={v.id} onClick={() => { setValoracionId(v.id); setValoracion({ nivel_id: v.nivel_id ? String(v.nivel_id) : '', estado_valoracion: v.estado_valoracion, fuente: v.fuente || 'MANUAL', fecha_valoracion: v.fecha_valoracion || '', observaciones: v.observaciones || '' }); setEscalaId(String(v.escala_id)); }} className={`w-full rounded-lg border p-3 text-left text-sm ${valoracionId === v.id ? 'border-brand-500 bg-brand-50' : 'border-gray-200'}`}>Competencia #{v.competencia_id} · {v.estado_valoracion} · nivel {v.nivel_id ?? '—'}</button>)}</div>
@@ -162,6 +162,6 @@ export function CompetenciasGestionPanel({ apiClient }: { apiClient: Api }) {
         </li>)}</ul>
       </div>
       <div className="border-t pt-3"><h3 className="mb-2 text-sm font-semibold">Historial</h3>{(historial.data || []).slice(0, 8).map(h => <p key={h.id} className="border-b py-2 text-xs text-gray-600">{new Date(h.fecha_cambio).toLocaleString()} · {h.estado_anterior || 'Nueva'} → {h.estado_nuevo} · {h.fuente}</p>)}</div>
-    </div>
+    </div>}
   </section>;
 }
