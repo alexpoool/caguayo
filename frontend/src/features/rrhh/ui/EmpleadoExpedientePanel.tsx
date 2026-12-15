@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, BookOpen, Plus, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
+import { useAuth } from '@/shared/ui/auth/AuthContext';
 
 type Acreditacion = {
   id: number; nombre: string; institucion?: string | null; numero?: string | null;
@@ -22,6 +23,9 @@ type CompetenciaEmpleado = {
 
 export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) {
   const qc = useQueryClient();
+  const { hasFuncionalidad } = useAuth();
+  const puedeGestionarAcreditaciones = hasFuncionalidad('rrhh_acreditaciones');
+  const puedeGestionarCompetencias = hasFuncionalidad('rrhh_competencias');
   const [tab, setTab] = useState<'acreditaciones' | 'competencias'>('acreditaciones');
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -39,6 +43,7 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
   const cursos = useQuery({
     queryKey: ['rrhh', 'cursos', 'expediente-acreditaciones'],
     queryFn: () => apiClient.get<{ id: number; codigo: string; nombre: string }[]>('/rrhh/capacitacion/cursos', { activo: true }),
+    enabled: hasFuncionalidad('rrhh_cursos'),
   });
   const tipos = useQuery({
     queryKey: ['rrhh', 'acreditaciones', 'tipos'],
@@ -153,13 +158,13 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
 
       {tab === 'acreditaciones' && (
         <div className="space-y-3">
-          <div className="flex justify-end">
+          {puedeGestionarAcreditaciones && <div className="flex justify-end">
             <button type="button" onClick={() => { setEditingId(null); setForm({ tipo_id: '', nombre: '', institucion: '', numero: '', fecha_emision: new Date().toISOString().slice(0, 10), fecha_vencimiento: '', origen: 'EXTERNA', archivo_referencia: '', observaciones: '', curso_id: '' }); setFormOpen((v) => !v); }}
               className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-3 py-2 text-xs font-medium text-white hover:bg-brand-700">
               <Plus className="h-4 w-4" /> Nueva acreditación
             </button>
-          </div>
-          {formOpen && (
+          </div>}
+          {formOpen && puedeGestionarAcreditaciones && (
             <form onSubmit={(e) => { e.preventDefault(); crear.mutate(); }}
               className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2">
               <label className="space-y-1 text-xs text-gray-600">Tipo
@@ -233,14 +238,14 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
                     <td className="p-3"><span className="rounded-full bg-gray-100 px-2 py-1">{a.estado_validacion}</span></td>
                     <td className="p-3">
                       <div className="flex flex-wrap gap-2">
-                        <button type="button" onClick={() => {
+                        {puedeGestionarAcreditaciones && <button type="button" onClick={() => {
                           setEditingId(a.id); setFormOpen(true);
                           setForm({ tipo_id: String((tipos.data ?? []).find((t) => t.nombre === fila.tipo_nombre)?.id ?? ''),
                             nombre: a.nombre, institucion: a.institucion ?? '', numero: a.numero ?? '',
                             fecha_emision: a.fecha_emision, fecha_vencimiento: a.fecha_vencimiento ?? '',
                             origen: a.origen, archivo_referencia: a.archivo_referencia ?? '', observaciones: a.observaciones ?? '', curso_id: a.curso_id ? String(a.curso_id) : '' });
-                        }} className="text-brand-700 hover:underline">Editar</button>
-                        {a.estado_validacion === 'PENDIENTE' && <>
+                        }} className="text-brand-700 hover:underline">Editar</button>}
+                        {puedeGestionarAcreditaciones && a.estado_validacion === 'PENDIENTE' && <>
                           <button type="button" disabled={validar.isPending} onClick={() => validar.mutate(a.id)} className="text-emerald-700 hover:underline">Validar</button>
                           <button type="button" disabled={rechazar.isPending} onClick={() => rechazar.mutate(a.id)} className="text-red-700 hover:underline">Rechazar</button>
                         </>}
@@ -255,13 +260,13 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
 
       {tab === 'competencias' && (
         <div className="space-y-3">
-          <div className="flex justify-end">
+          {puedeGestionarCompetencias && <div className="flex justify-end">
             <button type="button" onClick={() => setValoracionOpen((v) => !v)}
               className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-3 py-2 text-xs font-medium text-white hover:bg-brand-700">
               <Plus className="h-4 w-4" /> Registrar competencia demostrada
             </button>
-          </div>
-          {valoracionOpen && (
+          </div>}
+          {valoracionOpen && puedeGestionarCompetencias && (
             <form onSubmit={(e) => { e.preventDefault(); registrarCompetencia.mutate(); }}
               className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2">
               <label className="space-y-1 text-xs text-gray-600">Competencia
