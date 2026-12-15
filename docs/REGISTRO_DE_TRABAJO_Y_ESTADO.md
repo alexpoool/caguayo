@@ -137,3 +137,9 @@ Documentación inicial creada en la rama `pre-contabilidad`. Pendiente revisar e
 - Se añadió `.github/workflows/pre-contabilidad-diagnostico.yml` con jobs de backend/PostgreSQL desechable, frontend y Android.
 - GitHub Actions no reportó una ejecución para el commit inspeccionado durante esta sesión. No se afirma que las pruebas hayan pasado; la ejecución y revisión de logs quedan pendientes.
 - No se modificó lógica de negocio ni esquema de datos.
+
+
+### Actualización de CI — primera activación del diagnóstico integral
+- GitHub registró el run [#1](https://github.com/alexpoool/caguayo/actions/runs/49617261664), pero terminó en `failure` con cero jobs; no se pudieron recuperar logs de jobs.
+- Se ajustaron los nombres de los jobs del workflow y se verificó el YAML corregido en la rama.
+- La ejecución del commit corregido `0a11bb8b99a3fc0ef4270aca03ba5bcbbd5cf9f0` queda pendiente. No se declara ningún test aprobado.

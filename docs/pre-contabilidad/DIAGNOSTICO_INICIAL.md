@@ -165,7 +165,7 @@ Se añadió `.github/workflows/pre-contabilidad-diagnostico.yml` para ejecutar e
 2. frontend: instalación congelada, typecheck, lint, tests y build;
 3. Android: tests unitarios y build debug.
 
-**Ejecución pendiente:** al consultar GitHub Actions después de crear el workflow, no había ejecuciones asociadas a la rama ni al commit. La herramienta de GitHub disponible en esta sesión permite consultar ejecuciones y logs, pero no expone una acción de dispatch manual. Por tanto, no se declara que los jobs hayan corrido. El workflow debe iniciarse desde GitHub Actions con la rama `pre-contabilidad` seleccionada o mediante un evento de push/PR que lo active.
+**Resultado de la primera activación:** GitHub registró la ejecución [#1](https://github.com/alexpoool/caguayo/actions/runs/49617261664) sobre el commit `d7b39753a0d2ae80b428bf313326ef63d18157e9`, con conclusión `failure`, pero devolvió cero jobs y no expuso logs de ejecución. Por tanto, no hay evidencia de que backend, frontend o Android hayan comenzado a ejecutarse. Se ajustaron los nombres de los jobs en el YAML y se verificó que la versión corregida está en la rama actual. **Pendiente:** obtener una ejecución del commit corregido `0a11bb8b99a3fc0ef4270aca03ba5bcbbd5cf9f0`. La herramienta disponible permite consultar runs y logs, pero no ofrece una acción de dispatch manual; si no se activa automáticamente, debe iniciarse desde Actions seleccionando `pre-contabilidad`.
 
 ## 5. Plan de verificación siguiente
 
