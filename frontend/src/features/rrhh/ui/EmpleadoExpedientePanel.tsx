@@ -253,9 +253,9 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
             (competencias.data ?? []).length === 0 ? <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">No hay competencias demostradas registradas para este empleado.</p> :
             <div className="overflow-x-auto rounded-lg border border-gray-200">
               <table className="w-full text-left text-xs">
-                <thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia ID</th><th className="p-3">Escala</th><th className="p-3">Nivel</th><th className="p-3">Estado</th><th className="p-3">Fecha</th></tr></thead>
+                <thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Escala</th><th className="p-3">Nivel</th><th className="p-3">Estado</th><th className="p-3">Fecha</th></tr></thead>
                 <tbody>{(competencias.data ?? []).map((c) => <tr key={c.id} className="border-t border-gray-100">
-                  <td className="p-3 font-medium text-gray-800">#{c.competencia_id}</td><td className="p-3">#{c.escala_id}</td><td className="p-3">{c.nivel_id ? `#${c.nivel_id}` : '—'}</td><td className="p-3">{c.estado_valoracion}</td><td className="p-3">{c.fecha_valoracion || '—'}</td>
+                  <td className="p-3 font-medium text-gray-800">{catalogoCompetencias.data?.find((x) => x.id === c.competencia_id)?.nombre ?? `#${c.competencia_id}`}</td><td className="p-3">{escalas.data?.find((x) => x.id === c.escala_id)?.nombre ?? `#${c.escala_id}`}</td><td className="p-3">{niveles.data?.find((x) => x.id === c.nivel_id)?.etiqueta ?? (c.nivel_id ? `#${c.nivel_id}` : '—')}</td><td className="p-3">{c.estado_valoracion}</td><td className="p-3">{c.fecha_valoracion || '—'}</td>
                 </tr>)}</tbody>
               </table>
             </div>}
