@@ -49,7 +49,6 @@ def upgrade() -> None:
     )
     op.create_index("ix_rrhh_acreditaciones_empleado_empleado_id", "rrhh_acreditaciones_empleado", ["empleado_id"])
     op.create_index("ix_rrhh_acreditaciones_empleado_tipo_id", "rrhh_acreditaciones_empleado", ["tipo_id"])
-    op.create_index("ix_rrhh_acreditaciones_empleado_legacy_certificacion_id", "rrhh_acreditaciones_empleado", ["legacy_certificacion_id"])
     conn = op.get_bind()
     conn.execute(sa.text("INSERT INTO rrhh_tipos_acreditacion (codigo,nombre,requiere_vencimiento) VALUES ('TITULO','Título académico',false),('CERTIFICACION','Certificación profesional',false),('DIPLOMA','Diploma',false),('CURSO','Certificado de curso',false),('LICENCIA','Licencia o habilitación',true),('OTRA','Otra acreditación',false)"))
     conn.execute(sa.text("""
