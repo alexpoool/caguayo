@@ -114,7 +114,7 @@ export function CapacitacionPage({ apiClient }: { apiClient: Api }) {
             <option value="">Seleccionar inscripción</option>{(enrollments.data || []).map(x => <option key={x.id} value={x.id}>Empleado #{x.empleado_id} · {x.estado}</option>)}
           </select></label>
           <label className="block text-sm">Estado<select className={input} value={attendance.estado} onChange={e => setAttendance({ ...attendance, estado: e.target.value })}>
-            {['PRESENTE', 'AUSENTE', 'JUSTIFICADO', 'TARDANZA', 'NO_APLICA'].map(x => <option key={x}>{x === 'NO_APLICA' ? 'No aplica' : x}</option>)}
+            {['PRESENTE', 'AUSENTE', 'JUSTIFICADO', 'TARDANZA', 'NO_APLICA'].map(x => <option key={x} value={x}>{x === 'NO_APLICA' ? 'No aplica' : x}</option>)}
           </select></label>
           {field('Observaciones', attendance.observaciones, v => setAttendance({ ...attendance, observaciones: v }))}
           <button className={button} disabled={!attendance.inscripcion_id || saveAttendance.isPending}>Guardar asistencia</button>
