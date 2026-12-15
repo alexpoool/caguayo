@@ -13,7 +13,8 @@ from src.models import (
     RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala,
     RrhhVersionPerfilPuesto, RrhhPerfilPuestoCompetencia,
     RrhhCompetenciaEmpleado, RrhhHistorialCompetencia, RrhhEmpleado,
-    RrhhPuesto, RrhhEvidenciaCompetencia,
+    RrhhPuesto, RrhhEvidenciaCompetencia, RrhhPlanDesarrollo,
+    RrhhAccionDesarrollo, RrhhCurso, RrhhCursoCompetencia,
 )
 from src.utils.auth import require_funcionalidad, verify_auth
 
@@ -421,9 +422,14 @@ async def eliminar_evidencia(evidencia_id: int, _user=Depends(permiso), db: Asyn
 
 @router.get("/empleados/{empleado_id}/brecha")
 async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depends(get_session)):
+    """Compara valoración vigente con el perfil de puesto vigente."""
     empleado = await _get(db, RrhhEmpleado, empleado_id)
     if not empleado.puesto_id:
-        return {"empleado_id": empleado_id, "perfil": None, "brechas": []}
+        return {"empleado_id": empleado_id, "perfil": None, "resumen": {
+            "total": 0, "cubiertas": 0, "brechas": 0, "sin_valoracion": 0,
+            "no_comparables": 0, "porcentaje_cobertura": 0,
+        }, "brechas": []}
+
     hoy = date.today()
     perfil = (await db.exec(
         select(RrhhVersionPerfilPuesto).where(
@@ -433,7 +439,11 @@ async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
         ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc())
     )).first()
     if not perfil or (perfil.fecha_fin and perfil.fecha_fin < hoy):
-        return {"empleado_id": empleado_id, "perfil": None, "brechas": []}
+        return {"empleado_id": empleado_id, "perfil": None, "resumen": {
+            "total": 0, "cubiertas": 0, "brechas": 0, "sin_valoracion": 0,
+            "no_comparables": 0, "porcentaje_cobertura": 0,
+        }, "brechas": []}
+
     requisitos = (await db.exec(
         select(RrhhPerfilPuestoCompetencia).where(
             RrhhPerfilPuestoCompetencia.version_perfil_id == perfil.id
@@ -442,40 +452,167 @@ async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
     valoraciones = (await db.exec(
         select(RrhhCompetenciaEmpleado).where(
             RrhhCompetenciaEmpleado.empleado_id == empleado_id
-        ).order_by(RrhhCompetenciaEmpleado.fecha_valoracion.desc().nullslast(), RrhhCompetenciaEmpleado.created_at.desc())
+        ).order_by(
+            RrhhCompetenciaEmpleado.fecha_valoracion.desc().nullslast(),
+            RrhhCompetenciaEmpleado.created_at.desc(),
+        )
     )).all()
+
     resultado = []
     for requisito in requisitos:
         valoracion = next((v for v in valoraciones
-                           if v.competencia_id == requisito.competencia_id
-                           and v.estado_valoracion == "VIGENTE"
-                           and v.escala_id == requisito.escala_id), None)
+            if v.competencia_id == requisito.competencia_id
+            and v.estado_valoracion == "VIGENTE"
+            and v.escala_id == requisito.escala_id), None)
+        competencia = await _get(db, RrhhCompetencia, requisito.competencia_id)
         nivel_requerido = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
         nivel_actual = await db.get(RrhhNivelEscala, valoracion.nivel_id) if valoracion and valoracion.nivel_id else None
-        brecha = None
+        tipo_brecha = "SIN_VALORACION"
+        diferencia = None
         comparabilidad = "SIN_VALORACION"
         if valoracion:
             comparabilidad = "NO_COMPARABLE"
-            if (nivel_actual and nivel_actual.valor is not None
-                    and nivel_requerido.valor is not None):
-                brecha = nivel_actual.valor - nivel_requerido.valor
+            tipo_brecha = "NO_COMPARABLE"
+            if nivel_actual and nivel_actual.escala_id == requisito.escala_id:
+                # El orden representa progresión incluso en escalas cualitativas.
+                diferencia = nivel_actual.orden - nivel_requerido.orden
                 comparabilidad = "COMPARABLE"
+                tipo_brecha = "CUBIERTA" if diferencia >= 0 else "BRECHA"
+        cursos = (await db.exec(
+            select(RrhhCurso).join(
+                RrhhCursoCompetencia,
+                RrhhCursoCompetencia.curso_id == RrhhCurso.id,
+            ).where(
+                RrhhCursoCompetencia.competencia_id == requisito.competencia_id,
+                RrhhCursoCompetencia.escala_id == requisito.escala_id,
+                RrhhCurso.activo == True,
+            ).order_by(RrhhCurso.nombre)
+        )).all()
         resultado.append({
             "competencia_id": requisito.competencia_id,
+            "competencia": competencia.nombre,
+            "codigo": competencia.codigo,
             "escala_id": requisito.escala_id,
             "nivel_requerido_id": requisito.nivel_requerido_id,
+            "nivel_requerido": nivel_requerido.etiqueta,
             "nivel_actual_id": nivel_actual.id if nivel_actual else None,
+            "nivel_actual": nivel_actual.etiqueta if nivel_actual else None,
             "estado_valoracion": valoracion.estado_valoracion if valoracion else "NO_EVALUADO",
             "comparabilidad": comparabilidad,
-            "brecha_numerica": brecha,
+            "tipo_brecha": tipo_brecha,
+            "brecha_niveles": diferencia,
+            "brecha_numerica": (
+                nivel_actual.valor - nivel_requerido.valor
+                if nivel_actual and nivel_actual.valor is not None
+                and nivel_requerido.valor is not None else None
+            ),
             "obligatoria": requisito.obligatoria,
             "peso": requisito.peso,
             "criticidad": requisito.criticidad,
+            "cursos_recomendados": [
+                {"id": curso.id, "codigo": curso.codigo, "nombre": curso.nombre}
+                for curso in cursos
+            ],
         })
+
+    total = len(resultado)
+    cubiertas = sum(1 for item in resultado if item["tipo_brecha"] == "CUBIERTA")
+    brechas = sum(1 for item in resultado if item["tipo_brecha"] == "BRECHA")
+    sin_valoracion = sum(1 for item in resultado if item["tipo_brecha"] == "SIN_VALORACION")
+    no_comparables = sum(1 for item in resultado if item["tipo_brecha"] == "NO_COMPARABLE")
+    evaluables = total - no_comparables
     return {
         "empleado_id": empleado_id,
-        "perfil": {"id": perfil.id, "puesto_id": perfil.puesto_id,
-                   "numero_version": perfil.numero_version,
-                   "fecha_inicio": perfil.fecha_inicio, "fecha_fin": perfil.fecha_fin},
+        "perfil": {
+            "id": perfil.id, "puesto_id": perfil.puesto_id,
+            "numero_version": perfil.numero_version,
+            "fecha_inicio": perfil.fecha_inicio, "fecha_fin": perfil.fecha_fin,
+        },
+        "resumen": {
+            "total": total, "cubiertas": cubiertas, "brechas": brechas,
+            "sin_valoracion": sin_valoracion, "no_comparables": no_comparables,
+            "porcentaje_cobertura": round(cubiertas * 100 / evaluables, 2) if evaluables else 0,
+        },
         "brechas": resultado,
     }
+
+
+@router.post("/empleados/{empleado_id}/pdi/generar-desde-brechas", status_code=201)
+async def generar_pdi_desde_brechas(
+    empleado_id: int,
+    _user=Depends(require_funcionalidad("rrhh_pdi_admin")),
+    db: AsyncSession = Depends(get_session),
+):
+    """Crea un PDI borrador y acciones para las brechas del perfil vigente."""
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    if not empleado.puesto_id:
+        raise HTTPException(409, "El empleado no tiene un puesto asignado")
+    hoy = date.today()
+    perfil = (await db.exec(select(RrhhVersionPerfilPuesto).where(
+        RrhhVersionPerfilPuesto.puesto_id == empleado.puesto_id,
+        RrhhVersionPerfilPuesto.estado == "VIGENTE",
+        RrhhVersionPerfilPuesto.fecha_inicio <= hoy,
+    ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc()))).first()
+    if not perfil or (perfil.fecha_fin and perfil.fecha_fin < hoy):
+        raise HTTPException(409, "El puesto no tiene un perfil de competencias vigente")
+    existente = (await db.exec(select(RrhhPlanDesarrollo).where(
+        RrhhPlanDesarrollo.empleado_id == empleado_id,
+        RrhhPlanDesarrollo.version_perfil_id == perfil.id,
+        RrhhPlanDesarrollo.estado.in_(["BORRADOR", "ACTIVO"]),
+    ))).first()
+    if existente:
+        raise HTTPException(409, "Ya existe un PDI abierto para esta versión del perfil")
+
+    requisitos = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
+        RrhhPerfilPuestoCompetencia.version_perfil_id == perfil.id
+    ))).all()
+    valoraciones = (await db.exec(select(RrhhCompetenciaEmpleado).where(
+        RrhhCompetenciaEmpleado.empleado_id == empleado_id
+    ))).all()
+    acciones = []
+    for requisito in requisitos:
+        valoracion = next((v for v in valoraciones
+            if v.competencia_id == requisito.competencia_id
+            and v.escala_id == requisito.escala_id
+            and v.estado_valoracion == "VIGENTE"), None)
+        nivel_actual = await db.get(RrhhNivelEscala, valoracion.nivel_id) if valoracion and valoracion.nivel_id else None
+        nivel_objetivo = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
+        if nivel_actual and nivel_actual.orden >= nivel_objetivo.orden:
+            continue
+        competencia = await _get(db, RrhhCompetencia, requisito.competencia_id)
+        curso_rel = (await db.exec(select(RrhhCursoCompetencia).join(
+            RrhhCurso, RrhhCurso.id == RrhhCursoCompetencia.curso_id
+        ).where(
+            RrhhCursoCompetencia.competencia_id == requisito.competencia_id,
+            RrhhCursoCompetencia.escala_id == requisito.escala_id,
+            RrhhCurso.activo == True,
+        ).order_by(RrhhCurso.nombre))).first()
+        curso_id = curso_rel.curso_id if curso_rel else None
+        actual = nivel_actual.etiqueta if nivel_actual else "Sin valoración vigente"
+        acciones.append(RrhhAccionDesarrollo(
+            descripcion=(
+                f"Desarrollar {competencia.nombre}: nivel actual {actual}; "
+                f"nivel requerido {nivel_objetivo.etiqueta}."
+            ),
+            competencia_id=competencia.id,
+            curso_id=curso_id,
+            estado="PENDIENTE",
+        ))
+
+    if not acciones:
+        raise HTTPException(409, "No existen brechas pendientes para generar un PDI")
+    plan = RrhhPlanDesarrollo(
+        empleado_id=empleado_id, version_perfil_id=perfil.id,
+        fecha_inicio=hoy, estado="BORRADOR",
+        objetivo_general=f"Cerrar brechas del perfil de puesto, versión {perfil.numero_version}.",
+    )
+    db.add(plan)
+    await db.flush()
+    for accion in acciones:
+        accion.plan_id = plan.id
+        db.add(accion)
+    await db.commit()
+    await db.refresh(plan)
+    return {"plan": plan, "acciones_creadas": len(acciones)}
+
+

@@ -8,7 +8,7 @@ type Nivel = { id: number; etiqueta: string; codigo: string; escala_id: number }
 type Perfil = { id: number; puesto_id: number; numero_version: number; estado: string; fecha_inicio: string };
 type Empleado = { id: number; nombre: string; apellido: string; codigo_empleado?: string | null; puesto_id?: number | null };
 type Puesto = { id_puesto: number; nombre: string; departamento_nombre?: string | null };
-type Brecha = { competencia_id: number; nivel_requerido_id: number; nivel_actual_id: number | null; estado_valoracion: string; comparabilidad: string; brecha_numerica: number | null; obligatoria: boolean; criticidad: string };
+type Brecha = { competencia_id: number; competencia: string; codigo: string; nivel_requerido_id: number; nivel_requerido: string; nivel_actual_id: number | null; nivel_actual: string | null; estado_valoracion: string; comparabilidad: string; tipo_brecha: string; brecha_niveles: number | null; brecha_numerica: number | null; obligatoria: boolean; criticidad: string; cursos_recomendados: Array<{ id: number; codigo: string; nombre: string }> };
 type Evidencia = { id: number; tipo: string; nombre_archivo?: string | null; referencia_documento?: string | null; descripcion?: string | null; fecha_emision?: string | null; fecha_vencimiento?: string | null; validada: boolean };
 type Valoracion = { id: number; competencia_id: number; escala_id: number; nivel_id: number | null; estado_valoracion: string; fecha_valoracion?: string | null; fuente?: string | null; observaciones?: string | null };
 
@@ -37,7 +37,7 @@ export function CompetenciasGestionPanel({ apiClient }: { apiClient: Api }) {
   const detalle = useQuery({ queryKey: ['rrhh', 'competencias', 'perfil', perfilId], queryFn: () => apiClient.get<{ perfil: Perfil; requisitos: Array<{ id: number; competencia_id: number; escala_id: number; nivel_requerido_id: number; obligatoria: boolean; peso?: number; criticidad: string }> }>(`/rrhh/competencias/perfiles/${perfilId}`), enabled: perfilId !== null });
   const valoraciones = useQuery({ queryKey: ['rrhh', 'competencias', 'empleado', empleadoId], queryFn: () => apiClient.get<Valoracion[]>(`/rrhh/competencias/empleados/${empleadoId}`), enabled: !!empleadoId });
   const evidencias = useQuery({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId], queryFn: () => apiClient.get<Evidencia[]>(`/rrhh/competencias/valoraciones/${valoracionId}/evidencias`), enabled: valoracionId !== null });
-  const brecha = useQuery({ queryKey: ['rrhh', 'competencias', 'brecha', empleadoId], queryFn: () => apiClient.get<{ perfil: { numero_version: number; fecha_inicio: string } | null; brechas: Brecha[] }>(`/rrhh/competencias/empleados/${empleadoId}/brecha`), enabled: !!empleadoId });
+  const brecha = useQuery({ queryKey: ['rrhh', 'competencias', 'brecha', empleadoId], queryFn: () => apiClient.get<{ perfil: { numero_version: number; fecha_inicio: string } | null; resumen: { total: number; cubiertas: number; brechas: number; sin_valoracion: number; no_comparables: number; porcentaje_cobertura: number }; brechas: Brecha[] }>(`/rrhh/competencias/empleados/${empleadoId}/brecha`), enabled: !!empleadoId });
   const historial = useQuery({ queryKey: ['rrhh', 'competencias', 'historial', empleadoId], queryFn: () => apiClient.get<Array<{ id: number; estado_anterior?: string; estado_nuevo: string; fuente: string; fecha_cambio: string; observaciones?: string }>>(`/rrhh/competencias/empleados/${empleadoId}/historial`), enabled: !!empleadoId });
 
   const crearPerfil = useMutation({
@@ -73,6 +73,17 @@ export function CompetenciasGestionPanel({ apiClient }: { apiClient: Api }) {
   const eliminarEvidencia = useMutation({
     mutationFn: (id: number) => apiClient.delete(`/rrhh/competencias/evidencias/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId] }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const generarPdi = useMutation({
+    mutationFn: () => apiClient.post<{ plan: { id: number }; acciones_creadas: number }>(
+      `/rrhh/competencias/empleados/${empleadoId}/pdi/generar-desde-brechas`, {},
+    ),
+    onSuccess: result => {
+      toast.success(`PDI borrador creado con ${result.acciones_creadas} acciones`);
+      qc.invalidateQueries({ queryKey: ['rrhh', 'capacitacion', 'pdi', empleadoId] });
+      qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'brecha', empleadoId] });
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const actualizar = useMutation({
@@ -125,10 +136,30 @@ export function CompetenciasGestionPanel({ apiClient }: { apiClient: Api }) {
           <button className={button} disabled={!evidencia.tipo.trim() || crearEvidencia.isPending} onClick={() => crearEvidencia.mutate()}>Registrar evidencia</button>
           <ul className="divide-y">{(evidencias.data || []).map(ev => <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"><span>{ev.tipo} · {ev.nombre_archivo || ev.referencia_documento || ev.descripcion || 'Sin descripción'} · {ev.validada ? 'Validada' : 'Pendiente'}</span><span className="flex gap-2">{!ev.validada && <button className="text-brand-700" onClick={() => validarEvidencia.mutate(ev.id)}>Validar</button>}<button className="text-red-600" onClick={() => eliminarEvidencia.mutate(ev.id)}>Eliminar</button></span></li>)}</ul>
         </div>
-      <div className="border-t pt-3">
-        <h3 className="mb-2 text-sm font-semibold">Brechas frente al perfil vigente</h3>
-        {brecha.data?.perfil ? <p className="mb-2 text-xs text-gray-500">Versión {brecha.data.perfil.numero_version} · desde {brecha.data.perfil.fecha_inicio}</p> : <p className="text-xs text-gray-500">El empleado no tiene un perfil vigente asociado a su puesto.</p>}
-        <ul className="divide-y">{(brecha.data?.brechas || []).map(b => <li key={b.competencia_id} className="flex flex-wrap justify-between gap-2 py-2 text-xs"><span>{competencias.data?.find(c => c.id === b.competencia_id)?.nombre || `Competencia #${b.competencia_id}`} · {b.criticidad}{b.obligatoria ? ' · Obligatoria' : ''}</span><span>{b.comparabilidad === 'COMPARABLE' ? `Brecha: ${Number(b.brecha_numerica).toFixed(2)}` : b.estado_valoracion === 'VIGENTE' ? 'Escala no comparable' : b.estado_valoracion}</span></li>)}</ul>
+      <div className="space-y-3 border-t pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 className="text-sm font-semibold">Brechas frente al perfil vigente</h3>
+            {brecha.data?.perfil && <p className="text-xs text-gray-500">Versión {brecha.data.perfil.numero_version} · desde {brecha.data.perfil.fecha_inicio}</p>}
+          </div>
+          {brecha.data?.perfil && <button className={button} disabled={generarPdi.isPending || !(brecha.data.brechas || []).some(b => ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha))} onClick={() => generarPdi.mutate()}>
+            {generarPdi.isPending ? 'Generando…' : 'Crear PDI desde brechas'}
+          </button>}
+        </div>
+        {brecha.data?.resumen && <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">Requisitos</p><strong>{brecha.data.resumen.total}</strong></div>
+          <div className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">Cubiertas</p><strong>{brecha.data.resumen.cubiertas}</strong></div>
+          <div className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">Brechas</p><strong>{brecha.data.resumen.brechas}</strong></div>
+          <div className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">Sin evaluar</p><strong>{brecha.data.resumen.sin_valoracion}</strong></div>
+          <div className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">Cobertura</p><strong>{Number(brecha.data.resumen.porcentaje_cobertura).toFixed(1)}%</strong></div>
+        </div>}
+        {!brecha.data?.perfil && <p className="text-xs text-gray-500">El empleado no tiene un perfil vigente asociado a su puesto.</p>}
+        <ul className="divide-y">{(brecha.data?.brechas || []).map(b => <li key={b.competencia_id} className="space-y-1 py-2 text-xs">
+          <div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{b.competencia} · {b.criticidad}{b.obligatoria ? ' · Obligatoria' : ''}</span>
+            <span>{b.tipo_brecha === 'CUBIERTA' ? 'Nivel cubierto' : b.tipo_brecha === 'BRECHA' ? `Déficit: ${Math.abs(b.brecha_niveles || 0)} nivel(es)` : b.tipo_brecha === 'SIN_VALORACION' ? 'Sin valoración' : 'Escala no comparable'}</span>
+          </div>
+          <p className="text-gray-500">Actual: {b.nivel_actual || '—'} · Requerido: {b.nivel_requerido}</p>
+          {b.cursos_recomendados.length > 0 && <p className="text-gray-500">Cursos relacionados: {b.cursos_recomendados.map(x => x.nombre).join(', ')}</p>}
+        </li>)}</ul>
       </div>
       <div className="border-t pt-3"><h3 className="mb-2 text-sm font-semibold">Historial</h3>{(historial.data || []).slice(0, 8).map(h => <p key={h.id} className="border-b py-2 text-xs text-gray-600">{new Date(h.fecha_cambio).toLocaleString()} · {h.estado_anterior || 'Nueva'} → {h.estado_nuevo} · {h.fuente}</p>)}</div>
     </div>
