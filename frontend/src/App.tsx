@@ -14,6 +14,7 @@ import {
   GraduationCap,
   BookOpen,
   CalendarDays,
+  Award,
   BarChart3,
   UserCircle,
   Settings,
