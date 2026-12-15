@@ -14,6 +14,7 @@ import {
   GraduationCap,
   BookOpen,
   CalendarDays,
+  Award,
   BarChart3,
   UserCircle,
   Settings,
@@ -1014,13 +1015,17 @@ function App() {
                         Capacitación
                       </div>
                     )}
-                    <SidebarLink slim={slimSidebar} to="/rrhh/capacitacion?tab=cursos" onClick={handleLinkClick}
+                    <SidebarLink slim={slimSidebar} to="/rrhh/capacitacion/cursos" onClick={handleLinkClick}
                       disabled={!hasFuncionalidad('rrhh_capacitacion') && !hasFuncionalidad('rrhh_capacitacion_admin') && !hasFuncionalidad('rrhh_cursos') && !hasFuncionalidad('rrhh_cursos_admin')}>
                       <BookOpen className="w-6 h-6" />Cursos
                     </SidebarLink>
-                    <SidebarLink slim={slimSidebar} to="/rrhh/capacitacion?tab=convocatorias" onClick={handleLinkClick}
+                    <SidebarLink slim={slimSidebar} to="/rrhh/capacitacion/convocatorias" onClick={handleLinkClick}
                       disabled={!hasFuncionalidad('rrhh_capacitacion') && !hasFuncionalidad('rrhh_capacitacion_admin') && !hasFuncionalidad('rrhh_cursos') && !hasFuncionalidad('rrhh_cursos_admin')}>
                       <CalendarDays className="w-6 h-6" />Convocatorias
+                    </SidebarLink>
+                    <SidebarLink slim={slimSidebar} to="/rrhh/capacitacion/certificaciones" onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_capacitacion') && !hasFuncionalidad('rrhh_capacitacion_admin') && !hasFuncionalidad('rrhh_cursos') && !hasFuncionalidad('rrhh_cursos_admin')}>
+                      <Award className="w-6 h-6" />Certificaciones
                     </SidebarLink>
                   </li>
                   <li>
@@ -1863,14 +1868,13 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/rrhh/capacitacion"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion">
-                      <CapacitacionPage />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/rrhh/capacitacion" element={<Navigate to="/rrhh/capacitacion/cursos" replace />} />
+                <Route path="/rrhh/capacitacion/cursos" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion"><CapacitacionPage /></ProtectedRoute>} />
+                <Route path="/rrhh/capacitacion/convocatorias" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion"><CapacitacionPage /></ProtectedRoute>} />
+                <Route path="/rrhh/capacitacion/convocatorias/:convocatoriaId/instructores" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion"><CapacitacionPage /></ProtectedRoute>} />
+                <Route path="/rrhh/capacitacion/convocatorias/:convocatoriaId/participantes" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion"><CapacitacionPage /></ProtectedRoute>} />
+                <Route path="/rrhh/capacitacion/certificaciones" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion"><CapacitacionPage /></ProtectedRoute>} />
+                <Route path="/rrhh/capacitacion/pdi" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion"><CapacitacionPage /></ProtectedRoute>} />
                 <Route
                   path="/rrhh/competencias"
                   element={

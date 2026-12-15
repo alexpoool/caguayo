@@ -1,25 +1,23 @@
 # Navegación de Capacitación
 
-## Estructura
-- Capacitación aparece como grupo del sidebar de RRHH.
-- Sus opciones son Cursos y Convocatorias.
-- Ambas opciones reutilizan la página y los casos de uso existentes mediante el parámetro `tab`.
-- No se crean rutas ni endpoints duplicados.
+## Páginas y sidebar
+- Capacitación ofrece accesos directos a Cursos, Convocatorias y Certificaciones.
+- Cada acceso abre una ruta y una página independiente; no hay botones internos para cambiar entre páginas.
+- Instructores y Participantes no aparecen en el sidebar: se abren desde Opciones de la fila de convocatoria.
+- Planes de desarrollo conserva su ruta propia y no se mezcla con el catálogo ni con la operación de convocatorias.
 
-## Cursos
-- Listado con título, búsqueda, acción Nuevo y tabla.
-- Alta y edición se muestran en un formulario contextual.
-- La selección de un curso permite consultar y asociar competencias objetivo.
-- Desactivar conserva el registro y su historial.
-
-## Convocatorias
-- Listado con título, búsqueda, acción Nueva convocatoria y tabla.
-- La columna Opciones utiliza el patrón de menú desplegable de Clientes.
-- Instructores abre la gestión de asignaciones de la convocatoria seleccionada.
-- Participantes abre la operación de inscripciones y asistencia de esa convocatoria.
+## Convocatorias y contexto
+- Cursos: `/rrhh/capacitacion/cursos`.
+- Convocatorias: `/rrhh/capacitacion/convocatorias`.
+- Certificaciones: `/rrhh/capacitacion/certificaciones`.
+- Instructores: `/rrhh/capacitacion/convocatorias/:convocatoriaId/instructores`.
+- Participantes: `/rrhh/capacitacion/convocatorias/:convocatoriaId/participantes`.
+- Las opciones de cada fila navegan a la página asociada usando el ID de esa convocatoria.
+- Las páginas de Instructores y Participantes muestran el contexto seleccionado y permiten volver al listado de convocatorias.
+- La ruta histórica `/rrhh/capacitacion` redirige a Cursos.
 
 ## Reglas preservadas
-- Se reutilizan los endpoints y modelos existentes.
+- Se reutilizan endpoints, modelos y consultas existentes.
 - No se incorporan sesiones.
 - Se mantienen modalidades PRESENCIAL, DISTANCIA, MIXTA y AUTOSUPERACION.
 - Se mantienen los roles COORDINADOR, EVALUADOR e INSTRUCTOR.
