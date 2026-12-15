@@ -2,26 +2,10 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, BookOpen, Plus, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { apiClient } from '@/shared/infrastructure/http/api';
+import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useAuth } from '@/shared/ui/auth/AuthContext';
 
-type Acreditacion = {
-  id: number; nombre: string; institucion?: string | null; numero?: string | null;
-  fecha_emision: string; fecha_vencimiento?: string | null; origen: string;
-  estado_validacion: string; archivo_referencia?: string | null; observaciones?: string | null; curso_id?: number | null;
-};
-type AcreditacionFila = { acreditacion: Acreditacion; tipo_nombre: string };
-type TipoAcreditacion = { id: number; codigo: string; nombre: string };
-type Competencia = { id: number; codigo: string; nombre: string; activo: boolean };
-type Escala = { id: number; nombre: string; tipo: string };
-type Nivel = { id: number; escala_id: number; etiqueta: string; codigo: string; orden: number };
-type HistorialCompetencia = { id: number; competencia_empleado_id: number; nivel_anterior_id?: number | null; nivel_nuevo_id?: number | null; estado_anterior?: string | null; estado_nuevo: string; fuente: string; fecha_cambio: string; observaciones?: string | null };
-type CompetenciaEmpleado = {
-  id: number; competencia_id: number; escala_id: number; nivel_id?: number | null;
-  estado_valoracion: string; fecha_valoracion?: string | null; fuente: string;
-};
-
-export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) {
+export function EmpleadoExpedientePanel({ empleadoId, casosUso }: { empleadoId: number; casosUso: CasosUsoRrhh }) {
   const qc = useQueryClient();
   const { hasFuncionalidad } = useAuth();
   const puedeGestionarAcreditaciones = hasFuncionalidad('rrhh_acreditaciones');
@@ -38,50 +22,50 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
   });
   const acreditaciones = useQuery({
     queryKey: ['rrhh', 'expediente', empleadoId, 'acreditaciones'],
-    queryFn: () => apiClient.get<AcreditacionFila[]>(`/rrhh/acreditaciones/empleados/${empleadoId}`),
+    queryFn: () => casosUso.listarAcreditacionesEmpleado(empleadoId),
   });
   const cursos = useQuery({
     queryKey: ['rrhh', 'cursos', 'expediente-acreditaciones'],
-    queryFn: () => apiClient.get<{ id: number; codigo: string; nombre: string }[]>('/rrhh/capacitacion/cursos', { activo: true }),
+    queryFn: () => casosUso.listarCursosAcreditacion(),
     enabled: hasFuncionalidad('rrhh_cursos'),
   });
   const tipos = useQuery({
     queryKey: ['rrhh', 'acreditaciones', 'tipos'],
-    queryFn: () => apiClient.get<TipoAcreditacion[]>('/rrhh/acreditaciones/tipos'),
+    queryFn: () => casosUso.listarTiposAcreditacion(),
   });
   const competencias = useQuery({
     queryKey: ['rrhh', 'expediente', empleadoId, 'competencias'],
-    queryFn: () => apiClient.get<CompetenciaEmpleado[]>(`/rrhh/competencias/empleados/${empleadoId}`),
+    queryFn: () => casosUso.listarCompetenciasEmpleado(empleadoId),
     enabled: tab === 'competencias',
   });
   const historialCompetencias = useQuery({
     queryKey: ['rrhh', 'expediente', empleadoId, 'historial-competencias'],
-    queryFn: () => apiClient.get<HistorialCompetencia[]>(`/rrhh/competencias/empleados/${empleadoId}/historial`),
+    queryFn: () => casosUso.listarHistorialCompetenciasEmpleado(empleadoId),
     enabled: tab === 'competencias',
   });
   const catalogoCompetencias = useQuery({
     queryKey: ['rrhh', 'competencias', 'catalogo', 'expediente'],
-    queryFn: () => apiClient.get<Competencia[]>('/rrhh/competencias/catalogo', { activo: true }),
+    queryFn: () => casosUso.listarCatalogoCompetencias(),
     enabled: tab === 'competencias',
   });
   const escalas = useQuery({
     queryKey: ['rrhh', 'competencias', 'escalas', 'expediente'],
-    queryFn: () => apiClient.get<Escala[]>('/rrhh/competencias/escalas'),
+    queryFn: () => casosUso.listarEscalasCompetencias(),
     enabled: tab === 'competencias',
   });
   const niveles = useQuery({
     queryKey: ['rrhh', 'competencias', 'niveles', valoracion.escala_id],
-    queryFn: () => apiClient.get<Nivel[]>(`/rrhh/competencias/escalas/${valoracion.escala_id}/niveles`),
+    queryFn: () => casosUso.listarNivelesCompetencia(Number(valoracion.escala_id)),
     enabled: tab === 'competencias' && Boolean(valoracion.escala_id),
   });
   const crear = useMutation({
     mutationFn: () => editingId
-      ? apiClient.put<Acreditacion>(`/rrhh/acreditaciones/${editingId}`, {
+      ? casosUso.actualizarAcreditacion(editingId, {
           ...form, tipo_id: Number(form.tipo_id), curso_id: form.curso_id ? Number(form.curso_id) : null, fecha_vencimiento: form.fecha_vencimiento || null,
           institucion: form.institucion || null, numero: form.numero || null,
           archivo_referencia: form.archivo_referencia || null, observaciones: form.observaciones || null,
         })
-      : apiClient.post<Acreditacion>(`/rrhh/acreditaciones/empleados/${empleadoId}`, {
+      : casosUso.crearAcreditacionEmpleado(empleadoId, {
       ...form, tipo_id: Number(form.tipo_id), curso_id: form.curso_id ? Number(form.curso_id) : null,
       fecha_vencimiento: form.fecha_vencimiento || null,
       institucion: form.institucion || null, numero: form.numero || null,
@@ -109,12 +93,12 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
         observaciones: valoracion.observaciones || null,
       };
       return existente
-        ? apiClient.put(`/rrhh/competencias/valoraciones/${existente.id}`, {
+        ? casosUso.actualizarValoracionCompetencia(existente.id, {
             nivel_id: payload.nivel_id, estado_valoracion: payload.estado_valoracion,
             fecha_valoracion: payload.fecha_valoracion, fuente: payload.fuente,
             observaciones: payload.observaciones,
           })
-        : apiClient.post(`/rrhh/competencias/empleados/${empleadoId}`, payload);
+        : casosUso.registrarCompetenciaEmpleado(empleadoId, payload);
     },
     onSuccess: () => {
       toast.success('Competencia registrada');
@@ -126,12 +110,12 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
     onError: (error: Error) => toast.error(error.message || 'No se pudo registrar la competencia'),
   });
   const rechazar = useMutation({
-    mutationFn: (id: number) => apiClient.post(`/rrhh/acreditaciones/${id}/rechazar`, {}),
+    mutationFn: (id: number) => casosUso.rechazarAcreditacion(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rrhh', 'expediente', empleadoId, 'acreditaciones'] }),
     onError: (error: Error) => toast.error(error.message),
   });
   const validar = useMutation({
-    mutationFn: (id: number) => apiClient.post(`/rrhh/acreditaciones/${id}/validar`, {}),
+    mutationFn: (id: number) => casosUso.validarAcreditacion(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rrhh', 'expediente', empleadoId, 'acreditaciones'] }),
     onError: (error: Error) => toast.error(error.message),
   });
