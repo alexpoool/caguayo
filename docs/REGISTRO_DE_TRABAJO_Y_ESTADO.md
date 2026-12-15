@@ -127,3 +127,13 @@ Resultado local: 123 pruebas unitarias en verde (incluye `test_dto_validations` 
 
 ### Estado
 Documentación inicial creada en la rama `pre-contabilidad`. Pendiente revisar el plan, completar el diagnóstico técnico y registrar evidencias, responsables, decisiones y resultados de cada fase.
+
+
+## 2026-12-15 — Diagnóstico inicial de preparación contable
+
+- Se inspeccionó estáticamente la rama `pre-contabilidad` (commit `d7b39753a0d2ae80b428bf313326ef63d18157e9`): instrucciones, árbol de 1 485 rutas, backend, frontend, mobile, modelos, servicios, rutas, migraciones, pruebas y workflows.
+- Se creó `docs/pre-contabilidad/DIAGNOSTICO_INICIAL.md` con hallazgos confirmados por código, riesgos inferidos, aspectos pendientes y plan de verificación.
+- Hallazgos prioritarios: endpoints de pagos sin autenticación visible; borrado físico de pagos y FK CASCADE; persistencia del pago y actualización de `pago_actual` en commits separados; moneda opcional sin validación explícita; posible carrera por pagos concurrentes; bootstrap Alembic que crea desde metadata y marca heads sin ejecutar migraciones; suite de pruebas conectada a `DATABASE_URL` y con limpieza destructiva.
+- Se añadió `.github/workflows/pre-contabilidad-diagnostico.yml` con jobs de backend/PostgreSQL desechable, frontend y Android.
+- GitHub Actions no reportó una ejecución para el commit inspeccionado durante esta sesión. No se afirma que las pruebas hayan pasado; la ejecución y revisión de logs quedan pendientes.
+- No se modificó lógica de negocio ni esquema de datos.

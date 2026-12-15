@@ -96,7 +96,7 @@ jobs:
           retention-days: 14
 
   frontend:
-    name: Frontend: tipos, lint, pruebas y compilación
+    name: Frontend - tipos, lint, pruebas y compilación
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -133,7 +133,7 @@ jobs:
         run: pnpm build
 
   android:
-    name: Android: compilación y pruebas unitarias
+    name: Android - compilación y pruebas unitarias
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
