@@ -7,7 +7,7 @@ import { apiClient } from '@/shared/infrastructure/http/api';
 type Acreditacion = {
   id: number; nombre: string; institucion?: string | null; numero?: string | null;
   fecha_emision: string; fecha_vencimiento?: string | null; origen: string;
-  estado_validacion: string; archivo_referencia?: string | null;
+  estado_validacion: string; archivo_referencia?: string | null; observaciones?: string | null; curso_id?: number | null;
 };
 type AcreditacionFila = { acreditacion: Acreditacion; tipo_nombre: string };
 type TipoAcreditacion = { id: number; codigo: string; nombre: string };
@@ -29,11 +29,15 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
   const [form, setForm] = useState({
     tipo_id: '', nombre: '', institucion: '', numero: '',
     fecha_emision: new Date().toISOString().slice(0, 10),
-    fecha_vencimiento: '', origen: 'EXTERNA', archivo_referencia: '', observaciones: '',
+    fecha_vencimiento: '', origen: 'EXTERNA', archivo_referencia: '', observaciones: '', curso_id: '',
   });
   const acreditaciones = useQuery({
     queryKey: ['rrhh', 'expediente', empleadoId, 'acreditaciones'],
     queryFn: () => apiClient.get<AcreditacionFila[]>(`/rrhh/acreditaciones/empleados/${empleadoId}`),
+  });
+  const cursos = useQuery({
+    queryKey: ['rrhh', 'cursos', 'expediente-acreditaciones'],
+    queryFn: () => apiClient.get<{ id: number; codigo: string; nombre: string }[]>('/rrhh/capacitacion/cursos', { activo: true }),
   });
   const tipos = useQuery({
     queryKey: ['rrhh', 'acreditaciones', 'tipos'],
@@ -62,7 +66,7 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
   const crear = useMutation({
     mutationFn: () => editingId
       ? apiClient.put<Acreditacion>(`/rrhh/acreditaciones/${editingId}`, {
-          ...form, tipo_id: Number(form.tipo_id), fecha_vencimiento: form.fecha_vencimiento || null,
+          ...form, tipo_id: Number(form.tipo_id), curso_id: form.curso_id ? Number(form.curso_id) : null, fecha_vencimiento: form.fecha_vencimiento || null,
           institucion: form.institucion || null, numero: form.numero || null,
           archivo_referencia: form.archivo_referencia || null, observaciones: form.observaciones || null,
         })
@@ -79,7 +83,7 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
       setEditingId(null);
       setForm({ tipo_id: '', nombre: '', institucion: '', numero: '',
         fecha_emision: new Date().toISOString().slice(0, 10),
-        fecha_vencimiento: '', origen: 'EXTERNA', archivo_referencia: '', observaciones: '' });
+        fecha_vencimiento: '', origen: 'EXTERNA', archivo_referencia: '', observaciones: '', curso_id: '' });
       qc.invalidateQueries({ queryKey: ['rrhh', 'expediente', empleadoId, 'acreditaciones'] });
     },
     onError: (error: Error) => toast.error(error.message || 'No se pudo registrar la acreditación'),
@@ -174,6 +178,13 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
                   <option value="EXTERNA">Externa</option><option value="INTERNA">Interna</option>
                 </select>
               </label>
+              <label className="space-y-1 text-xs text-gray-600">Curso asociado (opcional)
+                <select value={form.curso_id} onChange={(e) => setForm({ ...form, curso_id: e.target.value })}
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
+                  <option value="">Sin curso asociado</option>
+                  {(cursos.data ?? []).map((curso) => <option key={curso.id} value={curso.id}>{curso.codigo} — {curso.nombre}</option>)}
+                </select>
+              </label>
               <label className="space-y-1 text-xs text-gray-600">Referencia del documento
                 <input value={form.archivo_referencia} onChange={(e) => setForm({ ...form, archivo_referencia: e.target.value })}
                   placeholder="Ruta o identificador documental"
@@ -210,7 +221,7 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
                           setForm({ tipo_id: String((tipos.data ?? []).find((t) => t.nombre === fila.tipo_nombre)?.id ?? ''),
                             nombre: a.nombre, institucion: a.institucion ?? '', numero: a.numero ?? '',
                             fecha_emision: a.fecha_emision, fecha_vencimiento: a.fecha_vencimiento ?? '',
-                            origen: a.origen, archivo_referencia: a.archivo_referencia ?? '', observaciones: '' });
+                            origen: a.origen, archivo_referencia: a.archivo_referencia ?? '', observaciones: a.observaciones ?? '', curso_id: a.curso_id ? String(a.curso_id) : '' });
                         }} className="text-brand-700 hover:underline">Editar</button>
                         {a.estado_validacion === 'PENDIENTE' && <>
                           <button type="button" disabled={validar.isPending} onClick={() => validar.mutate(a.id)} className="text-emerald-700 hover:underline">Validar</button>
