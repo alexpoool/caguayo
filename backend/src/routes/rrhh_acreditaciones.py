@@ -148,6 +148,8 @@ async def actualizar_acreditacion(acreditacion_id: int, payload: AcreditacionIn,
         raise HTTPException(422, "La fecha de vencimiento no puede ser anterior a la emisión")
     for key, value in data.items():
         setattr(item, key, value)
+    # Cualquier modificación posterior invalida la revisión anterior.
+    item.estado_validacion = "PENDIENTE"
     db.add(item)
     await db.commit()
     await db.refresh(item)
