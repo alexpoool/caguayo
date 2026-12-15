@@ -11,6 +11,9 @@ type Acreditacion = {
 };
 type AcreditacionFila = { acreditacion: Acreditacion; tipo_nombre: string };
 type TipoAcreditacion = { id: number; codigo: string; nombre: string };
+type Competencia = { id: number; codigo: string; nombre: string; activo: boolean };
+type Escala = { id: number; nombre: string; tipo: string };
+type Nivel = { id: number; escala_id: number; etiqueta: string; codigo: string; orden: number };
 type CompetenciaEmpleado = {
   id: number; competencia_id: number; escala_id: number; nivel_id?: number | null;
   estado_valoracion: string; fecha_valoracion?: string | null; fuente: string;
@@ -20,6 +23,8 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
   const qc = useQueryClient();
   const [tab, setTab] = useState<'acreditaciones' | 'competencias'>('acreditaciones');
   const [formOpen, setFormOpen] = useState(false);
+  const [valoracionOpen, setValoracionOpen] = useState(false);
+  const [valoracion, setValoracion] = useState({ competencia_id: '', escala_id: '', nivel_id: '', fecha_valoracion: new Date().toISOString().slice(0, 10), observaciones: '' });
   const [form, setForm] = useState({
     tipo_id: '', nombre: '', institucion: '', numero: '',
     fecha_emision: new Date().toISOString().slice(0, 10),
@@ -38,6 +43,21 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
     queryFn: () => apiClient.get<CompetenciaEmpleado[]>(`/rrhh/competencias/empleados/${empleadoId}`),
     enabled: tab === 'competencias',
   });
+  const catalogoCompetencias = useQuery({
+    queryKey: ['rrhh', 'competencias', 'catalogo', 'expediente'],
+    queryFn: () => apiClient.get<Competencia[]>('/rrhh/competencias/catalogo', { activo: true }),
+    enabled: tab === 'competencias',
+  });
+  const escalas = useQuery({
+    queryKey: ['rrhh', 'competencias', 'escalas', 'expediente'],
+    queryFn: () => apiClient.get<Escala[]>('/rrhh/competencias/escalas'),
+    enabled: tab === 'competencias',
+  });
+  const niveles = useQuery({
+    queryKey: ['rrhh', 'competencias', 'niveles', valoracion.escala_id],
+    queryFn: () => apiClient.get<Nivel[]>(`/rrhh/competencias/escalas/${valoracion.escala_id}/niveles`),
+    enabled: tab === 'competencias' && Boolean(valoracion.escala_id),
+  });
   const crear = useMutation({
     mutationFn: () => apiClient.post<Acreditacion>(`/rrhh/acreditaciones/empleados/${empleadoId}`, {
       ...form, tipo_id: Number(form.tipo_id),
@@ -55,6 +75,21 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
       qc.invalidateQueries({ queryKey: ['rrhh', 'expediente', empleadoId, 'acreditaciones'] });
     },
     onError: (error: Error) => toast.error(error.message || 'No se pudo registrar la acreditación'),
+  });
+  const registrarCompetencia = useMutation({
+    mutationFn: () => apiClient.post(`/rrhh/competencias/empleados/${empleadoId}`, {
+      competencia_id: Number(valoracion.competencia_id), escala_id: Number(valoracion.escala_id),
+      nivel_id: Number(valoracion.nivel_id), estado_valoracion: 'VIGENTE',
+      fecha_valoracion: valoracion.fecha_valoracion, fuente: 'MANUAL',
+      observaciones: valoracion.observaciones || null,
+    }),
+    onSuccess: () => {
+      toast.success('Competencia registrada');
+      setValoracionOpen(false);
+      setValoracion({ competencia_id: '', escala_id: '', nivel_id: '', fecha_valoracion: new Date().toISOString().slice(0, 10), observaciones: '' });
+      qc.invalidateQueries({ queryKey: ['rrhh', 'expediente', empleadoId, 'competencias'] });
+    },
+    onError: (error: Error) => toast.error(error.message || 'No se pudo registrar la competencia'),
   });
   const validar = useMutation({
     mutationFn: (id: number) => apiClient.post(`/rrhh/acreditaciones/${id}/validar`, {}),
@@ -166,6 +201,53 @@ export function EmpleadoExpedientePanel({ empleadoId }: { empleadoId: number }) 
 
       {tab === 'competencias' && (
         <div className="space-y-3">
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setValoracionOpen((v) => !v)}
+              className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-3 py-2 text-xs font-medium text-white hover:bg-brand-700">
+              <Plus className="h-4 w-4" /> Registrar competencia demostrada
+            </button>
+          </div>
+          {valoracionOpen && (
+            <form onSubmit={(e) => { e.preventDefault(); registrarCompetencia.mutate(); }}
+              className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2">
+              <label className="space-y-1 text-xs text-gray-600">Competencia
+                <select required value={valoracion.competencia_id} onChange={(e) => setValoracion({ ...valoracion, competencia_id: e.target.value })}
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
+                  <option value="">Seleccionar competencia</option>
+                  {(catalogoCompetencias.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.codigo} — {x.nombre}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1 text-xs text-gray-600">Escala
+                <select required value={valoracion.escala_id} onChange={(e) => setValoracion({ ...valoracion, escala_id: e.target.value, nivel_id: '' })}
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
+                  <option value="">Seleccionar escala</option>
+                  {(escalas.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1 text-xs text-gray-600">Nivel demostrado
+                <select required value={valoracion.nivel_id} onChange={(e) => setValoracion({ ...valoracion, nivel_id: e.target.value })}
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
+                  <option value="">Seleccionar nivel</option>
+                  {(niveles.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.codigo} — {x.etiqueta}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1 text-xs text-gray-600">Fecha de evaluación
+                <input required type="date" value={valoracion.fecha_valoracion} onChange={(e) => setValoracion({ ...valoracion, fecha_valoracion: e.target.value })}
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm" />
+              </label>
+              <label className="space-y-1 text-xs text-gray-600 sm:col-span-2">Evidencia / observaciones
+                <textarea rows={2} value={valoracion.observaciones} onChange={(e) => setValoracion({ ...valoracion, observaciones: e.target.value })}
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm" />
+              </label>
+              <div className="flex justify-end gap-2 sm:col-span-2">
+                <button type="button" onClick={() => setValoracionOpen(false)} className="rounded-md border px-3 py-2 text-xs">Cancelar</button>
+                <button disabled={registrarCompetencia.isPending || !valoracion.competencia_id || !valoracion.escala_id || !valoracion.nivel_id}
+                  className="rounded-md bg-brand-600 px-3 py-2 text-xs font-medium text-white disabled:opacity-50">
+                  {registrarCompetencia.isPending ? 'Guardando…' : 'Guardar valoración'}
+                </button>
+              </div>
+            </form>
+          )}
           {competencias.isLoading ? <p className="text-sm text-gray-500">Cargando competencias…</p> :
             competencias.isError ? <p className="text-sm text-red-600">No se pudieron cargar las competencias.</p> :
             (competencias.data ?? []).length === 0 ? <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">No hay competencias demostradas registradas para este empleado.</p> :
