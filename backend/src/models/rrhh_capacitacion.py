@@ -206,3 +206,25 @@ class RrhhAccionDesarrollo(SQLModel, table=True):
     fecha_objetivo: Optional[date] = None
     estado: str = Field(default="PENDIENTE", max_length=20)
     observaciones: Optional[str] = Field(default=None, sa_type=Text)
+
+
+class RrhhAsistenciaConvocatoria(SQLModel, table=True):
+    """Asistencia consolidada por participante y convocatoria, sin sesiones."""
+    __tablename__ = "rrhh_asistencias_convocatoria"
+    __table_args__ = (
+        UniqueConstraint("convocatoria_id", "inscripcion_id", name="uq_rrhh_asistencia_convocatoria"),
+        CheckConstraint(
+            "estado IN ('PRESENTE','AUSENTE','JUSTIFICADO','TARDANZA','NO_APLICA')",
+            name="ck_rrhh_asistencia_convocatoria_estado",
+        ),
+    )
+    id: Optional[int] = Field(default=None, primary_key=True)
+    convocatoria_id: int = Field(foreign_key="rrhh_convocatorias.id", index=True)
+    inscripcion_id: int = Field(foreign_key="rrhh_inscripciones_capacitacion.id", index=True)
+    estado: str = Field(default="PRESENTE", max_length=20)
+    observaciones: Optional[str] = Field(default=None, sa_type=Text)
+    registrado_por: Optional[int] = Field(default=None, foreign_key="empleados.id")
+    registrado_at: datetime = Field(
+        default_factory=datetime.now,
+        sa_column=Column(DateTime, server_default=text("CURRENT_TIMESTAMP"), nullable=False),
+    )

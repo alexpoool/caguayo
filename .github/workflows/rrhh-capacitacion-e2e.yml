@@ -2,7 +2,7 @@ name: RRHH Capacitación E2E
 
 on:
   pull_request:
-    branches: [dev]
+    branches: [dev, feat/rrhh-fase1-expediente-acreditaciones]
     paths:
       - "frontend/src/features/rrhh/ui/CapacitacionPage.tsx"
       - "frontend/src/app/container/rrhh/CapacitacionPageContainer.tsx"
@@ -12,7 +12,7 @@ on:
       - "frontend/pnpm-lock.yaml"
       - ".github/workflows/rrhh-capacitacion-e2e.yml"
   push:
-    branches: [dev]
+    branches: [dev, feat/rrhh-fase2-sin-sesiones]
     paths:
       - "frontend/src/features/rrhh/ui/CapacitacionPage.tsx"
       - "frontend/src/app/container/rrhh/CapacitacionPageContainer.tsx"

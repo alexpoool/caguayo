@@ -2,24 +2,34 @@ name: RRHH Capacitación API tests
 
 on:
   pull_request:
-    branches: [dev]
+    branches: [dev, feat/rrhh-fase1-expediente-acreditaciones]
     paths:
+      - "frontend/src/features/rrhh/ui/CapacitacionPage.tsx"
       - "backend/src/routes/rrhh_capacitacion.py"
       - "backend/src/models/rrhh_capacitacion.py"
       - "backend/tests/test_rrhh_capacitacion_fase2.py"
       - "backend/alembic/versions/rrhh_capacitacion_fase2.py"
+      - "backend/alembic/versions/rrhh_capacitacion_sin_sesiones_f2.py"
+      - "backend/alembic/versions/rrhh_pago_resultado_independiente.py"
+      - "backend/src/models/__init__.py"
       - "backend/scripts/prepare_rrhh_capacitacion_migration_test.py"
       - "backend/scripts/verify_rrhh_capacitacion_migration.py"
       - "backend/pyproject.toml"
       - "backend/uv.lock"
       - ".github/workflows/rrhh-capacitacion-tests.yml"
   push:
-    branches: [dev]
+    branches: [dev, feat/rrhh-fase1-expediente-acreditaciones, feat/rrhh-fase2-sin-sesiones]
     paths:
+      - "frontend/src/features/rrhh/ui/CapacitacionPage.tsx"
       - "backend/src/routes/rrhh_capacitacion.py"
       - "backend/src/models/rrhh_capacitacion.py"
       - "backend/tests/test_rrhh_capacitacion_fase2.py"
       - "backend/alembic/versions/rrhh_capacitacion_fase2.py"
+      - "backend/alembic/versions/rrhh_capacitacion_sin_sesiones_f2.py"
+      - "backend/alembic/versions/rrhh_pago_resultado_independiente.py"
+      - "backend/src/models/__init__.py"
+      - "backend/scripts/prepare_rrhh_capacitacion_migration_test.py"
+      - "backend/scripts/verify_rrhh_capacitacion_migration.py"
       - "backend/pyproject.toml"
       - "backend/uv.lock"
       - ".github/workflows/rrhh-capacitacion-tests.yml"

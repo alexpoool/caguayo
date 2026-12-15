@@ -67,7 +67,7 @@ from .rrhh_pago_resultado import RrhhPagoResultado, RrhhPagoResultadoEmpleado
 from .rrhh_capacitacion import (
     RrhhCurso, RrhhCursoCompetencia, RrhhInstructor, RrhhConvocatoria,
     RrhhConvocatoriaInstructor, RrhhSesionCapacitacion, RrhhInscripcionCapacitacion,
-    RrhhAsistenciaCapacitacion, RrhhResultadoCapacitacion, RrhhCertificacionEmpleado,
+    RrhhAsistenciaCapacitacion, RrhhAsistenciaConvocatoria, RrhhResultadoCapacitacion, RrhhCertificacionEmpleado,
     RrhhPlanDesarrollo, RrhhAccionDesarrollo,
 )
 from .rrhh_acreditacion import RrhhTipoAcreditacion, RrhhAcreditacionEmpleado
@@ -199,7 +199,7 @@ __all__ = [
     "RrhhNominaEmpleado",
     "RrhhCurso", "RrhhCursoCompetencia", "RrhhInstructor", "RrhhConvocatoria",
     "RrhhConvocatoriaInstructor", "RrhhSesionCapacitacion", "RrhhInscripcionCapacitacion",
-    "RrhhAsistenciaCapacitacion", "RrhhResultadoCapacitacion", "RrhhCertificacionEmpleado",
+    "RrhhAsistenciaCapacitacion", "RrhhAsistenciaConvocatoria", "RrhhResultadoCapacitacion", "RrhhCertificacionEmpleado",
     "RrhhPlanDesarrollo", "RrhhAccionDesarrollo",
 ]
 
