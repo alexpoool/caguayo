@@ -26,6 +26,7 @@ on:
       - "backend/tests/test_rrhh_capacitacion_fase2.py"
       - "backend/alembic/versions/rrhh_capacitacion_fase2.py"
       - "backend/alembic/versions/rrhh_capacitacion_sin_sesiones_f2.py"
+      - "backend/alembic/versions/rrhh_pago_resultado_independiente.py"
       - "backend/src/models/__init__.py"
       - "backend/scripts/prepare_rrhh_capacitacion_migration_test.py"
       - "backend/scripts/verify_rrhh_capacitacion_migration.py"
