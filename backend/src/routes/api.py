@@ -84,6 +84,7 @@ from .rrhh_auditoria import rrhh_auditoria_router
 from .rrhh_pagos_resultado import rrhh_pagos_resultado_router
 from .rrhh_competencias import router as rrhh_competencias_router
 from .rrhh_capacitacion import router as rrhh_capacitacion_router
+from .rrhh_acreditaciones import router as rrhh_acreditaciones_router
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -164,6 +165,7 @@ api_router.include_router(rrhh_auditoria_router)
 api_router.include_router(rrhh_pagos_resultado_router)
 api_router.include_router(rrhh_competencias_router)
 api_router.include_router(rrhh_capacitacion_router)
+api_router.include_router(rrhh_acreditaciones_router)
 
 
 @api_router.get("/")
