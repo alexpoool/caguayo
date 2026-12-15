@@ -1,9 +1,9 @@
-# Pruebas: modalidades y roles de Capacitación
+# Pruebas: Capacitación sin sesiones
 
-- Ejecutar uv run pytest tests/test_rrhh_capacitacion_fase2.py -q.
-- Ejecutar uv run alembic upgrade head sobre una base PostgreSQL desechable.
-- Verificar rrhh_convocatorias admite AUTOSUPERACION.
-- Verificar asignaciones históricas quedan con rol INSTRUCTOR.
-- Verificar se rechazan roles distintos de COORDINADOR, EVALUADOR e INSTRUCTOR.
-- Verificar UI permite asignar y muestra el rol de cada instructor.
-- Confirmar que cursos siguen usando su propio catálogo de modalidades.
+- Ejecutar `uv run pytest tests/test_rrhh_capacitacion_fase2.py -q`.
+- Ejecutar Alembic upgrade head en PostgreSQL desechable y comprobar una sola cabeza.
+- Validar modalidades y roles de instructores.
+- Validar unicidad de asistencia por convocatoria e inscripción.
+- Validar que no existan rutas de sesiones.
+- Validar aislamiento por departamento y flujo de evaluación/certificación.
+- Verificar conservación de tablas históricas.

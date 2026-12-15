@@ -8,7 +8,7 @@ EXPECTED_TABLES = {
     "rrhh_cursos", "rrhh_cursos_competencias", "rrhh_instructores",
     "rrhh_convocatorias", "rrhh_convocatorias_instructores",
     "rrhh_sesiones_capacitacion", "rrhh_inscripciones_capacitacion",
-    "rrhh_asistencias_capacitacion", "rrhh_resultados_capacitacion",
+    "rrhh_asistencias_capacitacion", "rrhh_asistencias_convocatoria", "rrhh_resultados_capacitacion",
     "rrhh_certificaciones_empleado", "rrhh_planes_desarrollo",
     "rrhh_acciones_desarrollo",
 }
@@ -33,7 +33,7 @@ def main() -> None:
         revision = connection.execute(
             text("SELECT version_num FROM alembic_version")
         ).scalar_one()
-        if revision not in {"rrhh_merge_cap_pago_20261211", "rrhh_cap_modal_roles", "rrhh_pago_resultado_indep", "rrhh_capacitacion_fase2", "rrhh_empleados_contratos_fase1"}:
+        if revision not in {"rrhh_cap_sin_sesiones_f2", "rrhh_acreditaciones_fase1", "rrhh_merge_cap_pago_20261211", "rrhh_cap_modal_roles", "rrhh_pago_resultado_indep", "rrhh_capacitacion_fase2", "rrhh_empleados_contratos_fase1"}:
             raise RuntimeError(f"Unexpected Alembic revision: {revision}")
         permissions = set(connection.execute(
             text("SELECT nombre FROM funcionalidad")
