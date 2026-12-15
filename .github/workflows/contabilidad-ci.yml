@@ -1,0 +1,116 @@
+name: CI - Preparación del módulo de contabilidad
+
+on:
+  push:
+    branches:
+      - feat/modulo-contabilidad
+  pull_request:
+    branches:
+      - feat/modulo-contabilidad
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contabilidad-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend, PostgreSQL y migraciones
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: caguayo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d caguayo_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/caguayo_test
+      AUTH_DATABASE: caguayo_test
+      SECRET_KEY: ci-only-secret-not-for-production
+      SQL_ECHO: "false"
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Instalar dependencias del backend
+        working-directory: backend
+        run: uv sync --frozen --group dev
+
+      - name: Validar que Alembic reconoce las revisiones
+        working-directory: backend
+        run: uv run alembic heads
+
+      - name: Crear esquema desde cero aplicando todas las migraciones
+        working-directory: backend
+        run: uv run alembic upgrade heads
+
+      - name: Verificar que la base quedó en todas las cabezas
+        working-directory: backend
+        run: uv run alembic current
+
+      - name: Comprobar sintaxis Python del backend
+        working-directory: backend
+        run: uv run python -m compileall -q src tests
+
+      - name: Ejecutar pruebas automatizadas del backend
+        working-directory: backend
+        run: uv run pytest -q
+
+  frontend:
+    name: Frontend, calidad, pruebas y compilación
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+
+      - name: Instalar dependencias del frontend
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Ejecutar comprobaciones completas del frontend
+        working-directory: frontend
+        run: pnpm check
+
+      - name: Ejecutar pruebas end-to-end de Playwright
+        working-directory: frontend
+        run: |
+          if find . -maxdepth 3 -type f \( -name 'playwright.config.*' -o -name 'playwright-ct.config.*' \) | grep -q .; then
+            pnpm exec playwright install --with-deps chromium
+            pnpm e2e
+          else
+            echo "No existe configuración de Playwright; se omiten las pruebas E2E."
+          fi
