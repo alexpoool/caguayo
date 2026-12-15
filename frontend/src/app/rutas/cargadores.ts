@@ -222,7 +222,7 @@ export function cargarRuta(pathname: string): (() => Promise<unknown>) | null {
   for (const entrada of PRECARGA) {
     const coincide = entrada.exacto
       ? ruta === entrada.prefijo
-      : ruta === entrada.prefijo || ruta.startsWith(`${entrada.prefijo}/`);
+      : ruta === entrada.prefijo || ruta.startsWith(entrada.prefijo.endsWith('/') ? entrada.prefijo : `${entrada.prefijo}/`);
     if (coincide) return entrada.cargar;
   }
   return null;
