@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Plus, Search, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { apiClient } from '@/shared/infrastructure/http/api';
+import { competenciasApi } from '../application/competencias-api';
 import { CompetenciasGestionPanel } from './CompetenciasGestionPanel';
 
 type Competencia = { id: number; codigo: string; nombre: string; descripcion?: string | null; tipo: string; familia?: string | null; activo: boolean };
@@ -19,26 +19,26 @@ export function CompetenciasPage() {
   const [escalaActiva, setEscalaActiva] = useState<number | ''>('');
   const competencias = useQuery({
     queryKey: ['rrhh', 'competencias', buscar, tipo],
-    queryFn: () => apiClient.get<Competencia[]>('/rrhh/competencias/catalogo', { buscar: buscar || undefined, tipo: tipo === 'TODAS' ? undefined : tipo }),
+    queryFn: () => competenciasApi.get<Competencia[]>('/rrhh/competencias/catalogo', { buscar: buscar || undefined, tipo: tipo === 'TODAS' ? undefined : tipo }),
   });
-  const escalas = useQuery({ queryKey: ['rrhh', 'competencias', 'escalas'], queryFn: () => apiClient.get<Escala[]>('/rrhh/competencias/escalas') });
+  const escalas = useQuery({ queryKey: ['rrhh', 'competencias', 'escalas'], queryFn: () => competenciasApi.get<Escala[]>('/rrhh/competencias/escalas') });
   const niveles = useQuery({
     queryKey: ['rrhh', 'competencias', 'niveles', escalaActiva],
-    queryFn: () => apiClient.get<Nivel[]>(`/rrhh/competencias/escalas/${escalaActiva}/niveles`),
+    queryFn: () => competenciasApi.get<Nivel[]>(`/rrhh/competencias/escalas/${escalaActiva}/niveles`),
     enabled: escalaActiva !== '',
   });
   const guardar = useMutation({
-    mutationFn: () => apiClient.post<Competencia>('/rrhh/competencias/catalogo', form),
+    mutationFn: () => competenciasApi.post<Competencia>('/rrhh/competencias/catalogo', form),
     onSuccess: () => { toast.success('Competencia creada'); setForm({ codigo: '', nombre: '', descripcion: '', tipo: 'TECNICA', familia: '' }); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias'] }); },
     onError: (e: Error) => toast.error(e.message),
   });
   const crearEscala = useMutation({
-    mutationFn: () => apiClient.post<Escala>('/rrhh/competencias/escalas', escala),
+    mutationFn: () => competenciasApi.post<Escala>('/rrhh/competencias/escalas', escala),
     onSuccess: () => { toast.success('Escala creada'); setEscala({ nombre: '', tipo: 'NUMERICA' }); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'escalas'] }); },
     onError: (e: Error) => toast.error(e.message),
   });
   const crearNivel = useMutation({
-    mutationFn: () => apiClient.post<Nivel>(`/rrhh/competencias/escalas/${escalaActiva}/niveles`, { ...nivel, valor: nivel.valor === '' ? null : Number(nivel.valor), orden: Number(nivel.orden) }),
+    mutationFn: () => competenciasApi.post<Nivel>(`/rrhh/competencias/escalas/${escalaActiva}/niveles`, { ...nivel, valor: nivel.valor === '' ? null : Number(nivel.valor), orden: Number(nivel.orden) }),
     onSuccess: () => { toast.success('Nivel agregado'); setNivel({ codigo: '', etiqueta: '', valor: '', orden: '1' }); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'niveles', escalaActiva] }); },
     onError: (e: Error) => toast.error(e.message),
   });
