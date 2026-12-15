@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -48,6 +48,7 @@ const fmtMoneda = (v: number | null | undefined) =>
 
 export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const departamentoInicial = Number(searchParams.get('departamento_id'));
   const filtroInicial = Number.isInteger(departamentoInicial) && departamentoInicial > 0 ? departamentoInicial : ''; 
@@ -253,7 +254,7 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                           <IconButton
                             label="Gestionar competencias del puesto"
                             icon={<BookOpen className="h-4 w-4" />}
-                            onClick={() => window.location.assign(`/rrhh/puestos/${p.id_puesto}/competencias`)}
+                            onClick={() => navigate(`/rrhh/puestos/${p.id_puesto}/competencias`)}
                           />
                           <IconButton
                             label="Editar puesto"

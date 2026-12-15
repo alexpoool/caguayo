@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { CasosUsoRrhh } from '../application/casos-uso';
@@ -52,6 +52,7 @@ interface Props {
 
 export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RrhhDepartamento | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -278,7 +279,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                           label="Ver puestos del departamento"
                           icon={<Briefcase className="h-4 w-4" />}
                           className="text-brand-600"
-                          onClick={() => window.location.assign(`/rrhh/puestos?departamento_id=${dep.id_departamento}`)}
+                          onClick={() => navigate(`/rrhh/puestos?departamento_id=${dep.id_departamento}`)}
                         />
                         <IconButton
                           label="Editar departamento"
