@@ -84,6 +84,9 @@ import {
   cargarRrhhAsistencia,
   cargarRrhhAuditoria,
   cargarRrhhCatalogos,
+  cargarRrhhDepartamentos,
+  cargarRrhhPuestos,
+  cargarRrhhPerfilPuesto,
   cargarRrhhCompetencias,
   cargarRrhhCapacitacion,
   cargarRrhhEmpleados,
@@ -173,6 +176,9 @@ const CertificacionesPage = lazy(() => cargarProyectosCertificaciones().then(m =
 const DJ08Page = lazy(() => cargarDj08().then(m => ({ default: m.DJ08PageContainer })));
 const RrhhHome = lazy(() => cargarRrhhHome().then(m => ({ default: m.RrhhHome })));
 const CatalogosPage = lazy(() => cargarRrhhCatalogos().then(m => ({ default: m.CatalogosPageContainer })));
+const DepartamentosRrhhPage = lazy(() => cargarRrhhDepartamentos().then(m => ({ default: m.DepartamentosPageContainer })));
+const PuestosRrhhPage = lazy(() => cargarRrhhPuestos().then(m => ({ default: m.PuestosPageContainer })));
+const PerfilPuestoRrhhPage = lazy(() => cargarRrhhPerfilPuesto().then(m => ({ default: m.PerfilPuestoPageContainer })));
 const CompetenciasPage = lazy(() => cargarRrhhCompetencias().then(m => ({ default: m.CompetenciasPageContainer })));
 const CapacitacionPage = lazy(() => cargarRrhhCapacitacion().then(m => ({ default: m.CapacitacionPageContainer })));
 const EmpleadosPage = lazy(() => cargarRrhhEmpleados().then(m => ({ default: m.EmpleadosPageContainer })));
@@ -265,6 +271,7 @@ function RedirectCatalogosRrhhLegacy() {
 function CatalogoRrhhConfiguracion() {
   const { catalogo = '' } = useParams<{ catalogo: string }>();
   const navigate = useNavigate();
+  if (catalogo === 'departamentos' || catalogo === 'puestos') return <Navigate to={`/rrhh/${catalogo}`} replace />;
   const tabId =
     catalogo === 'periodos' ? 'periodos-evaluacion' : catalogo;
   return (
@@ -469,8 +476,7 @@ const ADMIN_SECCIONES: { id: string; label: string; items: AdminSeccionItem[] }[
       { to: '/configuracion/rrhh/tipos-bonificaciones', label: 'Tipos de bonificación', icon: Coins, func: 'rrhh_catalogos' },
       { to: '/configuracion/rrhh/tipos-deducciones', label: 'Tipos de deducción', icon: DollarSign, func: 'rrhh_catalogos' },
       { to: '/configuracion/rrhh/tipos-pago', label: 'Tipos de pago', icon: Wallet, func: 'rrhh_catalogos' },
-      { to: '/configuracion/rrhh/departamentos', label: 'Departamentos', icon: Building, func: 'rrhh_catalogos' },
-      { to: '/configuracion/rrhh/puestos', label: 'Puestos', icon: Briefcase, func: 'rrhh_catalogos' },
+
       { to: '/configuracion/rrhh/tipos-evaluacion', label: 'Tipos de evaluación', icon: ClipboardCheck, func: 'rrhh_catalogos' },
       { to: '/configuracion/rrhh/periodos', label: 'Periodos', icon: Clock, func: 'rrhh_catalogos' },
       { to: '/configuracion/rrhh/calificaciones', label: 'Calificaciones', icon: BarChart3, func: 'rrhh_catalogos' },
@@ -937,6 +943,8 @@ function App() {
               )}
               {moduloActivo === 'rrhh' && (
                 <ul className="space-y-1 px-3">
+                  <li><SidebarLink slim={slimSidebar} to="/rrhh/departamentos" onClick={handleLinkClick} disabled={!hasFuncionalidad('rrhh_departamentos')}><Building className="w-6 h-6" />Departamentos</SidebarLink></li>
+                  <li><SidebarLink slim={slimSidebar} to="/rrhh/puestos" onClick={handleLinkClick} disabled={!hasFuncionalidad('rrhh_puestos')}><Briefcase className="w-6 h-6" />Puestos</SidebarLink></li>
                   <li>
                     <SidebarLink slim={slimSidebar} to="/rrhh/contratos" onClick={handleLinkClick}
                       disabled={!hasFuncionalidad('rrhh_empleados')}>
@@ -1839,23 +1847,9 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route
-                  path="/rrhh/departamentos"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
-                      {/* Unificación: la sección vive como pestaña de Catálogos. */}
-                      <Navigate to="/configuracion/rrhh/departamentos" replace />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/rrhh/puestos"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
-                      <Navigate to="/configuracion/rrhh/puestos" replace />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/rrhh/departamentos" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/departamentos"><DepartamentosRrhhPage /></ProtectedRoute>} />
+                <Route path="/rrhh/puestos" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/puestos"><PuestosRrhhPage /></ProtectedRoute>} />
+                <Route path="/rrhh/puestos/:puestoId/competencias" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/competencias"><PerfilPuestoRrhhPage /></ProtectedRoute>} />
                 <Route
                   path="/rrhh/catalogos"
                   element={

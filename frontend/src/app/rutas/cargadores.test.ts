@@ -12,6 +12,9 @@ import {
   cargarProyectosServicios,
   cargarReportes,
   cargarRrhhCatalogos,
+  cargarRrhhDepartamentos,
+  cargarRrhhPuestos,
+  cargarRrhhPerfilPuesto,
   cargarRrhhEvaluacionDetalle,
   cargarRrhhEvaluaciones,
   cargarRrhhHome,
@@ -50,6 +53,13 @@ describe('cargarRuta', () => {
     expect(cargarRuta('/proyectos/etapas')).toBe(cargarProyectosEtapas);
     expect(cargarRuta('/proyectos/servicios')).toBe(cargarProyectosServicios);
     expect(cargarRuta('/proyectos/desconocida')).toBe(cargarProyectosListado);
+  });
+
+  it('resuelve departamentos, puestos y perfil por puesto en RRHH', () => {
+    expect(cargarRuta('/rrhh/departamentos')).toBe(cargarRrhhDepartamentos);
+    expect(cargarRuta('/rrhh/puestos')).toBe(cargarRrhhPuestos);
+    expect(cargarRuta('/rrhh/puestos?departamento_id=7')).toBe(cargarRrhhPuestos);
+    expect(cargarRuta('/rrhh/puestos/15/competencias')).toBe(cargarRrhhPerfilPuesto);
   });
 
   it('distingue rutas de RRHH con identificadores', () => {

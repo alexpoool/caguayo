@@ -49,6 +49,9 @@ export const cargarProyectosCertificaciones = () =>
 // RRHH: un chunk por página.
 export const cargarRrhhCatalogos = () =>
   import('../container/rrhh/CatalogosPageContainer');
+export const cargarRrhhDepartamentos = () => import('../container/rrhh/DepartamentosPageContainer');
+export const cargarRrhhPuestos = () => import('../container/rrhh/PuestosPageContainer');
+export const cargarRrhhPerfilPuesto = () => import('../container/rrhh/PerfilPuestoPageContainer');
 export const cargarRrhhCapacitacion = () =>
   import('../container/rrhh/CapacitacionPageContainer');
 export const cargarRrhhCompetencias = () =>
@@ -173,6 +176,9 @@ const PRECARGA: EntradaPrecarga[] = [
   { prefijo: '/proyecto', cargar: cargarProyectosHome },
 
   // RRHH: cada página con su chunk
+  { prefijo: '/rrhh/puestos/', cargar: cargarRrhhPerfilPuesto },
+  { prefijo: '/rrhh/departamentos', cargar: cargarRrhhDepartamentos },
+  { prefijo: '/rrhh/puestos', cargar: cargarRrhhPuestos },
   { prefijo: '/rrhh/catalogos', cargar: cargarRrhhCatalogos },
   { prefijo: '/rrhh/capacitacion', cargar: cargarRrhhCapacitacion },
   { prefijo: '/rrhh/competencias', cargar: cargarRrhhCompetencias },
