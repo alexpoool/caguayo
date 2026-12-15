@@ -1008,14 +1008,18 @@ function App() {
                     </SidebarLink>
                   </li>
                   <li>
-                    <SidebarLink
-                      slim={slimSidebar}
-                      to="/rrhh/capacitacion"
-                      onClick={handleLinkClick}
-                      disabled={!hasFuncionalidad('rrhh_capacitacion') && !hasFuncionalidad('rrhh_capacitacion_admin') && !hasFuncionalidad('rrhh_cursos') && !hasFuncionalidad('rrhh_cursos_admin')}
-                    >
-                      <GraduationCap className="w-6 h-6" />
-                      Capacitación
+                    {!slimSidebar && (
+                      <div className="px-2 pt-3 pb-1 text-xs font-bold uppercase tracking-widest text-gray-500">
+                        Capacitación
+                      </div>
+                    )}
+                    <SidebarLink slim={slimSidebar} to="/rrhh/capacitacion?tab=cursos" onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_capacitacion') && !hasFuncionalidad('rrhh_capacitacion_admin') && !hasFuncionalidad('rrhh_cursos') && !hasFuncionalidad('rrhh_cursos_admin')}>
+                      <BookOpen className="w-6 h-6" />Cursos
+                    </SidebarLink>
+                    <SidebarLink slim={slimSidebar} to="/rrhh/capacitacion?tab=convocatorias" onClick={handleLinkClick}
+                      disabled={!hasFuncionalidad('rrhh_capacitacion') && !hasFuncionalidad('rrhh_capacitacion_admin') && !hasFuncionalidad('rrhh_cursos') && !hasFuncionalidad('rrhh_cursos_admin')}>
+                      <CalendarDays className="w-6 h-6" />Convocatorias
                     </SidebarLink>
                   </li>
                   <li>
