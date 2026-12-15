@@ -198,7 +198,7 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: frontend
         run: |
-          if find . -maxdepth 3 -type f \\( -name 'playwright.config.*' -o -name 'playwright-ct.config.*' \\) | grep -q .; then
+          if find . -maxdepth 3 -type f \( -name 'playwright.config.*' -o -name 'playwright-ct.config.*' \) | grep -q .; then
             pnpm exec playwright install --with-deps chromium
             pnpm e2e
           else
