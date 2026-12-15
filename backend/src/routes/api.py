@@ -165,6 +165,7 @@ api_router.include_router(rrhh_auditoria_router)
 api_router.include_router(rrhh_pagos_resultado_router)
 api_router.include_router(rrhh_competencias_router)
 api_router.include_router(rrhh_capacitacion_router)
+api_router.include_router(rrhh_acreditaciones_router)
 
 
 @api_router.get("/")
