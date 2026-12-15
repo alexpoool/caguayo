@@ -194,8 +194,35 @@ def auth_headers(client):
         if probe.status_code != 401:
             return {"Authorization": f"Bearer {token}"}
 
-    conexiones = client.get("/api/v1/conexiones").json()
-    nombre_db = conexiones[0]["nombre_database"]
+    # La CI usa una BD PostgreSQL efímera y recién migrada. Provisionar aquí
+    # el usuario mínimo requerido por los tests RRHH; nunca se ejecuta en producción.
+    import psycopg2
+    from src.services.auth_service import get_password_hash
+
+    nombre_db = os.getenv("AUTH_DATABASE", "caguayo_sa")
+    conn = psycopg2.connect(
+        host=os.getenv("ADMIN_DB_HOST", "localhost"),
+        port=int(os.getenv("ADMIN_DB_PORT", "5432")),
+        user=os.getenv("ADMIN_DB_USER", "postgres"),
+        password=os.getenv("ADMIN_DB_PASSWORD"),
+        dbname=nombre_db,
+    )
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO usuarios
+                    (ci, nombre, primer_apellido, segundo_apellido, cargo,
+                     alias, contrasenia, id_grupo, id_dependencia)
+                SELECT %s, 'Administrador', 'CI', 'Automatizado', 'CI',
+                       'admin', %s, 1, 1
+                WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE alias = 'admin')
+                """,
+                ("99999999990", get_password_hash("admin123")),
+            )
+    finally:
+        conn.close()
+
     r = client.post(
         "/api/v1/auth/login",
         json={"alias": "admin", "contrasenia": "admin123", "base_datos": nombre_db},
