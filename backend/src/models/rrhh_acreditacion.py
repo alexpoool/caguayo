@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, Column, Date, DateTime, ForeignKey, String, Text, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, Column, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, text
 from sqlmodel import Field, SQLModel
 
 
@@ -25,8 +25,8 @@ class RrhhAcreditacionEmpleado(SQLModel, table=True):
         CheckConstraint("fecha_vencimiento IS NULL OR fecha_vencimiento >= fecha_emision", name="ck_rrhh_acred_vigencia"),
     )
     id: Optional[int] = Field(default=None, primary_key=True)
-    empleado_id: int = Field(foreign_key="empleados.id", index=True)
-    tipo_id: int = Field(foreign_key="rrhh_tipos_acreditacion.id", index=True)
+    empleado_id: int = Field(sa_column=Column(Integer, ForeignKey("empleados.id", ondelete="CASCADE"), nullable=False, index=True))
+    tipo_id: int = Field(sa_column=Column(Integer, ForeignKey("rrhh_tipos_acreditacion.id", ondelete="RESTRICT"), nullable=False, index=True))
     nombre: str = Field(max_length=180)
     institucion: Optional[str] = Field(default=None, max_length=180)
     numero: Optional[str] = Field(default=None, max_length=100)
@@ -36,6 +36,6 @@ class RrhhAcreditacionEmpleado(SQLModel, table=True):
     estado_validacion: str = Field(default="PENDIENTE", max_length=12)
     archivo_referencia: Optional[str] = Field(default=None, max_length=500)
     observaciones: Optional[str] = Field(default=None, sa_type=Text)
-    curso_id: Optional[int] = Field(default=None, foreign_key="rrhh_cursos.id")
-    legacy_certificacion_id: Optional[int] = Field(default=None, index=True)
+    curso_id: Optional[int] = Field(default=None, sa_column=Column(Integer, ForeignKey("rrhh_cursos.id", ondelete="SET NULL"), nullable=True))
+    legacy_certificacion_id: Optional[int] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.now, sa_column=Column(DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")))
