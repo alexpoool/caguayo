@@ -1,4 +1,4 @@
-"""API de Gestión de Capacitación RRHH (Fase 2)."""
+"""API de Gestión de Capacitación RRHH (Fase 2, sin sesiones)."""
 from datetime import date
 from decimal import Decimal
 from typing import Optional
