@@ -55,12 +55,14 @@ def upgrade() -> None:
     conn.execute(sa.text("""
         INSERT INTO rrhh_acreditaciones_empleado
         (empleado_id,tipo_id,nombre,institucion,numero,fecha_emision,fecha_vencimiento,
-         origen,estado_validacion,archivo_referencia,observaciones,legacy_certificacion_id)
+         origen,estado_validacion,archivo_referencia,observaciones,curso_id,legacy_certificacion_id)
         SELECT c.empleado_id,t.id,'Certificado de capacitación',c.emisor,c.codigo_certificado,
                c.fecha_emision,c.fecha_vencimiento,'INTERNA',
                CASE WHEN c.validada THEN 'VALIDADA' ELSE 'PENDIENTE' END,
-               c.referencia_documento,c.observaciones,c.id
+               c.referencia_documento,c.observaciones,cv.curso_id,c.id
         FROM rrhh_certificaciones_empleado c
+        LEFT JOIN rrhh_inscripciones_capacitacion i ON i.id=c.inscripcion_id
+        LEFT JOIN rrhh_convocatorias cv ON cv.id=i.convocatoria_id
         CROSS JOIN rrhh_tipos_acreditacion t
         WHERE t.codigo='CURSO'
           AND NOT EXISTS (SELECT 1 FROM rrhh_acreditaciones_empleado a
