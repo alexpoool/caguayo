@@ -3,7 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field as PField
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -359,7 +359,7 @@ async def perfil_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
     ))).all()
     filas = (await db.exec(select(RrhhCompetenciaEmpleado).where(
         RrhhCompetenciaEmpleado.empleado_id == empleado_id,
-        RrhhCompetenciaEmpleado.activo == True,
+        RrhhCompetenciaEmpleado.activo.is_(True),
         RrhhCompetenciaEmpleado.competencia_id.in_([r.competencia_id for r in requisitos]),
     ).order_by(RrhhCompetenciaEmpleado.competencia_id))).all() if requisitos else []
     por_id = {r.competencia_id: r for r in requisitos}
@@ -547,7 +547,7 @@ async def brecha_competencias_empleado(
     valoraciones = (await db.exec(
         select(RrhhCompetenciaEmpleado).where(
             RrhhCompetenciaEmpleado.empleado_id == empleado_id,
-            RrhhCompetenciaEmpleado.activo == True,
+            RrhhCompetenciaEmpleado.activo.is_(True),
         ).order_by(
             RrhhCompetenciaEmpleado.fecha_valoracion.desc().nullslast(),
             RrhhCompetenciaEmpleado.created_at.desc(),
@@ -581,7 +581,7 @@ async def brecha_competencias_empleado(
             ).where(
                 RrhhCursoCompetencia.competencia_id == requisito.competencia_id,
                 RrhhCursoCompetencia.escala_id == requisito.escala_id,
-                RrhhCurso.activo == True,
+                RrhhCurso.activo.is_(True),
             ).order_by(RrhhCurso.nombre)
         )).all()
         resultado.append({
@@ -661,7 +661,7 @@ async def generar_pdi_desde_brechas(
     ))).all()
     valoraciones = (await db.exec(select(RrhhCompetenciaEmpleado).where(
         RrhhCompetenciaEmpleado.empleado_id == empleado_id,
-        RrhhCompetenciaEmpleado.activo == True,
+        RrhhCompetenciaEmpleado.activo.is_(True),
     ))).all()
     # La generación vuelve a consultar las valoraciones vigentes; el análisis
     # de brecha sigue siendo una acción explícita del usuario y no se persiste
@@ -690,7 +690,7 @@ async def generar_pdi_desde_brechas(
         ).where(
             RrhhCursoCompetencia.competencia_id == requisito.competencia_id,
             RrhhCursoCompetencia.escala_id == requisito.escala_id,
-            RrhhCurso.activo == True,
+            RrhhCurso.activo.is_(True),
         ).order_by(RrhhCurso.nombre))).first()
         actual = nivel_actual.etiqueta if nivel_actual else "Sin valoración vigente"
         acciones_data.append({
