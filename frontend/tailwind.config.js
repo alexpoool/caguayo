@@ -6,6 +6,9 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+      },
       colors: {
         /* Paleta base del producto (logo ITEMLI: azul eléctrico)
            con acentos violeta. Las instalaciones del cliente pueden
