@@ -125,6 +125,7 @@ export interface RrhhRepositorio {
   validarAcreditacion: (id: number) => Promise<RrhhAcreditacion>;
   rechazarAcreditacion: (id: number) => Promise<RrhhAcreditacion>;
   listarCompetenciasEmpleado: (empleadoId: number) => Promise<RrhhCompetenciaEmpleado[]>;
+  sincronizarCompetenciasPuesto: (empleadoId: number) => Promise<{ asignadas: number; nuevas: number; conservadas: number; perfil_id?: number }>;
   listarCatalogoCompetencias: () => Promise<RrhhCompetenciaCatalogo[]>;
   listarEscalasCompetencias: () => Promise<RrhhEscalaCompetencia[]>;
   listarNivelesCompetencia: (escalaId: number) => Promise<RrhhNivelCompetencia[]>;
