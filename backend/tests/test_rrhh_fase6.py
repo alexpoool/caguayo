@@ -1113,3 +1113,26 @@ def test_pago_resultado_distribuye_el_monto_exactamente(monto):
     assert all(
         fila["neto_a_cobrar"] == fila["devengado"] for fila in calculadas
     )
+
+
+def test_nomina_asistencia_libre_conserva_salario_mensual(client):
+    emp = _crear_empleado(
+        client,
+        salario=24000,
+        tipo_asistencia="LIBRE",
+        horas_a_trabajar=8,
+        dias_a_trabajar=30,
+    )
+    nomina = _crear_nomina(client)
+    try:
+        # Las marcaciones no alteran el salario de una jornada libre.
+        _marcar(client, emp["id"], "2098-01-05", "10:00:00", "12:00:00")
+        fila = _candidato(client, nomina["id"], emp["id"])
+        assert Decimal(str(fila["salario_base"])) == Decimal("24000.00")
+        assert Decimal(str(fila["horas_extras"])) == Decimal("0.00")
+        assert Decimal(str(fila["devengado"])) == Decimal("24000.00")
+        assert Decimal(str(fila["neto_a_cobrar"])) == Decimal("24000.00")
+    finally:
+        _limpiar_nomina(nomina["id"])
+        _limpiar_asistencias(client, emp["id"])
+        _limpiar_empleado(client, emp["id"])
