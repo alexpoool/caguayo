@@ -55,18 +55,12 @@ class RrhhNivelEscala(SQLModel, table=True):
     activo: bool = Field(default=True)
 
 
-class RrhhVersionPerfilPuesto(SQLModel, table=True):
-    __tablename__ = "rrhh_versiones_perfil_puesto"
-    __table_args__ = (
-        UniqueConstraint("puesto_id", "numero_version", name="uq_rrhh_perfil_puesto_version"),
-        CheckConstraint("fecha_fin IS NULL OR fecha_fin >= fecha_inicio", name="ck_rrhh_perfil_vigencia"),
-    )
+class RrhhPerfilPuesto(SQLModel, table=True):
+    """Perfil único y editable asociado a un puesto."""
+    __tablename__ = "rrhh_perfiles_puesto"
+    __table_args__ = (UniqueConstraint("puesto_id", name="uq_rrhh_perfil_puesto"),)
     id: Optional[int] = Field(default=None, primary_key=True)
     puesto_id: int = Field(foreign_key="puestos.id_puesto", index=True)
-    numero_version: int = Field(default=1)
-    fecha_inicio: date = Field(default_factory=date.today)
-    fecha_fin: Optional[date] = None
-    estado: str = Field(default="BORRADOR", max_length=20, index=True)
     observaciones: Optional[str] = Field(default=None, sa_type=Text)
     created_at: datetime = Field(default_factory=datetime.now, sa_column=Column(DateTime, server_default=text("CURRENT_TIMESTAMP"), nullable=False))
 
@@ -74,12 +68,12 @@ class RrhhVersionPerfilPuesto(SQLModel, table=True):
 class RrhhPerfilPuestoCompetencia(SQLModel, table=True):
     __tablename__ = "rrhh_perfil_puesto_competencias"
     __table_args__ = (
-        UniqueConstraint("version_perfil_id", "competencia_id", name="uq_rrhh_perfil_competencia"),
+        UniqueConstraint("perfil_puesto_id", "competencia_id", name="uq_rrhh_perfil_competencia"),
         ForeignKeyConstraint(["escala_id", "nivel_requerido_id"], ["rrhh_niveles_escala.escala_id", "rrhh_niveles_escala.id"], name="fk_rrhh_perfil_nivel_escala"),
         CheckConstraint("peso IS NULL OR peso BETWEEN 0 AND 100", name="ck_rrhh_perfil_peso"),
     )
     id: Optional[int] = Field(default=None, primary_key=True)
-    version_perfil_id: int = Field(foreign_key="rrhh_versiones_perfil_puesto.id", index=True)
+    perfil_puesto_id: int = Field(foreign_key="rrhh_perfiles_puesto.id", index=True)
     competencia_id: int = Field(foreign_key="rrhh_competencias.id", index=True)
     escala_id: int = Field(foreign_key="rrhh_escalas_competencia.id")
     nivel_requerido_id: int
