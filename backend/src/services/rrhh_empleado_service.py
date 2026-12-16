@@ -522,7 +522,7 @@ class RrhhEmpleadoService:
             contrato = RrhhContrato(empleado_id=empleado.id, **contrato_data)
             db.add(contrato)
             await db.flush()
-            if (contrato.estado in (\"activo\", \"suspendido\")
+            if (contrato.estado in ("activo", "suspendido")
                     and contrato.fecha_inicio <= date.today()
                     and (contrato.fecha_fin is None or contrato.fecha_fin >= date.today())):
                 await sincronizar_competencias_empleado(db, empleado.id, contrato.puesto_id)
