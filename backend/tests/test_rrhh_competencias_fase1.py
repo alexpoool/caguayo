@@ -18,14 +18,15 @@ def test_competency_catalog_and_scales_are_available():
     assert ("/rrhh/competencias/escalas/{escala_id}/niveles", "POST") in routes
 
 
-def test_profile_version_lifecycle_is_available():
+def test_single_editable_position_profile_is_available():
     routes = route_contracts()
     assert ("/rrhh/competencias/perfiles", "GET") in routes
     assert ("/rrhh/competencias/perfiles", "POST") in routes
     assert ("/rrhh/competencias/perfiles/{perfil_id}", "GET") in routes
     assert ("/rrhh/competencias/perfiles/{perfil_id}", "PUT") in routes
-    assert ("/rrhh/competencias/perfiles/{perfil_id}/publicar", "POST") in routes
+    assert ("/rrhh/competencias/perfiles/{perfil_id}/requisitos", "POST") in routes
     assert ("/rrhh/competencias/perfiles/{perfil_id}/requisitos/{requisito_id}", "DELETE") in routes
+    assert not any(path.endswith("/publicar") for path, _ in routes)
 
 
 def test_employee_ratings_evidence_history_and_gap_are_available():
