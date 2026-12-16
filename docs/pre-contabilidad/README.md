@@ -5,6 +5,7 @@ Esta carpeta contiene el plan de trabajo previo al desarrollo del módulo de con
 ## Documento principal
 
 - [Plan maestro de preparación](PLAN_MAESTRO_PRECONTABILIDAD.md): diagnóstico, áreas funcionales que deben fortalecerse, regulación cubana que debe verificarse, arquitectura, integraciones, pruebas, fases y criterios de preparación.\n- [Diagnóstico inicial](DIAGNOSTICO_INICIAL.md): hallazgos preliminares del código, riesgos, estado de CI y pruebas pendientes.
+- [Pruebas de la fase 1](PRUEBAS_DE_FASE_1.md): protocolo completo de ejecución, evidencias requeridas, criterios de aceptación y registro de resultados.
 
 ## Propósito
 
