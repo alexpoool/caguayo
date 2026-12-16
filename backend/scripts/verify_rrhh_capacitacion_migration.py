@@ -10,7 +10,8 @@ EXPECTED_TABLES = {
     "rrhh_sesiones_capacitacion", "rrhh_inscripciones_capacitacion",
     "rrhh_asistencias_capacitacion", "rrhh_asistencias_convocatoria", "rrhh_resultados_capacitacion",
     "rrhh_certificaciones_empleado", "rrhh_planes_desarrollo",
-    "rrhh_acciones_desarrollo",
+    "rrhh_acciones_desarrollo", "rrhh_perfiles_puesto",
+    "rrhh_perfil_puesto_competencias",
 }
 EXPECTED_PERMISSIONS = {
     "rrhh_cursos", "rrhh_cursos_admin", "rrhh_capacitacion",
@@ -33,8 +34,13 @@ def main() -> None:
         revision = connection.execute(
             text("SELECT version_num FROM alembic_version")
         ).scalar_one()
-        if revision not in {"rrhh_cap_sin_sesiones_f2", "rrhh_acreditaciones_fase1", "rrhh_merge_cap_pago_20261211", "rrhh_cap_modal_roles", "rrhh_pago_resultado_indep", "rrhh_capacitacion_fase2", "rrhh_empleados_contratos_fase1"}:
+        if revision not in {"rrhh_cap_sin_sesiones_f2", "rrhh_acreditaciones_fase1", "rrhh_merge_cap_pago_20261211", "rrhh_cap_modal_roles", "rrhh_pago_resultado_indep", "rrhh_capacitacion_fase2", "rrhh_empleados_contratos_fase1", "rrhh_perfil_puesto_sin_versiones"}:
             raise RuntimeError(f"Unexpected Alembic revision: {revision}")
+        columns = {item["name"] for item in inspect(connection).get_columns("rrhh_planes_desarrollo")}
+        if "perfil_puesto_snapshot" not in columns or "version_perfil_id" in columns:
+            raise RuntimeError("PDI schema still contains the version FK or lacks its profile snapshot")
+        if "rrhh_versiones_perfil_puesto" in tables:
+            raise RuntimeError("Legacy versioned position profile table still exists")
         permissions = set(connection.execute(
             text("SELECT nombre FROM funcionalidad")
         ).scalars().all())
