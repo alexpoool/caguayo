@@ -19,11 +19,12 @@ async def sincronizar_competencias_empleado(
     Conserva niveles demostrados para competencias compartidas y el historial
     de competencias que dejan de pertenecer al puesto.
     """
-    perfil = None
-    if puesto_id:
-        perfil = (await db.exec(
-            select(RrhhPerfilPuesto).where(RrhhPerfilPuesto.puesto_id == puesto_id)
-        )).first()
+    if not puesto_id:
+        return {"asignadas": 0, "nuevas": 0, "conservadas": 0, "desactivadas": 0, "perfil_id": None}
+
+    perfil = (await db.exec(
+        select(RrhhPerfilPuesto).where(RrhhPerfilPuesto.puesto_id == puesto_id)
+    )).first()
 
     requisitos = (await db.exec(
         select(RrhhPerfilPuestoCompetencia).where(
