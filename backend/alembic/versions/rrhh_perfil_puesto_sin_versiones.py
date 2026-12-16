@@ -115,6 +115,11 @@ def upgrade() -> None:
     op.drop_column("rrhh_versiones_perfil_puesto", "fecha_fin")
     op.drop_column("rrhh_versiones_perfil_puesto", "estado")
     op.rename_table("rrhh_versiones_perfil_puesto", "rrhh_perfiles_puesto")
+    op.execute(sa.text(
+        "ALTER TABLE rrhh_perfiles_puesto RENAME CONSTRAINT "
+        "rrhh_versiones_perfil_puesto_puesto_id_fkey TO "
+        "rrhh_perfiles_puesto_puesto_id_fkey"
+    ))
 
     op.create_index(
         "ix_rrhh_perfiles_puesto_puesto_id",
@@ -137,7 +142,7 @@ def upgrade() -> None:
         ["perfil_puesto_id", "competencia_id"],
     )
     op.create_foreign_key(
-        "fk_rrhh_requisito_perfil_puesto",
+        "rrhh_perfil_puesto_competencias_perfil_puesto_id_fkey",
         "rrhh_perfil_puesto_competencias",
         "rrhh_perfiles_puesto",
         ["perfil_puesto_id"],
@@ -171,6 +176,11 @@ def downgrade() -> None:
         new_column_name="version_perfil_id",
     )
     op.rename_table("rrhh_perfiles_puesto", "rrhh_versiones_perfil_puesto")
+    op.execute(sa.text(
+        "ALTER TABLE rrhh_versiones_perfil_puesto RENAME CONSTRAINT "
+        "rrhh_perfiles_puesto_puesto_id_fkey TO "
+        "rrhh_versiones_perfil_puesto_puesto_id_fkey"
+    ))
     op.add_column(
         "rrhh_versiones_perfil_puesto",
         sa.Column("numero_version", sa.Integer(), nullable=False, server_default="1"),
