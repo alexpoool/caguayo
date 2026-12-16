@@ -17,7 +17,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Preserve the exact profile and requirements that originated each PDI.
+    op.add_column(\n        "rrhh_competencias_empleado",\n        sa.Column("activo", sa.Boolean(), nullable=False, server_default=sa.true()),\n    )\n\n    # Preserve the exact profile and requirements that originated each PDI.
     op.add_column(
         "rrhh_planes_desarrollo",
         sa.Column("perfil_puesto_snapshot", postgresql.JSONB(), nullable=True),
@@ -142,7 +142,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Downgrade restores a single synthetic version per position. Historical
+    op.drop_column("rrhh_competencias_empleado", "activo")\n\n    # Downgrade restores a single synthetic version per position. Historical
     # PDI snapshots remain available as JSON; no discarded version data returns.
     op.drop_constraint(
         "fk_rrhh_requisito_perfil_puesto",
