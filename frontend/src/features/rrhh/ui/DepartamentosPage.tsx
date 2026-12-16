@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { CasosUsoRrhh } from '../application/casos-uso';
@@ -21,6 +21,7 @@ import {
   Eye,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { RrhhPageHeader } from './RrhhPageHeader';
 import {
   Button,
   Input,
@@ -176,18 +177,11 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
 
   return (
     <div className="space-y-4">
-      {/* Encabezado */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
-            <Building2 className="h-6 w-6 text-brand-600" />
-            Departamentos
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Estructura de departamentos y sus responsables
-          </p>
-        </div>
-      </div>
+      <RrhhPageHeader
+        icon={<Building2 className="h-6 w-6" />}
+        title="Departamentos"
+        subtitle="Estructura de departamentos y sus responsables."
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[12rem] max-w-md flex-1">
@@ -308,7 +302,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                     <TableHead>Nombre</TableHead>
                     <TableHead>Descripción</TableHead>
                     <TableHead>Responsable</TableHead>
-                    <TableHead className="text-center">Puestos</TableHead>
+                    <TableHead className="text-center">Cantidad de puestos</TableHead>
                     <TableHead className="text-center">Empleados</TableHead>
                     <TableHead className="text-center">Estado</TableHead>
                     <TableHead className="text-right">Acciones</TableHead>
@@ -326,11 +320,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                       <TableCell className="text-gray-600">
                         {dep.responsable_nombre || 'Sin asignar'}
                       </TableCell>
-                      <TableCell className="text-center">
-                        <Link to={`/rrhh/puestos?departamento_id=${dep.id_departamento}`} className="font-semibold text-brand-700 hover:underline">
-                          {dep.total_puestos} · Ver puestos
-                        </Link>
-                      </TableCell>
+                      <TableCell className="text-center text-gray-600">{dep.total_puestos}</TableCell>
                       <TableCell className="text-center text-gray-600">
                         {dep.total_empleados}
                       </TableCell>
@@ -339,6 +329,9 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
+                          <ActionButton titulo="Ver puestos del departamento" onClick={() => navigate(`/rrhh/puestos?departamento_id=${dep.id_departamento}`)}>
+                            <Briefcase className="h-4 w-4" />
+                          </ActionButton>
                           <ActionButton
                             titulo="Ver detalle"
                             onClick={() => onIrADetalle?.(dep.id_departamento)}
