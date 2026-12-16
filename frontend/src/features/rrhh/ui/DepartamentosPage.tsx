@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { CasosUsoRrhh } from '../application/casos-uso';
@@ -327,9 +327,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                         {dep.responsable_nombre || 'Sin asignar'}
                       </TableCell>
                       <TableCell className="text-center">
-                        <Link to={`/rrhh/puestos?departamento_id=${dep.id_departamento}`} className="font-semibold text-brand-700 hover:underline">
-                          {dep.total_puestos} · Ver puestos
-                        </Link>
+                        {dep.total_puestos}
                       </TableCell>
                       <TableCell className="text-center text-gray-600">
                         {dep.total_empleados}
@@ -339,6 +337,9 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
+                          <ActionButton titulo="Ver puestos del departamento" onClick={() => navigate(`/rrhh/puestos?departamento_id=${dep.id_departamento}`)}>
+                            <Briefcase className="h-4 w-4" />
+                          </ActionButton>
                           <ActionButton
                             titulo="Ver detalle"
                             onClick={() => onIrADetalle?.(dep.id_departamento)}

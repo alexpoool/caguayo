@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -279,7 +279,6 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                     <TableHead>Nombre</TableHead>
                     <TableHead>Descripción</TableHead>
                     <TableHead>Departamento</TableHead>
-                    <TableHead className="text-center">Competencias</TableHead>
                     <TableHead className="text-right">Salario mínimo</TableHead>
                     <TableHead className="text-right">Salario máximo</TableHead>
                     <TableHead className="text-center">Empleados</TableHead>
@@ -297,11 +296,6 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                       <TableCell className="text-gray-600">
                         {p.departamento_nombre || 'Sin departamento'}
                       </TableCell>
-                      <TableCell className="text-center">
-                        <Link to={`/rrhh/puestos/${p.id_puesto}/competencias`} className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline">
-                          <BookOpen className="h-4 w-4" /> Ver competencias
-                        </Link>
-                      </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {fmtMoneda(p.salario_minimo)}
                       </TableCell>
@@ -316,6 +310,9 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
+                          <ActionButton titulo="Gestionar competencias del puesto" onClick={() => navigate(`/rrhh/puestos/${p.id_puesto}/competencias`)}>
+                            <BookOpen className="h-4 w-4" />
+                          </ActionButton>
                           <ActionButton titulo="Editar" onClick={() => handleEditar(p)}>
                             <Edit className="h-4 w-4" />
                           </ActionButton>

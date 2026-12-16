@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Modal } from '@/shared/ui/components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, BookOpen, Plus, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -158,6 +159,7 @@ export function EmpleadoExpedientePanel({ empleadoId, casosUso }: { empleadoId: 
             </button>
           </div>}
           {formOpen && puedeGestionarAcreditaciones && (
+            <Modal isOpen={formOpen} onClose={() => { setFormOpen(false); setEditingId(null); }} className="!max-w-3xl">
             <form onSubmit={(e) => { e.preventDefault(); crear.mutate(); }}
               className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2">
               <label className="space-y-1 text-xs text-gray-600">Tipo
@@ -216,6 +218,7 @@ export function EmpleadoExpedientePanel({ empleadoId, casosUso }: { empleadoId: 
                 </button>
               </div>
             </form>
+            </Modal>
           )}
           {acreditaciones.isLoading ? <p className="text-sm text-gray-500">Cargando acreditaciones…</p> :
             acreditaciones.isError ? <p className="text-sm text-red-600">No se pudieron cargar las acreditaciones.</p> :
@@ -264,6 +267,7 @@ export function EmpleadoExpedientePanel({ empleadoId, casosUso }: { empleadoId: 
             </button>
           </div>}
           {valoracionOpen && puedeGestionarCompetencias && (
+            <Modal isOpen={valoracionOpen} onClose={() => setValoracionOpen(false)} className="!max-w-2xl">
             <form onSubmit={(e) => { e.preventDefault(); registrarCompetencia.mutate(); }}
               className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2">
               <label className="space-y-1 text-xs text-gray-600">Competencia
@@ -308,6 +312,7 @@ export function EmpleadoExpedientePanel({ empleadoId, casosUso }: { empleadoId: 
                 </button>
               </div>
             </form>
+            </Modal>
           )}
           {competencias.isLoading ? <p className="text-sm text-gray-500">Cargando competencias…</p> :
             competencias.isError ? <p className="text-sm text-red-600">No se pudieron cargar las competencias.</p> :
