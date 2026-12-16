@@ -651,6 +651,7 @@ async def generar_pdi_desde_brechas(
     existente = (await db.exec(select(RrhhPlanDesarrollo).where(
         RrhhPlanDesarrollo.empleado_id == empleado_id,
         RrhhPlanDesarrollo.estado.in_(["BORRADOR", "ACTIVO"]),
+        RrhhPlanDesarrollo.perfil_puesto_snapshot["puesto_id"].astext == str(puesto_id),
     ))).first()
     if existente:
         raise HTTPException(409, "Ya existe un PDI abierto para este empleado")
