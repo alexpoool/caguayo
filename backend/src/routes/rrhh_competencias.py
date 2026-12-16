@@ -602,7 +602,6 @@ async def generar_pdi_desde_brechas(
         raise HTTPException(409, "El puesto no tiene un perfil de competencias vigente")
     existente = (await db.exec(select(RrhhPlanDesarrollo).where(
         RrhhPlanDesarrollo.empleado_id == empleado_id,
-        RrhhPlanDesarrollo.perfil_puesto_id == perfil.id,
         RrhhPlanDesarrollo.estado.in_(["BORRADOR", "ACTIVO"]),
     ))).first()
     if existente:
@@ -657,9 +656,15 @@ async def generar_pdi_desde_brechas(
     if not acciones_data:
         raise HTTPException(409, "No existen brechas pendientes para generar un PDI")
     plan = RrhhPlanDesarrollo(
-        empleado_id=empleado_id, perfil_puesto_id=perfil.id,
+        empleado_id=empleado_id,
         fecha_inicio=hoy, estado="BORRADOR",
         objetivo_general="Cerrar brechas del perfil actual del puesto.",
+        perfil_puesto_snapshot={
+            "puesto_id": perfil.puesto_id,
+            "observaciones": perfil.observaciones,
+            "capturado_en": hoy.isoformat(),
+            "requisitos": [item.model_dump(mode="json") for item in requisitos],
+        },
     )
     db.add(plan)
     await db.flush()
