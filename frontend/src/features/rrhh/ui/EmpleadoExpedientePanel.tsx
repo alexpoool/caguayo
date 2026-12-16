@@ -83,6 +83,15 @@ export function EmpleadoExpedientePanel({ empleadoId, casosUso }: { empleadoId: 
     },
     onError: (error: Error) => toast.error(error.message || 'No se pudo registrar la acreditación'),
   });
+  const sincronizarCompetencias = useMutation({
+    mutationFn: () => casosUso.sincronizarCompetenciasPuesto(empleadoId),
+    onSuccess: (resultado) => {
+      toast.success(`${resultado.asignadas} competencias sincronizadas con el puesto`);
+      qc.invalidateQueries({ queryKey: ['rrhh', 'expediente', empleadoId, 'competencias'] });
+      qc.invalidateQueries({ queryKey: ['rrhh', 'expediente', empleadoId, 'historial-competencias'] });
+    },
+    onError: (error: Error) => toast.error(error.message || 'No se pudieron sincronizar las competencias'),
+  });
   const registrarCompetencia = useMutation({
     mutationFn: () => {
       const existente = (competencias.data ?? []).find((item) => item.competencia_id === Number(valoracion.competencia_id));
@@ -244,10 +253,14 @@ export function EmpleadoExpedientePanel({ empleadoId, casosUso }: { empleadoId: 
 
       {tab === 'competencias' && (
         <div className="space-y-3">
-          {puedeGestionarCompetencias && <div className="flex justify-end">
+          {puedeGestionarCompetencias && <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={sincronizarCompetencias.isPending} onClick={() => sincronizarCompetencias.mutate()}
+              className="rounded-md border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">
+              {sincronizarCompetencias.isPending ? 'Sincronizando…' : 'Sincronizar con puesto'}
+            </button>
             <button type="button" onClick={() => setValoracionOpen((v) => !v)}
               className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-3 py-2 text-xs font-medium text-white hover:bg-brand-700">
-              <Plus className="h-4 w-4" /> Registrar competencia demostrada
+              <Plus className="h-4 w-4" /> Valorar competencia
             </button>
           </div>}
           {valoracionOpen && puedeGestionarCompetencias && (
@@ -262,7 +275,7 @@ export function EmpleadoExpedientePanel({ empleadoId, casosUso }: { empleadoId: 
                 }}
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
                   <option value="">Seleccionar competencia</option>
-                  {(catalogoCompetencias.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.codigo} — {x.nombre}</option>)}
+                  {(competencias.data ?? []).map((item) => { const x = (catalogoCompetencias.data ?? []).find((c) => c.id === item.competencia_id); return x ? <option key={x.id} value={x.id}>{x.codigo} — {x.nombre}</option> : null; })}
                 </select>
               </label>
               <label className="space-y-1 text-xs text-gray-600">Escala
@@ -298,12 +311,12 @@ export function EmpleadoExpedientePanel({ empleadoId, casosUso }: { empleadoId: 
           )}
           {competencias.isLoading ? <p className="text-sm text-gray-500">Cargando competencias…</p> :
             competencias.isError ? <p className="text-sm text-red-600">No se pudieron cargar las competencias.</p> :
-            (competencias.data ?? []).length === 0 ? <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">No hay competencias demostradas registradas para este empleado.</p> :
+            (competencias.data ?? []).length === 0 ? <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">No hay competencias asignadas. Sincroniza con el puesto actual para cargar sus requisitos.</p> :
             <div className="overflow-x-auto rounded-lg border border-gray-200">
               <table className="w-full text-left text-xs">
-                <thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Escala</th><th className="p-3">Nivel</th><th className="p-3">Estado</th><th className="p-3">Fecha</th></tr></thead>
+                <thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Escala</th><th className="p-3">Nivel demostrado</th><th className="p-3">Nivel requerido</th><th className="p-3">Estado</th><th className="p-3">Fecha</th></tr></thead>
                 <tbody>{(competencias.data ?? []).map((c) => <tr key={c.id} className="border-t border-gray-100">
-                  <td className="p-3 font-medium text-gray-800">{catalogoCompetencias.data?.find((x) => x.id === c.competencia_id)?.nombre ?? `#${c.competencia_id}`}</td><td className="p-3">{escalas.data?.find((x) => x.id === c.escala_id)?.nombre ?? `#${c.escala_id}`}</td><td className="p-3">{niveles.data?.find((x) => x.id === c.nivel_id)?.etiqueta ?? (c.nivel_id ? `#${c.nivel_id}` : '—')}</td><td className="p-3">{c.estado_valoracion}</td><td className="p-3">{c.fecha_valoracion || '—'}</td>
+                  <td className="p-3 font-medium text-gray-800">{catalogoCompetencias.data?.find((x) => x.id === c.competencia_id)?.nombre ?? `#${c.competencia_id}`}</td><td className="p-3">{escalas.data?.find((x) => x.id === c.escala_id)?.nombre ?? `#${c.escala_id}`}</td><td className="p-3">{niveles.data?.find((x) => x.id === c.nivel_id)?.etiqueta ?? (c.nivel_id ? `#${c.nivel_id}` : '—')}</td><td className="p-3">{c.nivel_requerido || '—'}</td><td className="p-3">{c.estado_valoracion}</td><td className="p-3">{c.fecha_valoracion || '—'}</td>
                 </tr>)}</tbody>
               </table>
             </div>}

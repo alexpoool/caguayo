@@ -37,7 +37,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   const detalle = useQuery({ queryKey: ['rrhh', 'competencias', 'perfil', perfilId], queryFn: () => apiClient.get<{ perfil: Perfil; requisitos: Array<{ id: number; competencia_id: number; escala_id: number; nivel_requerido_id: number; obligatoria: boolean; peso?: number; criticidad: string }> }>(`/rrhh/competencias/perfiles/${perfilId}`), enabled: perfilId !== null });
   const valoraciones = useQuery({ queryKey: ['rrhh', 'competencias', 'empleado', empleadoId], queryFn: () => apiClient.get<Valoracion[]>(`/rrhh/competencias/empleados/${empleadoId}`), enabled: !!empleadoId });
   const evidencias = useQuery({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId], queryFn: () => apiClient.get<Evidencia[]>(`/rrhh/competencias/valoraciones/${valoracionId}/evidencias`), enabled: valoracionId !== null });
-  const brecha = useQuery({ queryKey: ['rrhh', 'competencias', 'brecha', empleadoId], queryFn: () => apiClient.get<{ perfil: { numero_version: number; fecha_inicio: string } | null; resumen: { total: number; cubiertas: number; brechas: number; sin_valoracion: number; no_comparables: number; porcentaje_cobertura: number }; brechas: Brecha[] }>(`/rrhh/competencias/empleados/${empleadoId}/brecha`), enabled: !!empleadoId });
+  const brecha = useQuery({ queryKey: ['rrhh', 'competencias', 'brecha', empleadoId], queryFn: () => apiClient.get<{ perfil: { numero_version: number; fecha_inicio: string } | null; resumen: { total: number; cubiertas: number; brechas: number; sin_valoracion: number; no_comparables: number; porcentaje_cobertura: number }; brechas: Brecha[] }>(`/rrhh/competencias/empleados/${empleadoId}/brecha`), enabled: false });
   const historial = useQuery({ queryKey: ['rrhh', 'competencias', 'historial', empleadoId], queryFn: () => apiClient.get<Array<{ id: number; estado_anterior?: string; estado_nuevo: string; fuente: string; fecha_cambio: string; observaciones?: string }>>(`/rrhh/competencias/empleados/${empleadoId}/historial`), enabled: !!empleadoId });
 
   const crearPerfil = useMutation({
@@ -138,7 +138,8 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
         </div>
       <div className="space-y-3 border-t pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div><h3 className="text-sm font-semibold">Brechas frente al perfil vigente</h3>
+          <div><h3 className="text-sm font-semibold">Análisis de brecha</h3>
+            <button className={button} disabled={!empleadoId || brecha.isFetching} onClick={() => brecha.refetch()}>{brecha.isFetching ? 'Analizando…' : 'Analizar brecha'}</button>
             {brecha.data?.perfil && <p className="text-xs text-gray-500">Versión {brecha.data.perfil.numero_version} · desde {brecha.data.perfil.fecha_inicio}</p>}
           </div>
           {brecha.data?.perfil && <button className={button} disabled={generarPdi.isPending || !(brecha.data.brechas || []).some(b => ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha))} onClick={() => generarPdi.mutate()}>

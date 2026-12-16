@@ -9,6 +9,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.models import RrhhContrato, RrhhEmpleado, RrhhPuesto, RrhhDepartamento, RrhhTipoContrato
 from src.dto.rrhh_contrato_dto import RrhhContratoCreate, RrhhContratoUpdate, RrhhContratoListado
 from src.services.rrhh_contrato_query import contratos_vigentes
+from src.services.rrhh_competencias_service import sincronizar_competencias_empleado
 
 
 class RrhhContratoService:
@@ -98,6 +99,10 @@ class RrhhContratoService:
             db.add(obj)
             empleado.estado = {"activo": "activo", "suspendido": "suspendido", "finalizado": "terminado", "cancelado": "terminado"}[data.estado]
             db.add(empleado)
+            await db.flush()
+            contrato_actual = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+            if contrato_actual:
+                await sincronizar_competencias_empleado(db, empleado_id, contrato_actual.puesto_id)
             await db.commit()
             await db.refresh(obj)
             return obj
@@ -177,6 +182,8 @@ class RrhhContratoService:
             contrato_actual = (await contratos_vigentes(
                 db, [obj.empleado_id], date.today()
             )).get(obj.empleado_id)
+            if empleado and contrato_actual:
+                await sincronizar_competencias_empleado(db, obj.empleado_id, contrato_actual.puesto_id)
             if empleado:
                 empleado.estado = (
                     "terminado" if contrato_actual is None
