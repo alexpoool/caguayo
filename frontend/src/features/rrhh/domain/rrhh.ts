@@ -94,6 +94,7 @@ export type RrhhEscalaCompetencia = { id: number; nombre: string; tipo: string }
 export type RrhhNivelCompetencia = { id: number; escala_id: number; etiqueta: string; codigo: string; orden: number };
 export type RrhhCompetenciaEmpleado = {
   id: number; competencia_id: number; escala_id: number; nivel_id?: number | null;
+  nivel_requerido_id?: number; nivel_requerido?: string; perfil_id?: number;
   estado_valoracion: string; fecha_valoracion?: string | null; fuente: string;
 };
 export type RrhhHistorialCompetencia = {
