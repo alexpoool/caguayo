@@ -15,6 +15,7 @@ from src.models import (
     RrhhCompetenciaEmpleado, RrhhHistorialCompetencia, RrhhEmpleado,
     RrhhPuesto, RrhhEvidenciaCompetencia, RrhhPlanDesarrollo,
     RrhhAccionDesarrollo, RrhhCurso, RrhhCursoCompetencia, RrhhContrato,
+    Usuario, Funcionalidad, GrupoFuncionalidad,
 )
 from src.utils.auth import require_funcionalidad, verify_auth
 from src.services.rrhh_competencias_service import sincronizar_competencias_empleado
@@ -99,6 +100,30 @@ async def _get(db, model, item_id: int):
     if item is None:
         raise HTTPException(404, "Registro no encontrado")
     return item
+
+
+async def _assert_pdi_employee_scope(db: AsyncSession, usuario: dict, empleado_id: int):
+    """Limita el PDI al departamento del usuario, salvo permiso administrador."""
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    account = await db.get(Usuario, usuario.get("id_usuario"))
+    if account is None:
+        raise HTTPException(403, "No se pudo resolver el usuario de RR.HH.")
+    stmt = (
+        select(Funcionalidad.nombre)
+        .join(GrupoFuncionalidad,
+              GrupoFuncionalidad.id_funcionalidad == Funcionalidad.id_funcionalidad)
+        .where(GrupoFuncionalidad.id_grupo == account.id_grupo)
+    )
+    permissions = set((await db.exec(stmt)).all())
+    if "rrhh_pdi_admin" in permissions:
+        return
+    actor = (await db.exec(select(RrhhEmpleado).where(
+        RrhhEmpleado.carnet_identidad == account.ci
+    ))).first()
+    if actor is None or actor.departamento_id is None:
+        raise HTTPException(403, "El usuario no tiene un expediente y departamento asignado.")
+    if empleado.departamento_id != actor.departamento_id:
+        raise HTTPException(403, "No tiene acceso al PDI de otro departamento.")
 
 
 @router.get("/catalogo")
@@ -492,7 +517,11 @@ async def eliminar_evidencia(evidencia_id: int, _user=Depends(permiso), db: Asyn
 
 
 @router.get("/empleados/{empleado_id}/brecha")
-async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depends(get_session)):
+async def brecha_competencias_empleado(
+    empleado_id: int,
+    usuario: dict = Depends(require_funcionalidad("rrhh_competencias")),
+    db: AsyncSession = Depends(get_session),
+):
     """Compara valoración vigente con el perfil de puesto vigente."""
     empleado = await _get(db, RrhhEmpleado, empleado_id)
     if not empleado.puesto_id:
@@ -611,10 +640,11 @@ async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
 @router.post("/empleados/{empleado_id}/pdi/generar-desde-brechas", status_code=201)
 async def generar_pdi_desde_brechas(
     empleado_id: int,
-    _user=Depends(require_funcionalidad("rrhh_pdi_admin")),
+    usuario: dict = Depends(require_funcionalidad("rrhh_pdi_admin")),
     db: AsyncSession = Depends(get_session),
 ):
     """Crea un PDI borrador y acciones para las brechas del perfil vigente."""
+    await _assert_pdi_employee_scope(db, usuario, empleado_id)
     empleado = await _get(db, RrhhEmpleado, empleado_id)
     if not empleado.puesto_id:
         raise HTTPException(409, "El empleado no tiene un puesto asignado")
