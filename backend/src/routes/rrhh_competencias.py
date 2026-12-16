@@ -525,12 +525,11 @@ async def brecha_competencias_empleado(
     contrato = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
     puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
     if not puesto_id:
-        return {"empleado_id": empleado_id, "perfil": None, "resumen": {}
+        return {"empleado_id": empleado_id, "perfil": None, "resumen": {
             "total": 0, "cubiertas": 0, "brechas": 0, "sin_valoracion": 0,
             "no_comparables": 0, "porcentaje_cobertura": 0,
         }, "brechas": []}
 
-    hoy = date.today()
     perfil = (await db.exec(
         select(RrhhPerfilPuesto).where(RrhhPerfilPuesto.puesto_id == puesto_id)
     )).first()
