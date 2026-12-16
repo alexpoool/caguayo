@@ -7,6 +7,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 
 revision: str = "rrhh_perfil_puesto_sin_versiones"
@@ -19,7 +20,7 @@ def upgrade() -> None:
     # Preserve the exact profile and requirements that originated each PDI.
     op.add_column(
         "rrhh_planes_desarrollo",
-        sa.Column("perfil_puesto_snapshot", sa.dialects.postgresql.JSONB(), nullable=True),
+        sa.Column("perfil_puesto_snapshot", postgresql.JSONB(), nullable=True),
     )
     op.execute(sa.text("""
         UPDATE rrhh_planes_desarrollo AS p
