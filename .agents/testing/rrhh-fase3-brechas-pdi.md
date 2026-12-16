@@ -8,3 +8,11 @@
 - Rechazar PDI duplicado abierto para el mismo empleado/perfil.
 - Verificar que la generación no inscriba ni certifique automáticamente.
 - Ejecutar `bash scripts/check_migrations.sh`; esta fase no añade migraciones.
+
+
+## Integridad de generación del PDI
+
+Las acciones de desarrollo requieren `plan_id`. La implementación debe crear
+primero el plan y después construir las acciones vinculadas al identificador
+persistido. La selección de valoraciones debe ser determinista y priorizar la
+valoración más reciente. La generación ocurre únicamente por petición explícita.

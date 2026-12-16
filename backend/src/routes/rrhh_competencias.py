@@ -15,6 +15,7 @@ from src.models import (
     RrhhCompetenciaEmpleado, RrhhHistorialCompetencia, RrhhEmpleado,
     RrhhPuesto, RrhhEvidenciaCompetencia, RrhhPlanDesarrollo,
     RrhhAccionDesarrollo, RrhhCurso, RrhhCursoCompetencia, RrhhContrato,
+    Usuario, Funcionalidad, GrupoFuncionalidad,
 )
 from src.utils.auth import require_funcionalidad, verify_auth
 from src.services.rrhh_competencias_service import sincronizar_competencias_empleado
@@ -99,6 +100,30 @@ async def _get(db, model, item_id: int):
     if item is None:
         raise HTTPException(404, "Registro no encontrado")
     return item
+
+
+async def _assert_pdi_employee_scope(db: AsyncSession, usuario: dict, empleado_id: int):
+    """Limita el PDI al departamento del usuario, salvo permiso administrador."""
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    account = await db.get(Usuario, usuario.get("id_usuario"))
+    if account is None:
+        raise HTTPException(403, "No se pudo resolver el usuario de RR.HH.")
+    stmt = (
+        select(Funcionalidad.nombre)
+        .join(GrupoFuncionalidad,
+              GrupoFuncionalidad.id_funcionalidad == Funcionalidad.id_funcionalidad)
+        .where(GrupoFuncionalidad.id_grupo == account.id_grupo)
+    )
+    permissions = set((await db.exec(stmt)).all())
+    if "rrhh_pdi_admin" in permissions:
+        return
+    actor = (await db.exec(select(RrhhEmpleado).where(
+        RrhhEmpleado.carnet_identidad == account.ci
+    ))).first()
+    if actor is None or actor.departamento_id is None:
+        raise HTTPException(403, "El usuario no tiene un expediente y departamento asignado.")
+    if empleado.departamento_id != actor.departamento_id:
+        raise HTTPException(403, "No tiene acceso al PDI de otro departamento.")
 
 
 @router.get("/catalogo")
@@ -492,7 +517,11 @@ async def eliminar_evidencia(evidencia_id: int, _user=Depends(permiso), db: Asyn
 
 
 @router.get("/empleados/{empleado_id}/brecha")
-async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depends(get_session)):
+async def brecha_competencias_empleado(
+    empleado_id: int,
+    usuario: dict = Depends(require_funcionalidad("rrhh_competencias")),
+    db: AsyncSession = Depends(get_session),
+):
     """Compara valoración vigente con el perfil de puesto vigente."""
     empleado = await _get(db, RrhhEmpleado, empleado_id)
     if not empleado.puesto_id:
@@ -611,10 +640,11 @@ async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
 @router.post("/empleados/{empleado_id}/pdi/generar-desde-brechas", status_code=201)
 async def generar_pdi_desde_brechas(
     empleado_id: int,
-    _user=Depends(require_funcionalidad("rrhh_pdi_admin")),
+    usuario: dict = Depends(require_funcionalidad("rrhh_pdi_admin")),
     db: AsyncSession = Depends(get_session),
 ):
     """Crea un PDI borrador y acciones para las brechas del perfil vigente."""
+    await _assert_pdi_employee_scope(db, usuario, empleado_id)
     empleado = await _get(db, RrhhEmpleado, empleado_id)
     if not empleado.puesto_id:
         raise HTTPException(409, "El empleado no tiene un puesto asignado")
@@ -640,7 +670,18 @@ async def generar_pdi_desde_brechas(
     valoraciones = (await db.exec(select(RrhhCompetenciaEmpleado).where(
         RrhhCompetenciaEmpleado.empleado_id == empleado_id
     ))).all()
-    acciones = []
+    # La generación vuelve a consultar las valoraciones vigentes; el análisis
+    # de brecha sigue siendo una acción explícita del usuario y no se persiste
+    # ni se recalcula en segundo plano.
+    valoraciones = sorted(
+        valoraciones,
+        key=lambda item: (
+            item.fecha_valoracion or date.min,
+            item.updated_at or item.created_at,
+        ),
+        reverse=True,
+    )
+    acciones_data = []
     for requisito in requisitos:
         valoracion = next((v for v in valoraciones
             if v.competencia_id == requisito.competencia_id
@@ -648,7 +689,7 @@ async def generar_pdi_desde_brechas(
             and v.estado_valoracion == "VIGENTE"), None)
         nivel_actual = await db.get(RrhhNivelEscala, valoracion.nivel_id) if valoracion and valoracion.nivel_id else None
         nivel_objetivo = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
-        if nivel_actual and nivel_actual.orden >= nivel_objetivo.orden:
+        if nivel_actual and nivel_actual.escala_id == requisito.escala_id and nivel_actual.orden >= nivel_objetivo.orden:
             continue
         competencia = await _get(db, RrhhCompetencia, requisito.competencia_id)
         curso_rel = (await db.exec(select(RrhhCursoCompetencia).join(
@@ -658,19 +699,18 @@ async def generar_pdi_desde_brechas(
             RrhhCursoCompetencia.escala_id == requisito.escala_id,
             RrhhCurso.activo == True,
         ).order_by(RrhhCurso.nombre))).first()
-        curso_id = curso_rel.curso_id if curso_rel else None
         actual = nivel_actual.etiqueta if nivel_actual else "Sin valoración vigente"
-        acciones.append(RrhhAccionDesarrollo(
-            descripcion=(
+        acciones_data.append({
+            "descripcion": (
                 f"Desarrollar {competencia.nombre}: nivel actual {actual}; "
                 f"nivel requerido {nivel_objetivo.etiqueta}."
             ),
-            competencia_id=competencia.id,
-            curso_id=curso_id,
-            estado="PENDIENTE",
-        ))
+            "competencia_id": competencia.id,
+            "curso_id": curso_rel.curso_id if curso_rel else None,
+            "estado": "PENDIENTE",
+        })
 
-    if not acciones:
+    if not acciones_data:
         raise HTTPException(409, "No existen brechas pendientes para generar un PDI")
     plan = RrhhPlanDesarrollo(
         empleado_id=empleado_id, version_perfil_id=perfil.id,
@@ -679,9 +719,11 @@ async def generar_pdi_desde_brechas(
     )
     db.add(plan)
     await db.flush()
-    for accion in acciones:
-        accion.plan_id = plan.id
-        db.add(accion)
+    acciones = [
+        RrhhAccionDesarrollo(plan_id=plan.id, **data)
+        for data in acciones_data
+    ]
+    db.add_all(acciones)
     await db.commit()
     await db.refresh(plan)
     return {"plan": plan, "acciones_creadas": len(acciones)}
