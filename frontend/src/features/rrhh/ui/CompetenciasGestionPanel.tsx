@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Modal } from '@/shared/ui/components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 
@@ -25,6 +26,9 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   const [escalaId, setEscalaId] = useState('');
   const [requisito, setRequisito] = useState({ competencia_id: '', nivel_requerido_id: '', peso: '100', criticidad: 'MEDIA', obligatoria: true });
   const [valoracionId, setValoracionId] = useState<number | null>(null);
+  const [requisitoOpen, setRequisitoOpen] = useState(false);
+  const [valoracionOpen, setValoracionOpen] = useState(false);
+  const [evidenciasOpen, setEvidenciasOpen] = useState(false);
   const [evidencia, setEvidencia] = useState({ tipo: 'DOCUMENTO', nombre_archivo: '', referencia_documento: '', descripcion: '', fecha_emision: '', fecha_vencimiento: '' });
   const [valoracion, setValoracion] = useState({ nivel_id: '', estado_valoracion: 'NO_EVALUADO', fuente: 'MANUAL', fecha_valoracion: new Date().toISOString().slice(0, 10), observaciones: '' });
 
@@ -92,77 +96,70 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
     onError: (e: Error) => toast.error(e.message),
   });
 
-  return <section className="grid gap-5 xl:grid-cols-2">
-    <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <div><h2 className="font-semibold text-gray-900">Perfiles por puesto</h2><p className="text-xs text-gray-500">Crea versiones, define requisitos y publica perfiles.</p></div>
-      {soloPerfiles ? <p className="text-sm text-gray-600">Puesto seleccionado: <strong>{(puestos.data || []).find(p => p.id_puesto === puestoInicial)?.nombre || `#${puestoInicial}`}</strong></p> : <label className="block text-sm">Puesto<select className={input} value={puestoId} onChange={e => { setPuestoId(e.target.value); setPerfilId(null); }}><option value="">Seleccionar puesto</option>{(puestos.data || []).map(p => <option key={p.id_puesto} value={p.id_puesto}>{p.nombre}{p.departamento_nombre ? ` · ${p.departamento_nombre}` : ""}</option>)}</select></label>}
-      <button className={button} disabled={!puestoId || crearPerfil.isPending} onClick={() => crearPerfil.mutate()}>Crear nueva versión</button>
-      <div className="space-y-2">{(perfiles.data || []).map(p => <button key={p.id} onClick={() => setPerfilId(p.id)} className={`w-full rounded-lg border p-3 text-left text-sm ${perfilId === p.id ? 'border-brand-500 bg-brand-50' : 'border-gray-200'}`}>Versión {p.numero_version} · {p.estado} · {p.fecha_inicio}</button>)}</div>
-      {detalle.data && <div className="space-y-3 border-t pt-3">
-        <div className="flex items-center justify-between"><h3 className="font-medium">Versión {detalle.data.perfil.numero_version}</h3><span className="text-xs text-gray-500">{detalle.data.perfil.estado}</span></div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <select className={input} value={requisito.competencia_id} onChange={e => setRequisito({ ...requisito, competencia_id: e.target.value })}><option value="">Competencia</option>{(competencias.data || []).map(c => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}</option>)}</select>
-          <select className={input} value={escalaId} onChange={e => setEscalaId(e.target.value)}><option value="">Escala</option>{(escalas.data || []).map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select>
-          <select className={input} value={requisito.nivel_requerido_id} onChange={e => setRequisito({ ...requisito, nivel_requerido_id: e.target.value })}><option value="">Nivel requerido</option>{(niveles.data || []).map(n => <option key={n.id} value={n.id}>{n.codigo} · {n.etiqueta}</option>)}</select>
-          <input className={input} type="number" min="0" max="100" step="0.01" placeholder="Peso %" value={requisito.peso} onChange={e => setRequisito({ ...requisito, peso: e.target.value })} />
+  return <section className="space-y-5">
+    <div className="grid gap-5 xl:grid-cols-2">
+      <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <div><h2 className="font-semibold text-gray-900">Perfiles por puesto</h2><p className="text-xs text-gray-500">Versiones del perfil y competencias requeridas.</p></div>
+        {soloPerfiles ? <p className="text-sm text-gray-600">Puesto seleccionado: <strong>{(puestos.data || []).find(p => p.id_puesto === puestoInicial)?.nombre || `#${puestoInicial}`}</strong></p> : <label className="block text-sm">Puesto<select className={input} value={puestoId} onChange={e => { setPuestoId(e.target.value); setPerfilId(null); }}><option value="">Seleccionar puesto</option>{(puestos.data || []).map(p => <option key={p.id_puesto} value={p.id_puesto}>{p.nombre}{p.departamento_nombre ? ` · ${p.departamento_nombre}` : ''}</option>)}</select></label>}
+        <div className="flex justify-end"><button className={button} disabled={!puestoId || crearPerfil.isPending} onClick={() => crearPerfil.mutate()}>Nueva versión</button></div>
+        <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Versión</th><th className="p-3">Inicio</th><th className="p-3">Estado</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{(perfiles.data || []).map(p => <tr key={p.id} className={perfilId === p.id ? 'bg-brand-50' : ''}><td className="p-3 font-medium">#{p.numero_version}</td><td className="p-3">{p.fecha_inicio}</td><td className="p-3">{p.estado}</td><td className="p-3 text-right"><button type="button" onClick={() => setPerfilId(p.id)} className="text-brand-700 hover:underline">Ver requisitos</button></td></tr>)}{!(perfiles.data || []).length && <tr><td colSpan={4} className="p-5 text-center text-gray-500">No hay versiones creadas.</td></tr>}</tbody></table></div>
+        {detalle.data && <div className="space-y-3 border-t pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-medium">Requisitos · versión {detalle.data.perfil.numero_version}</h3><p className="text-xs text-gray-500">{detalle.data.perfil.estado}</p></div>{detalle.data.perfil.estado === 'BORRADOR' && <button className={button} onClick={() => setRequisitoOpen(true)}>Añadir competencia</button>}</div>
+          <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Nivel requerido</th><th className="p-3">Peso</th><th className="p-3">Criticidad</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{detalle.data.requisitos.map(r => <tr key={r.id}><td className="p-3">{competencias.data?.find(c => c.id === r.competencia_id)?.nombre || `Competencia #${r.competencia_id}`}</td><td className="p-3">#{r.nivel_requerido_id}</td><td className="p-3">{r.peso ?? '—'}</td><td className="p-3">{r.criticidad}</td><td className="p-3 text-right">{detalle.data?.perfil.estado === 'BORRADOR' && <button className="text-red-600 hover:underline" onClick={() => quitar.mutate(r.id)}>Quitar</button>}</td></tr>)}{!detalle.data.requisitos.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">El perfil todavía no tiene competencias requeridas.</td></tr>}</tbody></table></div>
+          {detalle.data.perfil.estado === 'BORRADOR' && <div className="flex justify-end"><button className={button} disabled={!detalle.data.requisitos.length || publicar.isPending} onClick={() => publicar.mutate()}>Publicar versión</button></div>}
+        </div>}
+      </div>
+
+      {!soloPerfiles && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <div><h2 className="font-semibold text-gray-900">Competencias del empleado</h2><p className="text-xs text-gray-500">Consulta niveles demostrados, evidencia y brechas del puesto.</p></div>
+        <label className="block text-sm">Empleado<select className={input} value={empleadoId} onChange={e => { setEmpleadoId(e.target.value); setValoracionId(null); }}><option value="">Seleccionar empleado</option>{(empleados.data || []).map(e => <option key={e.id} value={e.id}>{e.codigo_empleado ? `${e.codigo_empleado} · ` : ''}{e.nombre} {e.apellido}</option>)}</select></label>
+        <div className="flex justify-end"><button className={button} disabled={!empleadoId} onClick={() => { setValoracion({ nivel_id: '', estado_valoracion: 'NO_EVALUADO', fuente: 'MANUAL', fecha_valoracion: new Date().toISOString().slice(0, 10), observaciones: '' }); setValoracionOpen(true); }}>Registrar valoración</button></div>
+        <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Estado</th><th className="p-3">Nivel</th><th className="p-3">Fecha</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{(valoraciones.data || []).map(v => <tr key={v.id}><td className="p-3 font-medium">{competencias.data?.find(c => c.id === v.competencia_id)?.nombre || `#${v.competencia_id}`}</td><td className="p-3">{v.estado_valoracion}</td><td className="p-3">#{v.nivel_id ?? '—'}</td><td className="p-3">{v.fecha_valoracion || '—'}</td><td className="p-3 text-right"><div className="inline-flex gap-3"><button type="button" className="text-brand-700 hover:underline" onClick={() => { setValoracionId(v.id); setValoracion({ nivel_id: v.nivel_id ? String(v.nivel_id) : '', estado_valoracion: v.estado_valoracion, fuente: v.fuente || 'MANUAL', fecha_valoracion: v.fecha_valoracion || '', observaciones: v.observaciones || '' }); setEscalaId(String(v.escala_id)); setValoracionOpen(true); }}>Editar</button><button type="button" className="text-brand-700 hover:underline" onClick={() => { setValoracionId(v.id); setEscalaId(String(v.escala_id)); setEvidenciasOpen(true); }}>Evidencias</button></div></td></tr>)}{!(valoraciones.data || []).length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">{empleadoId ? 'No hay competencias valoradas.' : 'Selecciona un empleado para consultar sus competencias.'}</td></tr>}</tbody></table></div>
+        <div className="space-y-3 border-t pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Análisis de brecha</h3><p className="text-xs text-gray-500">El análisis se ejecuta únicamente cuando el usuario lo solicita.</p></div><button className={button} disabled={!empleadoId || brecha.isFetching} onClick={() => brecha.refetch()}>{brecha.isFetching ? 'Analizando…' : 'Analizar brecha'}</button></div>
+          {brecha.data?.perfil && <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-gray-500">Perfil versión {brecha.data.perfil.numero_version} · desde {brecha.data.perfil.fecha_inicio}</p><button className={button} disabled={generarPdi.isPending || !(brecha.data.brechas || []).some(b => ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha))} onClick={() => generarPdi.mutate()}>{generarPdi.isPending ? 'Generando…' : 'Crear PDI desde brechas'}</button></div>}
+          {brecha.data?.resumen && <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{[['Requisitos',brecha.data.resumen.total],['Cubiertas',brecha.data.resumen.cubiertas],['Brechas',brecha.data.resumen.brechas],['Sin evaluar',brecha.data.resumen.sin_valoracion],['Cobertura',`${Number(brecha.data.resumen.porcentaje_cobertura).toFixed(1)}%`]].map(([label,value]) => <div key={String(label)} className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">{label}</p><strong>{value}</strong></div>)}</div>}
+          <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Actual</th><th className="p-3">Requerido</th><th className="p-3">Resultado</th></tr></thead><tbody className="divide-y">{(brecha.data?.brechas || []).map(b => <tr key={b.competencia_id}><td className="p-3">{b.competencia}</td><td className="p-3">{b.nivel_actual || '—'}</td><td className="p-3">{b.nivel_requerido}</td><td className="p-3">{b.tipo_brecha === 'CUBIERTA' ? 'Cubierta' : b.tipo_brecha === 'BRECHA' ? `Déficit ${Math.abs(b.brecha_niveles || 0)} nivel(es)` : b.tipo_brecha === 'SIN_VALORACION' ? 'Sin valoración' : 'No comparable'}</td></tr>)}</tbody></table></div>
+          <div className="border-t pt-3"><h3 className="mb-2 text-sm font-semibold">Historial</h3>{(historial.data || []).map(h => <p key={h.id} className="border-b py-2 text-xs text-gray-600">{new Date(h.fecha_cambio).toLocaleString()} · {h.estado_anterior || 'Nueva'} → {h.estado_nuevo} · {h.fuente}</p>)}</div>
         </div>
-        {detalle.data.perfil.estado === 'BORRADOR' && <button className={button} disabled={!requisito.competencia_id || !escalaId || !requisito.nivel_requerido_id || agregar.isPending} onClick={() => agregar.mutate()}>Añadir requisito</button>}
-        <ul className="divide-y">{detalle.data.requisitos.map(r => <li key={r.id} className="flex items-center justify-between gap-2 py-2 text-sm"><span>{competencias.data?.find(c => c.id === r.competencia_id)?.nombre || `Competencia #${r.competencia_id}`} · nivel #{r.nivel_requerido_id}</span>{detalle.data?.perfil.estado === 'BORRADOR' && <button className="text-red-600" onClick={() => quitar.mutate(r.id)}>Quitar</button>}</li>)}</ul>
-        {detalle.data.perfil.estado === 'BORRADOR' && <button className={button} disabled={!detalle.data.requisitos.length || publicar.isPending} onClick={() => publicar.mutate()}>Publicar versión</button>}
       </div>}
     </div>
-    {!soloPerfiles && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <div><h2 className="font-semibold text-gray-900">Valoraciones del empleado</h2><p className="text-xs text-gray-500">Las modificaciones conservan estado anterior y nuevo en el historial.</p></div>
-      <label className="block text-sm">Empleado<select className={input} value={empleadoId} onChange={e => { setEmpleadoId(e.target.value); setValoracionId(null); }}><option value="">Seleccionar empleado</option>{(empleados.data || []).map(e => <option key={e.id} value={e.id}>{e.codigo_empleado ? `${e.codigo_empleado} · ` : ""}{e.nombre} {e.apellido}</option>)}</select></label>
-      <div className="space-y-2">{(valoraciones.data || []).map(v => <button key={v.id} onClick={() => { setValoracionId(v.id); setValoracion({ nivel_id: v.nivel_id ? String(v.nivel_id) : '', estado_valoracion: v.estado_valoracion, fuente: v.fuente || 'MANUAL', fecha_valoracion: v.fecha_valoracion || '', observaciones: v.observaciones || '' }); setEscalaId(String(v.escala_id)); }} className={`w-full rounded-lg border p-3 text-left text-sm ${valoracionId === v.id ? 'border-brand-500 bg-brand-50' : 'border-gray-200'}`}>Competencia #{v.competencia_id} · {v.estado_valoracion} · nivel {v.nivel_id ?? '—'}</button>)}</div>
-      {valoracionId !== null && <div className="space-y-2 border-t pt-3">
+
+    <Modal isOpen={requisitoOpen} onClose={() => setRequisitoOpen(false)} className="!max-w-xl">
+      <form className="space-y-3 p-6" onSubmit={e => { e.preventDefault(); agregar.mutate(); }}>
+        <h3 className="text-lg font-semibold">Añadir competencia requerida</h3>
+        <select required className={input} value={requisito.competencia_id} onChange={e => setRequisito({ ...requisito, competencia_id: e.target.value })}><option value="">Competencia</option>{(competencias.data || []).map(c => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}</option>)}</select>
+        <select required className={input} value={escalaId} onChange={e => setEscalaId(e.target.value)}><option value="">Escala</option>{(escalas.data || []).map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select>
+        <select required className={input} value={requisito.nivel_requerido_id} onChange={e => setRequisito({ ...requisito, nivel_requerido_id: e.target.value })}><option value="">Nivel requerido</option>{(niveles.data || []).map(n => <option key={n.id} value={n.id}>{n.codigo} · {n.etiqueta}</option>)}</select>
+        <input className={input} type="number" min="0" max="100" step="0.01" placeholder="Peso %" value={requisito.peso} onChange={e => setRequisito({ ...requisito, peso: e.target.value })} />
+        <div className="flex justify-end gap-2"><button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => setRequisitoOpen(false)}>Cancelar</button><button className={button} disabled={!requisito.competencia_id || !escalaId || !requisito.nivel_requerido_id || agregar.isPending}>Guardar</button></div>
+      </form>
+    </Modal>
+
+    <Modal isOpen={valoracionOpen} onClose={() => setValoracionOpen(false)} className="!max-w-xl">
+      <div className="space-y-3 p-6"><h3 className="text-lg font-semibold">{valoracionId ? 'Editar valoración' : 'Registrar valoración'}</h3>
         <select className={input} value={valoracion.estado_valoracion} onChange={e => setValoracion({ ...valoracion, estado_valoracion: e.target.value, nivel_id: e.target.value === 'VIGENTE' ? valoracion.nivel_id : '' })}><option value="VIGENTE">Vigente</option><option value="NO_EVALUADO">No evaluado</option><option value="SIN_EVIDENCIA">Sin evidencia</option><option value="PENDIENTE_VALIDACION">Pendiente de validación</option></select>
         {valoracion.estado_valoracion === 'VIGENTE' && <select className={input} value={valoracion.nivel_id} onChange={e => setValoracion({ ...valoracion, nivel_id: e.target.value })}><option value="">Seleccionar nivel</option>{(niveles.data || []).map(n => <option key={n.id} value={n.id}>{n.codigo} · {n.etiqueta}</option>)}</select>}
         <input className={input} value={valoracion.fuente} onChange={e => setValoracion({ ...valoracion, fuente: e.target.value })} placeholder="Fuente" />
         <input className={input} type="date" value={valoracion.fecha_valoracion} onChange={e => setValoracion({ ...valoracion, fecha_valoracion: e.target.value })} />
         <textarea className={input} rows={2} value={valoracion.observaciones} onChange={e => setValoracion({ ...valoracion, observaciones: e.target.value })} placeholder="Observaciones" />
-        <button className={button} disabled={actualizar.isPending || (valoracion.estado_valoracion === 'VIGENTE' && !valoracion.nivel_id)} onClick={() => actualizar.mutate()}>Guardar valoración</button>
-      </div>}
-        <div className="space-y-3 border-t pt-3">
-          <h3 className="text-sm font-semibold">Evidencias documentales (metadatos)</h3>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <input className={input} placeholder="Tipo de evidencia" value={evidencia.tipo} onChange={e => setEvidencia({ ...evidencia, tipo: e.target.value })} />
-            <input className={input} placeholder="Nombre del documento" value={evidencia.nombre_archivo} onChange={e => setEvidencia({ ...evidencia, nombre_archivo: e.target.value })} />
-            <input className={input} placeholder="Referencia documental" value={evidencia.referencia_documento} onChange={e => setEvidencia({ ...evidencia, referencia_documento: e.target.value })} />
-            <input className={input} type="date" aria-label="Fecha de emisión" value={evidencia.fecha_emision} onChange={e => setEvidencia({ ...evidencia, fecha_emision: e.target.value })} />
-            <input className={input} type="date" aria-label="Fecha de vencimiento" value={evidencia.fecha_vencimiento} onChange={e => setEvidencia({ ...evidencia, fecha_vencimiento: e.target.value })} />
-          </div>
-          <textarea className={input} rows={2} placeholder="Descripción de la evidencia" value={evidencia.descripcion} onChange={e => setEvidencia({ ...evidencia, descripcion: e.target.value })} />
-          <button className={button} disabled={!evidencia.tipo.trim() || crearEvidencia.isPending} onClick={() => crearEvidencia.mutate()}>Registrar evidencia</button>
-          <ul className="divide-y">{(evidencias.data || []).map(ev => <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"><span>{ev.tipo} · {ev.nombre_archivo || ev.referencia_documento || ev.descripcion || 'Sin descripción'} · {ev.validada ? 'Validada' : 'Pendiente'}</span><span className="flex gap-2">{!ev.validada && <button className="text-brand-700" onClick={() => validarEvidencia.mutate(ev.id)}>Validar</button>}<button className="text-red-600" onClick={() => eliminarEvidencia.mutate(ev.id)}>Eliminar</button></span></li>)}</ul>
-        </div>
-      <div className="space-y-3 border-t pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div><h3 className="text-sm font-semibold">Análisis de brecha</h3>
-            <button className={button} disabled={!empleadoId || brecha.isFetching} onClick={() => brecha.refetch()}>{brecha.isFetching ? 'Analizando…' : 'Analizar brecha'}</button>
-            {brecha.data?.perfil && <p className="text-xs text-gray-500">Versión {brecha.data.perfil.numero_version} · desde {brecha.data.perfil.fecha_inicio}</p>}
-          </div>
-          {brecha.data?.perfil && <button className={button} disabled={generarPdi.isPending || !(brecha.data.brechas || []).some(b => ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha))} onClick={() => generarPdi.mutate()}>
-            {generarPdi.isPending ? 'Generando…' : 'Crear PDI desde brechas'}
-          </button>}
-        </div>
-        {brecha.data?.resumen && <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          <div className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">Requisitos</p><strong>{brecha.data.resumen.total}</strong></div>
-          <div className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">Cubiertas</p><strong>{brecha.data.resumen.cubiertas}</strong></div>
-          <div className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">Brechas</p><strong>{brecha.data.resumen.brechas}</strong></div>
-          <div className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">Sin evaluar</p><strong>{brecha.data.resumen.sin_valoracion}</strong></div>
-          <div className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">Cobertura</p><strong>{Number(brecha.data.resumen.porcentaje_cobertura).toFixed(1)}%</strong></div>
-        </div>}
-        {!brecha.data?.perfil && <p className="text-xs text-gray-500">El empleado no tiene un perfil vigente asociado a su puesto.</p>}
-        <ul className="divide-y">{(brecha.data?.brechas || []).map(b => <li key={b.competencia_id} className="space-y-1 py-2 text-xs">
-          <div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{b.competencia} · {b.criticidad}{b.obligatoria ? ' · Obligatoria' : ''}</span>
-            <span>{b.tipo_brecha === 'CUBIERTA' ? 'Nivel cubierto' : b.tipo_brecha === 'BRECHA' ? `Déficit: ${Math.abs(b.brecha_niveles || 0)} nivel(es)` : b.tipo_brecha === 'SIN_VALORACION' ? 'Sin valoración' : 'Escala no comparable'}</span>
-          </div>
-          <p className="text-gray-500">Actual: {b.nivel_actual || '—'} · Requerido: {b.nivel_requerido}</p>
-          {b.cursos_recomendados.length > 0 && <p className="text-gray-500">Cursos relacionados: {b.cursos_recomendados.map(x => x.nombre).join(', ')}</p>}
-        </li>)}</ul>
+        <div className="flex justify-end gap-2"><button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => setValoracionOpen(false)}>Cancelar</button><button className={button} disabled={actualizar.isPending || (valoracion.estado_valoracion === 'VIGENTE' && !valoracion.nivel_id)} onClick={() => actualizar.mutate()}>Guardar valoración</button></div>
       </div>
-      <div className="border-t pt-3"><h3 className="mb-2 text-sm font-semibold">Historial</h3>{(historial.data || []).slice(0, 8).map(h => <p key={h.id} className="border-b py-2 text-xs text-gray-600">{new Date(h.fecha_cambio).toLocaleString()} · {h.estado_anterior || 'Nueva'} → {h.estado_nuevo} · {h.fuente}</p>)}</div>
-    </div>}
+    </Modal>
+
+    <Modal isOpen={evidenciasOpen} onClose={() => setEvidenciasOpen(false)} className="!max-w-2xl">
+      <div className="space-y-4 p-6"><h3 className="text-lg font-semibold">Evidencias de la valoración</h3>
+        <form className="grid gap-2 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); crearEvidencia.mutate(); }}>
+          <input required className={input} placeholder="Tipo de evidencia" value={evidencia.tipo} onChange={e => setEvidencia({ ...evidencia, tipo: e.target.value })} />
+          <input className={input} placeholder="Nombre del documento" value={evidencia.nombre_archivo} onChange={e => setEvidencia({ ...evidencia, nombre_archivo: e.target.value })} />
+          <input className={input} placeholder="Referencia documental" value={evidencia.referencia_documento} onChange={e => setEvidencia({ ...evidencia, referencia_documento: e.target.value })} />
+          <input className={input} type="date" aria-label="Fecha de emisión" value={evidencia.fecha_emision} onChange={e => setEvidencia({ ...evidencia, fecha_emision: e.target.value })} />
+          <input className={input} type="date" aria-label="Fecha de vencimiento" value={evidencia.fecha_vencimiento} onChange={e => setEvidencia({ ...evidencia, fecha_vencimiento: e.target.value })} />
+          <textarea className={input} rows={2} placeholder="Descripción" value={evidencia.descripcion} onChange={e => setEvidencia({ ...evidencia, descripcion: e.target.value })} />
+          <div className="sm:col-span-2 flex justify-end"><button className={button} disabled={crearEvidencia.isPending}>Registrar evidencia</button></div>
+        </form>
+        <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Evidencia</th><th className="p-3">Estado</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{(evidencias.data || []).map(ev => <tr key={ev.id}><td className="p-3">{ev.tipo} · {ev.nombre_archivo || ev.referencia_documento || ev.descripcion || 'Sin descripción'}</td><td className="p-3">{ev.validada ? 'Validada' : 'Pendiente'}</td><td className="p-3 text-right"><span className="inline-flex gap-2">{!ev.validada && <button className="text-brand-700" onClick={() => validarEvidencia.mutate(ev.id)}>Validar</button>}<button className="text-red-600" onClick={() => eliminarEvidencia.mutate(ev.id)}>Eliminar</button></span></td></tr>)}{!(evidencias.data || []).length && <tr><td colSpan={3} className="p-5 text-center text-gray-500">No hay evidencias registradas.</td></tr>}</tbody></table></div>
+      </div>
+    </Modal>
   </section>;
 }
