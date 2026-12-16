@@ -17,6 +17,8 @@ from src.models import (
     RrhhAccionDesarrollo, RrhhCurso, RrhhCursoCompetencia,
 )
 from src.utils.auth import require_funcionalidad, verify_auth
+from src.services.rrhh_competencias_service import sincronizar_competencias_empleado
+from src.services.rrhh_contrato_query import contratos_vigentes
 
 router = APIRouter(prefix="/rrhh/competencias", tags=["rrhh-competencias"], dependencies=[Depends(verify_auth)])
 permiso = require_funcionalidad("rrhh_competencias")
@@ -290,17 +292,70 @@ async def listar_perfiles(puesto_id: Optional[int] = None, db: AsyncSession = De
     return (await db.exec(stmt.order_by(RrhhVersionPerfilPuesto.puesto_id, RrhhVersionPerfilPuesto.numero_version.desc()))).all()
 
 
+@router.post("/empleados/{empleado_id}/sincronizar-puesto")
+async def sincronizar_competencias_puesto(
+    empleado_id: int, _user=Depends(permiso), db: AsyncSession = Depends(get_session)
+):
+    """Asigna al empleado las competencias del perfil de su puesto vigente."""
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    contrato = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+    puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
+    resultado = await sincronizar_competencias_empleado(db, empleado_id, puesto_id)
+    await db.commit()
+    return resultado
+
+
 @router.get("/empleados/{empleado_id}")
 async def perfil_competencias_empleado(empleado_id: int, db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhEmpleado, empleado_id)
-    return (await db.exec(select(RrhhCompetenciaEmpleado).where(RrhhCompetenciaEmpleado.empleado_id == empleado_id).order_by(RrhhCompetenciaEmpleado.competencia_id))).all()
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    contrato = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+    puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
+    if not puesto_id:
+        return []
+    perfil = (await db.exec(select(RrhhVersionPerfilPuesto).where(
+        RrhhVersionPerfilPuesto.puesto_id == puesto_id,
+        RrhhVersionPerfilPuesto.estado == "VIGENTE",
+        RrhhVersionPerfilPuesto.fecha_inicio <= date.today(),
+    ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc()))).first()
+    if not perfil or (perfil.fecha_fin and perfil.fecha_fin < date.today()):
+        return []
+    requisitos = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
+        RrhhPerfilPuestoCompetencia.version_perfil_id == perfil.id
+    ))).all()
+    filas = (await db.exec(select(RrhhCompetenciaEmpleado).where(
+        RrhhCompetenciaEmpleado.empleado_id == empleado_id,
+        RrhhCompetenciaEmpleado.competencia_id.in_([r.competencia_id for r in requisitos]),
+    ).order_by(RrhhCompetenciaEmpleado.competencia_id))).all() if requisitos else []
+    por_id = {r.competencia_id: r for r in requisitos}
+    return [
+        {**item.model_dump(),
+         "nivel_requerido_id": por_id[item.competencia_id].nivel_requerido_id,
+         "escala_id": por_id[item.competencia_id].escala_id,
+         "perfil_id": perfil.id}
+        for item in filas
+    ]
 
 
 @router.post("/empleados/{empleado_id}", status_code=201)
 async def registrar_competencia_empleado(empleado_id: int, payload: ValoracionIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhEmpleado, empleado_id)
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    contrato = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+    puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
+    perfil = (await db.exec(select(RrhhVersionPerfilPuesto).where(
+        RrhhVersionPerfilPuesto.puesto_id == puesto_id,
+        RrhhVersionPerfilPuesto.estado == "VIGENTE",
+        RrhhVersionPerfilPuesto.fecha_inicio <= date.today(),
+    ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc()))).first() if puesto_id else None
+    requisito = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
+        RrhhPerfilPuestoCompetencia.version_perfil_id == perfil.id,
+        RrhhPerfilPuestoCompetencia.competencia_id == payload.competencia_id,
+    ))).first() if perfil else None
+    if not requisito:
+        raise HTTPException(409, "La competencia no pertenece al perfil vigente del puesto")
     await _get(db, RrhhCompetencia, payload.competencia_id)
     escala = await _get(db, RrhhEscalaCompetencia, payload.escala_id)
+    if requisito.escala_id != payload.escala_id:
+        raise HTTPException(422, "La escala debe coincidir con la definida en el perfil del puesto")
     if payload.estado_valoracion not in {"VIGENTE", "NO_EVALUADO", "SIN_EVIDENCIA", "PENDIENTE_VALIDACION"}:
         raise HTTPException(422, "Estado de valoración no válido")
     nivel = None
