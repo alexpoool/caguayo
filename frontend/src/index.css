@@ -2,6 +2,44 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tipografía global del producto. Los documentos imprimibles conservan sus fuentes propias. */
+@layer base {
+  :root {
+    --font-family-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-size-xs: 12px;
+    --font-size-sm: 13px;
+    --font-size-base: 14px;
+    --font-size-lg: 18px;
+    --font-size-xl: 24px;
+    --font-weight-normal: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+  }
+
+  html {
+    font-family: var(--font-family-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body,
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font-family-sans);
+  }
+
+  code,
+  pre,
+  kbd,
+  samp {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  }
+}
+
 /* Mejoras de rendimiento para animaciones */
 @layer utilities {
   /* Altura del shell con fallback para Safari antiguo. */
@@ -13,19 +51,19 @@
   .animate-fade-in-up {
     will-change: transform, opacity;
   }
-  
+
   .animate-slide-in-right {
     will-change: transform, opacity;
   }
-  
+
   .animate-slide-in-left {
     will-change: transform, opacity;
   }
-  
+
   .animate-scale-in {
     will-change: transform, opacity;
   }
-  
+
   /* Optimización para GPU */
   .gpu-accelerated {
     transform: translateZ(0);
@@ -39,16 +77,16 @@
     width: 8px;
     height: 8px;
   }
-  
+
   ::-webkit-scrollbar-track {
     background: #f1f5f9;
   }
-  
+
   ::-webkit-scrollbar-thumb {
     background: #cbd5e1;
     border-radius: 4px;
   }
-  
+
   ::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
   }
@@ -128,6 +166,7 @@ a,
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
 .hide-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
