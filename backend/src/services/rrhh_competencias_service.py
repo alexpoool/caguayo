@@ -19,14 +19,11 @@ async def sincronizar_competencias_empleado(
     Conserva niveles demostrados para competencias compartidas y el historial
     de competencias que dejan de pertenecer al puesto.
     """
-    if not puesto_id:
-        return {"asignadas": 0, "nuevas": 0, "conservadas": 0}
-
-    perfil = (await db.exec(
-        select(RrhhPerfilPuesto).where(RrhhPerfilPuesto.puesto_id == puesto_id)
-    )).first()
-    if not perfil:
-        return {"asignadas": 0, "nuevas": 0, "conservadas": 0}
+    perfil = None
+    if puesto_id:
+        perfil = (await db.exec(
+            select(RrhhPerfilPuesto).where(RrhhPerfilPuesto.puesto_id == puesto_id)
+        )).first()
 
     requisitos = (await db.exec(
         select(RrhhPerfilPuestoCompetencia).where(
@@ -39,7 +36,23 @@ async def sincronizar_competencias_empleado(
         )
     )).all()
     por_competencia = {item.competencia_id: item for item in existentes}
-    nuevas = conservadas = 0
+    requisitos = requisitos if perfil else []
+    requeridas = {item.competencia_id for item in requisitos}
+    nuevas = conservadas = desactivadas = 0
+
+    for item in existentes:
+        if item.activo and item.competencia_id not in requeridas:
+            item.activo = False
+            db.add(RrhhHistorialCompetencia(
+                competencia_empleado_id=item.id,
+                nivel_anterior_id=item.nivel_id,
+                nivel_nuevo_id=item.nivel_id,
+                estado_anterior=item.estado_valoracion,
+                estado_nuevo=item.estado_valoracion,
+                fuente="CAMBIO_PUESTO",
+                observaciones="La competencia dejó de ser requerida por el perfil actual; se conserva su valoración e historial.",
+            ))
+            desactivadas += 1
 
     for requisito in requisitos:
         item = por_competencia.get(requisito.competencia_id)
@@ -65,6 +78,17 @@ async def sincronizar_competencias_empleado(
             continue
 
         conservadas += 1
+        if not item.activo:
+            item.activo = True
+            db.add(RrhhHistorialCompetencia(
+                competencia_empleado_id=item.id,
+                nivel_anterior_id=item.nivel_id,
+                nivel_nuevo_id=item.nivel_id,
+                estado_anterior=item.estado_valoracion,
+                estado_nuevo=item.estado_valoracion,
+                fuente="ASIGNACION_PUESTO",
+                observaciones="La competencia vuelve a ser requerida por el perfil actual del puesto.",
+            ))
         if item.escala_id != requisito.escala_id:
             estado_anterior = item.estado_valoracion
             nivel_anterior = item.nivel_id
@@ -88,5 +112,6 @@ async def sincronizar_competencias_empleado(
         "asignadas": len(requisitos),
         "nuevas": nuevas,
         "conservadas": conservadas,
-        "perfil_id": perfil.id,
+        "desactivadas": desactivadas,
+        "perfil_id": perfil.id if perfil else None,
     }
