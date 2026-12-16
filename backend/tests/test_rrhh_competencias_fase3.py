@@ -22,3 +22,9 @@ def test_pdi_can_be_generated_from_employee_gaps():
         "/rrhh/competencias/empleados/{empleado_id}/pdi/generar-desde-brechas",
         "POST",
     ) in routes
+
+ 
+def test_pdi_action_model_requires_plan_link():
+    from src.models import RrhhAccionDesarrollo
+
+    assert RrhhAccionDesarrollo.model_fields["plan_id"].is_required()
