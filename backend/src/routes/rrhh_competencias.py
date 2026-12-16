@@ -640,7 +640,18 @@ async def generar_pdi_desde_brechas(
     valoraciones = (await db.exec(select(RrhhCompetenciaEmpleado).where(
         RrhhCompetenciaEmpleado.empleado_id == empleado_id
     ))).all()
-    acciones = []
+    # La generación vuelve a consultar las valoraciones vigentes; el análisis
+    # de brecha sigue siendo una acción explícita del usuario y no se persiste
+    # ni se recalcula en segundo plano.
+    valoraciones = sorted(
+        valoraciones,
+        key=lambda item: (
+            item.fecha_valoracion or date.min,
+            item.updated_at or item.created_at,
+        ),
+        reverse=True,
+    )
+    acciones_data = []
     for requisito in requisitos:
         valoracion = next((v for v in valoraciones
             if v.competencia_id == requisito.competencia_id
@@ -648,7 +659,7 @@ async def generar_pdi_desde_brechas(
             and v.estado_valoracion == "VIGENTE"), None)
         nivel_actual = await db.get(RrhhNivelEscala, valoracion.nivel_id) if valoracion and valoracion.nivel_id else None
         nivel_objetivo = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
-        if nivel_actual and nivel_actual.orden >= nivel_objetivo.orden:
+        if nivel_actual and nivel_actual.escala_id == requisito.escala_id and nivel_actual.orden >= nivel_objetivo.orden:
             continue
         competencia = await _get(db, RrhhCompetencia, requisito.competencia_id)
         curso_rel = (await db.exec(select(RrhhCursoCompetencia).join(
@@ -658,19 +669,18 @@ async def generar_pdi_desde_brechas(
             RrhhCursoCompetencia.escala_id == requisito.escala_id,
             RrhhCurso.activo == True,
         ).order_by(RrhhCurso.nombre))).first()
-        curso_id = curso_rel.curso_id if curso_rel else None
         actual = nivel_actual.etiqueta if nivel_actual else "Sin valoración vigente"
-        acciones.append(RrhhAccionDesarrollo(
-            descripcion=(
+        acciones_data.append({
+            "descripcion": (
                 f"Desarrollar {competencia.nombre}: nivel actual {actual}; "
                 f"nivel requerido {nivel_objetivo.etiqueta}."
             ),
-            competencia_id=competencia.id,
-            curso_id=curso_id,
-            estado="PENDIENTE",
-        ))
+            "competencia_id": competencia.id,
+            "curso_id": curso_rel.curso_id if curso_rel else None,
+            "estado": "PENDIENTE",
+        })
 
-    if not acciones:
+    if not acciones_data:
         raise HTTPException(409, "No existen brechas pendientes para generar un PDI")
     plan = RrhhPlanDesarrollo(
         empleado_id=empleado_id, version_perfil_id=perfil.id,
@@ -679,9 +689,11 @@ async def generar_pdi_desde_brechas(
     )
     db.add(plan)
     await db.flush()
-    for accion in acciones:
-        accion.plan_id = plan.id
-        db.add(accion)
+    acciones = [
+        RrhhAccionDesarrollo(plan_id=plan.id, **data)
+        for data in acciones_data
+    ]
+    db.add_all(acciones)
     await db.commit()
     await db.refresh(plan)
     return {"plan": plan, "acciones_creadas": len(acciones)}
