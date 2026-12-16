@@ -551,13 +551,13 @@ async def historial_empleado(empleado_id: int, usuario: dict = Depends(_permissi
 
 
 @router.post("/empleados/{empleado_id}/pdi", status_code=201)
-async def crear_pdi(empleado_id: int, payload: PdiIn, _=Depends(_permission("rrhh_pdi_admin")),
+async def crear_pdi(empleado_id: int, payload: PdiIn, usuario: dict = Depends(_permission("rrhh_pdi_admin")),
                     db: AsyncSession = Depends(get_session)):
     if payload.empleado_id != empleado_id:
         raise HTTPException(422, "El empleado de la ruta y del PDI no coincide")
     if payload.fecha_fin and payload.fecha_fin < payload.fecha_inicio:
         raise HTTPException(422, "La fecha final del PDI no puede ser anterior al inicio")
-    await _get(db, RrhhEmpleado, empleado_id)
+    await _assert_employee_scope(db, usuario, empleado_id, "rrhh_pdi_admin")
     item = RrhhPlanDesarrollo(**payload.model_dump())
     db.add(item)
     await db.commit()
@@ -567,10 +567,11 @@ async def crear_pdi(empleado_id: int, payload: PdiIn, _=Depends(_permission("rrh
 
 @router.put("/pdi/{plan_id}/estado")
 async def cambiar_estado_pdi(
-    plan_id: int, estado: str, _=Depends(_permission("rrhh_pdi_admin")),
+    plan_id: int, estado: str, usuario: dict = Depends(_permission("rrhh_pdi_admin")),
     db: AsyncSession = Depends(get_session),
 ):
     item = await _get(db, RrhhPlanDesarrollo, plan_id)
+    await _assert_employee_scope(db, usuario, item.empleado_id, "rrhh_pdi_admin")
     nuevo = estado.upper()
     if nuevo not in {"BORRADOR", "ACTIVO", "CERRADO"}:
         raise HTTPException(422, "Estado de PDI no válido")
@@ -587,9 +588,12 @@ async def listar_pdi(empleado_id: int, usuario: dict = Depends(_permission("rrhh
 
 
 @router.post("/pdi/{plan_id}/acciones", status_code=201)
-async def crear_accion_pdi(plan_id: int, payload: AccionIn, _=Depends(_permission("rrhh_pdi_admin")),
+async def crear_accion_pdi(plan_id: int, payload: AccionIn, usuario: dict = Depends(_permission("rrhh_pdi_admin")),
                            db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhPlanDesarrollo, plan_id)
+    plan = await _get(db, RrhhPlanDesarrollo, plan_id)
+    await _assert_employee_scope(db, usuario, plan.empleado_id, "rrhh_pdi_admin")
+    if plan.estado == "CERRADO":
+        raise HTTPException(409, "No se pueden añadir acciones a un PDI cerrado")
     if payload.curso_id is not None:
         await _get(db, RrhhCurso, payload.curso_id)
     if payload.convocatoria_id is not None:
@@ -605,10 +609,14 @@ async def crear_accion_pdi(plan_id: int, payload: AccionIn, _=Depends(_permissio
 
 @router.put("/pdi/acciones/{accion_id}/estado")
 async def cambiar_estado_accion_pdi(
-    accion_id: int, estado: str, _=Depends(_permission("rrhh_pdi_admin")),
+    accion_id: int, estado: str, usuario: dict = Depends(_permission("rrhh_pdi_admin")),
     db: AsyncSession = Depends(get_session),
 ):
     item = await _get(db, RrhhAccionDesarrollo, accion_id)
+    plan = await _get(db, RrhhPlanDesarrollo, item.plan_id)
+    await _assert_employee_scope(db, usuario, plan.empleado_id, "rrhh_pdi_admin")
+    if plan.estado == "CERRADO":
+        raise HTTPException(409, "No se puede modificar una acción de un PDI cerrado")
     nuevo = estado.upper()
     if nuevo not in {"PENDIENTE", "EN_CURSO", "COMPLETADA", "CANCELADA"}:
         raise HTTPException(422, "Estado de acción no válido")
@@ -618,8 +626,9 @@ async def cambiar_estado_accion_pdi(
 
 
 @router.get("/pdi/{plan_id}/acciones")
-async def listar_acciones_pdi(plan_id: int, _=Depends(_permission("rrhh_pdi")), db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhPlanDesarrollo, plan_id)
+async def listar_acciones_pdi(plan_id: int, usuario: dict = Depends(_permission("rrhh_pdi")), db: AsyncSession = Depends(get_session)):
+    plan = await _get(db, RrhhPlanDesarrollo, plan_id)
+    await _assert_employee_scope(db, usuario, plan.empleado_id, "rrhh_pdi_admin")
     return (await db.exec(select(RrhhAccionDesarrollo).where(RrhhAccionDesarrollo.plan_id == plan_id))).all()
 
 
