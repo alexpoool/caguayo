@@ -2,7 +2,7 @@
 
 La nómina distingue la modalidad de asistencia vigente en el contrato a la fecha final del período (si no existe contrato, utiliza la configuración del empleado).
 
-## Asistencia fija (FIJO)
+## Asistencia fija (`NO_LIBRE`, equivalente funcional a FIJO)
 - Convierte el salario mensual en tarifa horaria usando las horas y días pactados.
 - Calcula el importe a partir de los minutos registrados en el período.
 - Separa el importe de horas ordinarias y extras.
