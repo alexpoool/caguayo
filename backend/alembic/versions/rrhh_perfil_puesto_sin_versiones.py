@@ -30,13 +30,13 @@ def upgrade() -> None:
     op.execute(sa.text("""
         UPDATE rrhh_planes_desarrollo AS p
         SET perfil_puesto_snapshot = jsonb_build_object(
+            'perfil_puesto_id', v.id,
             'puesto_id', v.puesto_id,
             'observaciones', v.observaciones,
             'fecha_inicio_origen', v.fecha_inicio,
             'capturado_en', CURRENT_DATE,
             'requisitos', COALESCE((
                 SELECT jsonb_agg(jsonb_build_object(
-                    'id', r.id,
                     'requisito_id', r.id,
                     'competencia_id', r.competencia_id,
                     'competencia_codigo', c.codigo,
