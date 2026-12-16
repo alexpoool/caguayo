@@ -3,10 +3,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import (
-    CheckConstraint, Column, Date, DateTime, ForeignKey, ForeignKeyConstraint,
-    Integer, Numeric, String, Text, UniqueConstraint, text,
-)
+from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKeyConstraint, Numeric, Text, UniqueConstraint, text
+
 from sqlmodel import Field, SQLModel
 
 
