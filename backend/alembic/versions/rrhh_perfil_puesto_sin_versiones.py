@@ -128,6 +128,10 @@ def upgrade() -> None:
     op.drop_column("rrhh_versiones_perfil_puesto", "estado")
     op.rename_table("rrhh_versiones_perfil_puesto", "rrhh_perfiles_puesto")
     op.execute(sa.text(
+        "ALTER SEQUENCE IF EXISTS rrhh_versiones_perfil_puesto_id_seq "
+        "RENAME TO rrhh_perfiles_puesto_id_seq"
+    ))
+    op.execute(sa.text(
         "ALTER TABLE rrhh_perfiles_puesto RENAME CONSTRAINT "
         "rrhh_versiones_perfil_puesto_puesto_id_fkey TO "
         "rrhh_perfiles_puesto_puesto_id_fkey"
@@ -188,6 +192,10 @@ def downgrade() -> None:
         new_column_name="version_perfil_id",
     )
     op.rename_table("rrhh_perfiles_puesto", "rrhh_versiones_perfil_puesto")
+    op.execute(sa.text(
+        "ALTER SEQUENCE IF EXISTS rrhh_perfiles_puesto_id_seq "
+        "RENAME TO rrhh_versiones_perfil_puesto_id_seq"
+    ))
     op.execute(sa.text(
         "ALTER TABLE rrhh_versiones_perfil_puesto RENAME CONSTRAINT "
         "rrhh_perfiles_puesto_puesto_id_fkey TO "
