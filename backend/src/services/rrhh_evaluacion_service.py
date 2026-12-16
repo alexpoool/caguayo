@@ -678,17 +678,11 @@ class RrhhEvaluacionService:
                 "accion": "anulada",
             }
 
-        periodo_id = evaluacion.periodo_evaluacion_id
+        # Los pagos por resultado son históricos e independientes de la
+        # evaluación una vez generados. Si esta evaluación no fue utilizada
+        # por un lote, eliminarla no debe recalcular ni alterar otros lotes.
         await db.delete(evaluacion)  # las filas del N:M caen por CASCADE
         await db.commit()
-
-        if periodo_id:
-            from src.services.rrhh_pago_resultado_service import (
-                recalcular_lotes_periodo,
-            )
-
-            await recalcular_lotes_periodo(db, periodo_id)
-            await db.commit()
 
         return {"mensaje": f"{self.model_name} eliminada", "id": id}
 
