@@ -9,7 +9,7 @@ from src.models import (
     RrhhCompetenciaEmpleado,
     RrhhHistorialCompetencia,
     RrhhPerfilPuestoCompetencia,
-    RrhhVersionPerfilPuesto,
+    RrhhPerfilPuesto,
 )
 
 
@@ -37,7 +37,7 @@ async def sincronizar_competencias_empleado(
 
     requisitos = (await db.exec(
         select(RrhhPerfilPuestoCompetencia).where(
-            RrhhPerfilPuestoCompetencia.version_perfil_id == perfil.id
+            RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id
         )
     )).all()
     existentes = (await db.exec(
@@ -66,7 +66,7 @@ async def sincronizar_competencias_empleado(
                 nivel_nuevo_id=None,
                 estado_nuevo="NO_EVALUADO",
                 fuente="ASIGNACION_PUESTO",
-                observaciones=f"Competencia asignada por perfil de puesto versión {perfil.numero_version}.",
+                observaciones="Competencia asignada por el perfil actual del puesto.",
             ))
             nuevas += 1
             continue
