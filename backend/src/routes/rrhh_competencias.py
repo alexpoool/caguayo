@@ -100,6 +100,21 @@ async def _get(db, model, item_id: int):
     return item
 
 
+
+
+async def _sincronizar_empleados_puesto(db: AsyncSession, puesto_id: int) -> None:
+    contratos = (await db.exec(select(RrhhContrato).where(
+        RrhhContrato.puesto_id == puesto_id,
+        RrhhContrato.fecha_inicio <= date.today(),
+        (RrhhContrato.fecha_fin.is_(None) | (RrhhContrato.fecha_fin >= date.today())),
+        RrhhContrato.estado.in_(["activo", "suspendido", "finalizado"]),
+    ))).all()
+    for empleado_id in {item.empleado_id for item in contratos}:
+        actual = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+        if actual and actual.puesto_id == puesto_id:
+            await sincronizar_competencias_empleado(db, empleado_id, puesto_id)
+
+
 async def _assert_pdi_employee_scope(db: AsyncSession, usuario: dict, empleado_id: int):
     """Limita el PDI al departamento del usuario, salvo permiso administrador."""
     empleado = await _get(db, RrhhEmpleado, empleado_id)
@@ -244,6 +259,8 @@ async def agregar_requisito(perfil_id: int, payload: RequisitoIn, _user=Depends(
         raise HTTPException(422, "El nivel seleccionado no pertenece a la escala")
     item = RrhhPerfilPuestoCompetencia(perfil_puesto_id=perfil_id, **payload.model_dump())
     db.add(item)
+    await db.flush()
+    await _sincronizar_empleados_puesto(db, perfil.puesto_id)
     await db.commit()
     await db.refresh(item)
     return item
@@ -256,6 +273,7 @@ async def quitar_requisito(perfil_id: int, requisito_id: int, _user=Depends(perm
     if requisito.perfil_puesto_id != perfil_id:
         raise HTTPException(404, "El requisito no pertenece al perfil de este puesto")
     await db.delete(requisito)
+    await _sincronizar_empleados_puesto(db, perfil.puesto_id)
     await db.commit()
     return {"ok": True}
 
