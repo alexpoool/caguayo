@@ -522,15 +522,17 @@ async def brecha_competencias_empleado(
 ):
     """Compara valoración vigente con el perfil de puesto vigente."""
     empleado = await _get(db, RrhhEmpleado, empleado_id)
-    if not empleado.puesto_id:
-        return {"empleado_id": empleado_id, "perfil": None, "resumen": {
+    contrato = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+    puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
+    if not puesto_id:
+        return {"empleado_id": empleado_id, "perfil": None, "resumen": {}
             "total": 0, "cubiertas": 0, "brechas": 0, "sin_valoracion": 0,
             "no_comparables": 0, "porcentaje_cobertura": 0,
         }, "brechas": []}
 
     hoy = date.today()
     perfil = (await db.exec(
-        select(RrhhPerfilPuesto).where(RrhhPerfilPuesto.puesto_id == empleado.puesto_id)
+        select(RrhhPerfilPuesto).where(RrhhPerfilPuesto.puesto_id == puesto_id)
     )).first()
     if not perfil:
         return {"empleado_id": empleado_id, "perfil": None, "resumen": {
@@ -637,11 +639,13 @@ async def generar_pdi_desde_brechas(
     """Crea un PDI borrador y acciones para las brechas del perfil vigente."""
     await _assert_pdi_employee_scope(db, usuario, empleado_id)
     empleado = await _get(db, RrhhEmpleado, empleado_id)
-    if not empleado.puesto_id:
-        raise HTTPException(409, "El empleado no tiene un puesto asignado")
     hoy = date.today()
+    contrato = (await contratos_vigentes(db, [empleado_id], hoy)).get(empleado_id)
+    puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
+    if not puesto_id:
+        raise HTTPException(409, "El empleado no tiene un puesto asignado")
     perfil = (await db.exec(select(RrhhPerfilPuesto).where(
-        RrhhPerfilPuesto.puesto_id == empleado.puesto_id
+        RrhhPerfilPuesto.puesto_id == puesto_id
     ))).first()
     if not perfil:
         raise HTTPException(409, "El puesto no tiene un perfil de competencias vigente")
