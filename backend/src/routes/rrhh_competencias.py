@@ -332,6 +332,7 @@ async def perfil_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
     ))).all()
     filas = (await db.exec(select(RrhhCompetenciaEmpleado).where(
         RrhhCompetenciaEmpleado.empleado_id == empleado_id,
+        RrhhCompetenciaEmpleado.activo == True,
         RrhhCompetenciaEmpleado.competencia_id.in_([r.competencia_id for r in requisitos]),
     ).order_by(RrhhCompetenciaEmpleado.competencia_id))).all() if requisitos else []
     por_id = {r.competencia_id: r for r in requisitos}
@@ -517,7 +518,8 @@ async def brecha_competencias_empleado(
     )).all()
     valoraciones = (await db.exec(
         select(RrhhCompetenciaEmpleado).where(
-            RrhhCompetenciaEmpleado.empleado_id == empleado_id
+            RrhhCompetenciaEmpleado.empleado_id == empleado_id,
+            RrhhCompetenciaEmpleado.activo == True,
         ).order_by(
             RrhhCompetenciaEmpleado.fecha_valoracion.desc().nullslast(),
             RrhhCompetenciaEmpleado.created_at.desc(),
@@ -627,7 +629,8 @@ async def generar_pdi_desde_brechas(
         RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id
     ))).all()
     valoraciones = (await db.exec(select(RrhhCompetenciaEmpleado).where(
-        RrhhCompetenciaEmpleado.empleado_id == empleado_id
+        RrhhCompetenciaEmpleado.empleado_id == empleado_id,
+        RrhhCompetenciaEmpleado.activo == True,
     ))).all()
     # La generación vuelve a consultar las valoraciones vigentes; el análisis
     # de brecha sigue siendo una acción explícita del usuario y no se persiste
