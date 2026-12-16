@@ -338,13 +338,18 @@ async def perfil_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
         RrhhCompetenciaEmpleado.competencia_id.in_([r.competencia_id for r in requisitos]),
     ).order_by(RrhhCompetenciaEmpleado.competencia_id))).all() if requisitos else []
     por_id = {r.competencia_id: r for r in requisitos}
-    return [
-        {**item.model_dump(),
-         "nivel_requerido_id": por_id[item.competencia_id].nivel_requerido_id,
-         "escala_id": por_id[item.competencia_id].escala_id,
-         "perfil_id": perfil.id}
-        for item in filas
-    ]
+    resultado = []
+    for item in filas:
+        requisito = por_id[item.competencia_id]
+        nivel_requerido = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
+        resultado.append({
+            **item.model_dump(),
+            "nivel_requerido_id": requisito.nivel_requerido_id,
+            "nivel_requerido": nivel_requerido.etiqueta,
+            "escala_id": requisito.escala_id,
+            "perfil_id": perfil.id,
+        })
+    return resultado
 
 
 @router.post("/empleados/{empleado_id}", status_code=201)
