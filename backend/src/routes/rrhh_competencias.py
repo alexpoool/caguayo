@@ -706,6 +706,7 @@ async def generar_pdi_desde_brechas(
         fecha_inicio=hoy, estado="BORRADOR",
         objetivo_general="Cerrar brechas del perfil actual del puesto.",
         perfil_puesto_snapshot={
+            "perfil_puesto_id": perfil.id,
             "puesto_id": perfil.puesto_id,
             "observaciones": perfil.observaciones,
             "capturado_en": hoy.isoformat(),
