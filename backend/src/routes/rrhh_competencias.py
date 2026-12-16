@@ -100,6 +100,33 @@ async def _get(db, model, item_id: int):
     return item
 
 
+
+
+async def _snapshot_requisitos_perfil(db: AsyncSession, requisitos: list) -> list[dict]:
+    snapshot = []
+    for requisito in requisitos:
+        competencia = await _get(db, RrhhCompetencia, requisito.competencia_id)
+        escala = await _get(db, RrhhEscalaCompetencia, requisito.escala_id)
+        nivel = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
+        snapshot.append({
+            "requisito_id": requisito.id,
+            "competencia_id": competencia.id,
+            "competencia_codigo": competencia.codigo,
+            "competencia_nombre": competencia.nombre,
+            "escala_id": escala.id,
+            "escala_nombre": escala.nombre,
+            "nivel_requerido_id": nivel.id,
+            "nivel_codigo": nivel.codigo,
+            "nivel_etiqueta": nivel.etiqueta,
+            "nivel_valor": str(nivel.valor) if nivel.valor is not None else None,
+            "nivel_orden": nivel.orden,
+            "obligatoria": requisito.obligatoria,
+            "peso": str(requisito.peso) if requisito.peso is not None else None,
+            "criticidad": requisito.criticidad,
+        })
+    return snapshot
+
+
 async def _sincronizar_empleados_puesto(db: AsyncSession, puesto_id: int) -> None:
     contratos = (await db.exec(select(RrhhContrato).where(
         RrhhContrato.puesto_id == puesto_id,
@@ -682,7 +709,7 @@ async def generar_pdi_desde_brechas(
             "puesto_id": perfil.puesto_id,
             "observaciones": perfil.observaciones,
             "capturado_en": hoy.isoformat(),
-            "requisitos": [item.model_dump(mode="json") for item in requisitos],
+            "requisitos": await _snapshot_requisitos_perfil(db, requisitos),
         },
     )
     db.add(plan)
