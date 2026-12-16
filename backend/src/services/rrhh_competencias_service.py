@@ -1,7 +1,5 @@
 """Sincronización de competencias asignadas según el puesto vigente."""
 
-from datetime import date
-
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -24,15 +22,10 @@ async def sincronizar_competencias_empleado(
     if not puesto_id:
         return {"asignadas": 0, "nuevas": 0, "conservadas": 0}
 
-    hoy = date.today()
     perfil = (await db.exec(
-        select(RrhhVersionPerfilPuesto).where(
-            RrhhVersionPerfilPuesto.puesto_id == puesto_id,
-            RrhhVersionPerfilPuesto.estado == "VIGENTE",
-            RrhhVersionPerfilPuesto.fecha_inicio <= hoy,
-        ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc())
+        select(RrhhPerfilPuesto).where(RrhhPerfilPuesto.puesto_id == puesto_id)
     )).first()
-    if not perfil or (perfil.fecha_fin and perfil.fecha_fin < hoy):
+    if not perfil:
         return {"asignadas": 0, "nuevas": 0, "conservadas": 0}
 
     requisitos = (await db.exec(
