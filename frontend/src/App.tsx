@@ -749,6 +749,20 @@ function App() {
     setModuloActivo(moduloDeRuta(path) ?? 'inventario');
   }, [location.pathname]);
 
+  // Al navegar a un elemento de un grupo RRHH, su grupo padre se expande.
+  useEffect(() => {
+    const path = location.pathname;
+    const grupoActivo =
+      path.startsWith('/rrhh/nomina') || path.startsWith('/rrhh/pagos-resultado')
+        ? 'rrhh-pagos'
+        : path.startsWith('/rrhh/capacitacion')
+          ? 'rrhh-capacitacion'
+          : null;
+    if (grupoActivo) {
+      setRrhhSeccionesAbiertas((prev) => ({ ...prev, [grupoActivo]: true }));
+    }
+  }, [location.pathname]);
+
   // Ensure sidebar is expanded on initial load
   useEffect(() => {
     setSlimSidebar(false);
