@@ -24,8 +24,13 @@ def main() -> None:
         revision = connection.execute(
             text("SELECT version_num FROM alembic_version")
         ).scalar_one()
-        if revision != "rrhh_empleados_contratos_fase1":
+        if revision != "rrhh_perfil_puesto_sin_versiones":
             raise RuntimeError(f"Unexpected revision: {revision}")
+        if "rrhh_perfiles_puesto" not in tables or "rrhh_versiones_perfil_puesto" in tables:
+            raise RuntimeError("Position profiles were not migrated to the single-profile schema")
+        pdi_columns = {column["name"] for column in inspect(connection).get_columns("rrhh_planes_desarrollo")}
+        if "perfil_puesto_snapshot" not in pdi_columns or "version_perfil_id" in pdi_columns:
+            raise RuntimeError("PDI profile snapshot migration was not applied")
     engine.dispose()
 
 
