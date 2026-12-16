@@ -368,20 +368,20 @@ function SidebarLink({
         group flex items-center ${slim ? 'justify-center' : 'gap-3'} ${slim ? 'px-0' : 'px-3'} py-2.5 rounded-lg
         transition-all duration-300 ease-out relative overflow-hidden
         ${isActive
-          ? 'bg-panel-800 text-white shadow-none border-l-4 border-brand-500'
-          : 'text-gray-300 hover:bg-panel-800 hover:text-white'
+          ? 'bg-brand-50 text-brand-700 shadow-none border-l-4 border-brand-500'
+          : 'text-gray-700 hover:bg-white hover:text-gray-900'
         }
       `}
     >
       <span className={`
         absolute left-0 top-1/2 -translate-y-1/2 w-1 h-0
-        bg-brand-400 rounded-r-full transition-all duration-300
+        rounded-r-full transition-all duration-300
         group-hover:h-6
-        ${isActive ? 'h-8 bg-white' : ''}
+        ${isActive ? 'h-8 bg-brand-500' : 'bg-brand-400'}
       `} />
       <span className={`
         transition-all duration-300
-        ${isActive ? 'text-white scale-110' : 'text-gray-500 group-hover:text-brand-400 group-hover:scale-110'}
+        ${isActive ? 'text-brand-600 scale-110' : 'text-gray-500 group-hover:text-brand-600 group-hover:scale-110'}
       `}>
         {children && React.Children.toArray(children)[0]}
       </span>
@@ -397,8 +397,8 @@ function SidebarLink({
 function InfoRow({ label, value }: { label: string; value?: string | number | null }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
-      <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide truncate">{label}</span>
-      <span className="text-sm font-bold text-white truncate ml-3">{value || '-'}</span>
+      <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">{label}</span>
+      <span className="text-sm font-bold text-gray-900 truncate ml-3">{value || '-'}</span>
     </div>
   );
 }
@@ -615,7 +615,7 @@ function SidebarSeccion({
         <button
           type="button"
           onClick={() => onToggle(seccion.id)}
-          className="flex w-full items-center justify-between gap-2 rounded px-2 pt-3 pb-1 text-xs font-bold uppercase tracking-widest text-gray-500 transition-colors hover:text-gray-300"
+          className="flex w-full items-center justify-between gap-2 rounded px-2 pt-3 pb-1 text-xs font-bold uppercase tracking-widest text-gray-500 transition-colors hover:text-gray-900"
           aria-expanded={abierta}
         >
           <span>{seccion.label}</span>
@@ -872,8 +872,8 @@ function App() {
           />
         )}
         {!hideSidebar && (
-        <aside id="sidebar-mobile" ref={sidebarRef} className={`fixed inset-y-0 left-0 z-50 row-span-2 col-start-1 col-end-2 h-full overflow-hidden bg-gradient-to-b from-panel-900 to-panel-800 text-white flex flex-col shadow-xl transition-transform duration-300 lg:static lg:translate-x-0 ${sidebarAbierto ? 'translate-x-0' : '-translate-x-full'} ${slimSidebar ? 'w-[4.5rem]' : 'w-64'}`}>
-          <div className={`flex items-center ${slimSidebar ? 'justify-center px-0' : 'px-6'} py-4 border-b border-panel-800`}>
+        <aside id="sidebar-mobile" ref={sidebarRef} className={`fixed inset-y-0 left-0 z-50 row-span-2 col-start-1 col-end-2 h-full overflow-hidden bg-surface text-gray-900 flex flex-col shadow-xl lg:shadow-none transition-transform duration-300 lg:static lg:translate-x-0 ${sidebarAbierto ? 'translate-x-0' : '-translate-x-full'} ${slimSidebar ? 'w-[4.5rem]' : 'w-64'}`}>
+          <div className={`flex items-center ${slimSidebar ? 'justify-center px-0' : 'px-6'} py-4 bg-gradient-to-r from-panel-900 via-panel-700 to-panel-900 text-white border-b border-panel-800`}>
             {!slimSidebar && (
               <div className="flex items-center gap-2">
                 <div className="w-9 h-9 rounded-lg bg-brand-500 flex items-center justify-center text-white font-bold text-lg capitalize">{empresa.nombre.charAt(0).toUpperCase()}</div>
@@ -884,7 +884,7 @@ function App() {
               onClick={() => setSidebarAbierto(false)}
               title="Cerrar menú"
               aria-label="Cerrar menú de navegación"
-              className="ml-auto p-2 rounded-full hover:bg-white/10 transition-colors lg:hidden"
+              className="ml-auto p-2 rounded-full text-white/80 hover:bg-white/10 hover:text-white transition-colors lg:hidden"
             >
               <X className="w-6 h-6" />
             </button>
@@ -892,17 +892,17 @@ function App() {
               onClick={handleToggleSlim}
               title={slimSidebar ? 'Expandir sidebar' : 'Contraer sidebar'}
               aria-label={slimSidebar ? 'Expandir sidebar' : 'Contraer sidebar'}
-              className={`hidden p-1 rounded-full hover:bg-white/10 transition-colors xl:inline-flex ${slimSidebar ? '' : 'ml-2'}`}
+              className={`hidden p-1 rounded-full text-white/80 hover:bg-white/10 hover:text-white transition-colors xl:inline-flex ${slimSidebar ? '' : 'ml-2'}`}
             >
               {slimSidebar ? <ChevronRight className="w-6 h-6" /> : <ChevronLeft className="w-6 h-6" />}
             </button>
           </div>
           {location.pathname !== '/' && (
-            <nav className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-4 ${slimSidebar ? 'px-1' : ''}`}>
+            <nav className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-4 hide-scrollbar ${slimSidebar ? 'px-1' : ''}`}>
               {!slimSidebar && TITULOS_MODULO[moduloActivo] && (
                 <div className="mb-4 flex items-center gap-2.5 px-4">
                   <span className="h-5 w-1 shrink-0 rounded-full bg-brand-500" />
-                  <h2 className="truncate text-base font-bold text-white">
+                  <h2 className="truncate text-base font-bold text-gray-900">
                     {TITULOS_MODULO[moduloActivo]}
                   </h2>
                 </div>
@@ -1112,7 +1112,7 @@ function App() {
                                 [seccion.id]: !abierta,
                               }))
                             }
-                            className="flex w-full items-center justify-between gap-2 rounded px-2 pt-3 pb-1 text-xs font-bold uppercase tracking-widest text-gray-500 transition-colors hover:text-gray-300"
+                            className="flex w-full items-center justify-between gap-2 rounded px-2 pt-3 pb-1 text-xs font-bold uppercase tracking-widest text-gray-500 transition-colors hover:text-gray-900"
                             aria-expanded={abierta}
                           >
                             <span>{seccion.label}</span>
@@ -1315,11 +1315,11 @@ function App() {
         )}
 
         {location.pathname === '/' && (
-          <div className={`min-h-0 flex-1 overflow-y-auto ${slimSidebar ? 'px-2 py-3 flex justify-center' : 'px-5 py-5 space-y-5'}`}>
+          <div className={`min-h-0 flex-1 overflow-y-auto hide-scrollbar ${slimSidebar ? 'px-2 py-3 flex justify-center' : 'px-5 py-5 space-y-5'}`}>
             {!slimSidebar && (
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
-                  <span className="text-sm font-bold text-white truncate">{user ? `${user.nombre} ${user.primer_apellido}` : '-'}</span>
+                  <span className="text-sm font-bold text-gray-900 truncate">{user ? `${user.nombre} ${user.primer_apellido}` : '-'}</span>
                 </div>
                 <InfoRow label="Usuario" value={user?.alias} />
                 <InfoRow label="Cédula" value={user?.ci} />
@@ -1330,10 +1330,10 @@ function App() {
             )}
 
             {!slimSidebar && (
-              <div className="border-t border-gray-800 pt-4">
+              <div className="border-t border-gray-200 pt-4">
                   <button
                     onClick={() => setEmpresaOpen(!empresaOpen)}
-                    className="w-full flex flex-wrap items-center justify-between gap-3 py-1 text-xs font-bold text-gray-400 uppercase tracking-wider hover:text-gray-300 transition-colors"
+                    className="w-full flex flex-wrap items-center justify-between gap-3 py-1 text-xs font-bold text-gray-500 uppercase tracking-wider hover:text-gray-900 transition-colors"
                   >
                     <span>Empresa</span>
                     {empresaOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -1358,10 +1358,10 @@ function App() {
         )}
 
         {/* Footer del sidebar: perfil de usuario (visible en todos los módulos) */}
-        <div className={`border-t border-panel-800 ${slimSidebar ? 'flex justify-center py-3' : 'px-3 py-3'}`}>
+        <div className={`border-t border-gray-200 ${slimSidebar ? 'flex justify-center py-3' : 'px-3 py-3'}`}>
           <button
             onClick={() => setShowAccountModal(true)}
-            className={`flex items-center rounded-lg p-1.5 hover:bg-white/10 transition-colors group ${slimSidebar ? 'justify-center' : 'gap-3 w-full'}`}
+            className={`flex items-center rounded-lg p-1.5 hover:bg-white transition-colors group ${slimSidebar ? 'justify-center' : 'gap-3 w-full'}`}
             title="Perfil"
           >
             <div className="w-9 h-9 rounded-full bg-brand-500 flex items-center justify-center text-white font-bold shrink-0">
@@ -1369,11 +1369,11 @@ function App() {
             </div>
             {!slimSidebar && (
               <div className="min-w-0 text-left leading-tight">
-                <span className="block text-sm font-medium text-gray-200 group-hover:text-white truncate">
+                <span className="block text-sm font-medium text-gray-900 truncate">
                   {user ? `${user.nombre} ${user.primer_apellido}` : 'Usuario'}
                 </span>
                 {user?.cargo && (
-                  <span className="block text-xs text-gray-400 group-hover:text-gray-300 truncate">
+                  <span className="block text-xs text-gray-500 group-hover:text-gray-700 truncate">
                     {user.cargo}
                   </span>
                 )}
