@@ -23,7 +23,10 @@ class FakeSession:
         self.added.append(obj)
 
     async def flush(self):
-        self.added[0].id = 41
+        if isinstance(self.added[0], RrhhContrato):
+            self.added[0].id_contrato = 41
+        else:
+            self.added[0].id = 41
 
     async def commit(self):
         if self.fail_commit:
