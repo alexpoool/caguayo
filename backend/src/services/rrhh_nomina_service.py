@@ -739,7 +739,13 @@ class RrhhNominaService:
     async def _calcular_para(
         self, db: AsyncSession, nomina: RrhhNomina, empleados: List[RrhhEmpleado]
     ) -> dict:
-        """Calcula los importes de cada empleado para la cabecera dada."""
+        """Calcula la nómina según el tipo de asistencia del contrato vigente.
+
+        FIJO: salario mensual convertido a tarifa horaria y pago por minutos
+        registrados, separando las horas extras.
+        LIBRE: conserva el salario mensual completo; no aplica tarifa horaria,
+        marcaciones ni cálculo automático de horas extras.
+        """
         if not empleados:
             return {}
         ids = {e.id for e in empleados}
@@ -749,42 +755,48 @@ class RrhhNominaService:
             for e in empleados
         }
 
-        # Horas trabajadas y extras del periodo, por empleado.
         minutos_trabajados: dict[int, int] = {}
         minutos_extras: dict[int, int] = {}
-        res = await db.exec(
-            select(RrhhAsistencia).where(
-                RrhhAsistencia.empleado_id.in_(ids),
-                RrhhAsistencia.fecha >= nomina.inicio_periodo,
-                RrhhAsistencia.fecha <= nomina.fin_periodo,
-                RrhhAsistencia.estado.in_(("presente", "tardanza")),
-            )
-        )
-        por_id = {e.id: e for e in empleados}
-        for marcacion in res.all():
-            empleado = por_id.get(marcacion.empleado_id)
-            if not empleado:
-                continue
-            trabajados = calcular_horas_trabajadas(
-                marcacion.hora_entrada, marcacion.hora_salida
-            )
+        # Solo se consultan marcaciones para empleados con jornada FIJA.
+        fijos = []
+        for empleado in empleados:
             contrato = contratos.get(empleado.id)
-            tipo_asistencia = contrato.tipo_asistencia if contrato else empleado.tipo_asistencia
-            horas_pactadas = (
-                None if tipo_asistencia == "LIBRE"
-                else contrato.horas_a_trabajar if contrato else empleado.horas_a_trabajar
+            tipo = contrato.tipo_asistencia if contrato else empleado.tipo_asistencia
+            if tipo != "LIBRE":
+                fijos.append(empleado)
+        if fijos:
+            res = await db.exec(
+                select(RrhhAsistencia).where(
+                    RrhhAsistencia.empleado_id.in_({e.id for e in fijos}),
+                    RrhhAsistencia.fecha >= nomina.inicio_periodo,
+                    RrhhAsistencia.fecha <= nomina.fin_periodo,
+                    RrhhAsistencia.estado.in_(("presente", "tardanza")),
+                )
             )
-            extras = calcular_horas_extras(
-                marcacion.hora_entrada,
-                marcacion.hora_salida,
-                horas_pactadas,
-            )
-            minutos_trabajados[empleado.id] = (
-                minutos_trabajados.get(empleado.id, 0) + trabajados
-            )
-            minutos_extras[empleado.id] = (
-                minutos_extras.get(empleado.id, 0) + extras
-            )
+            por_id = {e.id: e for e in fijos}
+            for marcacion in res.all():
+                empleado = por_id.get(marcacion.empleado_id)
+                if not empleado:
+                    continue
+                trabajados = calcular_horas_trabajadas(
+                    marcacion.hora_entrada, marcacion.hora_salida
+                )
+                contrato = contratos.get(empleado.id)
+                horas_pactadas = (
+                    contrato.horas_a_trabajar if contrato
+                    else empleado.horas_a_trabajar
+                )
+                extras = calcular_horas_extras(
+                    marcacion.hora_entrada,
+                    marcacion.hora_salida,
+                    horas_pactadas,
+                )
+                minutos_trabajados[empleado.id] = (
+                    minutos_trabajados.get(empleado.id, 0) + trabajados
+                )
+                minutos_extras[empleado.id] = (
+                    minutos_extras.get(empleado.id, 0) + extras
+                )
 
         bonificaciones = await self._sumar_movimientos(
             db, nomina, empleados, "bonificacion", salario_por_empleado
@@ -796,16 +808,27 @@ class RrhhNominaService:
         salida = {}
         for empleado in empleados:
             contrato = contratos.get(empleado.id)
-            tarifa = tarifa_hora(
-                salario_por_empleado.get(empleado.id),
-                contrato.horas_a_trabajar if contrato else empleado.horas_a_trabajar,
-                contrato.dias_a_trabajar if contrato else empleado.dias_a_trabajar,
+            tipo_asistencia = (
+                contrato.tipo_asistencia if contrato else empleado.tipo_asistencia
             )
-            base, extras = pago_por_horas(
-                minutos_trabajados.get(empleado.id, 0),
-                minutos_extras.get(empleado.id, 0),
-                tarifa,
-            )
+            salario = salario_por_empleado.get(empleado.id)
+            if tipo_asistencia == "LIBRE":
+                # El horario libre no convierte el salario mensual a horas:
+                # conserva el salario pactado, independientemente de marcaciones.
+                base = redondear(Decimal(salario or 0))
+                extras = CERO
+            else:
+                tarifa = tarifa_hora(
+                    salario,
+                    contrato.horas_a_trabajar if contrato else empleado.horas_a_trabajar,
+                    contrato.dias_a_trabajar if contrato else empleado.dias_a_trabajar,
+                )
+                base, extras = pago_por_horas(
+                    minutos_trabajados.get(empleado.id, 0),
+                    minutos_extras.get(empleado.id, 0),
+                    tarifa,
+                )
+
             total_bonificaciones = bonificaciones.get(empleado.id, CERO)
             total_deducciones = deducciones.get(empleado.id, CERO)
             devengado = redondear(base + extras + total_bonificaciones)
