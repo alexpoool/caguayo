@@ -13,6 +13,7 @@ export const rrhhApiRepositorio: RrhhRepositorio = {
   validarAcreditacion: (id) => apiClient.post(`/rrhh/acreditaciones/${id}/validar`, {}),
   rechazarAcreditacion: (id) => apiClient.post(`/rrhh/acreditaciones/${id}/rechazar`, {}),
   listarCompetenciasEmpleado: (empleadoId) => apiClient.get(`/rrhh/competencias/empleados/${empleadoId}`),
+  sincronizarCompetenciasPuesto: (empleadoId) => apiClient.post(`/rrhh/competencias/empleados/${empleadoId}/sincronizar-puesto`, {}),
   listarCatalogoCompetencias: () => apiClient.get('/rrhh/competencias/catalogo', { activo: true }),
   listarEscalasCompetencias: () => apiClient.get('/rrhh/competencias/escalas'),
   listarNivelesCompetencia: (escalaId) => apiClient.get(`/rrhh/competencias/escalas/${escalaId}/niveles`),
