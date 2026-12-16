@@ -29,7 +29,7 @@ async def sincronizar_competencias_empleado(
         select(RrhhPerfilPuestoCompetencia).where(
             RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id
         )
-    )).all()
+    )).all() if perfil else []
     existentes = (await db.exec(
         select(RrhhCompetenciaEmpleado).where(
             RrhhCompetenciaEmpleado.empleado_id == empleado_id
