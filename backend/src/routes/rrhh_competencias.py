@@ -306,12 +306,10 @@ async def perfil_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
     puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
     if not puesto_id:
         return []
-    perfil = (await db.exec(select(RrhhVersionPerfilPuesto).where(
-        RrhhVersionPerfilPuesto.puesto_id == puesto_id,
-        RrhhVersionPerfilPuesto.estado == "VIGENTE",
-        RrhhVersionPerfilPuesto.fecha_inicio <= date.today(),
-    ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc()))).first()
-    if not perfil or (perfil.fecha_fin and perfil.fecha_fin < date.today()):
+    perfil = (await db.exec(select(RrhhPerfilPuesto).where(
+        RrhhPerfilPuesto.puesto_id == puesto_id
+    ))).first()
+    if not perfil:
         return []
     requisitos = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
         RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id
@@ -340,11 +338,9 @@ async def registrar_competencia_empleado(empleado_id: int, payload: ValoracionIn
     empleado = await _get(db, RrhhEmpleado, empleado_id)
     contrato = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
     puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
-    perfil = (await db.exec(select(RrhhVersionPerfilPuesto).where(
-        RrhhVersionPerfilPuesto.puesto_id == puesto_id,
-        RrhhVersionPerfilPuesto.estado == "VIGENTE",
-        RrhhVersionPerfilPuesto.fecha_inicio <= date.today(),
-    ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc()))).first() if puesto_id else None
+    perfil = (await db.exec(select(RrhhPerfilPuesto).where(
+        RrhhPerfilPuesto.puesto_id == puesto_id
+    ))).first() if puesto_id else None
     requisito = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
         RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id,
         RrhhPerfilPuestoCompetencia.competencia_id == payload.competencia_id,
@@ -490,13 +486,9 @@ async def brecha_competencias_empleado(
 
     hoy = date.today()
     perfil = (await db.exec(
-        select(RrhhVersionPerfilPuesto).where(
-            RrhhVersionPerfilPuesto.puesto_id == empleado.puesto_id,
-            RrhhVersionPerfilPuesto.estado == "VIGENTE",
-            RrhhVersionPerfilPuesto.fecha_inicio <= hoy,
-        ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc())
+        select(RrhhPerfilPuesto).where(RrhhPerfilPuesto.puesto_id == empleado.puesto_id)
     )).first()
-    if not perfil or (perfil.fecha_fin and perfil.fecha_fin < hoy):
+    if not perfil:
         return {"empleado_id": empleado_id, "perfil": None, "resumen": {
             "total": 0, "cubiertas": 0, "brechas": 0, "sin_valoracion": 0,
             "no_comparables": 0, "porcentaje_cobertura": 0,
@@ -603,12 +595,10 @@ async def generar_pdi_desde_brechas(
     if not empleado.puesto_id:
         raise HTTPException(409, "El empleado no tiene un puesto asignado")
     hoy = date.today()
-    perfil = (await db.exec(select(RrhhVersionPerfilPuesto).where(
-        RrhhVersionPerfilPuesto.puesto_id == empleado.puesto_id,
-        RrhhVersionPerfilPuesto.estado == "VIGENTE",
-        RrhhVersionPerfilPuesto.fecha_inicio <= hoy,
-    ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc()))).first()
-    if not perfil or (perfil.fecha_fin and perfil.fecha_fin < hoy):
+    perfil = (await db.exec(select(RrhhPerfilPuesto).where(
+        RrhhPerfilPuesto.puesto_id == empleado.puesto_id
+    ))).first()
+    if not perfil:
         raise HTTPException(409, "El puesto no tiene un perfil de competencias vigente")
     existente = (await db.exec(select(RrhhPlanDesarrollo).where(
         RrhhPlanDesarrollo.empleado_id == empleado_id,
@@ -616,7 +606,7 @@ async def generar_pdi_desde_brechas(
         RrhhPlanDesarrollo.estado.in_(["BORRADOR", "ACTIVO"]),
     ))).first()
     if existente:
-        raise HTTPException(409, "Ya existe un PDI abierto para esta versión del perfil")
+        raise HTTPException(409, "Ya existe un PDI abierto para este empleado")
 
     requisitos = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
         RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id
@@ -669,7 +659,7 @@ async def generar_pdi_desde_brechas(
     plan = RrhhPlanDesarrollo(
         empleado_id=empleado_id, perfil_puesto_id=perfil.id,
         fecha_inicio=hoy, estado="BORRADOR",
-        objetivo_general=f"Cerrar brechas del perfil de puesto, versión {perfil.numero_version}.",
+        objetivo_general="Cerrar brechas del perfil actual del puesto.",
     )
     db.add(plan)
     await db.flush()
