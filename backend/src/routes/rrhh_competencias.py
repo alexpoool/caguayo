@@ -100,8 +100,6 @@ async def _get(db, model, item_id: int):
     return item
 
 
-
-
 async def _sincronizar_empleados_puesto(db: AsyncSession, puesto_id: int) -> None:
     contratos = (await db.exec(select(RrhhContrato).where(
         RrhhContrato.puesto_id == puesto_id,
@@ -251,7 +249,7 @@ async def crear_perfil(payload: PerfilIn, _user=Depends(permiso), db: AsyncSessi
 
 @router.post("/perfiles/{perfil_id}/requisitos", status_code=201)
 async def agregar_requisito(perfil_id: int, payload: RequisitoIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhPerfilPuesto, perfil_id)
+    perfil = await _get(db, RrhhPerfilPuesto, perfil_id)
     await _get(db, RrhhCompetencia, payload.competencia_id)
     escala = await _get(db, RrhhEscalaCompetencia, payload.escala_id)
     nivel = await _get(db, RrhhNivelEscala, payload.nivel_requerido_id)
@@ -268,7 +266,7 @@ async def agregar_requisito(perfil_id: int, payload: RequisitoIn, _user=Depends(
 
 @router.delete("/perfiles/{perfil_id}/requisitos/{requisito_id}")
 async def quitar_requisito(perfil_id: int, requisito_id: int, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhPerfilPuesto, perfil_id)
+    perfil = await _get(db, RrhhPerfilPuesto, perfil_id)
     requisito = await _get(db, RrhhPerfilPuestoCompetencia, requisito_id)
     if requisito.perfil_puesto_id != perfil_id:
         raise HTTPException(404, "El requisito no pertenece al perfil de este puesto")
