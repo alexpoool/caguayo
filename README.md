@@ -602,7 +602,7 @@ pnpm y PostgreSQL; para migrar también pg_dump/pg_restore.
 
 El antiguo `reset_y_migrar.sh` ya no ejecuta una cadena automática ni elimina datos: `./scripts/reset_y_migrar.sh migrate BASE` exige confirmación y respaldo; `./scripts/reset_y_migrar.sh etl BASE` simula el ETL y `--commit` exige confirmación, respaldo y destino CENTRAL_DATABASE. No hay reanudación automática de una importación parcialmente escrita. Revisa la simulación y detén escritores antes de aplicar cambios.
 
-`./scripts/watchdog_reset.sh --timeout 60` sólo espera una conexión local; no elimina archivos PID ni reinicia PostgreSQL. En Termux inicia tu cluster expresamente con pg_ctl y usa `./scripts/dev-termux.sh start` o `run`; se comparte el launcher sin --reload. Se retiraron el watchdog de reinicio y el comando try (usa curl explícitamente). La configuración anterior de credenciales en Git debe considerarse expuesta y rotarse; no basta con borrar el archivo actual.
+`./scripts/watchdog_reset.sh --timeout 60` sólo espera una conexión local; no elimina archivos PID ni reinicia PostgreSQL. En Termux usa `./scripts/dev-termux.sh start` (servicios en segundo plano con watchdog que relanza lo que Android mate) o `./scripts/dev-termux.sh run &` (un supervisor mantiene PostgreSQL, backend y frontend como hijos suyos para sobrevivir al paso de Termux a segundo plano). Se comparte el launcher sin --reload y el comando try se retiró (usa curl explícitamente). La configuración anterior de credenciales en Git debe considerarse expuesta y rotarse; no basta con borrar el archivo actual.
 
 
 ### Inferencia local (tesis, Fase 2.2)
