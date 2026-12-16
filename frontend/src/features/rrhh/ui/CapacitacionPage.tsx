@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CalendarDays, GraduationCap, Users, ClipboardCheck, Award, Target, Plus, Menu, Search } from 'lucide-react';
+import { CalendarDays, GraduationCap, Users, ClipboardCheck, Target, Plus, Menu, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Modal } from '@/shared/ui/components';
 
