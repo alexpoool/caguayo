@@ -48,6 +48,7 @@ from src.models.rrhh_solicitud import RrhhSolicitud
 from src.models.rrhh_evaluacion import RrhhEvaluacion
 from src.models.rrhh_pago_resultado import RrhhPagoResultadoEmpleado
 from src.models.usuarios import Usuario
+from src.services.rrhh_competencias_service import sincronizar_competencias_empleado
 
 
 class RrhhEmpleadoService:
@@ -520,6 +521,11 @@ class RrhhEmpleadoService:
             await db.flush()
             contrato = RrhhContrato(empleado_id=empleado.id, **contrato_data)
             db.add(contrato)
+            await db.flush()
+            if (contrato.estado in (\"activo\", \"suspendido\")
+                    and contrato.fecha_inicio <= date.today()
+                    and (contrato.fecha_fin is None or contrato.fecha_fin >= date.today())):
+                await sincronizar_competencias_empleado(db, empleado.id, contrato.puesto_id)
             await db.commit()
             await db.refresh(empleado)
             await db.refresh(contrato)
