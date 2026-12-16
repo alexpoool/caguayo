@@ -37,14 +37,26 @@ def upgrade() -> None:
             'requisitos', COALESCE((
                 SELECT jsonb_agg(jsonb_build_object(
                     'id', r.id,
+                    'requisito_id', r.id,
                     'competencia_id', r.competencia_id,
+                    'competencia_codigo', c.codigo,
+                    'competencia_nombre', c.nombre,
                     'escala_id', r.escala_id,
+                    'escala_nombre', e.nombre,
                     'nivel_requerido_id', r.nivel_requerido_id,
+                    'nivel_codigo', n.codigo,
+                    'nivel_etiqueta', n.etiqueta,
+                    'nivel_valor', n.valor,
+                    'nivel_orden', n.orden,
                     'obligatoria', r.obligatoria,
                     'peso', r.peso,
                     'criticidad', r.criticidad
                 ) ORDER BY r.competencia_id)
                 FROM rrhh_perfil_puesto_competencias r
+                JOIN rrhh_competencias c ON c.id = r.competencia_id
+                JOIN rrhh_escalas_competencia e ON e.id = r.escala_id
+                JOIN rrhh_niveles_escala n
+                  ON n.id = r.nivel_requerido_id AND n.escala_id = r.escala_id
                 WHERE r.version_perfil_id = v.id
             ), '[]'::jsonb)
         )
