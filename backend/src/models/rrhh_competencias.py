@@ -94,6 +94,7 @@ class RrhhCompetenciaEmpleado(SQLModel, table=True):
     escala_id: int = Field(foreign_key="rrhh_escalas_competencia.id")
     nivel_id: Optional[int] = None
     estado_valoracion: str = Field(default="NO_EVALUADO", max_length=30)
+    activo: bool = Field(default=True)
     fecha_valoracion: Optional[date] = None
     fuente: Optional[str] = Field(default=None, max_length=40)
     responsable_empleado_id: Optional[int] = Field(default=None, foreign_key="empleados.id")
