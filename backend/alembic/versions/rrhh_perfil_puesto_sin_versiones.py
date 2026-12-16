@@ -246,4 +246,11 @@ def downgrade() -> None:
         ["id"],
         ondelete="SET NULL",
     )
+    op.execute(sa.text("""
+        UPDATE rrhh_planes_desarrollo AS p
+        SET version_perfil_id = v.id
+        FROM rrhh_versiones_perfil_puesto AS v
+        WHERE p.perfil_puesto_snapshot IS NOT NULL
+          AND v.puesto_id = (p.perfil_puesto_snapshot->>'puesto_id')::integer
+    """))
     op.drop_column("rrhh_planes_desarrollo", "perfil_puesto_snapshot")
