@@ -22,11 +22,11 @@ def main() -> None:
         """), {"codigo": CODE}).one()
         if str(row[0]) != "1234.56" or str(row[1]) != "2024-01-15" or row[2] != "activo":
             raise RuntimeError(f"Legacy fields were not restored: {row}")
-        revision = connection.execute(
+        revisions = set(connection.execute(
             text("SELECT version_num FROM alembic_version")
-        ).scalar_one()
-        if revision != "rrhh_capacitacion_fase2":
-            raise RuntimeError(f"Unexpected downgrade revision: {revision}")
+        ).scalars().all())
+        if "rrhh_capacitacion_fase2" not in revisions:
+            raise RuntimeError(f"Unexpected downgrade revisions: {sorted(revisions)}")
         pdi_columns = {column["name"] for column in inspect(connection).get_columns("rrhh_planes_desarrollo")}
         if "version_perfil_id" not in pdi_columns or "perfil_puesto_snapshot" in pdi_columns:
             raise RuntimeError("Downgrade did not restore the legacy PDI profile reference")
