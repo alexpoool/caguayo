@@ -23,7 +23,7 @@ def test_pdi_can_be_generated_from_employee_gaps():
         "POST",
     ) in routes
 
- 
+
 def test_pdi_action_model_requires_plan_link():
     from src.models import RrhhAccionDesarrollo
 
