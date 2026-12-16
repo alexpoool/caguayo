@@ -872,7 +872,7 @@ function App() {
           />
         )}
         {!hideSidebar && (
-        <aside id="sidebar-mobile" ref={sidebarRef} className={`fixed inset-y-0 left-0 z-50 row-span-2 col-start-1 col-end-2 h-full overflow-hidden bg-surface text-gray-900 border-r border-gray-200 flex flex-col shadow-xl transition-transform duration-300 lg:static lg:translate-x-0 ${sidebarAbierto ? 'translate-x-0' : '-translate-x-full'} ${slimSidebar ? 'w-[4.5rem]' : 'w-64'}`}>
+        <aside id="sidebar-mobile" ref={sidebarRef} className={`fixed inset-y-0 left-0 z-50 row-span-2 col-start-1 col-end-2 h-full overflow-hidden bg-surface text-gray-900 flex flex-col shadow-xl lg:shadow-none transition-transform duration-300 lg:static lg:translate-x-0 ${sidebarAbierto ? 'translate-x-0' : '-translate-x-full'} ${slimSidebar ? 'w-[4.5rem]' : 'w-64'}`}>
           <div className={`flex items-center ${slimSidebar ? 'justify-center px-0' : 'px-6'} py-4 bg-gradient-to-r from-panel-900 via-panel-700 to-panel-900 text-white border-b border-panel-800`}>
             {!slimSidebar && (
               <div className="flex items-center gap-2">
