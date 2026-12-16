@@ -596,6 +596,7 @@ async def crear_pdi(empleado_id: int, payload: PdiIn, usuario: dict = Depends(_p
                 RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id
             ).order_by(RrhhPerfilPuestoCompetencia.competencia_id))).all()
             perfil_snapshot = {
+                "perfil_puesto_id": perfil.id,
                 "puesto_id": perfil.puesto_id,
                 "observaciones": perfil.observaciones,
                 "capturado_en": date.today().isoformat(),
