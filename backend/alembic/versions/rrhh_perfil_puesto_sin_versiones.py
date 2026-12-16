@@ -157,7 +157,7 @@ def downgrade() -> None:
     # Downgrade restores a single synthetic version per position. Historical
     # PDI snapshots remain available as JSON; no discarded version data returns.
     op.drop_constraint(
-        "fk_rrhh_requisito_perfil_puesto",
+        "rrhh_perfil_puesto_competencias_perfil_puesto_id_fkey",
         "rrhh_perfil_puesto_competencias",
         type_="foreignkey",
     )
