@@ -126,6 +126,33 @@ async def _get(db, model, item_id: int):
     return item
 
 
+
+
+async def _snapshot_requisitos_perfil(db: AsyncSession, requisitos: list) -> list[dict]:
+    snapshot = []
+    for requisito in requisitos:
+        competencia = await _get(db, RrhhCompetencia, requisito.competencia_id)
+        escala = await _get(db, RrhhEscalaCompetencia, requisito.escala_id)
+        nivel = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
+        snapshot.append({
+            "requisito_id": requisito.id,
+            "competencia_id": competencia.id,
+            "competencia_codigo": competencia.codigo,
+            "competencia_nombre": competencia.nombre,
+            "escala_id": escala.id,
+            "escala_nombre": escala.nombre,
+            "nivel_requerido_id": nivel.id,
+            "nivel_codigo": nivel.codigo,
+            "nivel_etiqueta": nivel.etiqueta,
+            "nivel_valor": str(nivel.valor) if nivel.valor is not None else None,
+            "nivel_orden": nivel.orden,
+            "obligatoria": requisito.obligatoria,
+            "peso": str(requisito.peso) if requisito.peso is not None else None,
+            "criticidad": requisito.criticidad,
+        })
+    return snapshot
+
+
 async def _department_scope(db: AsyncSession, usuario: dict, admin_permission: str):
     account = await db.get(Usuario, usuario.get("id_usuario"))
     if account is None:
@@ -572,7 +599,7 @@ async def crear_pdi(empleado_id: int, payload: PdiIn, usuario: dict = Depends(_p
                 "puesto_id": perfil.puesto_id,
                 "observaciones": perfil.observaciones,
                 "capturado_en": date.today().isoformat(),
-                "requisitos": [item.model_dump(mode="json") for item in requisitos],
+                "requisitos": await _snapshot_requisitos_perfil(db, requisitos),
             }
     item = RrhhPlanDesarrollo(
         **payload.model_dump(),
