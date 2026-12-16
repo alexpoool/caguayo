@@ -110,3 +110,36 @@ Resultado local: 123 pruebas unitarias en verde (incluye `test_dto_validations` 
 - Se añadieron/actualizaron pruebas unitarias de conversión porcentual y separación entre bruto y neto.
 - No se ejecutó una base PostgreSQL ni el volcado comercial en esta sesión; las pruebas que dependen de `dumps/comercial.sql` requieren ese archivo.
 - No se creó pull request. El trabajo queda en la rama de corrección para revisión posterior.
+
+
+## 2026-12-15 — Plan maestro de preparación para el módulo de contabilidad
+
+### Documentación incorporada
+- Se creó `docs/pre-contabilidad/README.md` como índice de la etapa.
+- Se creó `docs/pre-contabilidad/PLAN_MAESTRO_PRECONTABILIDAD.md` con el alcance, diagnóstico requerido, áreas funcionales, arquitectura, regulación, pruebas, fases y criterios de salida antes de desarrollar contabilidad.
+- El plan integra la propuesta funcional de facturación y el análisis previo del sistema, distinguiendo los hallazgos preliminares de los aspectos que todavía deben comprobarse en una auditoría completa.
+
+### Alcance de esta revisión
+- Solo se modificó documentación.
+- No se modificaron modelos, migraciones, servicios, API, frontend, mobile ni datos.
+- No se declara completada la auditoría ni se certifica el cumplimiento normativo.
+- La ejecución del plan comienza por el diagnóstico verificable del estado actual y la recopilación de decisiones de negocio pendientes.
+
+### Estado
+Documentación inicial creada en la rama `pre-contabilidad`. Pendiente revisar el plan, completar el diagnóstico técnico y registrar evidencias, responsables, decisiones y resultados de cada fase.
+
+
+## 2026-12-15 — Diagnóstico inicial de preparación contable
+
+- Se inspeccionó estáticamente la rama `pre-contabilidad` (commit `d7b39753a0d2ae80b428bf313326ef63d18157e9`): instrucciones, árbol de 1 485 rutas, backend, frontend, mobile, modelos, servicios, rutas, migraciones, pruebas y workflows.
+- Se creó `docs/pre-contabilidad/DIAGNOSTICO_INICIAL.md` con hallazgos confirmados por código, riesgos inferidos, aspectos pendientes y plan de verificación.
+- Hallazgos prioritarios: endpoints de pagos sin autenticación visible; borrado físico de pagos y FK CASCADE; persistencia del pago y actualización de `pago_actual` en commits separados; moneda opcional sin validación explícita; posible carrera por pagos concurrentes; bootstrap Alembic que crea desde metadata y marca heads sin ejecutar migraciones; suite de pruebas conectada a `DATABASE_URL` y con limpieza destructiva.
+- Se añadió `.github/workflows/pre-contabilidad-diagnostico.yml` con jobs de backend/PostgreSQL desechable, frontend y Android.
+- GitHub Actions no reportó una ejecución para el commit inspeccionado durante esta sesión. No se afirma que las pruebas hayan pasado; la ejecución y revisión de logs quedan pendientes.
+- No se modificó lógica de negocio ni esquema de datos.
+
+
+### Actualización de CI — primera activación del diagnóstico integral
+- GitHub registró el run [#1](https://github.com/alexpoool/caguayo/actions/runs/49617261664), pero terminó en `failure` con cero jobs; no se pudieron recuperar logs de jobs.
+- Se ajustaron los nombres de los jobs del workflow y se verificó el YAML corregido en la rama.
+- La ejecución del commit corregido `0a11bb8b99a3fc0ef4270aca03ba5bcbbd5cf9f0` queda pendiente. No se declara ningún test aprobado.
