@@ -14,7 +14,7 @@ from src.models import (
     RrhhVersionPerfilPuesto, RrhhPerfilPuestoCompetencia,
     RrhhCompetenciaEmpleado, RrhhHistorialCompetencia, RrhhEmpleado,
     RrhhPuesto, RrhhEvidenciaCompetencia, RrhhPlanDesarrollo,
-    RrhhAccionDesarrollo, RrhhCurso, RrhhCursoCompetencia,
+    RrhhAccionDesarrollo, RrhhCurso, RrhhCursoCompetencia, RrhhContrato,
 )
 from src.utils.auth import require_funcionalidad, verify_auth
 from src.services.rrhh_competencias_service import sincronizar_competencias_empleado
@@ -279,6 +279,17 @@ async def publicar_perfil(perfil_id: int, _user=Depends(permiso), db: AsyncSessi
         vigente.fecha_fin = date.fromordinal(perfil.fecha_inicio.toordinal() - 1)
         vigente.estado = "HISTORICA"
     perfil.estado = "VIGENTE"
+    await db.flush()
+    contratos = (await db.exec(select(RrhhContrato).where(
+        RrhhContrato.puesto_id == perfil.puesto_id,
+        RrhhContrato.fecha_inicio <= date.today(),
+        (RrhhContrato.fecha_fin.is_(None) | (RrhhContrato.fecha_fin >= date.today())),
+        RrhhContrato.estado.in_(["activo", "suspendido", "finalizado"]),
+    ))).all()
+    for empleado_id in {c.empleado_id for c in contratos}:
+        contrato_actual = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+        if contrato_actual and contrato_actual.puesto_id == perfil.puesto_id:
+            await sincronizar_competencias_empleado(db, empleado_id, perfil.puesto_id)
     await db.commit()
     await db.refresh(perfil)
     return perfil
