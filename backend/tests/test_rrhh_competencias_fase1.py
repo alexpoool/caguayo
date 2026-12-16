@@ -39,3 +39,4 @@ def test_employee_ratings_evidence_history_and_gap_are_available():
     assert ("/rrhh/competencias/valoraciones/{valoracion_id}/evidencias", "POST") in routes
     assert ("/rrhh/competencias/evidencias/{evidencia_id}/validar", "POST") in routes
     assert ("/rrhh/competencias/evidencias/{evidencia_id}", "DELETE") in routes
+    assert ("/rrhh/competencias/empleados/{empleado_id}/sincronizar-puesto", "POST") in routes
