@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
-    CheckConstraint, Column, Date, DateTime, ForeignKey, Numeric, String,
+    CheckConstraint, Column, DateTime, Numeric,
     Text, UniqueConstraint, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
