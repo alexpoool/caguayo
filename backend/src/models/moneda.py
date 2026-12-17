@@ -31,7 +31,6 @@ class Moneda(SQLModel, table=True):
         back_populates="moneda_venta_rel",
         sa_relationship_kwargs={"foreign_keys": "Productos.moneda_venta"},
     )
-    # Nuevas relaciones con movimientos
     movimientos_compra: List["Movimiento"] = Relationship(
         back_populates="moneda_compra_rel",
         sa_relationship_kwargs={"foreign_keys": "Movimiento.moneda_compra"},
@@ -47,6 +46,8 @@ class Moneda(SQLModel, table=True):
     items_anexo: List["ItemAnexo"] = Relationship(back_populates="moneda")
     precios_item_anexo: List["PrecioItemAnexo"] = Relationship(back_populates="moneda")
     items_factura: List["ItemFactura"] = Relationship(back_populates="moneda")
-    items_venta_efectivo: List["ItemVentaEfectivo"] = Relationship(
-        back_populates="moneda"
-    )
+
+
+# Importación lateral para registrar las tablas en SQLModel.metadata incluso
+# cuando Alembic prepara una base nueva a partir de la metadata.
+from .pagos_proyecto import PagoProyecto, DistribucionPago  # noqa: E402,F401
