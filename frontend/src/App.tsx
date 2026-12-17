@@ -1843,8 +1843,8 @@ function App() {
                 <Route path="/rrhh/capacitacion/convocatorias" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion"><CapacitacionPage /></ProtectedRoute>} />
                 <Route path="/rrhh/capacitacion/convocatorias/:convocatoriaId/instructores" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion"><CapacitacionPage /></ProtectedRoute>} />
                 <Route path="/rrhh/capacitacion/convocatorias/:convocatoriaId/participantes" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion"><CapacitacionPage /></ProtectedRoute>} />
-                <Route path="/rrhh/capacitacion/certificaciones" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion"><CapacitacionPage /></ProtectedRoute>} />
-                <Route path="/rrhh/capacitacion/pdi" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion"><CapacitacionPage /></ProtectedRoute>} />
+                <Route path="/rrhh/capacitacion/certificaciones" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion/certificaciones"><CapacitacionPage /></ProtectedRoute>} />
+                <Route path="/rrhh/capacitacion/pdi" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion/pdi"><CapacitacionPage /></ProtectedRoute>} />
                 <Route
                   path="/rrhh/competencias"
                   element={
