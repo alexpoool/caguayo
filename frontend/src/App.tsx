@@ -482,6 +482,7 @@ const ADMIN_SECCIONES: { id: string; label: string; items: AdminSeccionItem[] }[
       { to: '/configuracion/rrhh/tipos-evaluacion', label: 'Tipos de evaluación', icon: ClipboardCheck, func: 'rrhh_catalogos' },
       { to: '/configuracion/rrhh/periodos', label: 'Periodos', icon: Clock, func: 'rrhh_catalogos' },
       { to: '/configuracion/rrhh/calificaciones', label: 'Calificaciones', icon: BarChart3, func: 'rrhh_catalogos' },
+      { to: '/configuracion/rrhh/competencias', label: 'Competencias', icon: BookOpen, func: 'rrhh_catalogos' },
     ],
   },
   {
@@ -1803,6 +1804,14 @@ function App() {
                   }
                 />
                 <Route
+                  path="/configuracion/rrhh/competencias"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh/competencias">
+                      <CompetenciasPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
                   path="/configuracion/rrhh/:catalogo"
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/configuracion/rrhh">
@@ -1828,7 +1837,7 @@ function App() {
                 />
                 <Route path="/rrhh/departamentos" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/departamentos"><DepartamentosRrhhPage /></ProtectedRoute>} />
                 <Route path="/rrhh/puestos" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/puestos"><PuestosRrhhPage /></ProtectedRoute>} />
-                <Route path="/rrhh/puestos/:puestoId/competencias" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/competencias"><PerfilPuestoRrhhPage /></ProtectedRoute>} />
+                <Route path="/rrhh/puestos/:puestoId/competencias" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/puestos"><PerfilPuestoRrhhPage /></ProtectedRoute>} />
                 <Route
                   path="/rrhh/catalogos"
                   element={
@@ -1846,11 +1855,7 @@ function App() {
                 <Route path="/rrhh/capacitacion/pdi" element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/capacitacion/pdi"><CapacitacionPage /></ProtectedRoute>} />
                 <Route
                   path="/rrhh/competencias"
-                  element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/competencias">
-                      <CompetenciasPage />
-                    </ProtectedRoute>
-                  }
+                  element={<Navigate to="/configuracion/rrhh/competencias" replace />}
                 />
                 <Route
                   path="/rrhh/empleados/:empleadoId/competencias"
