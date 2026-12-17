@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import type { CasosUsoRrhh } from '../application/casos-uso';
@@ -7,12 +8,14 @@ import { EmpleadoContratoFormModal } from './EmpleadoContratoFormModal';
 import { Button, Card, CardContent, CardHeader } from '@/shared/ui/components';
 
 export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
+  const [searchParams] = useSearchParams();
+  const empleadoFiltro = Number(searchParams.get('empleado_id')) || null;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<RrhhContrato | null>(null);
   const qc = useQueryClient();
   const { data: contratos = [], isLoading } = useQuery({
-    queryKey: ['rrhh', 'contratos'],
-    queryFn: () => casosUso.listarContratos({ limit: 500 }),
+    queryKey: ['rrhh', 'contratos', 'empleado', empleadoFiltro],
+    queryFn: () => casosUso.listarContratos({ limit: 500, empleado_id: empleadoFiltro ?? undefined }),
   });
   const { data: empleados = [] } = useQuery({
     queryKey: ['rrhh', 'empleados', 'selector-contratos'],
@@ -49,7 +52,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   return <div className="space-y-4">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-xl font-bold">Contratos laborales</h1>
-        <p className="text-sm text-gray-500">Historial, vigencias y renovaciones por empleado.</p></div>
+        <p className="text-sm text-gray-500">Historial, vigencias y renovaciones por empleado.</p>{empleadoFiltro && <p className="mt-1 text-xs font-medium text-brand-700">Mostrando contratos del empleado #{empleadoFiltro}</p>}</div>
       <Button onClick={() => { setEditing(null); setOpen(true); }}>Nuevo contrato</Button>
     </header>
     <Card><CardHeader><h2 className="font-semibold">Historial de contratos</h2></CardHeader>
