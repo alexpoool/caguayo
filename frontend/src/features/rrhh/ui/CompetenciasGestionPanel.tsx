@@ -284,17 +284,42 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
         </div>}
       </section>
 
-      <section className="rounded-xl border border-gray-200 bg-white p-4 md:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div><h3 className="font-semibold text-gray-900">Análisis de brechas</h3><p className="mt-1 text-xs text-gray-500">Se ejecuta manualmente. Este análisis no modifica los niveles ni calcula cambios automáticamente.</p></div>
-          <button type="button" className={button} disabled={!empleadoId || brecha.isFetching} onClick={() => brecha.refetch()}>{brecha.isFetching ? 'Analizando…' : 'Analizar brechas'}</button>
+      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+        <div className="flex flex-col gap-3 border-b border-gray-100 p-4 md:flex-row md:items-center md:justify-between md:p-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">Evaluación y desarrollo</p>
+            <h3 className="mt-1 text-lg font-semibold text-gray-900">Desarrollo de competencias</h3>
+            <p className="mt-1 max-w-2xl text-sm text-gray-500">Compara el nivel demostrado con el requerido por el puesto. El análisis se ejecuta únicamente cuando lo solicitas y no modifica las valoraciones.</p>
+          </div>
+          <button type="button" className={button} disabled={!empleadoId || brecha.isFetching} onClick={() => brecha.refetch()}>{brecha.isFetching ? 'Analizando…' : brecha.data ? 'Actualizar análisis' : 'Analizar brechas'}</button>
         </div>
-        {brecha.isError && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">No se pudo realizar el análisis. <button type="button" className="font-semibold underline" onClick={() => void brecha.refetch()}>Reintentar</button></p>}
-        {brecha.data?.resumen && <div className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-4">
-          {[[ 'Competencias', brecha.data.resumen.total ],[ 'Cubiertas', brecha.data.resumen.cubiertas ],[ 'Brechas', brecha.data.resumen.brechas ],[ 'Sin valoración', brecha.data.resumen.sin_valoracion ]].map(([label,value]) => <div key={String(label)}><p className="text-xs text-gray-500">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{value}</p></div>)}
+        {brecha.isError && <div role="alert" className="m-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">No se pudo realizar el análisis. <button type="button" className="font-semibold underline" onClick={() => void brecha.refetch()}>Reintentar</button></div>}
+        {!brecha.data && !brecha.isError && <div className="p-6 text-center">
+          <p className="font-medium text-gray-800">Todavía no se ha realizado el análisis</p>
+          <p className="mt-1 text-sm text-gray-500">Ejecuta el análisis para identificar competencias cubiertas, brechas y competencias pendientes de valoración.</p>
         </div>}
-        {brecha.data?.perfil && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4"><p className="text-xs text-gray-500">El plan individual se crea como borrador a partir de las brechas detectadas.</p><button type="button" className={button} disabled={generarPdi.isPending || !(brecha.data.brechas || []).some(b => ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha))} onClick={() => generarPdi.mutate()}>{generarPdi.isPending ? 'Generando…' : 'Crear PDI desde brechas'}</button></div>}
-        {brecha.data?.brechas && <div className="mt-4 overflow-x-auto border-t border-gray-100 pt-3"><table className="w-full text-left text-sm"><thead className="text-xs text-gray-500"><tr><th className="py-2 pr-3">Competencia</th><th className="py-2 pr-3">Demostrado</th><th className="py-2 pr-3">Requerido</th><th className="py-2">Resultado</th></tr></thead><tbody className="divide-y">{brecha.data.brechas.map(b => <tr key={b.competencia_id}><td className="py-2 pr-3 font-medium">{b.competencia}</td><td className="py-2 pr-3">{b.nivel_actual || '—'}</td><td className="py-2 pr-3">{b.nivel_requerido}</td><td className="py-2">{b.tipo_brecha === 'CUBIERTA' ? 'Cubierta' : b.tipo_brecha === 'BRECHA' ? `Déficit ${Math.abs(b.brecha_niveles || 0)} nivel(es)` : b.tipo_brecha === 'SIN_VALORACION' ? 'Sin valoración' : 'No comparable'}</td></tr>)}</tbody></table></div>}
+        {brecha.data?.resumen && <div className="grid grid-cols-2 gap-3 border-b border-gray-100 p-4 sm:grid-cols-4 md:px-5">
+          {[[ 'Competencias', brecha.data.resumen.total ],[ 'Cubiertas', brecha.data.resumen.cubiertas ],[ 'Con brecha', brecha.data.resumen.brechas ],[ 'Sin valoración', brecha.data.resumen.sin_valoracion ]].map(([label,value]) => <div key={String(label)}><p className="text-xs text-gray-500">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums text-gray-900">{value}</p></div>)}
+        </div>}
+        {brecha.data?.brechas && <div className="p-4 md:p-5">
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div><h4 className="font-semibold text-gray-900">Resultado del análisis</h4><p className="text-xs text-gray-500">El PDI se genera como borrador con las competencias que presentan brecha o están sin valoración.</p></div>
+            <button type="button" className={button} disabled={generarPdi.isPending || !(brecha.data.brechas || []).some(b => ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha))} onClick={() => generarPdi.mutate()}>{generarPdi.isPending ? 'Generando PDI…' : 'Crear PDI desde brechas'}</button>
+          </div>
+          {!(brecha.data.brechas || []).some(b => ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha)) && <p className="mb-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-600">No hay brechas ni competencias pendientes de valoración para generar un PDI.</p>}
+          <div className="overflow-x-auto rounded-lg border border-gray-200">
+            <table className="w-full min-w-[620px] text-left text-sm">
+              <thead className="bg-gray-50 text-xs text-gray-500"><tr><th className="px-3 py-3">Competencia</th><th className="px-3 py-3">Nivel demostrado</th><th className="px-3 py-3">Nivel requerido</th><th className="px-3 py-3">Resultado</th></tr></thead>
+              <tbody className="divide-y divide-gray-100">{brecha.data.brechas.map(b => <tr key={b.competencia_id}>
+                <td className="px-3 py-3"><p className="font-medium text-gray-900">{b.competencia}</p><p className="text-xs text-gray-400">{b.codigo}</p></td>
+                <td className="px-3 py-3 text-gray-600">{b.nivel_actual || 'Sin valorar'}</td>
+                <td className="px-3 py-3 text-gray-600">{b.nivel_requerido}</td>
+                <td className="px-3 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${b.tipo_brecha === 'CUBIERTA' ? 'bg-green-50 text-green-700' : b.tipo_brecha === 'BRECHA' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-700'}`}>{b.tipo_brecha === 'CUBIERTA' ? 'Cubierta' : b.tipo_brecha === 'BRECHA' ? `Déficit ${Math.abs(b.brecha_niveles || 0)} nivel(es)` : b.tipo_brecha === 'SIN_VALORACION' ? 'Sin valoración' : 'No comparable'}</span></td>
+              </tr>)}
+              {!brecha.data.brechas.length && <tr><td colSpan={4} className="p-6 text-center text-sm text-gray-500">El análisis no devolvió competencias.</td></tr>}</tbody>
+            </table>
+          </div>
+        </div>}
       </section>
 
       <section className="rounded-xl border border-gray-200 bg-white p-4 md:p-5">
