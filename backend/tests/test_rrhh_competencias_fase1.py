@@ -43,6 +43,10 @@ def test_employee_ratings_evidence_history_and_gap_are_available():
     assert ("/rrhh/competencias/empleados/{empleado_id}/sincronizar-puesto", "POST") in routes
 
 
+import pytest
+
+
+@pytest.mark.asyncio
 async def test_duplicate_requirement_returns_conflict():
     from types import SimpleNamespace
     import pytest
@@ -74,6 +78,7 @@ async def test_duplicate_requirement_returns_conflict():
     assert "ya está asignada" in error.value.detail
 
 
+@pytest.mark.asyncio
 async def test_inactive_competency_cannot_be_added_to_position_profile():
     from types import SimpleNamespace
     import pytest
