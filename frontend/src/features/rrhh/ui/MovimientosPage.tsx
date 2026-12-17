@@ -201,29 +201,32 @@ export function MovimientosPage() {
         </p>
       </div>
 
-      <div className="flex gap-1 border-b border-gray-200">
-        {(
-          [
-            ['deducciones', 'Deducciones', MinusCircle],
-            ['bonificaciones', 'Bonificaciones', PlusCircle],
-            ['consolidado', 'Consolidado', Wallet],
-          ] as const
-        ).map(([clave, etiqueta, Icono]) => (
-          <button
-            key={clave}
-            type="button"
-            onClick={() => setPestana(clave)}
-            className={`flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
-              pestana === clave
-                ? 'border-brand-600 text-brand-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            <Icono className="h-4 w-4" />
-            {etiqueta}
-          </button>
-        ))}
-      </div>
+      {empleadoFiltro === null && (
+  <div className="flex gap-1 border-b border-gray-200">
+    {(
+      [
+        ['deducciones', 'Deducciones', MinusCircle],
+        ['bonificaciones', 'Bonificaciones', PlusCircle],
+        ['consolidado', 'Consolidado', Wallet],
+      ] as const
+    ).map(([clave, etiqueta, Icono]) => (
+      <button
+        key={clave}
+        type="button"
+        onClick={() => setPestana(clave)}
+        className={`flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+          pestana === clave
+            ? 'border-brand-600 text-brand-600'
+            : 'border-transparent text-gray-500 hover:text-gray-700'
+        }`}
+      >
+        <Icono className="h-4 w-4" />
+        {etiqueta}
+      </button>
+    ))}
+  </div>
+
+      )}
 
       {pestana === 'consolidado' ? (
         <ConsolidadoVista />
