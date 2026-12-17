@@ -52,6 +52,7 @@ export const cargarRrhhCatalogos = () =>
 export const cargarRrhhDepartamentos = () => import('../container/rrhh/DepartamentosPageContainer');
 export const cargarRrhhPuestos = () => import('../container/rrhh/PuestosPageContainer');
 export const cargarRrhhPerfilPuesto = () => import('../container/rrhh/PerfilPuestoPageContainer');
+export const cargarRrhhCompetenciasEmpleado = () => import('../container/rrhh/CompetenciasEmpleadoPageContainer');
 export const cargarRrhhCapacitacion = () =>
   import('../container/rrhh/CapacitacionPageContainer');
 export const cargarRrhhCompetencias = () =>
