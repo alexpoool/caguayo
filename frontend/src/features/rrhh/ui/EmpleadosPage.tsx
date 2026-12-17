@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import { PageHeader, useState, useEffect, useRef, useLayoutEffect } from 'react';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -62,7 +62,7 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
 import { EmpleadoContratoFormModal } from './EmpleadoContratoFormModal';
 import { EmpleadoExpedientePanel } from './EmpleadoExpedientePanel';
@@ -467,21 +467,11 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      {/* Header con icono animado */}
-      <div className="flex flex-wrap justify-between items-center gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-brand-500 to-brand-600 rounded shadow-lg animate-bounce-subtle">
-            <Users className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex items-baseline flex-wrap">
-            <h1 className="text-xl font-bold text-gray-900">Empleados</h1>
-            <p className="text-sm text-gray-500 ml-3 hidden sm:block">
-              Ficha del personal, sus asignaciones y su estado
-            </p>
-          </div>
-        </div>
-        <CreateButton label="Nuevo empleado" onClick={handleNuevo} />
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><Users className="h-5 w-5 text-brand-600" />Empleados</span>}
+        subtitle="Ficha del personal, sus asignaciones y su estado"
+        actions={<CreateButton label="Nuevo empleado" onClick={handleNuevo} />}
+      />
 
       <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
           <CardHeader className="pb-3">
