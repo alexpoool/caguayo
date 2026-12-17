@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { PageHeader, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Plus, Search, Layers, MoreHorizontal } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -52,10 +52,10 @@ export function CompetenciasPage({ apiClient }: { apiClient: Api }) {
   });
 
   return <div className="space-y-6 p-4 md:p-6">
-    <header className="flex items-center gap-3">
-      <div className="rounded-xl bg-brand-50 p-3 text-brand-700"><BookOpen className="h-6 w-6" /></div>
-      <div><h1 className="text-xl font-bold text-gray-900">Competencias</h1><p className="text-sm text-gray-500">Administra el catálogo de competencias y sus escalas de dominio.</p></div>
-    </header>
+    <PageHeader
+      title={<span className="inline-flex items-center gap-2"><BookOpen className="h-5 w-5 text-brand-600" />Competencias</span>}
+      subtitle="Administra el catálogo de competencias y sus escalas de dominio."
+    />
 
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
