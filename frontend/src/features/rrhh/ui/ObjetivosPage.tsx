@@ -170,6 +170,7 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (objetivoMutation.isPending) return;
     const errs: Record<string, string> = {};
     if (!objForm.nombre.trim()) errs.nombre = 'El nombre es obligatorio';
     if (!objForm.periodo_inicio) {
@@ -431,7 +432,7 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
       {/* Modal de objetivo */}
       <Modal
         isOpen={formAbierto !== null}
-        onClose={() => setFormAbierto(null)}
+        onClose={() => { if (!objetivoMutation.isPending) setFormAbierto(null); }}
         className="!max-w-lg overflow-hidden !rounded-none [&>button.absolute]:hidden"
       >
         {/* Cabecera con el degradado de la página */}
@@ -452,7 +453,9 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             <X className="h-5 w-5" />
           </button>
         </div>
-        <form onSubmit={submit} className="px-6 pt-5 space-y-4">
+        <form onSubmit={submit} className="max-h-[min(75vh,48rem)] space-y-5 overflow-y-auto px-6 pt-5">
+          <section className="space-y-4">
+            <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Definición del objetivo</h3><p className="text-xs text-gray-500">Describe el resultado esperado y su periodo de cumplimiento.</p></div>
             <div className="space-y-2">
               <Label
                 htmlFor="obj-nombre"
@@ -519,6 +522,9 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 )}
               </div>
             </div>
+            </section>
+            <section className="space-y-3">
+              <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Ponderación y seguimiento</h3><p className="text-xs text-gray-500">Define el peso y añade observaciones si son necesarias.</p></div>
             <div className="space-y-2">
               <Label
                 htmlFor="obj-peso"
@@ -560,8 +566,10 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-all duration-200"
               />
             </div>
+            </section>
             {/* Pie fijo: siempre visible aunque el formulario haga scroll */}
-            <div className="sticky bottom-0 -mx-6 flex items-center gap-2 border-t bg-white px-6 pb-5 pt-4">
+            <div className="sticky bottom-0 -mx-6 flex items-center justify-end gap-2 border-t bg-white px-6 pb-5 pt-4">
+              <Button type="button" variant="outline" onClick={() => { if (!objetivoMutation.isPending) setFormAbierto(null); }} disabled={objetivoMutation.isPending}>Cancelar</Button>
               <Button
                 type="submit"
                 className={`gap-2 ${GRADIENTE}`}
