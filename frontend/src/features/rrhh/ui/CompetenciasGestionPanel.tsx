@@ -29,6 +29,8 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   const [requisito, setRequisito] = useState({ competencia_id: '', nivel_requerido_id: '', peso: '100', criticidad: 'MEDIA', obligatoria: true });
   const [valoracionId, setValoracionId] = useState<number | null>(null);
   const [valoracionOriginal, setValoracionOriginal] = useState<string | null>(null);
+  const [requisitoOriginal, setRequisitoOriginal] = useState<string | null>(null);
+  const [evidenciaOriginal, setEvidenciaOriginal] = useState<string | null>(null);
   const [requisitoOpen, setRequisitoOpen] = useState(false);
   const [valoracionOpen, setValoracionOpen] = useState(false);
   const [evidenciasOpen, setEvidenciasOpen] = useState(false);
@@ -100,7 +102,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
       if (!Number.isFinite(peso) || peso < 0 || peso > 100) throw new Error('El peso debe estar entre 0 y 100.');
       return apiClient.post('/rrhh/competencias/perfiles/' + perfilId + '/requisitos', { ...requisito, competencia_id: Number(requisito.competencia_id), escala_id: Number(escalaId), nivel_requerido_id: Number(requisito.nivel_requerido_id), peso });
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'perfil', perfilId] }); toast.success('Competencia agregada al perfil'); setRequisitoOpen(false); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'perfil', perfilId] }); toast.success('Competencia agregada al perfil'); setRequisitoOriginal(null); setRequisitoOpen(false); },
     onError: (e: Error) => toast.error(e.message),
   });
   const quitar = useMutation({
@@ -114,7 +116,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
       if (evidencia.fecha_emision && evidencia.fecha_vencimiento && evidencia.fecha_vencimiento < evidencia.fecha_emision) throw new Error('La fecha de vencimiento no puede ser anterior a la emisión.');
       return apiClient.post<Evidencia>(`/rrhh/competencias/valoraciones/${valoracionId}/evidencias`, { ...evidencia, tipo: evidencia.tipo.trim(), fecha_emision: evidencia.fecha_emision || null, fecha_vencimiento: evidencia.fecha_vencimiento || null });
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId] }); setEvidencia({ tipo: 'DOCUMENTO', nombre_archivo: '', referencia_documento: '', descripcion: '', fecha_emision: '', fecha_vencimiento: '' }); toast.success('Evidencia registrada'); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId] }); const limpia = { tipo: 'DOCUMENTO', nombre_archivo: '', referencia_documento: '', descripcion: '', fecha_emision: '', fecha_vencimiento: '' }; setEvidencia(limpia); setEvidenciaOriginal(JSON.stringify(limpia)); toast.success('Evidencia registrada'); },
     onError: (e: Error) => toast.error(e.message),
   });
   const validarEvidencia = useMutation({
@@ -150,6 +152,33 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const abrirRequisito = () => {
+    const inicial = { competencia_id: '', nivel_requerido_id: '', peso: '100', criticidad: 'MEDIA', obligatoria: true };
+    setRequisito(inicial);
+    setRequisitoOriginal(JSON.stringify(inicial));
+    setEscalaId('');
+    setRequisitoOpen(true);
+  };
+  const cerrarRequisito = () => {
+    if (agregar.isPending) return;
+    if (requisitoOriginal && JSON.stringify(requisito) !== requisitoOriginal && !window.confirm('Hay datos sin guardar. ¿Deseas descartarlos?')) return;
+    setRequisitoOpen(false);
+    setRequisitoOriginal(null);
+  };
+  const abrirEvidencias = (v: Valoracion) => {
+    const inicial = { tipo: 'DOCUMENTO', nombre_archivo: '', referencia_documento: '', descripcion: '', fecha_emision: '', fecha_vencimiento: '' };
+    setValoracionId(v.id);
+    setEvidencia(inicial);
+    setEvidenciaOriginal(JSON.stringify(inicial));
+    setEvidenciasOpen(true);
+  };
+  const cerrarEvidencias = () => {
+    if (crearEvidencia.isPending) return;
+    if (evidenciaOriginal && JSON.stringify(evidencia) !== evidenciaOriginal && !window.confirm('Hay datos de evidencia sin guardar. ¿Deseas descartarlos?')) return;
+    setEvidenciasOpen(false);
+    setEvidenciaOriginal(null);
+  };
+
   const cerrarValoracion = () => {
     if (actualizar.isPending) return;
     if (valoracionOriginal && JSON.stringify(valoracion) !== valoracionOriginal && !window.confirm('Hay cambios sin guardar. ¿Deseas descartarlos?')) return;
@@ -165,7 +194,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
         {soloPerfiles ? <p className="text-sm text-gray-600">Puesto seleccionado: <strong>{(puestos.data || []).find(p => p.id_puesto === puestoInicial)?.nombre || `#${puestoInicial}`}</strong></p> : <label className="block text-sm">Puesto<select className={input} value={puestoId} onChange={e => { setPuestoId(e.target.value); setPerfilId(null); }}><option value="">Seleccionar puesto</option>{(puestos.data || []).map(p => <option key={p.id_puesto} value={p.id_puesto}>{p.nombre}{p.departamento_nombre ? ` · ${p.departamento_nombre}` : ''}</option>)}</select></label>}
         {!perfilId && <div className="flex justify-end"><button className={button} disabled={!puestoId || crearPerfil.isPending} onClick={() => crearPerfil.mutate()}>{crearPerfil.isPending ? 'Creando…' : 'Crear perfil'}</button></div>}
         {detalle.data && <div className="space-y-3 border-t pt-3">
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-medium">Competencias requeridas</h3><p className="text-xs text-gray-500">Los cambios se aplican al perfil actual del puesto.</p></div><button className={button} onClick={() => { setRequisito({ competencia_id: '', nivel_requerido_id: '', peso: '100', criticidad: 'MEDIA', obligatoria: true }); setEscalaId(''); setRequisitoOpen(true); }}>Nueva competencia</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-medium">Competencias requeridas</h3><p className="text-xs text-gray-500">Los cambios se aplican al perfil actual del puesto.</p></div><button className={button} onClick={abrirRequisito}>Nueva competencia</button></div>
           <div className="flex gap-2"><input aria-label="Buscar competencias requeridas" className={input} value={buscarRequisito} onChange={e => setBuscarRequisito(e.target.value)} placeholder="Buscar competencia..." /><button type="button" className="shrink-0 rounded-lg border px-3 text-sm text-gray-600 disabled:opacity-40" disabled={!buscarRequisito} onClick={() => setBuscarRequisito('')}>Limpiar</button></div>
           <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Nivel requerido</th><th className="p-3">Peso</th><th className="p-3">Criticidad</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{requisitosFiltrados.map(r => <tr key={r.id}><td className="p-3">{competencias.data?.find(c => c.id === r.competencia_id)?.nombre || `Competencia #${r.competencia_id}`}</td><td className="p-3">{nivelesPerfil.data?.find(n => n.id === r.nivel_requerido_id)?.etiqueta || `Nivel #${r.nivel_requerido_id}`}</td><td className="p-3">{r.peso ?? '—'}</td><td className="p-3">{r.criticidad}</td><td className="p-3 text-right"><button className="text-red-600 hover:underline" onClick={() => quitar.mutate(r.id)}>Quitar</button></td></tr>)}{!requisitosFiltrados.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">El perfil todavía no tiene competencias requeridas.</td></tr>}</tbody></table></div>
         </div>}
@@ -177,12 +206,12 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
         <div className="flex gap-2"><input aria-label="Buscar competencias del empleado" className={input} value={buscarValoracion} onChange={e => setBuscarValoracion(e.target.value)} placeholder="Buscar competencia..." /><button type="button" className="shrink-0 rounded-lg border px-3 text-sm text-gray-600 disabled:opacity-40" disabled={!buscarValoracion} onClick={() => setBuscarValoracion('')}>Limpiar</button></div>
         {valoraciones.isError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">No se pudieron cargar las competencias del empleado. <button type="button" className="font-semibold underline" onClick={() => void valoraciones.refetch()}>Reintentar</button></div>}
         {valoraciones.isLoading && <p className="text-sm text-gray-500">Cargando competencias del empleado…</p>}
-        <div className="hidden overflow-x-auto rounded-lg border md:block"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Estado</th><th className="p-3">Nivel</th><th className="p-3">Fecha</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{valoracionesFiltradas.map(v => <tr key={v.id}><td className="p-3 font-medium">{competencias.data?.find(c => c.id === v.competencia_id)?.nombre || `#${v.competencia_id}`}</td><td className="p-3">{v.estado_valoracion}</td><td className="p-3">{nivelesEmpleado.data?.find(n => n.id === v.nivel_id)?.etiqueta || (v.nivel_id ? `Nivel #${v.nivel_id}` : '—')}</td><td className="p-3">{v.fecha_valoracion || '—'}</td><td className="p-3 text-right"><div className="inline-flex gap-3"><button type="button" className="text-brand-700 hover:underline" onClick={() => abrirValoracion(v)}>Editar</button><button type="button" className="text-brand-700 hover:underline" onClick={() => { setValoracionId(v.id); setEscalaId(String(v.escala_id)); setEvidenciasOpen(true); }}>Evidencias</button></div></td></tr>)}{!valoraciones.isLoading && !valoracionesFiltradas.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">{empleadoId ? 'No hay competencias valoradas.' : 'Selecciona un empleado para consultar sus competencias.'}</td></tr>}</tbody></table></div>
+        <div className="hidden overflow-x-auto rounded-lg border md:block"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Estado</th><th className="p-3">Nivel</th><th className="p-3">Fecha</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{valoracionesFiltradas.map(v => <tr key={v.id}><td className="p-3 font-medium">{competencias.data?.find(c => c.id === v.competencia_id)?.nombre || `#${v.competencia_id}`}</td><td className="p-3">{v.estado_valoracion}</td><td className="p-3">{nivelesEmpleado.data?.find(n => n.id === v.nivel_id)?.etiqueta || (v.nivel_id ? `Nivel #${v.nivel_id}` : '—')}</td><td className="p-3">{v.fecha_valoracion || '—'}</td><td className="p-3 text-right"><div className="inline-flex gap-3"><button type="button" className="text-brand-700 hover:underline" onClick={() => abrirValoracion(v)}>Editar</button><button type="button" className="text-brand-700 hover:underline" onClick={() => abrirEvidencias(v)}>Evidencias</button></div></td></tr>)}{!valoraciones.isLoading && !valoracionesFiltradas.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">{empleadoId ? 'No hay competencias valoradas.' : 'Selecciona un empleado para consultar sus competencias.'}</td></tr>}</tbody></table></div>
         <div className="space-y-2 md:hidden">
           {valoracionesFiltradas.map(v => <article key={v.id} className="rounded-lg border border-gray-200 bg-white p-3">
             <div className="font-semibold text-gray-900">{competencias.data?.find(item => item.id === v.competencia_id)?.nombre || `Competencia #${v.competencia_id}`}</div>
             <dl className="mt-2 grid grid-cols-2 gap-2 text-xs"><div><dt className="text-gray-500">Estado</dt><dd className="font-medium">{v.estado_valoracion}</dd></div><div><dt className="text-gray-500">Nivel</dt><dd className="font-medium">{nivelesEmpleado.data?.find(n => n.id === v.nivel_id)?.etiqueta || '—'}</dd></div><div><dt className="text-gray-500">Fecha</dt><dd>{v.fecha_valoracion || '—'}</dd></div></dl>
-            <div className="mt-3 flex gap-3 border-t pt-2"><button type="button" className="text-sm font-medium text-brand-700" onClick={() => abrirValoracion(v)}>Editar valoración</button><button type="button" className="text-sm font-medium text-brand-700" onClick={() => { setValoracionId(v.id); setEscalaId(String(v.escala_id)); setEvidenciasOpen(true); }}>Evidencias</button></div>
+            <div className="mt-3 flex gap-3 border-t pt-2"><button type="button" className="text-sm font-medium text-brand-700" onClick={() => abrirValoracion(v)}>Editar valoración</button><button type="button" className="text-sm font-medium text-brand-700" onClick={() => abrirEvidencias(v)}>Evidencias</button></div>
           </article>)}
           {!valoraciones.isLoading && !valoracionesFiltradas.length && <p className="rounded-lg border p-4 text-center text-sm text-gray-500">{empleadoId ? 'No hay competencias valoradas.' : 'Selecciona un empleado para consultar sus competencias.'}</p>}
         </div>
@@ -196,7 +225,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
       </div>}
     </div>
 
-    <Modal isOpen={requisitoOpen} onClose={() => { if (!agregar.isPending) setRequisitoOpen(false); }} className="!max-w-xl">
+    <Modal isOpen={requisitoOpen} onClose={cerrarRequisito} className="!max-w-xl">
       <form className="space-y-5 p-6" onSubmit={e => { e.preventDefault(); agregar.mutate(); }}>
         <header>
           <h3 className="text-lg font-semibold">Añadir competencia requerida</h3>
@@ -224,7 +253,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
           </label>
         </section>
         <footer className="flex justify-end gap-2 border-t pt-4">
-          <button type="button" className="rounded-lg border px-3 py-2 text-sm" disabled={agregar.isPending} onClick={() => setRequisitoOpen(false)}>Cancelar</button>
+          <button type="button" className="rounded-lg border px-3 py-2 text-sm" disabled={agregar.isPending} onClick={cerrarRequisito}>Cancelar</button>
           <button type="submit" className={button} disabled={!requisito.competencia_id || !escalaId || !requisito.nivel_requerido_id || agregar.isPending}>{agregar.isPending ? 'Guardando…' : 'Guardar requisito'}</button>
         </footer>
       </form>
@@ -268,7 +297,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
       </form>
     </Modal>
 
-    <Modal isOpen={evidenciasOpen} onClose={() => { if (!crearEvidencia.isPending) setEvidenciasOpen(false); }} className="!max-w-2xl">
+    <Modal isOpen={evidenciasOpen} onClose={cerrarEvidencias} className="!max-w-2xl">
       <div className="space-y-5 p-6">
         <header><h3 className="text-lg font-semibold">Evidencias de la valoración</h3><p className="text-sm text-gray-500">Adjunta referencias que respalden el nivel demostrado.</p></header>
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); crearEvidencia.mutate(); }}>
