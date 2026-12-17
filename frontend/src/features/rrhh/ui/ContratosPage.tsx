@@ -1,11 +1,11 @@
-import { PageHeader, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import type { RrhhContrato } from '../domain/rrhh';
 import { EmpleadoContratoFormModal } from './EmpleadoContratoFormModal';
-import { Button, Card, CardContent, CardHeader } from '@/shared/ui/components';
+import { PageHeader, Button, Card, CardContent, CardHeader } from '@/shared/ui/components';
 
 export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const [searchParams] = useSearchParams();
