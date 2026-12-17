@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { PageHeader, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -41,7 +41,7 @@ import {
   MobileRecordCard,
   FilterButton,
   FilterModal,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 
 interface Props {
   casosUso: CasosUsoRrhh;
@@ -176,18 +176,10 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
 
   return (
     <div className="space-y-4">
-      {/* Encabezado */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
-            <Building2 className="h-6 w-6 text-brand-600" />
-            Departamentos
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Estructura de departamentos y sus responsables
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><Building2 className="h-5 w-5 text-brand-600" />Departamentos</span>}
+        subtitle="Estructura de departamentos y sus responsables"
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[12rem] max-w-md flex-1">
