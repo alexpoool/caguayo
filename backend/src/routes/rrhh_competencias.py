@@ -658,6 +658,8 @@ async def generar_pdi_desde_brechas(
     hoy = date.today()
     if payload.fecha_fin and payload.fecha_fin < payload.fecha_inicio:
         raise HTTPException(422, "La fecha final no puede ser anterior al inicio")
+    if not payload.objetivo_general.strip():
+        raise HTTPException(422, "El objetivo general no puede estar vacío")
     contrato = (await contratos_vigentes(db, [empleado_id], hoy)).get(empleado_id)
     puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
     if not puesto_id:
@@ -713,6 +715,8 @@ async def generar_pdi_desde_brechas(
             RrhhCurso.activo.is_(True),
         ).order_by(RrhhCurso.nombre))).first()
         for actividad in seleccion.actividades:
+            if not actividad.descripcion.strip():
+                raise HTTPException(422, "La descripción de cada actividad es obligatoria")
             if actividad.fecha_objetivo and actividad.fecha_objetivo < payload.fecha_inicio:
                 raise HTTPException(422, "La fecha objetivo no puede ser anterior al inicio del PDI")
             if payload.fecha_fin and actividad.fecha_objetivo and actividad.fecha_objetivo > payload.fecha_fin:
