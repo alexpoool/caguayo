@@ -16,3 +16,6 @@ Cada PDI guarda en `perfil_puesto_snapshot` una copia JSON de los datos del perf
 
 ## Pantalla Competencias del puesto
 La pantalla debe mostrar siempre el perfil cuando se abre con `soloPerfiles`. La cabecera ubica título y descripción a la izquierda y la acción **Nuevo** a la derecha. El buscador va en una fila inferior alineado a la izquierda. El selector de requisitos excluye competencias ya asignadas; la API rechaza duplicados e inactivas con HTTP 409. Cambiar la competencia limpia escala y nivel. La eliminación requiere confirmación. Los estados de carga, error, perfil sin requisitos y búsqueda sin coincidencias se distinguen. La sincronización con empleados conserva las reglas de valoración e historial existentes.
+
+## Ubicación del catálogo maestro
+El catálogo maestro de competencias y sus escalas se administra en **Administración → RRHH → Competencias**. Esta pantalla no gestiona competencias requeridas por puesto ni valoraciones de empleados: esas operaciones se realizan desde las fichas correspondientes. La ruta anterior `/rrhh/competencias` se conserva como redirección y el acceso al catálogo utiliza la funcionalidad centralizada `rrhh_catalogos`.
