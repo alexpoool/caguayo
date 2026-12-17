@@ -176,6 +176,7 @@ export function MovimientosPage() {
   const [empleadoFiltro, setEmpleadoFiltro] = useState<number | null>(
     empleadoParam
   );
+  const [filtroEmpleadoFijo, setFiltroEmpleadoFijo] = useState(empleadoParam !== null);
   const [autoAbrir, setAutoAbrir] = useState(false);
 
   // El empleado se conserva como filtro, pero se quita de la URL para no
@@ -183,6 +184,7 @@ export function MovimientosPage() {
   useEffect(() => {
     if (empleadoParam === null) return;
     setEmpleadoFiltro(empleadoParam);
+    setFiltroEmpleadoFijo(true);
     setAutoAbrir(false);
     const siguiente = new URLSearchParams(searchParams);
     siguiente.delete('empleado_id');
@@ -237,6 +239,7 @@ export function MovimientosPage() {
           autoAbrir={autoAbrir}
           onAutoAbierto={() => setAutoAbrir(false)}
           onQuitarEmpleadoFiltro={() => setEmpleadoFiltro(null)}
+          filtroEmpleadoFijo={filtroEmpleadoFijo}
         />
       )}
     </div>
@@ -251,12 +254,14 @@ function TablaMovimientos({
   autoAbrir,
   onAutoAbierto,
   onQuitarEmpleadoFiltro,
+  filtroEmpleadoFijo,
 }: {
   tipo: 'deducciones' | 'bonificaciones';
   empleadoFiltro: number | null;
   autoAbrir: boolean;
   onAutoAbierto: () => void;
   onQuitarEmpleadoFiltro: () => void;
+  filtroEmpleadoFijo: boolean;
 }) {
   const casosUso = useCasosUsoRrhh();
   const CONFIG = crearConfig(casosUso);
@@ -585,14 +590,14 @@ function TablaMovimientos({
                 {empleadoPreseleccionado
                   ? `Filtrado por ${empleadoPreseleccionado.apellido}, ${empleadoPreseleccionado.nombre}`
                   : `Filtrado por empleado #${empleadoFiltro}`}
-                <button
+                {!filtroEmpleadoFijo && <button
                   type="button"
                   title="Quitar el filtro de empleado"
                   onClick={onQuitarEmpleadoFiltro}
                   className="rounded-full p-0.5 transition-colors hover:bg-brand-100"
                 >
                   <X className="h-3.5 w-3.5" />
-                </button>
+                </button>}
               </span>
             )}
           </div>
