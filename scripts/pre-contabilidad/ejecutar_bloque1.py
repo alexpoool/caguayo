@@ -223,6 +223,16 @@ def collect():
         "shell": Path(os.environ.get("SHELL", "")).name or "no identificado",
         "termux": bool(os.environ.get("TERMUX_VERSION") or os.environ.get("PREFIX", "").endswith("/com.termux/files/usr")),
     }
+    selftest_code, selftest_out, selftest_err = run(
+        [sys.executable, "-m", "unittest", "discover", "-s",
+         str(SCRIPT_DIR / "tests"), "-p", "test_bloque1.py", "-v"],
+        timeout=30,
+        env={**os.environ, "PYTHONPATH": str(SCRIPT_DIR) + os.pathsep + os.environ.get("PYTHONPATH", "")},
+    )
+    result(rows, "SCRIPT-SELFTEST", "Pruebas internas de los scripts",
+           "APROBADA" if selftest_code == 0 else "FALLIDA",
+           redact((selftest_out + "\\n" + selftest_err)[-3000:]))
+
     result(rows, "ENV-01", "Sistema y arquitectura", "APROBADA",
            f"{system['system']} / {system['machine']}; shell={system['shell']}; Termux={'sí' if system['termux'] else 'no'}.")
 
@@ -255,7 +265,9 @@ def collect():
            f"Remotos detectados: {len(remotes)}; URLs censuradas cuando contienen credenciales.")
 
     branches, relationships = branch_snapshot()
-    branch_ok = branches["pre-contabilidad"]["local"] or branches["pre-contabilidad"]["origin"]
+    branch_ok = all(
+        item["local"] or item["origin"] for item in branches.values()
+    )
     result(rows, "ENV-06", "Ramas", "APROBADA" if branch_ok else "REQUIERE ANÁLISIS",
            "Se comprobó la existencia local y remota de dev y pre-contabilidad; no se actualizaron referencias.")
 
