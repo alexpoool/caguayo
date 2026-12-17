@@ -92,6 +92,10 @@ async def obtener_facturas_pendientes(
               AND UPPER(COALESCE(f.tipo, 'FACTURA')) = 'FACTURA'
               AND UPPER(COALESCE(f.estado, 'ACTIVA')) = 'ACTIVA'
               AND (f.monto - f.pago_actual) > 0
+              AND EXISTS (
+                  SELECT 1 FROM proyectos_servicio AS ps
+                  WHERE ps.id_contrato = f.id_contrato
+              )
             ORDER BY f.fecha, f.id_factura
             """
         ),
@@ -99,7 +103,33 @@ async def obtener_facturas_pendientes(
     )
     facturas = [dict(row) for row in result.mappings().all()]
     total = sum((Decimal(row["saldo_pendiente"]) for row in facturas), Decimal("0.00"))
-    return {"facturas": facturas, "total_pendiente": total}
+    reservado = (
+        await db.execute(
+            text(
+                """
+                SELECT COALESCE(
+                    SUM(p.monto - COALESCE(d.total_aplicado, 0)), 0
+                )
+                FROM pago_proyecto AS p
+                LEFT JOIN (
+                    SELECT id_pago_proyecto, SUM(monto_aplicado) AS total_aplicado
+                    FROM distribucion_pago
+                    GROUP BY id_pago_proyecto
+                ) AS d ON d.id_pago_proyecto = p.id_pago_proyecto
+                WHERE p.id_cliente = :id_cliente
+                  AND p.id_moneda = :id_moneda
+                  AND p.estado = 'PENDIENTE_DISTRIBUCION'
+                """
+            ),
+            {"id_cliente": id_cliente, "id_moneda": id_moneda},
+        )
+    ).scalar_one()
+    disponible = max(total - Decimal(reservado or 0), Decimal("0.00"))
+    return {
+        "facturas": facturas,
+        "total_pendiente": total,
+        "disponible_nuevo_pago": disponible,
+    }
 
 
 async def listar_pagos(db: AsyncSession) -> list[dict]:
@@ -218,31 +248,7 @@ async def crear_pago(
         pendientes = await obtener_facturas_pendientes(
             db, data["id_cliente"], data["id_moneda"]
         )
-        reservados = (
-            await db.execute(
-                text(
-                    """
-                    SELECT COALESCE(
-                        SUM(p.monto - COALESCE(d.total_aplicado, 0)), 0
-                    )
-                    FROM pago_proyecto AS p
-                    LEFT JOIN (
-                        SELECT id_pago_proyecto, SUM(monto_aplicado) AS total_aplicado
-                        FROM distribucion_pago
-                        GROUP BY id_pago_proyecto
-                    ) AS d ON d.id_pago_proyecto = p.id_pago_proyecto
-                    WHERE p.id_cliente = :id_cliente
-                      AND p.id_moneda = :id_moneda
-                      AND p.estado = 'PENDIENTE_DISTRIBUCION'
-                    """
-                ),
-                {
-                    "id_cliente": data["id_cliente"],
-                    "id_moneda": data["id_moneda"],
-                },
-            )
-        ).scalar_one()
-        disponible = Decimal(pendientes["total_pendiente"]) - Decimal(reservados or 0)
+        disponible = Decimal(pendientes["disponible_nuevo_pago"])
         if amount > disponible:
             raise ValueError(
                 "El pago supera el total pendiente disponible del cliente. "
@@ -358,6 +364,10 @@ async def distribuir_pago(
                         FROM factura AS f
                         JOIN contrato AS c ON c.id_contrato = f.id_contrato
                         WHERE f.id_factura = :id_factura
+                          AND EXISTS (
+                              SELECT 1 FROM proyectos_servicio AS ps
+                              WHERE ps.id_contrato = f.id_contrato
+                          )
                         FOR UPDATE OF f
                         """
                     ),
