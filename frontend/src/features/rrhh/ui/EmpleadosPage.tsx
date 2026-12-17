@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useInfiniteList } from '@/shared/ui/hooks/useInfiniteList';
 import {
@@ -105,6 +105,7 @@ const GRADIENTE =
 export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const [formOpen, setFormOpen] = useState(false);
   const [detalle, setDetalle] = useState<RrhhEmpleadoListado | null>(null);
   const [editing, setEditing] = useState<RrhhEmpleado | null>(null);
@@ -1357,7 +1358,11 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 type="button"
                 onClick={() => {
                   setMenu(null);
-                  navigate(to);
+                  navigate(to, {
+                    state: {
+                      rrhhEmpleadoReturnTo: `${location.pathname}${location.search}`,
+                    },
+                  });
                 }}
                 className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-brand-50 hover:text-brand-700"
               >
