@@ -145,6 +145,22 @@ def static_audit(rows, folder):
            "rutas_detectadas.json")
 
 
+def run_internal_tests(rows):
+    test_dir = ROOT / "scripts" / "pre-contabilidad" / "tests"
+    if not test_dir.is_dir():
+        record(rows, "SELFTEST-01", "Pruebas unitarias del auditor", "BLOQUEADA",
+               "No existe scripts/pre-contabilidad/tests.")
+        return
+    code, out, err = command([sys.executable, "-m", "unittest", "discover",
+                              "-s", str(test_dir), "-p", "test_*.py", "-v"])
+    record(rows, "SELFTEST-01", "Pruebas unitarias del auditor",
+           "APROBADA" if code == 0 else "FALLIDA",
+           redact((out + "\\n" + err)[-5000:]))
+    (OUT / "ultima_ejecucion_selftest.txt").parent.mkdir(parents=True, exist_ok=True)
+    (OUT / "ultima_ejecucion_selftest.txt").write_text(
+        redact(out + "\\n" + err), encoding="utf-8")
+
+
 def postgres_audit(rows, run_id):
     required = ("createdb", "dropdb", "psql")
     missing = [x for x in required if not shutil.which(x)]
@@ -246,6 +262,7 @@ def main():
            "; ".join(f"{x}={'sí' if shutil.which(x) else 'no'}"
                      for x in ("git", "python3", "psql", "createdb", "dropdb", "pytest", "alembic")))
     record(rows, "ENV-03", "Rama y commit", "APROBADA", f"{branch}; {head}")
+    run_internal_tests(rows)
     static_audit(rows, folder)
     if args.sin_postgres:
         record(rows, "PG-SYN-01", "Pruebas PostgreSQL sintéticas", "NO EJECUTADA", "Omitidas por --sin-postgres.")
