@@ -134,7 +134,16 @@ export function PagosProyectoPage() {
     setPagoActivo(pago);
     setAplicaciones({});
     setFechaAplicacion(hoy());
-    await cargarFacturas(String(pago.id_cliente), String(pago.id_moneda));
+    try {
+      const result = await apiClient.get<{ facturas: Factura[] }>(
+        '/proyecto/pagos/pendientes',
+        { id_cliente: pago.id_cliente, id_moneda: pago.id_moneda },
+      );
+      setFacturas(result.facturas);
+    } catch (error: any) {
+      setFacturas([]);
+      toast.error(error.message || 'No se pudieron cargar las facturas del pago.');
+    }
   };
 
   const distribuir = async (event: React.FormEvent) => {
