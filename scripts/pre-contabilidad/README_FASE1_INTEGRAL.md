@@ -33,11 +33,11 @@ Si tienes cambios locales, no hagas pull hasta revisarlos. Si el árbol está pr
 
 Ejecuta los ocho bloques:
 
-    python scripts/pre-contabilidad/ejecutar_fase1_integral.py
+    python scripts/pre-contabilidad/ejecutar_fase1.py
 
 Si tu instalación usa python3:
 
-    python3 scripts/pre-contabilidad/ejecutar_fase1_integral.py
+    python3 scripts/pre-contabilidad/ejecutar_fase1.py
 
 ## Resultados
 
