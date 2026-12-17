@@ -201,7 +201,7 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
           />
         </div>
         <FilterButton onClick={() => { setDraftFiltroDepto(filtroDepto); setFilterOpen(true); }} active={filtroDepto !== ''} />
-        <CreateButton label="Nuevo puesto" onClick={handleNuevo} size="sm"  className="ml-auto" />
+        <CreateButton label="Nuevo" onClick={handleNuevo} size="sm"  className="ml-auto" />
       </div>
       <FilterModal
         isOpen={filterOpen}

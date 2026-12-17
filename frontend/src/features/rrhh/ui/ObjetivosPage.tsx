@@ -271,7 +271,7 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
         actions={<>
           <Button variant="secondary" onClick={() => navigate('/rrhh/empleados')} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver</Button>
           <Button variant="outline" onClick={() => navigate('/rrhh/evaluaciones')} title="Los objetivos se seleccionan y puntúan al calificar una evaluación" className="gap-2"><ClipboardCheck className="h-4 w-4" />Ir a evaluaciones</Button>
-          <CreateButton label="Nuevo objetivo" onClick={() => abrir()} />
+          <CreateButton label="Nuevo" onClick={() => abrir()} />
         </>}
       />
 
@@ -287,7 +287,7 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 Define aquí los objetivos del periodo con su peso; después
                 selecciónalos y puntúalos en la evaluación del empleado
               </p>
-              <CreateButton label="Nuevo objetivo" onClick={() => abrir()} />
+              <CreateButton label="Nuevo" onClick={() => abrir()} />
             </div>
           ) : (
             <>

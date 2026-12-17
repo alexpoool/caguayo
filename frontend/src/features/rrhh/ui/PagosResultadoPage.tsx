@@ -124,7 +124,7 @@ export function PagosResultadoPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><Target className="h-5 w-5 text-brand-600" />Pago por resultado</span>}
         subtitle="Reparte un monto entre los empleados evaluados en un periodo."
-        actions={<CreateButton label="Nuevo pago" onClick={() => navigate('/rrhh/pagos-resultado/nuevo')} />}
+        actions={<CreateButton label="Nuevo" onClick={() => navigate('/rrhh/pagos-resultado/nuevo')} />}
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -192,7 +192,7 @@ export function PagosResultadoPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 un periodo de evaluación.
               </p>
               <CreateButton
-                label="Nuevo pago"
+                label="Nuevo"
                 onClick={() => navigate('/rrhh/pagos-resultado/nuevo')}
               />
             </div>
