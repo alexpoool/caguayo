@@ -153,11 +153,11 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE OR REPLACE FUNCTION impedir_cambio_auditoria_pago_proyecto()
-        RETURNS trigger AS $
+        RETURNS trigger AS $$
         BEGIN
             RAISE EXCEPTION 'La auditoría de pagos es inmutable';
         END;
-        $ LANGUAGE plpgsql
+        $$ LANGUAGE plpgsql
         """
     )
     op.execute(
