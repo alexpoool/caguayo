@@ -416,6 +416,7 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                     </option>
                   ))}
                 </select>
+                {errorDepartamentos && <div className="flex items-center justify-between gap-2 text-xs text-red-600"><span>No se pudieron cargar los departamentos.</span><Button type="button" variant="ghost" size="sm" onClick={() => recargarDepartamentos()}>Reintentar</Button></div>}
               </div>
 
               </section>
