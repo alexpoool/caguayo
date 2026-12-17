@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { PageHeader, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -53,11 +53,12 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : 'No se pudo guardar'),
   });
   return <div className="space-y-4">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-xl font-bold">Contratos laborales</h1>
-        <p className="text-sm text-gray-500">Historial, vigencias y renovaciones por empleado.</p>{empleadoFiltro && <p className="mt-1 text-xs font-medium text-brand-700">Empleado: {empleadoActual ? `${empleadoActual.apellido}, ${empleadoActual.nombre}` : `#${empleadoFiltro}`}</p>}</div>
-      <div className="flex w-full flex-wrap gap-2 sm:w-auto"><input className="min-w-[220px] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm sm:flex-none" placeholder="Buscar contrato o empleado..." value={buscar} onChange={e => setBuscar(e.target.value)} /><Button onClick={() => { setEditing(null); setOpen(true); }}>Nuevo contrato</Button></div>
-    </header>
+    <PageHeader
+      title="Contratos laborales"
+      subtitle={<span>Historial, vigencias y renovaciones por empleado.{empleadoFiltro ? <span className="ml-2 font-medium text-brand-700">Empleado: {empleadoActual ? `${empleadoActual.apellido}, ${empleadoActual.nombre}` : `#${empleadoFiltro}`}</span> : null}</span>}
+      actions={<Button onClick={() => { setEditing(null); setOpen(true); }}>Nuevo contrato</Button>}
+    />
+    <div className="relative max-w-md"><input aria-label="Buscar contratos" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" placeholder="Buscar contrato o empleado..." value={buscar} onChange={e => setBuscar(e.target.value)} /></div>
     <Card><CardHeader><h2 className="font-semibold">Historial de contratos</h2></CardHeader>
       <CardContent><div className="overflow-x-auto">
         <table className="w-full text-sm"><thead><tr className="border-b text-left">
