@@ -25,7 +25,7 @@ if "id_cliente" not in Factura.__table__.c:
             nullable=False,
         )
     )
-if "id_cliente" not in Factura.__mapper__.attrs:
+if "id_cliente" not in Factura.__dict__:
     Factura.__mapper__.add_property("id_cliente", Factura.__table__.c.id_cliente)
 
 
