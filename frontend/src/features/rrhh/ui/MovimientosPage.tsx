@@ -172,18 +172,18 @@ export function MovimientosPage() {
   const [pestana, setPestana] = useState<Pestana>(
     tipoParam === 'bonificaciones' ? 'bonificaciones' : 'deducciones'
   );
-  // Llegan desde la ficha del empleado: filtro persistente y alta automática.
+  // El contexto del empleado se conserva como filtro, sin abrir automáticamente un formulario.
   const [empleadoFiltro, setEmpleadoFiltro] = useState<number | null>(
     empleadoParam
   );
-  const [autoAbrir, setAutoAbrir] = useState(empleadoParam !== null);
+  const [autoAbrir, setAutoAbrir] = useState(false);
 
   // El empleado se conserva como filtro, pero se quita de la URL para no
   // reabrir el modal al cambiar de pestaña o al recargar la vista.
   useEffect(() => {
     if (empleadoParam === null) return;
     setEmpleadoFiltro(empleadoParam);
-    setAutoAbrir(true);
+    setAutoAbrir(false);
     const siguiente = new URLSearchParams(searchParams);
     siguiente.delete('empleado_id');
     setSearchParams(siguiente, { replace: true });

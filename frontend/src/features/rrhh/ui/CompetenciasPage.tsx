@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Plus, Search, Layers, MoreHorizontal } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -13,6 +14,8 @@ type Api = { get<T>(path: string, params?: Record<string, unknown>): Promise<T>;
 const input = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm';
 
 export function CompetenciasPage({ apiClient }: { apiClient: Api }) {
+  const [searchParams] = useSearchParams();
+  const empleadoId = Number(searchParams.get('empleado_id')) || undefined;
   const qc = useQueryClient();
   const [buscar, setBuscar] = useState('');
   const [tipo, setTipo] = useState('TODAS');
@@ -50,6 +53,8 @@ export function CompetenciasPage({ apiClient }: { apiClient: Api }) {
     onSuccess: () => { toast.success('Nivel agregado'); setNivel({ codigo: '', etiqueta: '', valor: '', orden: '1' }); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'niveles', escalaActiva?.id] }); },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  if (empleadoId) return <div className="space-y-4 p-4 md:p-6"><header className="flex items-center gap-3"><div className="rounded-xl bg-brand-50 p-3 text-brand-700"><BookOpen className="h-6 w-6" /></div><div><h1 className="text-xl font-bold text-gray-900">Competencias del empleado</h1><p className="text-sm text-gray-500">Niveles demostrados, evidencias e historial individual.</p></div></header><CompetenciasGestionPanel apiClient={apiClient} empleadoInicial={empleadoId} soloEmpleado /></div>;
 
   return <div className="space-y-6 p-4 md:p-6">
     <header className="flex items-center gap-3">
