@@ -188,6 +188,7 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><Briefcase className="h-5 w-5 text-brand-600" />Puestos</span>}
         subtitle="Puestos de trabajo y sus rangos salariales"
+        actions={<CreateButton label="Nuevo" onClick={handleNuevo} size="sm" />}
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -200,23 +201,7 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             className="pl-9"
           />
         </div>
-        <FilterButton onClick={() => { setDraftFiltroDepto(filtroDepto); setFilterOpen(true); }} active={filtroDepto !== ''} />
-        <CreateButton label="Nuevo" onClick={handleNuevo} size="sm"  className="ml-auto" />
-      </div>
-      <FilterModal
-        isOpen={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        onApply={() => { setFiltroDepto(draftFiltroDepto); setFilterOpen(false); }}
-        onClear={() => setDraftFiltroDepto('')}
-        title="Filtros de puestos"
-      >
-        <div>
-          <Label htmlFor="puestos-departamento-filtro">Departamento</Label>
-          <select id="puestos-departamento-filtro" value={draftFiltroDepto} onChange={(e) => setDraftFiltroDepto(e.target.value === '' ? '' : Number(e.target.value))} className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
-            <option value="">Todos los departamentos</option>
-            {departamentos.map((d) => <option key={d.id_departamento} value={d.id_departamento}>{d.nombre}</option>)}
-          </select>
-        </div>
+        <div className="ml-auto"><FilterButton onClick={() => { setDraftFiltroDepto(filtroDepto); setFilterOpen(true); }} active={filtroDepto !== ""} /></div>
       </FilterModal>
 
       <Card>

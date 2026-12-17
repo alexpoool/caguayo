@@ -181,6 +181,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><Building2 className="h-5 w-5 text-brand-600" />Departamentos</span>}
         subtitle="Estructura de departamentos y sus responsables"
+        actions={<CreateButton label="Nuevo" onClick={handleNuevo} size="sm" />}
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -193,24 +194,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
             className="pl-9"
           />
         </div>
-        <FilterButton onClick={() => { setDraftFiltroEstado(filtroEstado); setFilterOpen(true); }} active={filtroEstado !== 'todos'} />
-        <CreateButton label="Nuevo" onClick={handleNuevo} size="sm"  className="ml-auto" />
-      </div>
-      <FilterModal
-        isOpen={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        onApply={() => { setFiltroEstado(draftFiltroEstado); setFilterOpen(false); }}
-        onClear={() => setDraftFiltroEstado('todos')}
-        title="Filtros de departamentos"
-      >
-        <div>
-          <Label htmlFor="departamentos-estado-filtro">Estado</Label>
-          <select id="departamentos-estado-filtro" value={draftFiltroEstado} onChange={(e) => setDraftFiltroEstado(e.target.value as 'todos' | 'activo' | 'inactivo')} className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
-            <option value="todos">Todos</option>
-            <option value="activo">Activos</option>
-            <option value="inactivo">Inactivos</option>
-          </select>
-        </div>
+        <div className="ml-auto"><FilterButton onClick={() => { setDraftFiltroEstado(filtroEstado); setFilterOpen(true); }} active={filtroEstado !== "todos"} /></div>
       </FilterModal>
 
       {/* Contenido */}
