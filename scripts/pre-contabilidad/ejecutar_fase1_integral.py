@@ -10,12 +10,12 @@ OUT = ROOT / "docs" / "pre-contabilidad" / "evidencias" / "fase1_integral"
 BRANCH = "pre-contabilidad"
 EXCLUDED = ("rrhh", "recursos_humanos", "recursos-humanos", "nomina", "nómina",
             "payroll", "liquidacion", "liquidación", "persona_liquidacion",
-            "empleado", "trabajador", "employee")
+            "empleado", "trabajador", "employee", "persona", "personas", "recursos humanos")
 SKIP_DIRS = {".git", ".venv", "venv", "env", "node_modules", "dist", "build",
              ".next", ".svelte-kit", ".pytest_cache", "__pycache__", ".gradle",
              "coverage", "vendor", "target"}
 ROOTS = ("backend", "frontend", "mobile", "scripts", "deploy", "docs", ".github")
-SKIP_FILES = {"scripts/ejecucion_migracion_etl.py"}
+SKIP_FILES = {"scripts/ejecucion_migracion_etl.py", "docs/pre-contabilidad/INFORME_DIAGNOSTICO_FASE_1_OPENCode.md", "docs/pre-contabilidad/PRUEBAS_DIRIGIDAS_PAGOS_Y_ESQUEMA.md"}
 SUFFIXES = {".py", ".pyi", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
             ".sql", ".toml", ".ini", ".cfg", ".yaml", ".yml", ".json",
             ".gradle", ".kts", ".properties", ".xml", ".md", ".rst"}
@@ -285,13 +285,13 @@ def main_audit():
             marks = [x for x in external_terms if x in text.casefold()]
             if marks:
                 external.append({"path": rel(path), "indicators": marks})
-    cors = [rel(p) for p in files if (t := read(p)) and re.search(r"(?i)CORSMiddleware|allow_origins|Access-Control-Allow-Origin", t)]
-    sensitive_logs = [rel(p) for p in files if (t := read(p)) and re.search(r"(?i)(logger|logging)\.\w+\(.*(password|token|email|telefono|phone)", t)]
+    cors = [rel(p) for p in files if p.suffix.lower() in SOURCE_SUFFIXES | {".toml", ".yaml", ".yml", ".json"} and (t := read(p)) and re.search(r"(?i)CORSMiddleware|allow_origins|Access-Control-Allow-Origin", t)]
+    sensitive_logs = [rel(p) for p in files if p.suffix.lower() in SOURCE_SUFFIXES | {".toml", ".yaml", ".yml", ".json"} and (t := read(p)) and re.search(r"(?i)(logger|logging)\.\w+\(.*(password|token|email|telefono|phone)", t)]
     backup_paths = [p for p in paths if any(x in p.casefold() for x in ("backup", "restore", "recovery", "respaldo", "restaur"))]
     integration_terms = ("outbox", "event", "publish", "consumer", "webhook", "retry", "message", "queue")
     integration_paths = []
     for p in files:
-        if p.suffix.lower() in SOURCE_SUFFIXES | {".yaml", ".yml", ".toml", ".md"}:
+        if p.suffix.lower() in SOURCE_SUFFIXES | {".yaml", ".yml", ".toml"}:
             t = read(p)
             if t and any(x in t.casefold() for x in integration_terms):
                 integration_paths.append(rel(p))
@@ -329,7 +329,7 @@ def main_audit():
     put("ENV-04", "APROBADA", f"Rama={branch}; HEAD={head}; cambios visibles={len(changes)}; rutas excluidas omitidas={omitted}.")
     put("ENV-05", "NO APLICA", "No se consultaron URLs remotas ni credenciales.")
     put("ENV-06", "APROBADA", "Se verificó exclusivamente pre-contabilidad.")
-    put("ENV-07", "APROBADA", "SHA completo de HEAD registrado; no se inspeccionó historial de otras ramas.")
+    put("ENV-07", "PARCIAL", "SHA completo de HEAD registrado; no se inspeccionó el historial de commits.")
     put("ENV-08", "NO APLICA", "Comparar ramas contradice la instrucción de trabajar exclusivamente en pre-contabilidad.")
     put("ENV-09", "APROBADA", "Raíces inspeccionadas: " + ", ".join(r for r in ROOTS if (ROOT/r).exists()))
 
