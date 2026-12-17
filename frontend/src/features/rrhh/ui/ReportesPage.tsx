@@ -131,20 +131,11 @@ export function ReportesPage() {
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><BarChart3 className="h-5 w-5 text-brand-600" />Reportes</span>}
         subtitle="Vista global del módulo: indicadores del día, nómina del mes y reportes exportables"
-        actions={<Button onClick={() => queryClient.invalidateQueries({ queryKey: ['rrhh'] })} title="Recargar indicadores y reportes" className={`gap-2 ${GRADIENTE}`}><RefreshCw className="h-4 w-4" />Actualizar</Button>}
+        actions={<>
+          <Button onClick={() => queryClient.invalidateQueries({ queryKey: ['rrhh'] })} title="Recargar indicadores y reportes" className="gap-2"><RefreshCw className="h-4 w-4" />Actualizar</Button>
+          <Button variant="secondary" onClick={() => navigate('/rrhh')} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver</Button>
+        </>}
       />
-      {/* La navegación de retorno se mantiene en el contexto de reportes. */}
-      <div className="sr-only">
-          <Button
-            variant="secondary"
-            onClick={() => navigate('/rrhh')}
-            className="gap-2 hover:scale-105 transition-transform"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Volver
-          </Button>
-        </div>
-      </div>
 
       <TarjetasDashboard />
 
