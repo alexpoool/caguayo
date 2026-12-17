@@ -128,7 +128,9 @@ const PRECARGA: EntradaPrecarga[] = [
   { prefijo: '/terceros', cargar: cargarTerceros },
   { prefijo: '/clientes', cargar: cargarTerceros },
 
-  // Administración (el catálogo de RRHH se sirve desde administración)
+  // Administración: el catálogo maestro de competencias tiene su propio chunk.
+  { prefijo: '/configuracion/rrhh/competencias', cargar: cargarRrhhCompetencias },
+  // Los demás catálogos de RRHH se sirven desde Administración.
   { prefijo: '/configuracion/rrhh', cargar: cargarRrhhCatalogos },
   { prefijo: '/configuracion', cargar: cargarAdministracion },
   { prefijo: '/administracion', cargar: cargarAdministracionHome },

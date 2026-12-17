@@ -128,7 +128,7 @@ export function AdministracionHome() {
                   </h3>
                   <p className="mt-0.5 text-xs leading-relaxed text-gray-600">
                     Tipos de contrato, deducciones, bonificaciones, evaluaciones,
-                    departamentos, puestos y escalas de calificación.
+                    departamentos, puestos, competencias y escalas de dominio.
                   </p>
                 </div>
               </Link>

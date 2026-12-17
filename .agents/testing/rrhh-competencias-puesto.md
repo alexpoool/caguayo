@@ -26,3 +26,6 @@
 - [ ] Intentar asignar una competencia inactiva y comprobar HTTP 409.
 - [ ] Quitar un requisito: requiere confirmación y conserva historial de empleados.
 - [ ] Diferenciar perfil vacío de búsqueda sin coincidencias y de errores de carga.
+- [ ] El catálogo maestro se abre desde Administración → RRHH → Competencias con permiso `rrhh_catalogos`.
+- [ ] La ruta antigua `/rrhh/competencias` redirige al catálogo de Administración.
+- [ ] La página del catálogo solo administra competencias y escalas; no muestra el panel operativo de competencias del puesto/empleado.
