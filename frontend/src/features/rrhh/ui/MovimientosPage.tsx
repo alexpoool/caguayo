@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { PageHeader, useEffect, useMemo, useRef, useState } from 'react';
 import { useCasosUsoRrhh } from './casos-uso-context';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -49,7 +49,7 @@ import {
   MobileRecordCard,
   FilterButton,
   FilterModal,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
 import { addYears, toISODateLocal } from '@/utils/fecha';
 
@@ -193,15 +193,10 @@ export function MovimientosPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
-          <Scale className="h-6 w-6 text-brand-600" />
-          {empleadoFiltro !== null ? (pestana === 'bonificaciones' ? 'Bonificaciones' : 'Deducciones') : 'Deducciones y bonificaciones'}
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Movimientos que se aplican en la nómina de cada empleado
-        </p>
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><Scale className="h-5 w-5 text-brand-600" />{empleadoFiltro !== null ? (pestana === 'bonificaciones' ? 'Bonificaciones' : 'Deducciones') : 'Deducciones y bonificaciones'}</span>}
+        subtitle="Movimientos que se aplican en la nómina de cada empleado"
+      />
 
       {empleadoFiltro === null && (
   <div className="flex gap-1 border-b border-gray-200">
