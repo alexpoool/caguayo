@@ -163,40 +163,121 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
       </div>}
     </div>
 
-    <Modal isOpen={requisitoOpen} onClose={() => setRequisitoOpen(false)} className="!max-w-xl">
-      <form className="space-y-3 p-6" onSubmit={e => { e.preventDefault(); agregar.mutate(); }}>
-        <h3 className="text-lg font-semibold">Añadir competencia requerida</h3>
-        <select required className={input} value={requisito.competencia_id} onChange={e => setRequisito({ ...requisito, competencia_id: e.target.value })}><option value="">Competencia</option>{(competencias.data || []).map(c => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}</option>)}</select>
-        <select required className={input} value={escalaId} onChange={e => setEscalaId(e.target.value)}><option value="">Escala</option>{(escalas.data || []).map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select>
-        <select required className={input} value={requisito.nivel_requerido_id} onChange={e => setRequisito({ ...requisito, nivel_requerido_id: e.target.value })}><option value="">Nivel requerido</option>{(niveles.data || []).map(n => <option key={n.id} value={n.id}>{n.codigo} · {n.etiqueta}</option>)}</select>
-        <input className={input} type="number" min="0" max="100" step="0.01" placeholder="Peso %" value={requisito.peso} onChange={e => setRequisito({ ...requisito, peso: e.target.value })} />
-        <div className="flex justify-end gap-2"><button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => setRequisitoOpen(false)}>Cancelar</button><button className={button} disabled={!requisito.competencia_id || !escalaId || !requisito.nivel_requerido_id || agregar.isPending}>Guardar</button></div>
+    <Modal isOpen={requisitoOpen} onClose={() => { if (!agregar.isPending) setRequisitoOpen(false); }} className="!max-w-xl">
+      <form className="space-y-5 p-6" onSubmit={e => { e.preventDefault(); agregar.mutate(); }}>
+        <header>
+          <h3 className="text-lg font-semibold">Añadir competencia requerida</h3>
+          <p className="text-sm text-gray-500">Define la competencia y el nivel que exige el puesto.</p>
+        </header>
+        <section className="space-y-3">
+          <h4 className="text-sm font-semibold text-gray-800">Requisito del puesto</h4>
+          <label className="block space-y-1 text-sm font-medium">Competencia <span className="text-red-600">*</span>
+            <select required className={input} value={requisito.competencia_id} onChange={e => setRequisito({ ...requisito, competencia_id: e.target.value })}>
+              <option value="">Seleccionar competencia</option>{(competencias.data || []).map(c => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}</option>)}
+            </select>
+          </label>
+          <label className="block space-y-1 text-sm font-medium">Escala <span className="text-red-600">*</span>
+            <select required className={input} value={escalaId} onChange={e => { setEscalaId(e.target.value); setRequisito({ ...requisito, nivel_requerido_id: '' }); }}>
+              <option value="">Seleccionar escala</option>{(escalas.data || []).map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+            </select>
+          </label>
+          <label className="block space-y-1 text-sm font-medium">Nivel requerido <span className="text-red-600">*</span>
+            <select required className={input} value={requisito.nivel_requerido_id} onChange={e => setRequisito({ ...requisito, nivel_requerido_id: e.target.value })}>
+              <option value="">Seleccionar nivel</option>{(niveles.data || []).map(n => <option key={n.id} value={n.id}>{n.codigo} · {n.etiqueta}</option>)}
+            </select>
+          </label>
+          <label className="block space-y-1 text-sm font-medium">Peso (%)
+            <input required className={input} type="number" min="0" max="100" step="0.01" value={requisito.peso} onChange={e => setRequisito({ ...requisito, peso: e.target.value })} />
+          </label>
+        </section>
+        <footer className="flex justify-end gap-2 border-t pt-4">
+          <button type="button" className="rounded-lg border px-3 py-2 text-sm" disabled={agregar.isPending} onClick={() => setRequisitoOpen(false)}>Cancelar</button>
+          <button type="submit" className={button} disabled={!requisito.competencia_id || !escalaId || !requisito.nivel_requerido_id || agregar.isPending}>{agregar.isPending ? 'Guardando…' : 'Guardar requisito'}</button>
+        </footer>
       </form>
     </Modal>
 
-    <Modal isOpen={valoracionOpen} onClose={() => setValoracionOpen(false)} className="!max-w-xl">
-      <div className="space-y-3 p-6"><h3 className="text-lg font-semibold">{valoracionId ? 'Editar valoración' : 'Registrar valoración'}</h3>
-        <select className={input} value={valoracion.estado_valoracion} onChange={e => setValoracion({ ...valoracion, estado_valoracion: e.target.value, nivel_id: e.target.value === 'VIGENTE' ? valoracion.nivel_id : '' })}><option value="VIGENTE">Vigente</option><option value="NO_EVALUADO">No evaluado</option><option value="SIN_EVIDENCIA">Sin evidencia</option><option value="PENDIENTE_VALIDACION">Pendiente de validación</option></select>
-        {valoracion.estado_valoracion === 'VIGENTE' && <select className={input} value={valoracion.nivel_id} onChange={e => setValoracion({ ...valoracion, nivel_id: e.target.value })}><option value="">Seleccionar nivel</option>{(niveles.data || []).map(n => <option key={n.id} value={n.id}>{n.codigo} · {n.etiqueta}</option>)}</select>}
-        <input className={input} value={valoracion.fuente} onChange={e => setValoracion({ ...valoracion, fuente: e.target.value })} placeholder="Fuente" />
-        <input className={input} type="date" value={valoracion.fecha_valoracion} onChange={e => setValoracion({ ...valoracion, fecha_valoracion: e.target.value })} />
-        <textarea className={input} rows={2} value={valoracion.observaciones} onChange={e => setValoracion({ ...valoracion, observaciones: e.target.value })} placeholder="Observaciones" />
-        <div className="flex justify-end gap-2"><button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => setValoracionOpen(false)}>Cancelar</button><button className={button} disabled={actualizar.isPending || (valoracion.estado_valoracion === 'VIGENTE' && !valoracion.nivel_id)} onClick={() => actualizar.mutate()}>Guardar valoración</button></div>
-      </div>
+    <Modal isOpen={valoracionOpen} onClose={() => { if (!actualizar.isPending) setValoracionOpen(false); }} className="!max-w-xl">
+      <form className="space-y-5 p-6" onSubmit={e => { e.preventDefault(); actualizar.mutate(); }}>
+        <header>
+          <h3 className="text-lg font-semibold">{valoracionId ? 'Editar valoración' : 'Registrar valoración'}</h3>
+          <p className="text-sm text-gray-500">Registra el nivel demostrado y el origen de la valoración.</p>
+        </header>
+        <section className="space-y-3">
+          <h4 className="text-sm font-semibold text-gray-800">Resultado de la evaluación</h4>
+          <label className="block space-y-1 text-sm font-medium">Estado
+            <select required className={input} value={valoracion.estado_valoracion} onChange={e => setValoracion({ ...valoracion, estado_valoracion: e.target.value, nivel_id: e.target.value === 'VIGENTE' ? valoracion.nivel_id : '' })}>
+              <option value="VIGENTE">Vigente</option><option value="NO_EVALUADO">No evaluado</option><option value="SIN_EVIDENCIA">Sin evidencia</option><option value="PENDIENTE_VALIDACION">Pendiente de validación</option>
+            </select>
+          </label>
+          {valoracion.estado_valoracion === 'VIGENTE' && <label className="block space-y-1 text-sm font-medium">Nivel demostrado <span className="text-red-600">*</span>
+            <select required className={input} value={valoracion.nivel_id} onChange={e => setValoracion({ ...valoracion, nivel_id: e.target.value })}>
+              <option value="">Seleccionar nivel</option>{(niveles.data || []).map(n => <option key={n.id} value={n.id}>{n.codigo} · {n.etiqueta}</option>)}
+            </select>
+          </label>}
+        </section>
+        <section className="space-y-3 border-t pt-4">
+          <h4 className="text-sm font-semibold text-gray-800">Datos de respaldo</h4>
+          <label className="block space-y-1 text-sm font-medium">Fuente <span className="text-red-600">*</span>
+            <input required className={input} value={valoracion.fuente} onChange={e => setValoracion({ ...valoracion, fuente: e.target.value })} />
+          </label>
+          <label className="block space-y-1 text-sm font-medium">Fecha de valoración <span className="text-red-600">*</span>
+            <input required className={input} type="date" value={valoracion.fecha_valoracion} onChange={e => setValoracion({ ...valoracion, fecha_valoracion: e.target.value })} />
+          </label>
+          <label className="block space-y-1 text-sm font-medium">Observaciones
+            <textarea className={input} rows={3} value={valoracion.observaciones} onChange={e => setValoracion({ ...valoracion, observaciones: e.target.value })} />
+          </label>
+        </section>
+        <footer className="flex justify-end gap-2 border-t pt-4">
+          <button type="button" className="rounded-lg border px-3 py-2 text-sm" disabled={actualizar.isPending} onClick={() => setValoracionOpen(false)}>Cancelar</button>
+          <button type="submit" className={button} disabled={actualizar.isPending || (valoracion.estado_valoracion === 'VIGENTE' && !valoracion.nivel_id)}>{actualizar.isPending ? 'Guardando…' : 'Guardar valoración'}</button>
+        </footer>
+      </form>
     </Modal>
 
-    <Modal isOpen={evidenciasOpen} onClose={() => setEvidenciasOpen(false)} className="!max-w-2xl">
-      <div className="space-y-4 p-6"><h3 className="text-lg font-semibold">Evidencias de la valoración</h3>
-        <form className="grid gap-2 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); crearEvidencia.mutate(); }}>
-          <input required className={input} placeholder="Tipo de evidencia" value={evidencia.tipo} onChange={e => setEvidencia({ ...evidencia, tipo: e.target.value })} />
-          <input className={input} placeholder="Nombre del documento" value={evidencia.nombre_archivo} onChange={e => setEvidencia({ ...evidencia, nombre_archivo: e.target.value })} />
-          <input className={input} placeholder="Referencia documental" value={evidencia.referencia_documento} onChange={e => setEvidencia({ ...evidencia, referencia_documento: e.target.value })} />
-          <input className={input} type="date" aria-label="Fecha de emisión" value={evidencia.fecha_emision} onChange={e => setEvidencia({ ...evidencia, fecha_emision: e.target.value })} />
-          <input className={input} type="date" aria-label="Fecha de vencimiento" value={evidencia.fecha_vencimiento} onChange={e => setEvidencia({ ...evidencia, fecha_vencimiento: e.target.value })} />
-          <textarea className={input} rows={2} placeholder="Descripción" value={evidencia.descripcion} onChange={e => setEvidencia({ ...evidencia, descripcion: e.target.value })} />
-          <div className="sm:col-span-2 flex justify-end"><button className={button} disabled={crearEvidencia.isPending}>Registrar evidencia</button></div>
+    <Modal isOpen={evidenciasOpen} onClose={() => { if (!crearEvidencia.isPending) setEvidenciasOpen(false); }} className="!max-w-2xl">
+      <div className="space-y-5 p-6">
+        <header><h3 className="text-lg font-semibold">Evidencias de la valoración</h3><p className="text-sm text-gray-500">Adjunta referencias que respalden el nivel demostrado.</p></header>
+        <form className="grid gap-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); crearEvidencia.mutate(); }}>
+          <section className="space-y-3 sm:col-span-2">
+            <h4 className="text-sm font-semibold text-gray-800">Identificación de la evidencia</h4>
+            <label className="block space-y-1 text-sm font-medium">Tipo de evidencia <span className="text-red-600">*</span>
+              <input required className={input} value={evidencia.tipo} onChange={e => setEvidencia({ ...evidencia, tipo: e.target.value })} />
+            </label>
+            <label className="block space-y-1 text-sm font-medium">Nombre del documento
+              <input className={input} value={evidencia.nombre_archivo} onChange={e => setEvidencia({ ...evidencia, nombre_archivo: e.target.value })} />
+            </label>
+            <label className="block space-y-1 text-sm font-medium">Referencia documental
+              <input className={input} value={evidencia.referencia_documento} onChange={e => setEvidencia({ ...evidencia, referencia_documento: e.target.value })} />
+            </label>
+          </section>
+          <section className="space-y-3 sm:col-span-2">
+            <h4 className="text-sm font-semibold text-gray-800">Vigencia y detalles</h4>
+            <label className="block space-y-1 text-sm font-medium">Fecha de emisión
+              <input className={input} type="date" value={evidencia.fecha_emision} onChange={e => setEvidencia({ ...evidencia, fecha_emision: e.target.value })} />
+            </label>
+            <label className="block space-y-1 text-sm font-medium">Fecha de vencimiento
+              <input className={input} type="date" min={evidencia.fecha_emision || undefined} value={evidencia.fecha_vencimiento} onChange={e => setEvidencia({ ...evidencia, fecha_vencimiento: e.target.value })} />
+            </label>
+            <label className="block space-y-1 text-sm font-medium">Descripción
+              <textarea className={input} rows={3} value={evidencia.descripcion} onChange={e => setEvidencia({ ...evidencia, descripcion: e.target.value })} />
+            </label>
+          </section>
+          <div className="sm:col-span-2 flex justify-end border-t pt-3">
+            <button type="submit" className={button} disabled={crearEvidencia.isPending}>{crearEvidencia.isPending ? 'Registrando…' : 'Registrar evidencia'}</button>
+          </div>
         </form>
-        <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Evidencia</th><th className="p-3">Estado</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{(evidencias.data || []).map(ev => <tr key={ev.id}><td className="p-3">{ev.tipo} · {ev.nombre_archivo || ev.referencia_documento || ev.descripcion || 'Sin descripción'}</td><td className="p-3">{ev.validada ? 'Validada' : 'Pendiente'}</td><td className="p-3 text-right"><span className="inline-flex gap-2">{!ev.validada && <button className="text-brand-700" onClick={() => validarEvidencia.mutate(ev.id)}>Validar</button>}<button className="text-red-600" onClick={() => eliminarEvidencia.mutate(ev.id)}>Eliminar</button></span></td></tr>)}{!(evidencias.data || []).length && <tr><td colSpan={3} className="p-5 text-center text-gray-500">No hay evidencias registradas.</td></tr>}</tbody></table></div>
+        {evidencias.isError && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">No se pudieron cargar las evidencias. <button type="button" className="font-semibold underline" onClick={() => void evidencias.refetch()}>Reintentar</button></div>}
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Evidencia</th><th className="p-3">Estado</th><th className="p-3 text-right">Opciones</th></tr></thead>
+            <tbody className="divide-y">
+              {evidencias.isLoading ? <tr><td colSpan={3} className="p-5 text-center text-gray-500">Cargando evidencias…</td></tr> :
+                (evidencias.data || []).map(ev => <tr key={ev.id}><td className="p-3">{ev.tipo} · {ev.nombre_archivo || ev.referencia_documento || ev.descripcion || 'Sin descripción'}</td><td className="p-3">{ev.validada ? 'Validada' : 'Pendiente'}</td><td className="p-3 text-right"><span className="inline-flex gap-2">{!ev.validada && <button type="button" className="text-brand-700" disabled={validarEvidencia.isPending} onClick={() => validarEvidencia.mutate(ev.id)}>Validar</button>}<button type="button" className="text-red-600" disabled={eliminarEvidencia.isPending} onClick={() => eliminarEvidencia.mutate(ev.id)}>Eliminar</button></span></td></tr>)}
+              {!evidencias.isLoading && !(evidencias.data || []).length && <tr><td colSpan={3} className="p-5 text-center text-gray-500">No hay evidencias registradas.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </div>
     </Modal>
   </section>;
