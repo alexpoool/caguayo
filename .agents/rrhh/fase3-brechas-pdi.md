@@ -31,3 +31,10 @@ Por tanto, esta entrega no requiere migración Alembic.
 ## Permisos
 La generación requiere `rrhh_pdi_admin`. La consulta y valoración conservan los
 permisos de Gestión de Competencias y sus controles de ámbito actuales.
+
+## PDI configurable desde brechas
+- Permitir seleccionar solo competencias con brecha o sin valoración.
+- Exigir objetivo general, fecha de inicio y al menos una actividad por competencia.
+- Cada actividad tiene descripción y fecha objetivo opcional.
+- El backend valida perfil vigente y revalida la brecha antes de guardar.
+- Crear el plan como BORRADOR; nunca alterar valoraciones ni incluir competencias cubiertas.
