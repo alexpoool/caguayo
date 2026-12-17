@@ -219,8 +219,20 @@ No existe un único criterio infalible para detectar duplicados. Una referencia 
 4. La unicidad se conserva durante toda la vida del registro. Anular un pago, registrar una devolución o corregirlo no libera su referencia ni permite reutilizarla.
 5. La referencia no puede modificarse directamente después de registrar el pago. Cualquier procedimiento excepcional de corrección que se defina deberá conservar la referencia original y su trazabilidad, sin hacerla reutilizable.
 6. El backend debe comprobar la referencia y PostgreSQL debe garantizar la unicidad mediante una restricción apropiada. La protección debe soportar registros simultáneos; una consulta previa por sí sola no es suficiente.
-7. La comparación debe aplicar una regla de normalización definida en la implementación para evitar que diferencias irrelevantes de formato permitan repetir una referencia. La política exacta de mayúsculas/minúsculas, espacios y caracteres queda por especificar antes de implementar.
+7. La comparación debe aplicar la normalización aprobada que se especifica a continuación.
 
+
+**Normalización aprobada de la referencia de pago:**
+
+1. Rechazar referencias vacías o compuestas únicamente por espacios.
+2. Eliminar los espacios al principio y al final.
+3. Convertir las letras a mayúsculas antes de comparar y almacenar la representación normalizada.
+4. Conservar los caracteres internos, incluidos espacios, guiones, barras, puntos y otros caracteres especiales. No eliminarlos ni sustituirlos automáticamente.
+5. Guardar la referencia original introducida por el usuario y su representación normalizada.
+6. Aplicar exactamente la misma normalización al registrar, consultar y comprobar la unicidad.
+7. Garantizar la unicidad global sobre la representación normalizada mediante una restricción de PostgreSQL, además de la validación en backend.
+
+Ejemplos: `" trf-001 "`, `"Trf-001"` y `"TRF-001"` producen la misma representación normalizada `"TRF-001"` y no pueden registrarse como referencias distintas. En cambio, `"TRF/001"` y `"TRF-001"` se consideran referencias diferentes, porque los caracteres internos se conservan.
 La referencia de pago es un identificador de negocio introducido por el usuario. No debe confundirse con la clave técnica de idempotencia, que protege los reintentos de una misma solicitud.
 
 ### 4.2. Advertencia por coincidencia de datos
@@ -293,6 +305,7 @@ Las siguientes medidas se proponen para aprobación:
 | Política de bloqueo/excepción para posibles duplicados | Aprobado: referencia de pago obligatoria y única globalmente, sin reutilización tras anulación; bloqueo de duplicados técnicos; ante coincidencias heurísticas, cualquier usuario con `pagos_registrar` puede continuar con justificación obligatoria y auditoría |
 | Reglas de fechas anteriores/futuras y períodos cerrados | Pendiente |
 | Precisión, redondeo y tolerancias por moneda | Pendiente de especificación monetaria |
+| Normalización de la referencia de pago | Aprobado: recortar espacios exteriores, convertir a mayúsculas, conservar caracteres internos y aplicar unicidad global sobre el valor normalizado |
 | Autorizaciones de pagos | Aprobado: funcionalidades independientes `pagos_consultar`, `pagos_registrar`, `pagos_aplicar_anticipos`, `pagos_anular` y `pagos_devoluciones`, asignadas a grupos y verificadas en backend |
 | Adjuntos y comprobantes | Propuesta pendiente |
 | Consultas y conciliación | Propuesta pendiente |
@@ -346,3 +359,4 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 - **2026-12-17:** aprobada la prohibición de editar directamente el importe, cliente o moneda de un pago registrado; los errores se resolverán mediante un procedimiento de corrección auditable que conserve el registro original.
 - **2026-12-17:** aprobada la autorización de pagos mediante funcionalidades independientes asignadas a grupos, reutilizando el mecanismo existente de Caguayo: `pagos_consultar`, `pagos_registrar`, `pagos_aplicar_anticipos`, `pagos_anular` y `pagos_devoluciones`. El backend verificará los permisos y la autorización para anular será independiente de la gestión material de devoluciones.
 - **2026-12-17:** aprobada la detección automática de posibles pagos duplicados. La referencia de pago es obligatoria, la introduce el usuario, es única globalmente y no puede reutilizarse incluso después de anular el pago; su repetición se bloquea sin excepción manual. Ante coincidencias heurísticas por otros datos, cualquier usuario con `pagos_registrar` puede continuar con justificación obligatoria y auditoría.
+- **2026-12-17:** aprobada la normalización de la referencia de pago: rechazar valores vacíos, recortar espacios exteriores, convertir letras a mayúsculas, conservar los caracteres internos sin eliminarlos ni sustituirlos, guardar el valor original y el normalizado, y garantizar la unicidad global sobre el normalizado.
