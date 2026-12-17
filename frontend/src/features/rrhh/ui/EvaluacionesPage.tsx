@@ -148,6 +148,7 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     queryClient.invalidateQueries({ queryKey: ["rrhh", "evaluaciones"] });
 
   const cerrarForm = () => {
+    if (createMutation.isPending) return;
     setFormOpen(false);
     setFormErrors({});
   };
@@ -208,7 +209,7 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validar()) return;
+    if (createMutation.isPending || !validar()) return;
     createMutation.mutate(formData);
   };
 
@@ -448,6 +449,8 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
           <h2 className="text-lg font-bold text-gray-900">Nueva evaluación</h2>
         </div>
         <form onSubmit={onSubmit} className="px-6 pt-5 space-y-4">
+          <section className="space-y-3">
+          <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Persona y periodo</h3><p className="text-xs text-gray-500">Selecciona a quién se evalúa y el ciclo correspondiente.</p></div>
           <div className="space-y-2">
             <Label
               htmlFor="empleado_id"
@@ -586,6 +589,9 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             </div>
           </div>
 
+          </section>
+          <section className="space-y-3">
+          <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Alcance temporal</h3><p className="text-xs text-gray-500">Define las fechas que delimitan la evaluación.</p></div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label
@@ -629,8 +635,9 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             </div>
           </div>
 
+          </section>
           {/* Pie fijo: siempre visible aunque el formulario haga scroll */}
-          <div className="sticky bottom-0 -mx-6 flex items-center gap-2 border-t bg-white px-6 pb-5 pt-4">
+          <div className="sticky bottom-0 -mx-6 flex items-center justify-end gap-2 border-t bg-white px-6 pb-5 pt-4">
             <Button
               type="submit"
               className={`gap-2 ${GRADIENTE}`}
