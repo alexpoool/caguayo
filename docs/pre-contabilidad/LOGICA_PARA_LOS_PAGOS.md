@@ -95,6 +95,8 @@ La definición exacta de redondeos y tolerancias monetarias deberá ser coherent
 5. La aplicación posterior de un anticipo a una factura no genera un nuevo ingreso de dinero.
 6. El anticipo solo podrá aplicarse a facturas del mismo cliente y de la misma moneda.
 7. La política comercial para tratar el anticipo con el cliente queda pendiente de definición. No se decide aquí si se devuelve, se conserva, se compensa o se gestiona de otra manera.
+8. El pago puede registrarse aunque todavía no se haya seleccionado ninguna factura o no se aplique importe alguno. En ese caso, el importe recibido se conserva como importe no aplicado/anticipo y queda reflejado en la traza bancaria del cliente.
+9. La recepción del dinero se registra una sola vez al registrar el pago. La posterior aplicación total o parcial del anticipo no genera una nueva entrada bancaria ni un nuevo ingreso.
 
 ### 3.7. Anulación de pagos y devolución al cliente
 
@@ -288,7 +290,7 @@ Las siguientes medidas se proponen para aprobación:
 2. **Separación entre anulación y devolución material:** mantener estados distintos para la solicitud/registro de anulación y para la devolución efectivamente ejecutada.
 3. **Saldo por moneda:** mostrar y calcular anticipos y saldos del cliente por moneda, nunca mediante una suma entre monedas diferentes.
 4. **Integridad de aplicaciones:** impedir que una aplicación pertenezca a un pago de un cliente y a una factura de otro, incluso ante llamadas directas a la API.
-5. **Prohibición de edición silenciosa:** después de registrar un pago, no modificar importe, cliente o moneda sin un procedimiento de corrección auditable. **Regla aprobada:** esos datos no se editarán directamente una vez registrado el pago. Si se detecta un error, se utilizará un procedimiento explícito de corrección que conserve el registro original, identifique el motivo, al usuario responsable y las fechas correspondientes, y deje trazabilidad de los movimientos compensatorios o reversos que sean necesarios. La corrección no podrá alterar silenciosamente el historial financiero.
+5. **Corrección de datos de un pago registrado (aprobado):** ningún dato propio del pago se editará directamente después de registrarlo. Si se detecta un error en cualquier dato —cliente, importe, moneda, fecha de recepción, tipo o método, referencia, observaciones u otro campo del registro— se aplicará siempre este procedimiento: (a) anular el pago original indicando obligatoriamente el motivo; (b) revertir todas sus aplicaciones conforme al procedimiento de anulación ya definido; (c) registrar la devolución total correspondiente al importe originalmente recibido, incluido cualquier importe no aplicado, en la moneda original; y (d) registrar un pago nuevo e independiente con todos los datos correctos y una referencia de pago nueva, obligatoria y única. El pago original y el nuevo conservarán sus respectivos registros y trazabilidad; no se reasignará ni editará el original. La referencia del pago anulado permanece reservada y no puede reutilizarse. Este procedimiento se limita a los datos del registro del pago; no define la corrección de errores propios de las aplicaciones, que queda fuera del alcance de esta especificación.
 6. **Conciliación:** ofrecer consultas que comparen importe recibido, aplicaciones, saldo no aplicado y devoluciones, identificando diferencias.
 7. **Comprobantes y adjuntos:** estudiar la conservación de comprobantes de transferencia o recibos, con permisos y trazabilidad.
 8. **Cierre de períodos:** definir si los usuarios pueden registrar pagos o devoluciones con fecha de negocio perteneciente a períodos cerrados.
@@ -309,7 +311,7 @@ Las siguientes medidas se proponen para aprobación:
 | Autorizaciones de pagos | Aprobado: funcionalidades independientes `pagos_consultar`, `pagos_registrar`, `pagos_aplicar_anticipos`, `pagos_anular` y `pagos_devoluciones`, asignadas a grupos y verificadas en backend |
 | Adjuntos y comprobantes | Propuesta pendiente |
 | Consultas y conciliación | Propuesta pendiente |
-| Política de edición/corrección después del registro | Aprobado: importe, cliente y moneda no se editan directamente; los errores se corrigen mediante un procedimiento auditable que conserva el original |
+| Política de edición/corrección después del registro | Aprobado: ningún dato del pago se edita directamente; se anula el original, se revierten sus aplicaciones, se registra la devolución total y se crea un pago nuevo con referencia nueva y única. La corrección de aplicaciones queda fuera de alcance |
 
 ## 7. Ejemplo integral
 
@@ -360,3 +362,5 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 - **2026-12-17:** aprobada la autorización de pagos mediante funcionalidades independientes asignadas a grupos, reutilizando el mecanismo existente de Caguayo: `pagos_consultar`, `pagos_registrar`, `pagos_aplicar_anticipos`, `pagos_anular` y `pagos_devoluciones`. El backend verificará los permisos y la autorización para anular será independiente de la gestión material de devoluciones.
 - **2026-12-17:** aprobada la detección automática de posibles pagos duplicados. La referencia de pago es obligatoria, la introduce el usuario, es única globalmente y no puede reutilizarse incluso después de anular el pago; su repetición se bloquea sin excepción manual. Ante coincidencias heurísticas por otros datos, cualquier usuario con `pagos_registrar` puede continuar con justificación obligatoria y auditoría.
 - **2026-12-17:** aprobada la normalización de la referencia de pago: rechazar valores vacíos, recortar espacios exteriores, convertir letras a mayúsculas, conservar los caracteres internos sin eliminarlos ni sustituirlos, guardar el valor original y el normalizado, y garantizar la unicidad global sobre el normalizado.
+- **2026-12-17:** aprobado que un pago pueda registrarse sin aplicaciones a facturas; el importe no aplicado queda reflejado como anticipo en la traza bancaria del cliente y su aplicación posterior no genera una nueva entrada de dinero.
+- **2026-12-17:** aprobado que cualquier error en cualquier dato de un pago ya registrado se corrija anulando el pago original, revirtiendo sus aplicaciones, registrando la devolución total en la moneda original y creando un nuevo pago independiente con una referencia nueva y única. No se editará ni reasignará el registro original; la corrección de aplicaciones queda fuera del alcance.
