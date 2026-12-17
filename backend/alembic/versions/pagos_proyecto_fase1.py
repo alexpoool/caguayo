@@ -66,7 +66,7 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE TRIGGER trg_factura_cliente_proyecto
-        BEFORE INSERT OR UPDATE OF id_contrato ON factura
+        BEFORE INSERT OR UPDATE OF id_contrato, id_cliente ON factura
         FOR EACH ROW EXECUTE FUNCTION sincronizar_cliente_factura_proyecto()
         """
     )
@@ -124,6 +124,49 @@ def upgrade() -> None:
     op.create_index("idx_distribucion_pago_factura", "distribucion_pago", ["id_factura"])
     op.create_index("idx_distribucion_pago_pago", "distribucion_pago", ["id_pago_proyecto"])
 
+    op.create_table(
+        "auditoria_pago_proyecto",
+        sa.Column("id_auditoria", sa.Integer(), primary_key=True, autoincrement=True),
+        sa.Column("id_pago_proyecto", sa.Integer(), nullable=False),
+        sa.Column("accion", sa.String(40), nullable=False),
+        sa.Column("detalle", sa.dialects.postgresql.JSONB(), nullable=False),
+        sa.Column("id_usuario", sa.Integer(), nullable=False),
+        sa.Column("creado_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.ForeignKeyConstraint(
+            ["id_pago_proyecto"],
+            ["pago_proyecto.id_pago_proyecto"],
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(["id_usuario"], ["usuarios.id_usuario"]),
+    )
+    op.create_index(
+        "idx_auditoria_pago_proyecto_pago",
+        "auditoria_pago_proyecto",
+        ["id_pago_proyecto"],
+    )
+    op.create_index(
+        "idx_auditoria_pago_proyecto_fecha",
+        "auditoria_pago_proyecto",
+        ["creado_en"],
+    )
+    op.execute(
+        """
+        CREATE OR REPLACE FUNCTION impedir_cambio_auditoria_pago_proyecto()
+        RETURNS trigger AS $
+        BEGIN
+            RAISE EXCEPTION 'La auditoría de pagos es inmutable';
+        END;
+        $ LANGUAGE plpgsql
+        """
+    )
+    op.execute(
+        """
+        CREATE TRIGGER trg_auditoria_pago_proyecto_inmutable
+        BEFORE UPDATE OR DELETE ON auditoria_pago_proyecto
+        FOR EACH ROW EXECUTE FUNCTION impedir_cambio_auditoria_pago_proyecto()
+        """
+    )
+
     op.execute(
         """
         INSERT INTO funcionalidad (nombre)
@@ -134,6 +177,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER IF EXISTS trg_auditoria_pago_proyecto_inmutable ON auditoria_pago_proyecto")
+    op.execute("DROP FUNCTION IF EXISTS impedir_cambio_auditoria_pago_proyecto()")
+    op.drop_index("idx_auditoria_pago_proyecto_fecha", table_name="auditoria_pago_proyecto")
+    op.drop_index("idx_auditoria_pago_proyecto_pago", table_name="auditoria_pago_proyecto")
+    op.drop_table("auditoria_pago_proyecto")
     op.execute("DELETE FROM grupo_funcionalidad WHERE id_funcionalidad IN (SELECT id_funcionalidad FROM funcionalidad WHERE nombre IN ('pagos_consultar', 'pagos_registrar'))")
     op.execute("DELETE FROM funcionalidad WHERE nombre IN ('pagos_consultar', 'pagos_registrar')")
     op.drop_index("idx_distribucion_pago_pago", table_name="distribucion_pago")
