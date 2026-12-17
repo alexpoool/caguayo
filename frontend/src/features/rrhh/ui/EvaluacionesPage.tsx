@@ -218,7 +218,7 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-brand-600" />Evaluaciones</span>}
         subtitle={`${evaluaciones.length} evaluación${evaluaciones.length === 1 ? '' : 'es'} · objetivos seleccionados y ponderados`}
-        actions={<CreateButton label="Nueva evaluación" onClick={abrirForm} />}
+        actions={<CreateButton label="Nuevo" onClick={abrirForm}  className="ml-auto" />}
       />
 
       <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
@@ -279,7 +279,7 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 Crea la primera con «Nueva evaluación», selecciona sus
                 objetivos y puntúalos con estrellas
               </p>
-              <CreateButton label="Nueva evaluación" onClick={abrirForm} />
+              <CreateButton label="Nuevo" onClick={abrirForm}  className="ml-auto" />
             </div>
           ) : (
             <>

@@ -188,6 +188,7 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><Briefcase className="h-5 w-5 text-brand-600" />Puestos</span>}
         subtitle="Puestos de trabajo y sus rangos salariales"
+        actions={<CreateButton label="Nuevo" onClick={handleNuevo} size="sm" />}
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -200,8 +201,7 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             className="pl-9"
           />
         </div>
-        <FilterButton onClick={() => { setDraftFiltroDepto(filtroDepto); setFilterOpen(true); }} active={filtroDepto !== ''} />
-        <CreateButton label="Nuevo puesto" onClick={handleNuevo} size="sm" />
+        <div className="ml-auto"><FilterButton onClick={() => { setDraftFiltroDepto(filtroDepto); setFilterOpen(true); }} active={filtroDepto !== ''} /></div>
       </div>
       <FilterModal
         isOpen={filterOpen}

@@ -106,7 +106,7 @@ export function NominaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><Wallet className="h-5 w-5 text-brand-600" />Nómina</span>}
         subtitle="Lotes de nómina, su detalle por empleado y el costo"
-        actions={<CreateButton label="Nueva nómina" onClick={() => setModalNueva(true)} />}
+        actions={<CreateButton label="Nuevo" onClick={() => setModalNueva(true)} />}
       />
 
       <div className="flex gap-1 border-b border-gray-200">
@@ -1293,7 +1293,7 @@ function EmptyState({
       <Banknote className="h-10 w-10 text-gray-300" />
       <p className="max-w-sm text-sm text-gray-500">{mensaje}</p>
       {onNueva && (
-        <CreateButton label="Nueva nómina" onClick={onNueva} size="sm" />
+        <CreateButton label="Nuevo" onClick={onNueva} size="sm"  className="ml-auto" />
       )}
     </div>
   );

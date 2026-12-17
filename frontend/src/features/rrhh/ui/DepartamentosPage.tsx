@@ -181,6 +181,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><Building2 className="h-5 w-5 text-brand-600" />Departamentos</span>}
         subtitle="Estructura de departamentos y sus responsables"
+        actions={<CreateButton label="Nuevo" onClick={handleNuevo} size="sm" />}
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -193,8 +194,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
             className="pl-9"
           />
         </div>
-        <FilterButton onClick={() => { setDraftFiltroEstado(filtroEstado); setFilterOpen(true); }} active={filtroEstado !== 'todos'} />
-        <CreateButton label="Nuevo departamento" onClick={handleNuevo} size="sm" />
+        <div className="ml-auto"><FilterButton onClick={() => { setDraftFiltroEstado(filtroEstado); setFilterOpen(true); }} active={filtroEstado !== 'todos'} /></div>
       </div>
       <FilterModal
         isOpen={filterOpen}
