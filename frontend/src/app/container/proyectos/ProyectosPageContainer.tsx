@@ -7,8 +7,9 @@ const ProyectosListado = lazy(async () => {
     import('../../../features/proyectos/ui/ProyectosPage'),
     import('./casos-uso'),
   ]);
+  const ProyectosPage = page.ProyectosPage;
   return {
-    default: () => <page.ProyectosPage casosUso={casos.casosUsoProyectos} />,
+    default: () => <ProyectosPage casosUso={casos.casosUsoProyectos} />,
   };
 });
 
