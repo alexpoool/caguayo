@@ -194,7 +194,7 @@ export function MovimientosPage() {
       <div>
         <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
           <Scale className="h-6 w-6 text-brand-600" />
-          Deducciones y bonificaciones
+          {empleadoFiltro !== null ? (pestana === 'bonificaciones' ? 'Bonificaciones' : 'Deducciones') : 'Deducciones y bonificaciones'}
         </h1>
         <p className="mt-1 text-sm text-gray-500">
           Movimientos que se aplican en la nómina de cada empleado
