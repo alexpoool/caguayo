@@ -136,6 +136,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   });
 
   return <section className="space-y-5">
+    {(empleados.isError || competencias.isError || escalas.isError) && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><span>No se pudieron cargar algunos catálogos necesarios para gestionar las competencias.</span><button type="button" className="rounded-md border border-red-300 px-3 py-1.5 font-medium" onClick={() => { void empleados.refetch(); void competencias.refetch(); void escalas.refetch(); }}>Reintentar carga</button></div>}
     <div className="grid gap-5 xl:grid-cols-2">
       {!soloEmpleados && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div><h2 className="font-semibold text-gray-900">Perfil del puesto</h2><p className="text-xs text-gray-500">Competencias y niveles requeridos para este puesto.</p></div>
