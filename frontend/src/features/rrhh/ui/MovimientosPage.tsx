@@ -176,14 +176,16 @@ export function MovimientosPage() {
   const [empleadoFiltro, setEmpleadoFiltro] = useState<number | null>(
     empleadoParam
   );
-  const [autoAbrir, setAutoAbrir] = useState(empleadoParam !== null);
+  const [filtroEmpleadoFijo, setFiltroEmpleadoFijo] = useState(empleadoParam !== null);
+  const [autoAbrir, setAutoAbrir] = useState(false);
 
   // El empleado se conserva como filtro, pero se quita de la URL para no
   // reabrir el modal al cambiar de pestaña o al recargar la vista.
   useEffect(() => {
     if (empleadoParam === null) return;
     setEmpleadoFiltro(empleadoParam);
-    setAutoAbrir(true);
+    setFiltroEmpleadoFijo(true);
+    setAutoAbrir(false);
     const siguiente = new URLSearchParams(searchParams);
     siguiente.delete('empleado_id');
     setSearchParams(siguiente, { replace: true });
@@ -194,36 +196,39 @@ export function MovimientosPage() {
       <div>
         <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
           <Scale className="h-6 w-6 text-brand-600" />
-          Deducciones y bonificaciones
+          {empleadoFiltro !== null ? (pestana === 'bonificaciones' ? 'Bonificaciones' : 'Deducciones') : 'Deducciones y bonificaciones'}
         </h1>
         <p className="mt-1 text-sm text-gray-500">
           Movimientos que se aplican en la nómina de cada empleado
         </p>
       </div>
 
-      <div className="flex gap-1 border-b border-gray-200">
-        {(
-          [
-            ['deducciones', 'Deducciones', MinusCircle],
-            ['bonificaciones', 'Bonificaciones', PlusCircle],
-            ['consolidado', 'Consolidado', Wallet],
-          ] as const
-        ).map(([clave, etiqueta, Icono]) => (
-          <button
-            key={clave}
-            type="button"
-            onClick={() => setPestana(clave)}
-            className={`flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
-              pestana === clave
-                ? 'border-brand-600 text-brand-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            <Icono className="h-4 w-4" />
-            {etiqueta}
-          </button>
-        ))}
-      </div>
+      {empleadoFiltro === null && (
+  <div className="flex gap-1 border-b border-gray-200">
+    {(
+      [
+        ['deducciones', 'Deducciones', MinusCircle],
+        ['bonificaciones', 'Bonificaciones', PlusCircle],
+        ['consolidado', 'Consolidado', Wallet],
+      ] as const
+    ).map(([clave, etiqueta, Icono]) => (
+      <button
+        key={clave}
+        type="button"
+        onClick={() => setPestana(clave)}
+        className={`flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+          pestana === clave
+            ? 'border-brand-600 text-brand-600'
+            : 'border-transparent text-gray-500 hover:text-gray-700'
+        }`}
+      >
+        <Icono className="h-4 w-4" />
+        {etiqueta}
+      </button>
+    ))}
+  </div>
+
+      )}
 
       {pestana === 'consolidado' ? (
         <ConsolidadoVista />
@@ -234,6 +239,7 @@ export function MovimientosPage() {
           autoAbrir={autoAbrir}
           onAutoAbierto={() => setAutoAbrir(false)}
           onQuitarEmpleadoFiltro={() => setEmpleadoFiltro(null)}
+          filtroEmpleadoFijo={filtroEmpleadoFijo}
         />
       )}
     </div>
@@ -248,12 +254,14 @@ function TablaMovimientos({
   autoAbrir,
   onAutoAbierto,
   onQuitarEmpleadoFiltro,
+  filtroEmpleadoFijo,
 }: {
   tipo: 'deducciones' | 'bonificaciones';
   empleadoFiltro: number | null;
   autoAbrir: boolean;
   onAutoAbierto: () => void;
   onQuitarEmpleadoFiltro: () => void;
+  filtroEmpleadoFijo: boolean;
 }) {
   const casosUso = useCasosUsoRrhh();
   const CONFIG = crearConfig(casosUso);
@@ -582,14 +590,14 @@ function TablaMovimientos({
                 {empleadoPreseleccionado
                   ? `Filtrado por ${empleadoPreseleccionado.apellido}, ${empleadoPreseleccionado.nombre}`
                   : `Filtrado por empleado #${empleadoFiltro}`}
-                <button
+                {!filtroEmpleadoFijo && <button
                   type="button"
                   title="Quitar el filtro de empleado"
                   onClick={onQuitarEmpleadoFiltro}
                   className="rounded-full p-0.5 transition-colors hover:bg-brand-100"
                 >
                   <X className="h-3.5 w-3.5" />
-                </button>
+                </button>}
               </span>
             )}
           </div>

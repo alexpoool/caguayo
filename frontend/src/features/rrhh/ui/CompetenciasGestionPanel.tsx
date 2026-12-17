@@ -18,10 +18,12 @@ const button = 'rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-whi
 
 type Api = { get<T>(path: string, params?: Record<string, unknown>): Promise<T>; post<T = unknown>(path: string, body?: unknown): Promise<T>; put<T = unknown>(path: string, body: unknown): Promise<T>; delete<T = unknown>(path: string): Promise<T> };
 
-export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfiles = false }: { apiClient: Api; puestoInicial?: number; soloPerfiles?: boolean }) {
+export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfiles = false, soloEmpleados = false, empleadoInicial }: { apiClient: Api; puestoInicial?: number; soloPerfiles?: boolean; soloEmpleados?: boolean; empleadoInicial?: number }) {
   const qc = useQueryClient();
   const [puestoId, setPuestoId] = useState(puestoInicial ? String(puestoInicial) : '');
-  const [empleadoId, setEmpleadoId] = useState('');
+  const [empleadoId, setEmpleadoId] = useState(empleadoInicial ? String(empleadoInicial) : '');
+  const [buscarRequisito, setBuscarRequisito] = useState('');
+  const [buscarValoracion, setBuscarValoracion] = useState('');
   const [perfilId, setPerfilId] = useState<number | null>(null);
   const [escalaId, setEscalaId] = useState('');
   const [requisito, setRequisito] = useState({ competencia_id: '', nivel_requerido_id: '', peso: '100', criticidad: 'MEDIA', obligatoria: true });
@@ -31,6 +33,8 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   const [evidenciasOpen, setEvidenciasOpen] = useState(false);
   const [evidencia, setEvidencia] = useState({ tipo: 'DOCUMENTO', nombre_archivo: '', referencia_documento: '', descripcion: '', fecha_emision: '', fecha_vencimiento: '' });
   const [valoracion, setValoracion] = useState({ nivel_id: '', estado_valoracion: 'NO_EVALUADO', fuente: 'MANUAL', fecha_valoracion: new Date().toISOString().slice(0, 10), observaciones: '' });
+  useEffect(() => { if (puestoInicial) { setPuestoId(String(puestoInicial)); setPerfilId(null); } }, [puestoInicial]);
+  useEffect(() => { if (empleadoInicial) { setEmpleadoId(String(empleadoInicial)); setValoracionId(null); } }, [empleadoInicial]);
 
   const puestos = useQuery({ queryKey: ['rrhh', 'competencias', 'puestos'], queryFn: () => apiClient.get<Puesto[]>('/rrhh/puestos', { limit: 500, activo: true }) });
   const empleados = useQuery({ queryKey: ['rrhh', 'competencias', 'empleados'], queryFn: () => apiClient.get<Empleado[]>('/rrhh/empleados', { limit: 1000, activo: true }) });
@@ -44,6 +48,30 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   const evidencias = useQuery({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId], queryFn: () => apiClient.get<Evidencia[]>(`/rrhh/competencias/valoraciones/${valoracionId}/evidencias`), enabled: valoracionId !== null });
   const brecha = useQuery({ queryKey: ['rrhh', 'competencias', 'brecha', empleadoId], queryFn: () => apiClient.get<{ perfil: { id: number; puesto_id: number } | null; resumen: { total: number; cubiertas: number; brechas: number; sin_valoracion: number; no_comparables: number; porcentaje_cobertura: number }; brechas: Brecha[] }>(`/rrhh/competencias/empleados/${empleadoId}/brecha`), enabled: false });
   const historial = useQuery({ queryKey: ['rrhh', 'competencias', 'historial', empleadoId], queryFn: () => apiClient.get<Array<{ id: number; estado_anterior?: string; estado_nuevo: string; fuente: string; fecha_cambio: string; observaciones?: string }>>(`/rrhh/competencias/empleados/${empleadoId}/historial`), enabled: !!empleadoId });
+  const nivelesPerfil = useQuery({
+    queryKey: ['rrhh', 'competencias', 'niveles-perfil', detalle.data?.requisitos.map(r => r.escala_id).join(',')],
+    queryFn: async () => {
+      const ids = [...new Set((detalle.data?.requisitos || []).map(r => r.escala_id))];
+      const listas = await Promise.all(ids.map(id => apiClient.get<Nivel[]>(`/rrhh/competencias/escalas/${id}/niveles`)));
+      return listas.flat();
+    },
+    enabled: !!detalle.data,
+  });
+  const nivelesEmpleado = useQuery({
+    queryKey: ['rrhh', 'competencias', 'niveles-empleado', valoraciones.data?.map(v => v.escala_id).join(',')],
+    queryFn: async () => {
+      const ids = [...new Set((valoraciones.data || []).map(v => v.escala_id))];
+      const listas = await Promise.all(ids.map(id => apiClient.get<Nivel[]>(`/rrhh/competencias/escalas/${id}/niveles`)));
+      return listas.flat();
+    },
+    enabled: !!valoraciones.data?.length,
+  });
+  const requisitosFiltrados = (detalle.data?.requisitos || []).filter(r =>
+    (competencias.data?.find(c => c.id === r.competencia_id)?.nombre || '').toLowerCase().includes(buscarRequisito.trim().toLowerCase()),
+  );
+  const valoracionesFiltradas = (valoraciones.data || []).filter(v =>
+    (competencias.data?.find(c => c.id === v.competencia_id)?.nombre || '').toLowerCase().includes(buscarValoracion.trim().toLowerCase()),
+  );
 
   const crearPerfil = useMutation({
     mutationFn: () => apiClient.post<Perfil>('/rrhh/competencias/perfiles', { puesto_id: Number(puestoId) }),
@@ -94,20 +122,22 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
 
   return <section className="space-y-5">
     <div className="grid gap-5 xl:grid-cols-2">
-      <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      {!soloEmpleados && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div><h2 className="font-semibold text-gray-900">Perfil del puesto</h2><p className="text-xs text-gray-500">Competencias y niveles requeridos para este puesto.</p></div>
         {soloPerfiles ? <p className="text-sm text-gray-600">Puesto seleccionado: <strong>{(puestos.data || []).find(p => p.id_puesto === puestoInicial)?.nombre || `#${puestoInicial}`}</strong></p> : <label className="block text-sm">Puesto<select className={input} value={puestoId} onChange={e => { setPuestoId(e.target.value); setPerfilId(null); }}><option value="">Seleccionar puesto</option>{(puestos.data || []).map(p => <option key={p.id_puesto} value={p.id_puesto}>{p.nombre}{p.departamento_nombre ? ` · ${p.departamento_nombre}` : ''}</option>)}</select></label>}
         {!perfilId && <div className="flex justify-end"><button className={button} disabled={!puestoId || crearPerfil.isPending} onClick={() => crearPerfil.mutate()}>{crearPerfil.isPending ? 'Creando…' : 'Crear perfil'}</button></div>}
         {detalle.data && <div className="space-y-3 border-t pt-3">
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-medium">Competencias requeridas</h3><p className="text-xs text-gray-500">Los cambios se aplican al perfil actual del puesto.</p></div><button className={button} onClick={() => setRequisitoOpen(true)}>Añadir competencia</button></div>
-          <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Nivel requerido</th><th className="p-3">Peso</th><th className="p-3">Criticidad</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{detalle.data.requisitos.map(r => <tr key={r.id}><td className="p-3">{competencias.data?.find(c => c.id === r.competencia_id)?.nombre || `Competencia #${r.competencia_id}`}</td><td className="p-3">#{r.nivel_requerido_id}</td><td className="p-3">{r.peso ?? '—'}</td><td className="p-3">{r.criticidad}</td><td className="p-3 text-right"><button className="text-red-600 hover:underline" onClick={() => quitar.mutate(r.id)}>Quitar</button></td></tr>)}{!detalle.data.requisitos.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">El perfil todavía no tiene competencias requeridas.</td></tr>}</tbody></table></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-medium">Competencias requeridas</h3><p className="text-xs text-gray-500">Los cambios se aplican al perfil actual del puesto.</p></div><button className={button} onClick={() => setRequisitoOpen(true)}>Nueva competencia</button></div>
+          <input className={input} value={buscarRequisito} onChange={e => setBuscarRequisito(e.target.value)} placeholder="Buscar competencia..." />
+          <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Nivel requerido</th><th className="p-3">Peso</th><th className="p-3">Criticidad</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{requisitosFiltrados.map(r => <tr key={r.id}><td className="p-3">{competencias.data?.find(c => c.id === r.competencia_id)?.nombre || `Competencia #${r.competencia_id}`}</td><td className="p-3">{nivelesPerfil.data?.find(n => n.id === r.nivel_requerido_id)?.etiqueta || `Nivel #${r.nivel_requerido_id}`}</td><td className="p-3">{r.peso ?? '—'}</td><td className="p-3">{r.criticidad}</td><td className="p-3 text-right"><button className="text-red-600 hover:underline" onClick={() => quitar.mutate(r.id)}>Quitar</button></td></tr>)}{!requisitosFiltrados.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">El perfil todavía no tiene competencias requeridas.</td></tr>}</tbody></table></div>
         </div>}
-      </div>
+      </div>}
 
-      {!soloPerfiles && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      {(!soloPerfiles || soloEmpleados) && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div><h2 className="font-semibold text-gray-900">Competencias del empleado</h2><p className="text-xs text-gray-500">Consulta niveles demostrados, evidencia y brechas del puesto.</p></div>
-        <label className="block text-sm">Empleado<select className={input} value={empleadoId} onChange={e => { setEmpleadoId(e.target.value); setValoracionId(null); }}><option value="">Seleccionar empleado</option>{(empleados.data || []).map(e => <option key={e.id} value={e.id}>{e.codigo_empleado ? `${e.codigo_empleado} · ` : ''}{e.nombre} {e.apellido}</option>)}</select></label>
-        <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Estado</th><th className="p-3">Nivel</th><th className="p-3">Fecha</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{(valoraciones.data || []).map(v => <tr key={v.id}><td className="p-3 font-medium">{competencias.data?.find(c => c.id === v.competencia_id)?.nombre || `#${v.competencia_id}`}</td><td className="p-3">{v.estado_valoracion}</td><td className="p-3">#{v.nivel_id ?? '—'}</td><td className="p-3">{v.fecha_valoracion || '—'}</td><td className="p-3 text-right"><div className="inline-flex gap-3"><button type="button" className="text-brand-700 hover:underline" onClick={() => { setValoracionId(v.id); setValoracion({ nivel_id: v.nivel_id ? String(v.nivel_id) : '', estado_valoracion: v.estado_valoracion, fuente: v.fuente || 'MANUAL', fecha_valoracion: v.fecha_valoracion || '', observaciones: v.observaciones || '' }); setEscalaId(String(v.escala_id)); setValoracionOpen(true); }}>Editar</button><button type="button" className="text-brand-700 hover:underline" onClick={() => { setValoracionId(v.id); setEscalaId(String(v.escala_id)); setEvidenciasOpen(true); }}>Evidencias</button></div></td></tr>)}{!(valoraciones.data || []).length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">{empleadoId ? 'No hay competencias valoradas.' : 'Selecciona un empleado para consultar sus competencias.'}</td></tr>}</tbody></table></div>
+        {soloEmpleados ? <p className="text-sm text-gray-600">Empleado: <strong>{(empleados.data || []).find(e => e.id === Number(empleadoId)) ? `${(empleados.data || []).find(e => e.id === Number(empleadoId))?.codigo_empleado ? `${(empleados.data || []).find(e => e.id === Number(empleadoId))?.codigo_empleado} · ` : ''}${(empleados.data || []).find(e => e.id === Number(empleadoId))?.nombre} ${(empleados.data || []).find(e => e.id === Number(empleadoId))?.apellido}` : `#${empleadoId}`}</strong></p> : <label className="block text-sm">Empleado<select className={input} value={empleadoId} onChange={e => { setEmpleadoId(e.target.value); setValoracionId(null); }}><option value="">Seleccionar empleado</option>{(empleados.data || []).map(e => <option key={e.id} value={e.id}>{e.codigo_empleado ? `${e.codigo_empleado} · ` : ''}{e.nombre} {e.apellido}</option>)}</select></label>}
+        <input className={input} value={buscarValoracion} onChange={e => setBuscarValoracion(e.target.value)} placeholder="Buscar competencia..." />
+        <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Estado</th><th className="p-3">Nivel</th><th className="p-3">Fecha</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{valoracionesFiltradas.map(v => <tr key={v.id}><td className="p-3 font-medium">{competencias.data?.find(c => c.id === v.competencia_id)?.nombre || `#${v.competencia_id}`}</td><td className="p-3">{v.estado_valoracion}</td><td className="p-3">{nivelesEmpleado.data?.find(n => n.id === v.nivel_id)?.etiqueta || (v.nivel_id ? `Nivel #${v.nivel_id}` : '—')}</td><td className="p-3">{v.fecha_valoracion || '—'}</td><td className="p-3 text-right"><div className="inline-flex gap-3"><button type="button" className="text-brand-700 hover:underline" onClick={() => { setValoracionId(v.id); setValoracion({ nivel_id: v.nivel_id ? String(v.nivel_id) : '', estado_valoracion: v.estado_valoracion, fuente: v.fuente || 'MANUAL', fecha_valoracion: v.fecha_valoracion || '', observaciones: v.observaciones || '' }); setEscalaId(String(v.escala_id)); setValoracionOpen(true); }}>Editar</button><button type="button" className="text-brand-700 hover:underline" onClick={() => { setValoracionId(v.id); setEscalaId(String(v.escala_id)); setEvidenciasOpen(true); }}>Evidencias</button></div></td></tr>)}{!valoracionesFiltradas.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">{empleadoId ? 'No hay competencias valoradas.' : 'Selecciona un empleado para consultar sus competencias.'}</td></tr>}</tbody></table></div>
         <div className="space-y-3 border-t pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Análisis de brecha</h3><p className="text-xs text-gray-500">El análisis se ejecuta únicamente cuando el usuario lo solicita.</p></div><button className={button} disabled={!empleadoId || brecha.isFetching} onClick={() => brecha.refetch()}>{brecha.isFetching ? 'Analizando…' : 'Analizar brecha'}</button></div>
           {brecha.data?.perfil && <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-gray-500">Perfil actual del puesto</p><button className={button} disabled={generarPdi.isPending || !(brecha.data.brechas || []).some(b => ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha))} onClick={() => generarPdi.mutate()}>{generarPdi.isPending ? 'Generando…' : 'Crear PDI desde brechas'}</button></div>}

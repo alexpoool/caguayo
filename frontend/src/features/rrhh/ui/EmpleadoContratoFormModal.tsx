@@ -8,7 +8,7 @@ type Props = {
   empleados: { id: number; codigo_empleado: string | null; nombre: string; apellido: string }[]; puestos: { id_puesto: number; nombre: string }[];
   departamentos: { id_departamento: number; nombre: string }[];
   tiposContrato: { id_tipo_contrato: number; nombre: string }[];
-  titulo?: string; initial?: RrhhContrato;
+  titulo?: string; initial?: RrhhContrato; empleadoInicialId?: number;
 };
 
 const nuevoContrato = (): RrhhContratoCreate => ({
@@ -20,7 +20,7 @@ const nuevoContrato = (): RrhhContratoCreate => ({
 
 /** Formulario único usado desde Empleados y Contratos para altas, edición y renovaciones. */
 export function EmpleadoContratoFormModal(p: Props) {
-  const [empleadoId, setEmpleadoId] = useState(p.initial ? String(p.initial.empleado_id) : '');
+  const [empleadoId, setEmpleadoId] = useState(p.initial ? String(p.initial.empleado_id) : p.empleadoInicialId ? String(p.empleadoInicialId) : '');
   const [persona, setPersona] = useState<RrhhEmpleadoCreate>({
     codigo_empleado: '', nombre: '', apellido: '', carnet_identidad: '',
     correo: '', telefono: '', direccion: '', fecha_nacimiento: '',
@@ -57,13 +57,13 @@ export function EmpleadoContratoFormModal(p: Props) {
         <p className="text-sm text-gray-500">Datos personales y condiciones laborales se guardan por separado.</p></header>
       <section className="space-y-3">
         <h3 className="font-semibold">Empleado</h3>
-        {!p.initial && <label className="block text-sm">Empleado existente (para renovación)
+        {!p.initial && !p.empleadoInicialId && <label className="block text-sm">Empleado existente (para renovación)
           <select className="mt-1 w-full rounded-md border p-2" value={empleadoId} onChange={e => setEmpleadoId(e.target.value)}>
             <option value="">Crear un empleado nuevo</option>
             {p.empleados.map(e => <option key={e.id} value={e.id}>{e.codigo_empleado} · {e.apellido}, {e.nombre}</option>)}
           </select>
         </label>}
-        {p.initial && <p className="text-sm text-gray-600">{p.empleados.find(e => e.id === p.initial?.empleado_id)?.apellido}, {p.empleados.find(e => e.id === p.initial?.empleado_id)?.nombre}</p>}
+        {(p.initial || p.empleadoInicialId) && <p className="text-sm text-gray-600">{p.empleados.find(e => e.id === (p.initial?.empleado_id ?? p.empleadoInicialId))?.apellido}, {p.empleados.find(e => e.id === (p.initial?.empleado_id ?? p.empleadoInicialId))?.nombre}</p>}
         {personaNueva && <div className="grid gap-3 sm:grid-cols-2">
           <Campo label="Código *" value={persona.codigo_empleado} onChange={v => setP('codigo_empleado', v)} required />
           <Campo label="Nombre *" value={persona.nombre} onChange={v => setP('nombre', v)} required />
