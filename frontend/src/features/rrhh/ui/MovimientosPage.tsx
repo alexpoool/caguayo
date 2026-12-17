@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCasosUsoRrhh } from './casos-uso-context';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { EmpleadoBackButton } from './EmpleadoBackButton';
 
 import {
   type RrhhConsolidado,
@@ -166,6 +167,7 @@ const fmtFecha = (v: string) => {
 };
 
 export function MovimientosPage() {
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const tipoParam = searchParams.get('tipo');
   const empleadoParam = Number(searchParams.get('empleado_id')) || null;
@@ -189,14 +191,15 @@ export function MovimientosPage() {
     setAutoAbrir(false);
     const siguiente = new URLSearchParams(searchParams);
     siguiente.delete('empleado_id');
-    setSearchParams(siguiente, { replace: true });
-  }, [empleadoParam, searchParams, setSearchParams]);
+    setSearchParams(siguiente, { replace: true, state: location.state });
+  }, [empleadoParam, searchParams, setSearchParams, location.state]);
 
   return (
     <div className="space-y-4">
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><Scale className="h-5 w-5 text-brand-600" />{empleadoFiltro !== null ? (pestana === 'bonificaciones' ? 'Bonificaciones' : 'Deducciones') : 'Deducciones y bonificaciones'}</span>}
         subtitle="Movimientos que se aplican en la nómina de cada empleado"
+        actions={empleadoFiltro !== null ? <EmpleadoBackButton /> : undefined}
       />
 
       {empleadoFiltro === null && (

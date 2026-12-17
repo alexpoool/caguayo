@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, GraduationCap, Users, ClipboardCheck, Target, Plus, Menu, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Modal, PageHeader } from '@/shared/ui/components';
+import { EmpleadoBackButton } from './EmpleadoBackButton';
 
 type Api = {
   get<T>(path: string, params?: Record<string, unknown>): Promise<T>;
@@ -142,6 +143,7 @@ export function CapacitacionPage({ apiClient }: { apiClient: Api }) {
       title={<span className="inline-flex items-center gap-2"><GraduationCap className="h-5 w-5 text-brand-600" />{tab === 'cursos' ? 'Cursos' : tab === 'convocatorias' ? 'Convocatorias' : tab === 'instructores' ? 'Instructores de la convocatoria' : tab === 'operacion' ? 'Participantes de la convocatoria' : tab === 'certificados' ? 'Certificaciones' : 'Planes de desarrollo'}</span>}
       subtitle={tab === 'instructores' || tab === 'operacion' ? `Convocatoria #${selected || convocatoriaId || '—'}` : tab === 'cursos' ? 'Catálogo de acciones formativas disponibles para convocatorias.' : tab === 'convocatorias' ? 'Planifica cursos y administra sus convocatorias.' : tab === 'certificados' ? 'Registro y validación de certificaciones.' : 'Gestión de capacitación y desarrollo.'}
       actions={<>
+        {empleadoParam && (tab === 'pdi' || tab === 'certificados') && <EmpleadoBackButton />}
         {(tab === 'cursos' || tab === 'convocatorias' || tab === 'instructores' || tab === 'certificados' || tab === 'pdi') && <button type="button" className={button} onClick={() => { if (tab === 'cursos') { setEditingCourseId(null); setCurso(empty); setShowCourseForm(true); } else if (tab === 'convocatorias') setShowConvForm(true); else if (tab === 'instructores') setShowInstructorForm(true); else if (tab === 'certificados') setShowCertificateForm(true); else setShowPdiForm(true); }}><Plus size={16} />{tab === 'cursos' ? 'Nuevo curso' : tab === 'convocatorias' ? 'Nueva convocatoria' : tab === 'instructores' ? 'Nuevo instructor' : tab === 'certificados' ? 'Nueva certificación' : 'Nuevo PDI'}</button>}
         {(tab === 'convocatorias' || tab === 'instructores') && selected && <><button type="button" className={button} onClick={() => setShowAssignInstructorForm(true)}>Asignar instructor</button><button type="button" className="rounded-lg border px-3 py-2 text-sm" disabled={!allowedCallStatuses.length} onClick={() => setShowCallStatusForm(true)}>Cambiar estado</button></>}
         {tab === 'operacion' && <><button type="button" className={button} onClick={() => setShowEnrollForm(true)}><Plus size={16} />Inscribir participante</button><button type="button" className={button} onClick={() => setShowAttendanceForm(true)}>Registrar asistencia</button><button type="button" className={button} onClick={() => setShowResultForm(true)}>Evaluar participante</button></>}
