@@ -3,34 +3,23 @@ from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
-    CheckConstraint,
-    Column,
-    DateTime,
-    ForeignKey,
-    Index,
-    Integer,
-    Numeric,
-    String,
-    Text,
-    event,
-    text,
+    CheckConstraint, Column, DateTime, ForeignKey, Index, Integer,
+    Numeric, String, Text, event, text,
 )
 from sqlalchemy.schema import DDL
 from sqlmodel import Field, SQLModel
 
 from src.models.cliente import Cliente  # noqa: F401
 from src.models.contrato import Factura
-from src.models.moneda import Moneda  # noqa: F401
 from src.models.usuarios import Usuario  # noqa: F401
 
 
-# La factura hereda el cliente de su contrato. Se añade a la metadata sin
-# duplicar ni redefinir el modelo mixto de contratos/facturas.
+# La factura hereda el cliente de su contrato. Se amplía la tabla existente
+# sin redefinir el modelo compartido de contratos/facturas.
 if "id_cliente" not in Factura.__table__.c:
     Factura.__table__.append_column(
         Column(
-            "id_cliente",
-            Integer,
+            "id_cliente", Integer,
             ForeignKey("clientes.id_cliente", ondelete="RESTRICT"),
             nullable=False,
         )
@@ -52,8 +41,6 @@ def _sincronizar_cliente_factura(mapper, connection, target):
 event.listen(Factura, "before_insert", _sincronizar_cliente_factura)
 event.listen(Factura, "before_update", _sincronizar_cliente_factura)
 
-# En bases nuevas, donde Alembic crea el esquema desde SQLModel.metadata y
-# estampa la cabeza, el trigger también queda instalado.
 event.listen(
     Factura.__table__,
     "after_create",
@@ -84,6 +71,17 @@ event.listen(
         """
     ).execute_if(dialect="postgresql"),
 )
+event.listen(
+    SQLModel.metadata,
+    "after_create",
+    DDL(
+        """
+        INSERT INTO funcionalidad (nombre)
+        VALUES ('pagos_consultar'), ('pagos_registrar')
+        ON CONFLICT (nombre) DO NOTHING
+        """
+    ).execute_if(dialect="postgresql"),
+)
 
 
 class PagoProyecto(SQLModel, table=True):
@@ -100,20 +98,15 @@ class PagoProyecto(SQLModel, table=True):
     id_pago_proyecto: Optional[int] = Field(default=None, primary_key=True)
     id_cliente: int = Field(
         sa_column=Column(
-            Integer,
-            ForeignKey("clientes.id_cliente", ondelete="RESTRICT"),
+            Integer, ForeignKey("clientes.id_cliente", ondelete="RESTRICT"),
             nullable=False,
         )
     )
     id_moneda: int = Field(
-        sa_column=Column(
-            Integer, ForeignKey("moneda.id_moneda"), nullable=False
-        )
+        sa_column=Column(Integer, ForeignKey("moneda.id_moneda"), nullable=False)
     )
     fecha: date = Field(default_factory=date.today)
-    monto: Decimal = Field(
-        sa_column=Column(Numeric(15, 2), nullable=False)
-    )
+    monto: Decimal = Field(sa_column=Column(Numeric(15, 2), nullable=False))
     tipo_pago: str = Field(default="TRANSFERENCIA", max_length=50)
     referencia: str = Field(max_length=100)
     referencia_normalizada: str = Field(max_length=100, unique=True, index=True)
@@ -121,14 +114,13 @@ class PagoProyecto(SQLModel, table=True):
     observaciones: Optional[str] = Field(default=None, sa_column=Column(Text))
     estado: str = Field(default="PENDIENTE_DISTRIBUCION", max_length=30)
     id_usuario: int = Field(
-        sa_column=Column(
-            Integer, ForeignKey("usuarios.id_usuario"), nullable=False
-        )
+        sa_column=Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=False)
     )
     creado_en: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(
-            DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+            DateTime(timezone=True), nullable=False,
+            server_default=text("CURRENT_TIMESTAMP"),
         ),
     )
 
@@ -153,7 +145,8 @@ class DistribucionPago(SQLModel, table=True):
     )
     id_factura: int = Field(
         sa_column=Column(
-            Integer, ForeignKey("factura.id_factura", ondelete="RESTRICT"), nullable=False
+            Integer, ForeignKey("factura.id_factura", ondelete="RESTRICT"),
+            nullable=False,
         )
     )
     monto_aplicado: Decimal = Field(
@@ -161,13 +154,12 @@ class DistribucionPago(SQLModel, table=True):
     )
     fecha_aplicacion: date = Field(default_factory=date.today)
     id_usuario: int = Field(
-        sa_column=Column(
-            Integer, ForeignKey("usuarios.id_usuario"), nullable=False
-        )
+        sa_column=Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=False)
     )
     creado_en: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(
-            DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+            DateTime(timezone=True), nullable=False,
+            server_default=text("CURRENT_TIMESTAMP"),
         ),
     )
