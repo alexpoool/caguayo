@@ -696,13 +696,12 @@ async def generar_pdi_desde_brechas(
         requisito = por_competencia.get(seleccion.competencia_id)
         if requisito is None:
             raise HTTPException(422, f"La competencia {seleccion.competencia_id} no pertenece al perfil vigente")
-        ultima = next((v for v in valoraciones if v.competencia_id == requisito.competencia_id), None)
-        if ultima and ultima.estado_valoracion == "VIGENTE" and ultima.escala_id != requisito.escala_id:
-            raise HTTPException(409, f"La competencia {seleccion.competencia_id} no es comparable con la escala del perfil")
         valoracion = next((v for v in valoraciones if
             v.competencia_id == requisito.competencia_id and
             v.escala_id == requisito.escala_id and v.estado_valoracion == "VIGENTE"), None)
         nivel_actual = await db.get(RrhhNivelEscala, valoracion.nivel_id) if valoracion and valoracion.nivel_id else None
+        if valoracion and (nivel_actual is None or nivel_actual.escala_id != requisito.escala_id):
+            raise HTTPException(409, f"La competencia {seleccion.competencia_id} no es comparable con la escala del perfil")
         nivel_objetivo = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
         if nivel_actual and nivel_actual.escala_id == requisito.escala_id and nivel_actual.orden >= nivel_objetivo.orden:
             raise HTTPException(409, f"La competencia {seleccion.competencia_id} ya está cubierta; actualiza el análisis")
