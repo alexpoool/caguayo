@@ -35,6 +35,8 @@ export function PagosProyectoPage() {
   const [aplicaciones, setAplicaciones] = useState<Record<number, string>>({});
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [clavePago, setClavePago] = useState(() => crypto.randomUUID());
+  const [claveDistribucion, setClaveDistribucion] = useState(() => crypto.randomUUID());
 
   const totalSeleccionado = useMemo(
     () => Object.values(aplicaciones).reduce((s, v) => s + n(v), 0),
@@ -115,13 +117,14 @@ export function PagosProyectoPage() {
         monto,
         tipo_pago: metodo,
         referencia: referencia.trim(),
-        clave_idempotencia: crypto.randomUUID(),
+        clave_idempotencia: clavePago,
         observaciones: observaciones.trim() || undefined,
       });
       toast.success('Pago registrado. Debes distribuirlo entre facturas.');
       setMonto('');
       setReferencia('');
       setObservaciones('');
+      setClavePago(crypto.randomUUID());
       await Promise.all([cargarPagos(), cargarFacturas(idCliente, idMoneda)]);
     } catch (error: any) {
       toast.error(error.message || 'No se pudo registrar el pago.');
@@ -134,6 +137,7 @@ export function PagosProyectoPage() {
     setPagoActivo(pago);
     setAplicaciones({});
     setFechaAplicacion(hoy());
+    setClaveDistribucion(crypto.randomUUID());
     try {
       const result = await apiClient.get<{ facturas: Factura[] }>(
         '/proyecto/pagos/pendientes',
@@ -160,11 +164,12 @@ export function PagosProyectoPage() {
     try {
       const result = await apiClient.post<{ pendiente_aplicar: string | number }>(
         '/proyecto/pagos/' + pagoActivo.id_pago_proyecto + '/distribuciones',
-        { fecha_aplicacion: fechaAplicacion, aplicaciones: items },
+        { fecha_aplicacion: fechaAplicacion, clave_idempotencia: claveDistribucion, aplicaciones: items },
       );
       toast.success(n(result.pendiente_aplicar) === 0 ? 'Pago completamente distribuido.' : 'Distribución parcial guardada.');
       setPagoActivo(null);
       setAplicaciones({});
+      setClaveDistribucion(crypto.randomUUID());
       await Promise.all([cargarPagos(), cargarFacturas(idCliente, idMoneda)]);
     } catch (error: any) {
       toast.error(error.message || 'No se pudo distribuir el pago.');
