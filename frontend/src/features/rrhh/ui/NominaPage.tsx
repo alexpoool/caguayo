@@ -804,9 +804,14 @@ export function NominaFormModal({
     return Object.keys(errs).length === 0;
   };
 
+  const cerrarModal = () => {
+    if (mutation.isPending) return;
+    onClose();
+  };
+
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validar()) return;
+    if (mutation.isPending || !validar()) return;
     mutation.mutate({
       descripcion: form.descripcion.trim(),
       periodo_id: form.periodo_id as number,
@@ -823,7 +828,7 @@ export function NominaFormModal({
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={cerrarModal}
       className="!max-w-2xl overflow-hidden !rounded-none [&>button.absolute]:hidden"
     >
       <div className="sticky top-0 z-10 flex items-center gap-3 border-b bg-gradient-to-r from-brand-50 to-brand-100 px-6 py-4 pr-12">
@@ -842,7 +847,8 @@ export function NominaFormModal({
         </div>
         <button
           type="button"
-          onClick={onClose}
+          onClick={cerrarModal}
+          disabled={mutation.isPending}
           title="Cerrar"
           aria-label="Cerrar"
           className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 transition-colors hover:bg-brand-100 hover:text-gray-600"
@@ -851,7 +857,9 @@ export function NominaFormModal({
         </button>
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4 px-6 py-5">
+      <form onSubmit={onSubmit} className="max-h-[min(75vh,48rem)] space-y-6 overflow-y-auto px-6 py-5">
+        <section className="space-y-4">
+          <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Identificación del lote</h3><p className="text-xs text-gray-500">Descripción y periodo al que corresponde esta nómina.</p></div>
         <div className="space-y-2">
           <Label htmlFor="descripcion">Descripción *</Label>
           <Input
@@ -931,6 +939,9 @@ export function NominaFormModal({
           </div>
         </div>
 
+        </section>
+        <section className="space-y-4">
+          <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Configuración del pago</h3><p className="text-xs text-gray-500">Moneda, método predeterminado y rango de fechas.</p></div>
         <div className="space-y-2">
           <Label htmlFor="metodo_pago">Método de pago (opcional)</Label>
           <select
@@ -978,6 +989,9 @@ export function NominaFormModal({
           <p className="text-xs text-red-500">{errores.rango}</p>
         )}
 
+        </section>
+        <section className="space-y-4">
+          <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Cálculo de nómina</h3><p className="text-xs text-gray-500">Parámetros aplicados al cálculo de los importes.</p></div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="tasa">Tasa *</Label>
@@ -1009,7 +1023,9 @@ export function NominaFormModal({
           </div>
         </div>
 
-        <div className="sticky bottom-0 -mx-6 flex items-center gap-2 border-t bg-white px-6 pb-5 pt-4">
+        </section>
+        <div className="sticky bottom-0 -mx-6 flex items-center justify-end gap-2 border-t bg-white px-6 pb-5 pt-4">
+          <Button type="button" variant="outline" onClick={cerrarModal} disabled={mutation.isPending}>Cancelar</Button>
           <Button type="submit" disabled={mutation.isPending}>
             {mutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
