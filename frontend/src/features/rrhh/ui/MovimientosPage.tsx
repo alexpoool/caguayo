@@ -555,7 +555,7 @@ function TablaMovimientos({
             </div>
             <FilterButton onClick={abrirFiltros} active={filtrosModalActivos} />
             <CreateButton
-              label={`Nueva ${cfg.etiqueta.toLowerCase()}`}
+              label="Nuevo"
               onClick={abrirNuevo}
               size="sm"
              className="ml-auto" />
