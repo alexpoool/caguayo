@@ -27,8 +27,8 @@ No se permite mantener dinero recibido sin aplicar a una factura. La prefactura 
 ### 3.1. Cliente
 
 1. Cada pago pertenece a un único cliente.
-2. Un pago puede distribuirse entre varias facturas del mismo cliente.
-3. Todas las facturas de una aplicación múltiple deben pertenecer al cliente titular del pago.
+2. Un pago puede distribuirse entre una o varias facturas, siempre que todas pertenezcan al mismo cliente y sean del mismo tipo: generales o de servicios.
+3. Todas las facturas de una aplicación múltiple deben pertenecer al cliente titular del pago y al mismo ámbito de facturación del pago.
 4. El servidor debe validar la pertenencia de cada factura al cliente; no basta con validarlo en la interfaz.
 5. Si se cambia el cliente durante la preparación de una operación, deben descartarse las facturas seleccionadas previamente.
 6. No se permite aplicar un pago a facturas de clientes diferentes.
@@ -47,17 +47,17 @@ No se permite mantener dinero recibido sin aplicar a una factura. La prefactura 
 3. No se admiten importes negativos.
 4. La suma de las aplicaciones no puede superar el importe recibido.
 5. La aplicación a una factura no puede superar el saldo pendiente de esa factura.
-6. Un pago puede aplicarse a una o varias facturas.
-7. Una factura puede recibir aplicaciones de varios pagos.
+6. Un pago puede aplicarse a una o varias facturas del mismo cliente y del mismo tipo de facturación (generales o servicios); nunca puede combinar ambos tipos.
+7. Una factura puede recibir aplicaciones de varios pagos, siempre que cada pago cumpla las reglas de cliente, tipo y moneda.
 8. Se permiten pagos parciales.
 9. Las validaciones deben ejecutarse en el servidor y dentro de una operación transaccional segura.
-10. La suma de lo aplicado y lo que permanece sin aplicar debe coincidir con el importe recibido, mientras el pago esté vigente.
+10. El importe recibido debe quedar aplicado a las facturas que correspondan o, si existe un exceso, el exceso debe tramitarse como pago indebido y devolverse. No puede conservarse dinero no aplicado como anticipo o saldo para operaciones futuras.
 
-**Invariante:**
+**Invariante del pago vigente:**
 
-`importe_recibido = total_aplicado + importe_no_aplicado`
+`importe_recibido = total_aplicado + importe_indebido_pendiente_de_devolver + importe_indebido_ya_devuelto`
 
-Todos los importes de esta igualdad deben estar expresados en la misma moneda.
+Todos los importes deben estar expresados en la misma moneda. La definición operativa de esta igualdad deberá distinguir el importe válido aplicado del exceso sujeto a devolución.
 
 ### 3.4. Facturas elegibles
 
@@ -161,13 +161,15 @@ Como mínimo, el registro de pago debe conservar:
 - Usuario que registra la operación.
 - Fecha y hora técnica de registro.
 - Estado.
-- Total aplicado e importe no aplicado, como valores derivados o mantenidos bajo reglas de consistencia verificables.
+- Total aplicado, importe recibido y, cuando exista exceso, importe indebido pendiente y devuelto, con consistencia verificable.
+- Tipo de facturación al que pertenece el pago: general o servicios.
 
 ### 3.11. Datos de cada aplicación
 
 Cada aplicación debe conservar:
 
 - Identificador único.
+- Ámbito/tipo de facturación (general o servicios), coherente con el pago y la factura.
 - Pago de origen.
 - Factura de destino.
 - Cliente al que corresponde.
@@ -350,7 +352,7 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 
 ## 9. Historial de decisiones
 
-- **2026-12-17:** aprobada la distribución de un pago entre varias facturas del mismo cliente.
+- **2026-12-17:** aprobada la distribución de un pago entre varias facturas del mismo cliente, siempre que todas sean del mismo tipo de facturación y moneda; se prohíbe mezclar facturas generales y de servicios en un mismo pago.
 - **2026-12-17:** aprobada la restricción de misma moneda entre pago y factura; conversión aplazada a futuras versiones.
 - **2026-12-17:** aprobados los pagos parciales y la reconstrucción de saldos mediante aplicaciones válidas.
 - **2026-12-17:** aprobado conservar el importe sobrante como anticipo no aplicado; su tratamiento comercial queda pendiente.
@@ -531,3 +533,19 @@ Quedan expresamente sin efecto las reglas anteriores que permitían:
 - Devolver obligatoriamente el importe total recibido cada vez que exista un exceso de cobro, cuando el caso sea un pago indebido parcial y se conserve como válido el importe correcto.
 
 Se mantienen las reglas compatibles ya aprobadas: referencia obligatoria y única dentro de cada base de datos individual, normalización de referencia, importes con dos decimales, fechas de negocio y técnicas, métodos de pago actuales, idempotencia, detección heurística de duplicados, permisos, auditoría, transacciones atómicas y prohibición de eliminar físicamente pagos. La regla de corrección de datos del pago sigue exigiendo anulación y devolución total del pago original.
+
+
+### 10.8. Distribución de un pago entre varias facturas del mismo ámbito (aprobado)
+
+Esta decisión concreta la cardinalidad de los pagos dentro de la separación establecida en la sección 10.7 y prevalece sobre cualquier interpretación anterior incompatible.
+
+1. Un único pago puede cubrir una o varias facturas.
+2. Todas las facturas cubiertas por ese pago deben pertenecer al mismo cliente.
+3. Todas deben ser del mismo tipo de facturación: exclusivamente facturas generales o exclusivamente facturas de servicios.
+4. Todas deben utilizar la misma moneda del pago. No se permiten conversiones ni mezcla de monedas.
+5. Un pago general puede distribuirse entre varias facturas generales del mismo cliente; un pago de servicios puede distribuirse entre varias facturas de servicios del mismo cliente.
+6. Está prohibido incluir facturas generales y de servicios en una misma distribución, aunque sean del mismo cliente y moneda. Para cubrir ambos ámbitos deben registrarse pagos independientes, cada uno en su circuito.
+7. Cada aplicación debe identificar de forma inequívoca el pago y la factura de destino, y conservar el importe, moneda, fecha de negocio, usuario y trazabilidad correspondientes.
+8. La validación de cliente, tipo de factura, moneda, elegibilidad y saldo pendiente se realizará en backend para cada factura y dentro de una transacción atómica. Si una aplicación de la distribución falla, la operación completa debe revertirse.
+9. La separación funcional de los circuitos debe mantenerse en el diseño de datos y en las relaciones de aplicación. La solución técnica concreta (tablas de aplicaciones independientes u otra estructura con integridad referencial equivalente) queda pendiente del diseño; no se autoriza una relación polimórfica que permita asociar incorrectamente pagos y facturas de ámbitos distintos.
+10. Se mantienen los límites aprobados: cada aplicación debe ser positiva y no superar el saldo de su factura; la suma aplicada no puede superar la parte válida del importe recibido. Cualquier exceso se trata como pago indebido conforme a la sección 10.7, no como anticipo ni saldo disponible.
