@@ -10,9 +10,7 @@ Este documento recoge las decisiones aprobadas y las propuestas pendientes de ap
 
 ## 1. Objetivo
 
-Permitir registrar el dinero recibido de un cliente como una operación independiente y distribuirlo entre una o varias facturas de ese mismo cliente. Una factura podrá recibir aplicaciones procedentes de varios pagos.
-
-El sistema debe conservar la trazabilidad completa del dinero recibido, aplicado, disponible como anticipo y devuelto al cliente.
+Gestionar por separado los pagos correspondientes a facturas generales y a facturas de servicios. Cada pago debe quedar aplicado dentro de su propio ámbito, sin compartir una recepción de dinero entre ambos tipos de facturación. El sistema debe conservar la trazabilidad completa del dinero recibido, aplicado y devuelto al cliente. No se permiten anticipos ni importes disponibles para aplicaciones futuras.
 
 ## 2. Conceptos
 
@@ -22,7 +20,7 @@ El sistema debe conservar la trazabilidad completa del dinero recibido, aplicado
 - **Devolución al cliente:** salida de dinero de la empresa hacia el cliente, por ejemplo como consecuencia de la anulación de un pago.
 - **Traza o historial financiero del cliente:** registro cronológico de movimientos de dinero relacionados con el cliente, con sus referencias y datos de origen.
 
-No deben confundirse el pago recibido, sus aplicaciones y el anticipo. Aplicar posteriormente un anticipo no constituye un nuevo ingreso de dinero.
+No se permite mantener dinero recibido sin aplicar a una factura. La prefactura es un documento previo y no constituye un anticipo ni un pago.
 
 ## 3. Reglas aprobadas
 
