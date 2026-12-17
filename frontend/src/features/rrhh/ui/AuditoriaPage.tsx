@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { PageHeader, useState } from 'react';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -28,7 +28,7 @@ import {
   TableCell,
   FilterButton,
   FilterModal,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 
 /** Timestamp ISO → fecha y hora legibles en local («16/10/2026, 09:15:33»). */
 const fmtMomento = (iso: string) => {
@@ -189,43 +189,14 @@ export function AuditoriaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      {/* Header con icono animado */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-rose-500 to-rose-600 rounded shadow-lg animate-bounce-subtle">
-            <ShieldAlert className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex items-baseline flex-wrap">
-            <h1 className="text-xl font-bold text-gray-900">Auditoría</h1>
-            <p className="text-sm text-gray-500 ml-3 hidden sm:block">
-              Registro de acciones del módulo · {filas.length} entrada
-              {filas.length === 1 ? '' : 's'}
-              {filas.length >= 500 ? ' (las 500 más recientes)' : ''}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <Button
-            onClick={() => refetch()}
-            disabled={isLoading}
-            title="Recargar"
-            className={`gap-2 ${GRADIENTE}`}
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`}
-            />
-            Actualizar
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => navigate('/rrhh')}
-            className="gap-2 hover:scale-105 transition-transform"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Volver
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-brand-600" />Auditoría</span>}
+        subtitle={`Registro de acciones del módulo · ${filas.length} entrada${filas.length === 1 ? '' : 's'}${filas.length >= 500 ? ' (las 500 más recientes)' : ''}`}
+        actions={<>
+          <Button onClick={() => refetch()} disabled={isLoading} title="Recargar" className="gap-2"><RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />Actualizar</Button>
+          <Button variant="secondary" onClick={() => navigate('/rrhh')} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver</Button>
+        </>}
+      />
 
       <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
         <CardHeader className="pb-3">
