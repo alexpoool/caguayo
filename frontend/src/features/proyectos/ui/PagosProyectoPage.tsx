@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CreditCard, Search, RefreshCw, ArrowRight, CheckCircle2, Clock3 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
+import { Link } from 'react-router-dom';
 
 type Cliente = { id_cliente: number; nombre: string; nit: string };
 type Moneda = { id_moneda: number; nombre: string; denominacion: string; simbolo: string };
@@ -187,7 +188,10 @@ export function PagosProyectoPage() {
           <div className="rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 p-3 shadow-lg"><CreditCard className="h-8 w-8 text-white" /></div>
           <div><h1 className="text-2xl font-bold text-gray-900">Pagos de proyectos</h1><p className="text-sm text-gray-600">Registro de pagos y distribución entre facturas del mismo cliente.</p></div>
         </div>
-        <button onClick={() => void cargarBase()} disabled={cargando} className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"><RefreshCw className="h-4 w-4" />Actualizar</button>
+        <div className="flex items-center gap-2">
+          <Link to="/proyectos/proyectos" className="rounded-lg border bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Volver a proyectos</Link>
+          <button onClick={() => void cargarBase()} disabled={cargando} className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"><RefreshCw className="h-4 w-4" />Actualizar</button>
+        </div>
       </header>
 
       <section className="space-y-4 rounded-xl border bg-white p-5 shadow-sm">
