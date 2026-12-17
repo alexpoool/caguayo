@@ -40,6 +40,7 @@ class DistribucionPagoItem(BaseModel):
 
 class DistribucionPagoCreate(BaseModel):
     fecha_aplicacion: date
+    clave_idempotencia: UUID
     aplicaciones: List[DistribucionPagoItem] = Field(min_length=1, max_length=100)
 
     @field_validator("aplicaciones")
