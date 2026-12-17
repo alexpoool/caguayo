@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { PageHeader, useState } from "react";
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -45,7 +45,7 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
-} from "@/shared/ui/components";
+ } from '@/shared/ui/components';
 import { ModalNuevoPeriodo } from "./components/ModalNuevoPeriodo";
 
 /** Fecha ISO local (sin desfase de UTC) para los inputs tipo date. */
@@ -213,25 +213,11 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      {/* Header con icono animado */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-brand-500 to-brand-600 rounded shadow-lg animate-bounce-subtle">
-            <ClipboardCheck className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex items-baseline flex-wrap">
-            <h1 className="text-xl font-bold text-gray-900">Evaluaciones</h1>
-            <p className="text-sm text-gray-500 ml-3 hidden sm:block">
-              {evaluaciones.length} evaluación
-              {evaluaciones.length === 1 ? "" : "es"} · objetivos seleccionados
-              y ponderados
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <CreateButton label="Nueva evaluación" onClick={abrirForm} />
-        </div>
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-brand-600" />Evaluaciones</span>}
+        subtitle={`${evaluaciones.length} evaluación${evaluaciones.length === 1 ? '' : 'es'} · objetivos seleccionados y ponderados`}
+        actions={<CreateButton label="Nueva evaluación" onClick={abrirForm} />}
+      />
 
       <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
         <CardHeader className="pb-3">
