@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { PageHeader, useEffect, useRef, useState } from 'react';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -239,38 +239,36 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <button
-            type="button"
-            title="Volver al listado"
-            onClick={() => navigate('/rrhh/evaluaciones')}
-            className="mt-1 rounded-md p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+      <PageHeader
+        back={<Button variant="ghost" size="sm" onClick={() => navigate('/rrhh/evaluaciones')} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver a evaluaciones</Button>}
+        title={<span className="inline-flex flex-wrap items-center gap-2"><ClipboardCheck className="h-5 w-5 text-brand-600" />{evaluacion.empleado_nombre || 'Evaluación'}</span>}
+        subtitle={<span className="flex flex-wrap items-center gap-x-2 gap-y-1">{evaluacion.empleado_codigo} · {evaluacion.tipo_evaluacion ?? '—'} · Periodo {evaluacion.periodo} · {evaluacion.inicio_periodo} → {evaluacion.fin_periodo}<Button variant="ghost" size="sm" onClick={abrirEditar} title="Editar periodo, tipo y fechas" className="h-7 px-2"><Pencil className="h-3.5 w-3.5" />Editar</Button></span>}
+        actions={<>
+          {/* Nota de la evaluación: promedio ponderado 0–5. */}
+          <span
+            className={`inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold tabular-nums ${evaluacion.promedio_objetivos === null ? 'bg-gray-100 text-gray-500' : 'bg-brand-100 text-brand-700 ring-1 ring-brand-200'}`}
+            title="Promedio ponderado de los objetivos puntuados (0–5)"
           >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
-              <ClipboardCheck className="h-6 w-6 text-brand-600" />
-              {evaluacion.empleado_nombre || 'Evaluación'}
-            </h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-gray-500">
-              <span>
-                {evaluacion.empleado_codigo} · {evaluacion.tipo_evaluacion ?? '—'} ·
-                Periodo {evaluacion.periodo} · {evaluacion.inicio_periodo} → {evaluacion.fin_periodo}
-              </span>
-              <button
-                type="button"
-                title="Editar periodo, tipo y fechas"
-                aria-label="Editar periodo, tipo y fechas"
-                onClick={abrirEditar}
-                className="rounded-md p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand-600"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            </p>
-          </div>
-        </div>
+            {evaluacion.promedio_objetivos === null ? 'Sin puntuar' : <>{fmtPromedio5(evaluacion.promedio_objetivos)}<span className="text-xs font-semibold text-brand-500">/ 5</span></>}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            title="Ver los objetivos definidos para este empleado"
+            onClick={() => navigate(`/rrhh/objetivos?empleado_id=${evaluacion.empleado_id}`)}
+          >
+            <Target className="h-4 w-4" />Ver objetivos
+          </Button>
+          <Button
+            size="sm"
+            title="Guardar cambios y volver al listado"
+            onClick={guardarYSalir}
+          >
+            <Save className="h-4 w-4" />Guardar
+          </Button>
+        </>}
+      />
+      <div className="hidden">
         <div className="flex flex-wrap items-center gap-2">
           {/* Nota de la evaluación: promedio ponderado 0–5 (badge prominente). */}
           <span
