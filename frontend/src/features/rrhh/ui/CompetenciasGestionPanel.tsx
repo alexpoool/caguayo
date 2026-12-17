@@ -41,6 +41,10 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
 
   const puestos = useQuery({ queryKey: ['rrhh', 'competencias', 'puestos'], queryFn: () => apiClient.get<Puesto[]>('/rrhh/puestos', { limit: 500, activo: true }) });
   const empleados = useQuery({ queryKey: ['rrhh', 'competencias', 'empleados'], queryFn: () => apiClient.get<Empleado[]>('/rrhh/empleados', { limit: 1000, activo: true }) });
+  const empleadoSeleccionado = (empleados.data || []).find(e => e.id === Number(empleadoId));
+  useEffect(() => {
+    if (soloEmpleados && empleadoSeleccionado?.puesto_id) setPuestoId(String(empleadoSeleccionado.puesto_id));
+  }, [soloEmpleados, empleadoSeleccionado?.puesto_id]);
   const competencias = useQuery({ queryKey: ['rrhh', 'competencias', 'activas'], queryFn: () => apiClient.get<Competencia[]>('/rrhh/competencias/catalogo') });
   const escalas = useQuery({ queryKey: ['rrhh', 'competencias', 'escalas'], queryFn: () => apiClient.get<Escala[]>('/rrhh/competencias/escalas') });
   const niveles = useQuery({ queryKey: ['rrhh', 'competencias', 'niveles', escalaId], queryFn: () => apiClient.get<Nivel[]>(`/rrhh/competencias/escalas/${escalaId}/niveles`), enabled: !!escalaId });
@@ -75,6 +79,23 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   const valoracionesFiltradas = (valoraciones.data || []).filter(v =>
     (competencias.data?.find(c => c.id === v.competencia_id)?.nombre || '').toLowerCase().includes(buscarValoracion.trim().toLowerCase()),
   );
+  const filasCompetencias = (detalle.data?.requisitos || []).map(r => ({
+    requisito: r,
+    valoracion: (valoraciones.data || []).find(v => v.competencia_id === r.competencia_id),
+    competencia: competencias.data?.find(c => c.id === r.competencia_id),
+    nivelRequerido: nivelesPerfil.data?.find(n => n.id === r.nivel_requerido_id)?.etiqueta || '—',
+  })).filter(row => (row.competencia?.nombre || '').toLowerCase().includes(buscarValoracion.trim().toLowerCase()));
+  const competenciasSinPerfil = (valoraciones.data || [])
+    .filter(v => !(detalle.data?.requisitos || []).some(r => r.competencia_id === v.competencia_id))
+    .map(v => ({ requisito: null, valoracion: v, competencia: competencias.data?.find(c => c.id === v.competencia_id), nivelRequerido: '—' }))
+    .filter(row => (row.competencia?.nombre || '').toLowerCase().includes(buscarValoracion.trim().toLowerCase()));
+  const filasVisibles = [...filasCompetencias, ...competenciasSinPerfil];
+  const totalRequeridas = detalle.data?.requisitos.length || 0;
+  const totalValoradas = (detalle.data?.requisitos || []).filter(r => {
+    const v = (valoraciones.data || []).find(item => item.competencia_id === r.competencia_id);
+    return v?.estado_valoracion === 'VIGENTE' && v.nivel_id !== null;
+  }).length;
+  const totalPendientes = Math.max(totalRequeridas - totalValoradas, 0);
   const abrirValoracion = (v: Valoracion) => {
     setValoracionId(v.id);
     const inicial = {
@@ -188,8 +209,104 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
 
   return <section className="space-y-5">
     {(empleados.isError || competencias.isError || escalas.isError) && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><span>No se pudieron cargar algunos catálogos necesarios para gestionar las competencias.</span><button type="button" className="rounded-md border border-red-300 px-3 py-1.5 font-medium" onClick={() => { void empleados.refetch(); void competencias.refetch(); void escalas.refetch(); }}>Reintentar carga</button></div>}
-    <div className="grid gap-5 xl:grid-cols-2">
-      {!soloEmpleados && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+
+    {soloEmpleados && <div className="space-y-5">
+      <section className="rounded-xl border border-gray-200 bg-white p-4 md:p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">Ficha del empleado</p>
+            <h2 className="mt-1 text-xl font-semibold text-gray-900">{empleadoSeleccionado ? `${empleadoSeleccionado.nombre} ${empleadoSeleccionado.apellido}` : 'Competencias del empleado'}</h2>
+            <p className="mt-1 text-sm text-gray-500">{empleadoSeleccionado?.codigo_empleado ? `Código: ${empleadoSeleccionado.codigo_empleado} · ` : ''}{(puestos.data || []).find(p => p.id_puesto === empleadoSeleccionado?.puesto_id)?.nombre || 'Puesto no especificado'}{(puestos.data || []).find(p => p.id_puesto === empleadoSeleccionado?.puesto_id)?.departamento_nombre ? ` · ${(puestos.data || []).find(p => p.id_puesto === empleadoSeleccionado?.puesto_id)?.departamento_nombre}` : ''}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">Perfil del puesto</span>
+            <span className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">{detalle.data?.requisitos.length || 0} competencias asignadas</span>
+          </div>
+        </div>
+        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-3">
+          <div><p className="text-xs text-gray-500">Requeridas</p><p className="mt-1 text-2xl font-semibold tabular-nums text-gray-900">{totalRequeridas}</p></div>
+          <div><p className="text-xs text-gray-500">Con nivel vigente</p><p className="mt-1 text-2xl font-semibold tabular-nums text-gray-900">{totalValoradas}</p></div>
+          <div className="col-span-2 sm:col-span-1"><p className="text-xs text-gray-500">Pendientes de valoración</p><p className="mt-1 text-2xl font-semibold tabular-nums text-gray-900">{totalPendientes}</p></div>
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+        <div className="flex flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div><h3 className="font-semibold text-gray-900">Competencias del puesto y del empleado</h3><p className="mt-1 text-xs text-gray-500">Compara el nivel requerido con el nivel demostrado. La brecha se analiza por separado y solo cuando lo solicites.</p></div>
+          <div className="relative w-full sm:max-w-xs">
+            <input aria-label="Buscar competencias del empleado" className={input} value={buscarValoracion} onChange={e => setBuscarValoracion(e.target.value)} placeholder="Buscar competencia…" />
+            {buscarValoracion && <button type="button" aria-label="Limpiar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100" onClick={() => setBuscarValoracion('')}>Limpiar</button>}
+          </div>
+        </div>
+
+        {!empleadoId && <div className="p-8 text-center text-sm text-gray-500">No se encontró el empleado asociado a esta página.</div>}
+        {empleadoId && puestos.isLoading && <div className="p-6 text-sm text-gray-500">Cargando información del puesto…</div>}
+        {empleadoId && !puestos.isLoading && !empleadoSeleccionado?.puesto_id && <div className="p-6 text-sm text-gray-500">Este empleado no tiene un puesto asignado. No hay un perfil de competencias que comparar.</div>}
+        {detalle.isLoading && <div className="p-6 text-sm text-gray-500">Cargando competencias requeridas…</div>}
+        {detalle.isError && <div role="alert" className="flex items-center justify-between gap-3 p-4 text-sm text-red-700">No se pudo cargar el perfil de competencias del puesto.<button type="button" className="font-semibold underline" onClick={() => void detalle.refetch()}>Reintentar</button></div>}
+        {valoraciones.isError && <div role="alert" className="flex items-center justify-between gap-3 border-t p-4 text-sm text-red-700">No se pudieron cargar las valoraciones.<button type="button" className="font-semibold underline" onClick={() => void valoraciones.refetch()}>Reintentar</button></div>}
+        {valoraciones.isLoading && <div className="p-6 text-sm text-gray-500">Cargando niveles demostrados…</div>}
+
+        {!detalle.isLoading && !detalle.isError && !valoraciones.isLoading && !valoraciones.isError && empleadoSeleccionado?.puesto_id && <div>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500"><tr><th className="px-4 py-3">Competencia</th><th className="px-4 py-3">Nivel requerido</th><th className="px-4 py-3">Nivel demostrado</th><th className="px-4 py-3">Estado</th><th className="px-4 py-3 text-right">Acciones</th></tr></thead>
+              <tbody className="divide-y divide-gray-100">
+                {filasVisibles.map(row => {
+                  const v = row.valoracion;
+                  const nivel = nivelesEmpleado.data?.find(n => n.id === v?.nivel_id)?.etiqueta || '—';
+                  const vigente = v?.estado_valoracion === 'VIGENTE' && !!v.nivel_id;
+                  return <tr key={row.requisito?.id || v?.id} className="hover:bg-gray-50/70">
+                    <td className="px-4 py-3"><p className="font-medium text-gray-900">{row.competencia?.nombre || `Competencia #${v?.competencia_id}`}</p><p className="mt-0.5 text-xs text-gray-400">{row.competencia?.codigo || ''}</p></td>
+                    <td className="px-4 py-3 text-gray-600">{row.nivelRequerido}</td>
+                    <td className="px-4 py-3 font-medium text-gray-900">{nivel}</td>
+                    <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${vigente ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>{vigente ? 'Vigente' : v?.estado_valoracion?.replaceAll('_', ' ') || 'Sin valoración'}</span></td>
+                    <td className="px-4 py-3"><div className="flex justify-end gap-3 whitespace-nowrap">{v && <><button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => abrirValoracion(v)}>Editar nivel</button><button type="button" className="font-medium text-gray-600 hover:underline" onClick={() => abrirEvidencias(v)}>Evidencias</button></>}</div></td>
+                  </tr>;
+                })}
+                {!filasVisibles.length && <tr><td colSpan={5} className="px-4 py-12 text-center"><p className="font-medium text-gray-700">{buscarValoracion ? 'No hay coincidencias' : 'No hay competencias para mostrar'}</p><p className="mt-1 text-xs text-gray-500">{buscarValoracion ? 'Prueba con otro término de búsqueda.' : 'Verifica que el puesto tenga un perfil de competencias asignado.'}</p></td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <div className="space-y-3 p-3 md:hidden">
+            {filasVisibles.map(row => {
+              const v = row.valoracion;
+              const nivel = nivelesEmpleado.data?.find(n => n.id === v?.nivel_id)?.etiqueta || '—';
+              const vigente = v?.estado_valoracion === 'VIGENTE' && !!v.nivel_id;
+              return <article key={row.requisito?.id || v?.id} className="rounded-lg border border-gray-200 p-3">
+                <div className="flex items-start justify-between gap-3"><div><h4 className="font-semibold text-gray-900">{row.competencia?.nombre || `Competencia #${v?.competencia_id}`}</h4><p className="mt-1 text-xs text-gray-500">{row.competencia?.codigo || ''}</p></div><span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${vigente ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>{vigente ? 'Vigente' : v?.estado_valoracion?.replaceAll('_', ' ') || 'Sin valorar'}</span></div>
+                <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-gray-100 pt-3 text-sm"><div><dt className="text-xs text-gray-500">Requerido</dt><dd className="mt-1 font-medium text-gray-800">{row.nivelRequerido}</dd></div><div><dt className="text-xs text-gray-500">Demostrado</dt><dd className="mt-1 font-medium text-gray-800">{nivel}</dd></div></dl>
+                {v && <div className="mt-3 flex gap-4 border-t border-gray-100 pt-3"><button type="button" className="text-sm font-medium text-brand-700" onClick={() => abrirValoracion(v)}>Editar nivel</button><button type="button" className="text-sm font-medium text-gray-600" onClick={() => abrirEvidencias(v)}>Evidencias</button></div>}
+              </article>;
+            })}
+            {!filasVisibles.length && <div className="rounded-lg border border-dashed p-6 text-center text-sm text-gray-500">{buscarValoracion ? 'No hay coincidencias para la búsqueda.' : 'No hay competencias asignadas al puesto.'}</div>}
+          </div>
+        </div>}
+      </section>
+
+      <section className="rounded-xl border border-gray-200 bg-white p-4 md:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div><h3 className="font-semibold text-gray-900">Análisis de brechas</h3><p className="mt-1 text-xs text-gray-500">Se ejecuta manualmente. Este análisis no modifica los niveles ni calcula cambios automáticamente.</p></div>
+          <button type="button" className={button} disabled={!empleadoId || brecha.isFetching} onClick={() => brecha.refetch()}>{brecha.isFetching ? 'Analizando…' : 'Analizar brechas'}</button>
+        </div>
+        {brecha.isError && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">No se pudo realizar el análisis. <button type="button" className="font-semibold underline" onClick={() => void brecha.refetch()}>Reintentar</button></p>}
+        {brecha.data?.resumen && <div className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-4">
+          {[[ 'Competencias', brecha.data.resumen.total ],[ 'Cubiertas', brecha.data.resumen.cubiertas ],[ 'Brechas', brecha.data.resumen.brechas ],[ 'Sin valoración', brecha.data.resumen.sin_valoracion ]].map(([label,value]) => <div key={String(label)}><p className="text-xs text-gray-500">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{value}</p></div>)}
+        </div>}
+        {brecha.data?.perfil && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4"><p className="text-xs text-gray-500">El plan individual se crea como borrador a partir de las brechas detectadas.</p><button type="button" className={button} disabled={generarPdi.isPending || !(brecha.data.brechas || []).some(b => ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha))} onClick={() => generarPdi.mutate()}>{generarPdi.isPending ? 'Generando…' : 'Crear PDI desde brechas'}</button></div>}
+        {brecha.data?.brechas && <div className="mt-4 overflow-x-auto border-t border-gray-100 pt-3"><table className="w-full text-left text-sm"><thead className="text-xs text-gray-500"><tr><th className="py-2 pr-3">Competencia</th><th className="py-2 pr-3">Demostrado</th><th className="py-2 pr-3">Requerido</th><th className="py-2">Resultado</th></tr></thead><tbody className="divide-y">{brecha.data.brechas.map(b => <tr key={b.competencia_id}><td className="py-2 pr-3 font-medium">{b.competencia}</td><td className="py-2 pr-3">{b.nivel_actual || '—'}</td><td className="py-2 pr-3">{b.nivel_requerido}</td><td className="py-2">{b.tipo_brecha === 'CUBIERTA' ? 'Cubierta' : b.tipo_brecha === 'BRECHA' ? `Déficit ${Math.abs(b.brecha_niveles || 0)} nivel(es)` : b.tipo_brecha === 'SIN_VALORACION' ? 'Sin valoración' : 'No comparable'}</td></tr>)}</tbody></table></div>}
+      </section>
+
+      <section className="rounded-xl border border-gray-200 bg-white p-4 md:p-5">
+        <h3 className="font-semibold text-gray-900">Historial de valoraciones</h3>
+        <p className="mt-1 text-xs text-gray-500">Registro cronológico de los cambios realizados en las competencias.</p>
+        {historial.isError && <p role="alert" className="mt-3 text-sm text-red-700">No se pudo cargar el historial. <button type="button" className="font-semibold underline" onClick={() => void historial.refetch()}>Reintentar</button></p>}
+        {historial.isLoading ? <p className="mt-3 text-sm text-gray-500">Cargando historial…</p> : (historial.data || []).length ? <ol className="mt-4 divide-y divide-gray-100">{(historial.data || []).map(h => <li key={h.id} className="py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium text-gray-800">{h.estado_anterior || 'Nueva valoración'} → {h.estado_nuevo}</p><time className="text-xs text-gray-500">{new Date(h.fecha_cambio).toLocaleString()}</time></div><p className="mt-1 text-xs text-gray-500">Fuente: {h.fuente}{h.observaciones ? ` · ${h.observaciones}` : ''}</p></li>)}</ol> : <p className="mt-3 text-sm text-gray-500">Todavía no hay movimientos en el historial.</p>}
+      </section>
+    </div>}
+
+    {!soloEmpleados && <div className="grid gap-5 xl:grid-cols-2">
+      {!soloEmpleados && !soloPerfiles && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div><h2 className="font-semibold text-gray-900">Perfil del puesto</h2><p className="text-xs text-gray-500">Competencias y niveles requeridos para este puesto.</p></div>
         {soloPerfiles ? <p className="text-sm text-gray-600">Puesto seleccionado: <strong>{(puestos.data || []).find(p => p.id_puesto === puestoInicial)?.nombre || `#${puestoInicial}`}</strong></p> : <label className="block text-sm">Puesto<select className={input} value={puestoId} onChange={e => { setPuestoId(e.target.value); setPerfilId(null); }}><option value="">Seleccionar puesto</option>{(puestos.data || []).map(p => <option key={p.id_puesto} value={p.id_puesto}>{p.nombre}{p.departamento_nombre ? ` · ${p.departamento_nombre}` : ''}</option>)}</select></label>}
         {!perfilId && <div className="flex justify-end"><button className={button} disabled={!puestoId || crearPerfil.isPending} onClick={() => crearPerfil.mutate()}>{crearPerfil.isPending ? 'Creando…' : 'Crear perfil'}</button></div>}
@@ -200,20 +317,20 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
         </div>}
       </div>}
 
-      {(!soloPerfiles || soloEmpleados) && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      {!soloPerfiles && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div><h2 className="font-semibold text-gray-900">Competencias del empleado</h2><p className="text-xs text-gray-500">Consulta niveles demostrados, evidencia y brechas del puesto.</p></div>
         {soloEmpleados ? <p className="text-sm text-gray-600">Empleado: <strong>{(empleados.data || []).find(e => e.id === Number(empleadoId)) ? `${(empleados.data || []).find(e => e.id === Number(empleadoId))?.codigo_empleado ? `${(empleados.data || []).find(e => e.id === Number(empleadoId))?.codigo_empleado} · ` : ''}${(empleados.data || []).find(e => e.id === Number(empleadoId))?.nombre} ${(empleados.data || []).find(e => e.id === Number(empleadoId))?.apellido}` : `#${empleadoId}`}</strong></p> : <label className="block text-sm">Empleado<select className={input} value={empleadoId} onChange={e => { setEmpleadoId(e.target.value); setValoracionId(null); }}><option value="">Seleccionar empleado</option>{(empleados.data || []).map(e => <option key={e.id} value={e.id}>{e.codigo_empleado ? `${e.codigo_empleado} · ` : ''}{e.nombre} {e.apellido}</option>)}</select></label>}
         <div className="flex gap-2"><input aria-label="Buscar competencias del empleado" className={input} value={buscarValoracion} onChange={e => setBuscarValoracion(e.target.value)} placeholder="Buscar competencia..." /><button type="button" className="shrink-0 rounded-lg border px-3 text-sm text-gray-600 disabled:opacity-40" disabled={!buscarValoracion} onClick={() => setBuscarValoracion('')}>Limpiar</button></div>
         {valoraciones.isError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">No se pudieron cargar las competencias del empleado. <button type="button" className="font-semibold underline" onClick={() => void valoraciones.refetch()}>Reintentar</button></div>}
         {valoraciones.isLoading && <p className="text-sm text-gray-500">Cargando competencias del empleado…</p>}
-        <div className="hidden overflow-x-auto rounded-lg border md:block"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Estado</th><th className="p-3">Nivel</th><th className="p-3">Fecha</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{valoracionesFiltradas.map(v => <tr key={v.id}><td className="p-3 font-medium">{competencias.data?.find(c => c.id === v.competencia_id)?.nombre || `#${v.competencia_id}`}</td><td className="p-3">{v.estado_valoracion}</td><td className="p-3">{nivelesEmpleado.data?.find(n => n.id === v.nivel_id)?.etiqueta || (v.nivel_id ? `Nivel #${v.nivel_id}` : '—')}</td><td className="p-3">{v.fecha_valoracion || '—'}</td><td className="p-3 text-right"><div className="inline-flex gap-3"><button type="button" className="text-brand-700 hover:underline" onClick={() => abrirValoracion(v)}>Editar</button><button type="button" className="text-brand-700 hover:underline" onClick={() => abrirEvidencias(v)}>Evidencias</button></div></td></tr>)}{!valoraciones.isLoading && !valoracionesFiltradas.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">{empleadoId ? 'No hay competencias valoradas.' : 'Selecciona un empleado para consultar sus competencias.'}</td></tr>}</tbody></table></div>
+        <div className="hidden overflow-x-auto rounded-lg border md:block"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Estado</th><th className="p-3">Nivel</th><th className="p-3">Fecha</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{valoracionesFiltradas.map(v => <tr key={v.id}><td className="p-3 font-medium">{competencias.data?.find(c => c.id === v.competencia_id)?.nombre || `#${v.competencia_id}`}</td><td className="p-3">{v.estado_valoracion}</td><td className="p-3">{nivelesEmpleado.data?.find(n => n.id === v.nivel_id)?.etiqueta || (v.nivel_id ? `Nivel #${v.nivel_id}` : '—')}</td><td className="p-3">{v.fecha_valoracion || '—'}</td><td className="p-3 text-right"><div className="inline-flex gap-3"><button type="button" className="text-brand-700 hover:underline" onClick={() => abrirValoracion(v)}>Editar</button><button type="button" className="text-brand-700 hover:underline" onClick={() => abrirEvidencias(v)}>Evidencias</button></div></td></tr>)}{!valoracionesFiltradas.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">{empleadoId ? 'No hay competencias valoradas.' : 'Selecciona un empleado para consultar sus competencias.'}</td></tr>}</tbody></table></div>
         <div className="space-y-2 md:hidden">
           {valoracionesFiltradas.map(v => <article key={v.id} className="rounded-lg border border-gray-200 bg-white p-3">
             <div className="font-semibold text-gray-900">{competencias.data?.find(item => item.id === v.competencia_id)?.nombre || `Competencia #${v.competencia_id}`}</div>
             <dl className="mt-2 grid grid-cols-2 gap-2 text-xs"><div><dt className="text-gray-500">Estado</dt><dd className="font-medium">{v.estado_valoracion}</dd></div><div><dt className="text-gray-500">Nivel</dt><dd className="font-medium">{nivelesEmpleado.data?.find(n => n.id === v.nivel_id)?.etiqueta || '—'}</dd></div><div><dt className="text-gray-500">Fecha</dt><dd>{v.fecha_valoracion || '—'}</dd></div></dl>
             <div className="mt-3 flex gap-3 border-t pt-2"><button type="button" className="text-sm font-medium text-brand-700" onClick={() => abrirValoracion(v)}>Editar valoración</button><button type="button" className="text-sm font-medium text-brand-700" onClick={() => abrirEvidencias(v)}>Evidencias</button></div>
           </article>)}
-          {!valoraciones.isLoading && !valoracionesFiltradas.length && <p className="rounded-lg border p-4 text-center text-sm text-gray-500">{empleadoId ? 'No hay competencias valoradas.' : 'Selecciona un empleado para consultar sus competencias.'}</p>}
+          {!valoracionesFiltradas.length && <p className="rounded-lg border p-4 text-center text-sm text-gray-500">{empleadoId ? 'No hay competencias valoradas.' : 'Selecciona un empleado para consultar sus competencias.'}</p>}
         </div>
         <div className="space-y-3 border-t pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Análisis de brecha</h3><p className="text-xs text-gray-500">El análisis se ejecuta únicamente cuando el usuario lo solicita.</p></div><button className={button} disabled={!empleadoId || brecha.isFetching} onClick={() => brecha.refetch()}>{brecha.isFetching ? 'Analizando…' : 'Analizar brecha'}</button></div>
@@ -221,14 +338,10 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
           {brecha.isError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700">No se pudo realizar el análisis. <button type="button" className="font-semibold underline" onClick={() => void brecha.refetch()}>Reintentar</button></p>}
           {brecha.data?.resumen && <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{[['Requisitos',brecha.data.resumen.total],['Cubiertas',brecha.data.resumen.cubiertas],['Brechas',brecha.data.resumen.brechas],['Sin evaluar',brecha.data.resumen.sin_valoracion],['Cobertura',`${Number(brecha.data.resumen.porcentaje_cobertura).toFixed(1)}%`]].map(([label,value]) => <div key={String(label)} className="rounded-lg bg-gray-50 p-2"><p className="text-xs text-gray-500">{label}</p><strong>{value}</strong></div>)}</div>}
           <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Actual</th><th className="p-3">Requerido</th><th className="p-3">Resultado</th></tr></thead><tbody className="divide-y">{(brecha.data?.brechas || []).map(b => <tr key={b.competencia_id}><td className="p-3">{b.competencia}</td><td className="p-3">{b.nivel_actual || '—'}</td><td className="p-3">{b.nivel_requerido}</td><td className="p-3">{b.tipo_brecha === 'CUBIERTA' ? 'Cubierta' : b.tipo_brecha === 'BRECHA' ? `Déficit ${Math.abs(b.brecha_niveles || 0)} nivel(es)` : b.tipo_brecha === 'SIN_VALORACION' ? 'Sin valoración' : 'No comparable'}</td></tr>)}</tbody></table></div>
-          <div className="border-t pt-3">
-            <h3 className="mb-2 text-sm font-semibold">Historial</h3>
-            {historial.isError && <p role="alert" className="text-xs text-red-700">No se pudo cargar el historial. <button type="button" className="font-semibold underline" onClick={() => void historial.refetch()}>Reintentar</button></p>}
-            {historial.isLoading ? <p className="py-2 text-xs text-gray-500">Cargando historial…</p> : (historial.data || []).map(h => <p key={h.id} className="border-b py-2 text-xs text-gray-600">{new Date(h.fecha_cambio).toLocaleString()} · {h.estado_anterior || 'Nueva'} → {h.estado_nuevo} · {h.fuente}</p>)}
-          </div>
+          <div className="border-t pt-3"><h3 className="mb-2 text-sm font-semibold">Historial</h3>{historial.isError && <p role="alert" className="text-xs text-red-700">No se pudo cargar el historial. <button type="button" className="font-semibold underline" onClick={() => void historial.refetch()}>Reintentar</button></p>}{historial.isLoading ? <p className="py-2 text-xs text-gray-500">Cargando historial…</p> : (historial.data || []).map(h => <p key={h.id} className="border-b py-2 text-xs text-gray-600">{new Date(h.fecha_cambio).toLocaleString()} · {h.estado_anterior || 'Nueva'} → {h.estado_nuevo} · {h.fuente}</p>)}</div>
         </div>
       </div>}
-    </div>
+    </div>}
 
     <Modal isOpen={requisitoOpen} onClose={cerrarRequisito} className="!max-w-xl">
       <form className="space-y-5 p-6" onSubmit={e => { e.preventDefault(); agregar.mutate(); }}>
