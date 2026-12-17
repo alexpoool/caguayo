@@ -43,9 +43,7 @@ import {
   MinusCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import {PageHeader,
-  
-  Button,
+import {Button,
   Input,
   Label,
   Card,
@@ -469,11 +467,10 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <PageHeader
-        title={<span className="inline-flex items-center gap-2"><Users className="h-5 w-5 text-brand-600" />Empleados</span>}
-        subtitle="Ficha del personal, sus asignaciones y su estado"
-        actions={<CreateButton label="Nuevo empleado" onClick={handleNuevo} />}
-      />
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div><h1 className="text-xl font-bold text-gray-900">Empleados</h1><p className="text-sm text-gray-500">Ficha del personal, sus asignaciones y su estado</p></div>
+        <CreateButton label="Nuevo empleado" onClick={handleNuevo} />
+      </header>
 
       <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
           <CardHeader className="pb-3">
@@ -1111,7 +1108,6 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
               </>}
               <div className="sticky bottom-0 -mx-6 flex flex-wrap items-center justify-end gap-2 border-t bg-white px-6 pb-1 pt-4">
-                <Button type="button" variant="outline" onClick={cerrarForm} disabled={saveMutation.isPending}>Cancelar</Button>
                 <Button
                   type="submit"
                   className={`gap-2 ${GRADIENTE}`}
