@@ -100,7 +100,7 @@ La definición exacta de redondeos y tolerancias monetarias deberá ser coherent
 
 1. Un pago registrado no se elimina físicamente.
 2. La anulación se realiza mediante una acción explícita disponible para los usuarios autorizados.
-3. Las condiciones y permisos para decidir si un pago puede anularse serán determinados por los usuarios y deberán documentarse antes de implementar el control de autorización.
+3. La anulación estará protegida por la funcionalidad `pagos_anular`, asignada a los grupos autorizados. La autorización para anular será independiente de la autorización para registrar o gestionar materialmente las devoluciones.
 4. Para anular un pago es imprescindible introducir la razón de la anulación. El campo será obligatorio y no podrá quedar vacío.
 5. La acción de anulación debe generar también un movimiento de pago/devolución al cliente.
 6. La devolución debe registrarse tanto en el historial financiero del cliente como en el registro de pagos/movimientos.
@@ -264,7 +264,7 @@ Se recomienda adoptar los siguientes controles complementarios:
 
 Las siguientes medidas se proponen para aprobación:
 
-1. **Permisos diferenciados:** separar permisos para registrar pagos, aplicar anticipos, anular pagos, registrar devoluciones y consultar el historial financiero.
+1. **Autorización mediante funcionalidades y grupos (aprobado):** reutilizar el mecanismo de autorización existente en Caguayo. Incorporar al catálogo oficial las funcionalidades `pagos_consultar`, `pagos_registrar`, `pagos_aplicar_anticipos`, `pagos_anular` y `pagos_devoluciones`. Asignarlas a grupos mediante la administración existente; no crear un sistema paralelo de permisos individuales. La consulta, el registro, la aplicación de anticipos, la anulación y la gestión de devoluciones son autorizaciones independientes. El frontend podrá adaptar la visibilidad de las acciones, pero el backend debe comprobar la funcionalidad requerida en cada endpoint y rechazar las operaciones no autorizadas. No se concederán permisos financieros implícitamente por el nombre del grupo; deben estar asignados expresamente. Las operaciones deben registrar al usuario autenticado responsable.
 2. **Separación entre anulación y devolución material:** mantener estados distintos para la solicitud/registro de anulación y para la devolución efectivamente ejecutada.
 3. **Saldo por moneda:** mostrar y calcular anticipos y saldos del cliente por moneda, nunca mediante una suma entre monedas diferentes.
 4. **Integridad de aplicaciones:** impedir que una aplicación pertenezca a un pago de un cliente y a una factura de otro, incluso ante llamadas directas a la API.
@@ -280,12 +280,12 @@ Las siguientes medidas se proponen para aprobación:
 | Tema | Estado |
 |---|---|
 | Política comercial de anticipos frente al cliente | Pendiente |
-| Permisos y condiciones para anular pagos | Pendiente de definición por los usuarios |
+| Permisos y condiciones para anular pagos | Aprobado: funcionalidad independiente `pagos_anular`, asignada mediante grupos; separada de la gestión material de devoluciones |
 | Estados de la devolución (pendiente, parcialmente ejecutada, ejecutada) y resultado de cada intento | Aprobado: el usuario informa el estado y confirma si cada entrega fue exitosa; los intentos fallidos se conservan sin sumarse al total devuelto |
 | Política de bloqueo/excepción para posibles duplicados | Pendiente |
 | Reglas de fechas anteriores/futuras y períodos cerrados | Pendiente |
 | Precisión, redondeo y tolerancias por moneda | Pendiente de especificación monetaria |
-| Permisos diferenciados | Propuesta pendiente |
+| Autorizaciones de pagos | Aprobado: funcionalidades independientes `pagos_consultar`, `pagos_registrar`, `pagos_aplicar_anticipos`, `pagos_anular` y `pagos_devoluciones`, asignadas a grupos y verificadas en backend |
 | Adjuntos y comprobantes | Propuesta pendiente |
 | Consultas y conciliación | Propuesta pendiente |
 | Política de edición/corrección después del registro | Aprobado: importe, cliente y moneda no se editan directamente; los errores se corrigen mediante un procedimiento auditable que conserva el original |
@@ -336,4 +336,5 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 - **2026-12-17:** aprobada la incorporación de un historial financiero por cliente con entradas, aplicaciones, anticipos y salidas.
 - **2026-12-17:** acordado que las fechas de negocio las introduce el usuario, conservando además marcas técnicas de auditoría.
 - **2026-12-17:** aprobada la prohibición de editar directamente el importe, cliente o moneda de un pago registrado; los errores se resolverán mediante un procedimiento de corrección auditable que conserve el registro original.
+- **2026-12-17:** aprobada la autorización de pagos mediante funcionalidades independientes asignadas a grupos, reutilizando el mecanismo existente de Caguayo: `pagos_consultar`, `pagos_registrar`, `pagos_aplicar_anticipos`, `pagos_anular` y `pagos_devoluciones`. El backend verificará los permisos y la autorización para anular será independiente de la gestión material de devoluciones.
 - **2026-12-17:** propuestas de prevención de duplicados y controles adicionales documentadas para revisión.
