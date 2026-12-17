@@ -338,6 +338,7 @@ async def distribuir_pago(
     db: AsyncSession,
     id_pago_proyecto: int,
     fecha_aplicacion: date,
+    clave_idempotencia: str,
     aplicaciones: list[dict[str, Any]],
     id_usuario: int,
 ) -> dict:
@@ -380,8 +381,6 @@ async def distribuir_pago(
             )
         ).scalar_one()
         remaining = Decimal(payment["monto"]) - Decimal(applied_before or 0)
-        if remaining <= 0:
-            raise ValueError("El pago ya está completamente distribuido.")
 
         requested_total = Decimal("0.00")
         normalized_items = []
@@ -389,6 +388,48 @@ async def distribuir_pago(
             amount = _importe_valido(item["monto_aplicado"])
             requested_total += amount
             normalized_items.append((item["id_factura"], amount))
+
+        existing_rows = (
+            await db.execute(
+                text(
+                    """
+                    SELECT id_pago_proyecto, id_factura, monto_aplicado
+                    FROM distribucion_pago
+                    WHERE clave_idempotencia LIKE :prefijo
+                    """
+                ),
+                {"prefijo": str(clave_idempotencia) + ":%"},
+            )
+        ).mappings().all()
+        if existing_rows:
+            actual = sorted(
+                (
+                    row["id_pago_proyecto"],
+                    row["id_factura"],
+                    Decimal(row["monto_aplicado"]),
+                )
+                for row in existing_rows
+            )
+            esperado = sorted(
+                (id_pago_proyecto, id_factura, amount)
+                for id_factura, amount in normalized_items
+            )
+            if actual != esperado:
+                raise ValueError(
+                    "La clave de idempotencia de distribución ya fue utilizada con otros datos."
+                )
+            total_actual = Decimal(applied_before or 0)
+            pendiente_actual = Decimal(payment["monto"]) - total_actual
+            await db.commit()
+            return {
+                "id_pago_proyecto": id_pago_proyecto,
+                "estado": payment["estado"],
+                "total_aplicado": total_actual,
+                "pendiente_aplicar": pendiente_actual,
+            }
+
+        if remaining <= 0:
+            raise ValueError("El pago ya está completamente distribuido.")
         if requested_total > remaining:
             raise ValueError(
                 "La distribución supera el importe pendiente de aplicar del pago."
@@ -439,11 +480,11 @@ async def distribuir_pago(
                     """
                     INSERT INTO distribucion_pago (
                         id_pago_proyecto, id_factura, monto_aplicado,
-                        fecha_aplicacion, id_usuario
+                        fecha_aplicacion, clave_idempotencia, id_usuario
                     )
                     VALUES (
                         :id_pago, :id_factura, :monto,
-                        :fecha, :id_usuario
+                        :fecha, :clave_idempotencia, :id_usuario
                     )
                     """
                 ),
@@ -452,6 +493,7 @@ async def distribuir_pago(
                     "id_factura": id_factura,
                     "monto": amount,
                     "fecha": fecha_aplicacion,
+                    "clave_idempotencia": str(clave_idempotencia) + ":" + str(id_factura),
                     "id_usuario": id_usuario,
                 },
             )
@@ -495,6 +537,7 @@ async def distribuir_pago(
                 "total_aplicado_acumulado": format(applied_after, ".2f"),
                 "pendiente_aplicar": format(pending_after, ".2f"),
                 "estado": status,
+                "clave_idempotencia": str(clave_idempotencia),
             },
             id_usuario,
         )
