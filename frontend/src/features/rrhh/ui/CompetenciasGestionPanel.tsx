@@ -61,6 +61,13 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   const valoraciones = useQuery({ queryKey: ['rrhh', 'competencias', 'empleado', empleadoId], queryFn: () => apiClient.get<Valoracion[]>(`/rrhh/competencias/empleados/${empleadoId}`), enabled: !!empleadoId });
   const evidencias = useQuery({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId], queryFn: () => apiClient.get<Evidencia[]>(`/rrhh/competencias/valoraciones/${valoracionId}/evidencias`), enabled: valoracionId !== null });
   const brecha = useQuery({ queryKey: ['rrhh', 'competencias', 'brecha', empleadoId], queryFn: () => apiClient.get<{ perfil: { id: number; puesto_id: number } | null; resumen: { total: number; cubiertas: number; brechas: number; sin_valoracion: number; no_comparables: number; porcentaje_cobertura: number }; brechas: Brecha[] }>(`/rrhh/competencias/empleados/${empleadoId}/brecha`), enabled: false });
+  useEffect(() => {
+    const elegibles = new Set((brecha.data?.brechas || [])
+      .filter(item => ['BRECHA', 'SIN_VALORACION'].includes(item.tipo_brecha))
+      .map(item => item.competencia_id));
+    setPdiSeleccionadas(actual => actual.filter(id => elegibles.has(id)));
+  }, [brecha.data]);
+
   const historial = useQuery({ queryKey: ['rrhh', 'competencias', 'historial', empleadoId], queryFn: () => apiClient.get<Array<{ id: number; estado_anterior?: string; estado_nuevo: string; fuente: string; fecha_cambio: string; observaciones?: string }>>(`/rrhh/competencias/empleados/${empleadoId}/historial`), enabled: !!empleadoId });
   const nivelesPerfil = useQuery({
     queryKey: ['rrhh', 'competencias', 'niveles-perfil', detalle.data?.requisitos.map(r => r.escala_id).join(',')],
