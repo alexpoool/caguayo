@@ -72,17 +72,20 @@ event.listen(
         """
     ).execute_if(dialect="postgresql"),
 )
-event.listen(
-    SQLModel.metadata,
-    "after_create",
-    DDL(
-        """
-        INSERT INTO funcionalidad (nombre)
-        VALUES ('pagos_consultar'), ('pagos_registrar')
-        ON CONFLICT (nombre) DO NOTHING
-        """
-    ).execute_if(dialect="postgresql"),
-)
+def _registrar_funcionalidades_pagos(target, connection, **kwargs):
+    if connection.dialect.has_table(connection, "funcionalidad"):
+        connection.execute(
+            text(
+                """
+                INSERT INTO funcionalidad (nombre)
+                VALUES ('pagos_consultar'), ('pagos_registrar')
+                ON CONFLICT (nombre) DO NOTHING
+                """
+            )
+        )
+
+
+event.listen(SQLModel.metadata, "after_create", _registrar_funcionalidades_pagos)
 
 
 class PagoProyecto(SQLModel, table=True):
