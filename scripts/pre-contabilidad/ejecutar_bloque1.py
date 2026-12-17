@@ -33,8 +33,8 @@ def is_excluded(value: str) -> bool:
 
 def redact(value: str) -> str:
     """Oculta credenciales en URLs y valores con nombres sensibles."""
-    value = re.sub(r"(?i)(https?://)[^/@\\s]+@", r"\1[REDACTADO]@", value or "")
-    value = re.sub(r"(?i)(password|passwd|secret|token|api[_-]?key)(\\s*[=:]\\s*)[^\\s,;]+",
+    value = re.sub(r"(?i)(https?://)[^/@\s]+@", r"\1[REDACTADO]@", value or "")
+    value = re.sub(r"(?i)(password|passwd|secret|token|api[_-]?key)(\s*[=:]\s*)[^\s,;]+",
                    r"\1\2[REDACTADO]", value)
     return value
 
@@ -78,7 +78,7 @@ def memory_info():
     meminfo = Path("/proc/meminfo")
     if meminfo.is_file():
         for line in meminfo.read_text(encoding="utf-8", errors="replace").splitlines():
-            match = re.match(r"^(MemTotal|MemAvailable|MemFree|SwapTotal|SwapFree):\\s+(\\d+)\\s+kB", line)
+            match = re.match(r"^(MemTotal|MemAvailable|MemFree|SwapTotal|SwapFree):\s+(\d+)\s+kB", line)
             if match:
                 info[match.group(1)] = round(int(match.group(2)) / 1024, 2)
     if not info:
@@ -231,7 +231,7 @@ def collect():
     )
     result(rows, "SCRIPT-SELFTEST", "Pruebas internas de los scripts",
            "APROBADA" if selftest_code == 0 else "FALLIDA",
-           redact((selftest_out + "\\n" + selftest_err)[-3000:]))
+           redact((selftest_out + "\n" + selftest_err)[-3000:]))
 
     result(rows, "ENV-01", "Sistema y arquitectura", "APROBADA",
            f"{system['system']} / {system['machine']}; shell={system['shell']}; Termux={'sí' if system['termux'] else 'no'}.")
