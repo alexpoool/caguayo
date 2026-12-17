@@ -55,6 +55,8 @@ event.listen(
         """
     ).execute_if(dialect="postgresql"),
 )
+
+
 def _registrar_funcionalidades_pagos(target, connection, **kwargs):
     if connection.dialect.has_table(connection, "funcionalidad"):
         connection.execute(
