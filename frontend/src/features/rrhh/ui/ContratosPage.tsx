@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { Search } from 'lucide-react';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import type { RrhhContrato } from '../domain/rrhh';
 import { EmpleadoContratoFormModal } from './EmpleadoContratoFormModal';
@@ -12,6 +13,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const empleadoInicial = Number(searchParams.get('empleado_id')) || null;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<RrhhContrato | null>(null);
+  const [buscar, setBuscar] = useState('');
   const qc = useQueryClient();
   const { data: contratos = [], isLoading } = useQuery({
     queryKey: ['rrhh', 'contratos', empleadoInicial],
@@ -33,7 +35,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     queryKey: ['rrhh', 'catalogos', 'tipos-contrato', 'selector-contratos'],
     queryFn: () => casosUso.listarTiposContrato({ limit: 500, activo: true }),
   });
-  const contratosVisibles = useMemo(() => empleadoInicial ? contratos.filter(c => c.empleado_id === empleadoInicial) : contratos, [contratos, empleadoInicial]);
+  const contratosVisibles = useMemo(() => contratos.filter(c => (!empleadoInicial || c.empleado_id === empleadoInicial) && (!buscar.trim() || [c.empleado_nombre, c.empleado_codigo, c.puesto_nombre, c.puesto_descripcion, c.tipo_contrato_nombre, c.estado].some(v => (v || '').toLowerCase().includes(buscar.trim().toLowerCase())))), [contratos, empleadoInicial, buscar]);
   const empleadoContexto = empleados.find(e => e.id === empleadoInicial);
   const save = useMutation({
     mutationFn: async (data: { empleado: import('../domain/rrhh').RrhhEmpleadoCreate | null; empleadoId: number | null; contrato: import('../domain/rrhh').RrhhContratoCreate }) => {
@@ -57,6 +59,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
         <p className="text-sm text-gray-500">{empleadoContexto ? `${empleadoContexto.apellido}, ${empleadoContexto.nombre} · ${empleadoContexto.codigo_empleado ?? ''}` : 'Historial, vigencias y renovaciones por empleado.'}</p></div>
       <Button onClick={() => { setEditing(null); setOpen(true); }}>Nuevo contrato</Button>
     </header>
+    <div className="relative max-w-md"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" /><input aria-label="Buscar contratos" className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm" placeholder="Buscar por puesto, tipo o estado..." value={buscar} onChange={e => setBuscar(e.target.value)} /></div>
     <Card><CardHeader><h2 className="font-semibold">Historial de contratos</h2></CardHeader>
       <CardContent><div className="overflow-x-auto">
         <table className="w-full text-sm"><thead><tr className="border-b text-left">
