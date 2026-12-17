@@ -32,6 +32,8 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   const [evidenciasOpen, setEvidenciasOpen] = useState(false);
   const [evidencia, setEvidencia] = useState({ tipo: 'DOCUMENTO', nombre_archivo: '', referencia_documento: '', descripcion: '', fecha_emision: '', fecha_vencimiento: '' });
   const [valoracion, setValoracion] = useState({ nivel_id: '', estado_valoracion: 'NO_EVALUADO', fuente: 'MANUAL', fecha_valoracion: new Date().toISOString().slice(0, 10), observaciones: '' });
+  useEffect(() => { if (empleadoInicial) setEmpleadoId(String(empleadoInicial)); }, [empleadoInicial]);
+  useEffect(() => { if (puestoInicial) setPuestoId(String(puestoInicial)); }, [puestoInicial]);
 
   const puestos = useQuery({ queryKey: ['rrhh', 'competencias', 'puestos'], queryFn: () => apiClient.get<Puesto[]>('/rrhh/puestos', { limit: 500, activo: true }) });
   const empleados = useQuery({ queryKey: ['rrhh', 'competencias', 'empleados'], queryFn: () => apiClient.get<Empleado[]>('/rrhh/empleados', { limit: 1000, activo: true }) });
