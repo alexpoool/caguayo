@@ -3,10 +3,10 @@
 - **Estado:** especificación funcional en elaboración.
 - **Rama de referencia:** `pre-contabilidad`.
 - **Fecha de elaboración:** 2026-12-17.
-- **Alcance:** pagos de clientes, aplicaciones a facturas, anticipos, anulaciones y trazabilidad financiera del cliente.
+- **Alcance:** pagos separados para facturas generales y facturas de servicios, aplicaciones dentro de cada ámbito, pagos indebidos, devoluciones, anulaciones y trazabilidad financiera.
 - **Estado de implementación:** no implementado por este documento.
 
-Este documento recoge las decisiones aprobadas y las propuestas pendientes de aprobación. No autoriza por sí mismo cambios en código, base de datos ni migraciones.
+Este documento recoge las decisiones aprobadas y las propuestas pendientes de aprobación. La sección 10.7 contiene una actualización posterior que prevalece sobre cualquier regla anterior incompatible, especialmente las relativas a pagos comunes entre tipos de factura y anticipos. No autoriza por sí mismo cambios en código, base de datos ni migraciones.
 
 ## 1. Objetivo
 
@@ -487,3 +487,49 @@ Quedan aprobados:
 5. Cualquier usuario con la funcionalidad `pagos_registrar` podrá continuar después de revisar la advertencia, siempre que introduzca una justificación obligatoria. La decisión, justificación, usuario, fecha/hora técnica y pago coincidente deberán quedar registrados en la auditoría.
 6. Esta regla heurística no permite repetir una referencia de pago normalizada ni una clave de idempotencia ya procesada: esos casos continúan siendo bloqueos técnicos obligatorios, sin excepción manual.
 7. Los tres días constituyen el valor inicial aprobado. La ventana podrá revisarse mediante una decisión funcional posterior, sin alterar los bloqueos de referencia e idempotencia.
+
+
+### 10.7. Separación de pagos por tipo de factura y tratamiento del pago indebido (aprobado; prevalece sobre reglas anteriores)
+
+Esta decisión actualiza y sustituye cualquier regla anterior incompatible de este documento.
+
+**A. Separación entre facturas generales y facturas de servicios**
+
+1. Las facturas generales y las facturas de servicios se gestionan por separado a efectos de pagos.
+2. Debe existir un mecanismo de pago propio para las facturas generales y otro para las facturas de servicios. No se comparte una recepción de dinero entre ambos ámbitos.
+3. Un pago registrado en el ámbito de facturas generales solo puede aplicarse a facturas generales.
+4. Un pago registrado en el ámbito de facturas de servicios solo puede aplicarse a facturas de servicios.
+5. Se prohíbe distribuir un mismo pago entre facturas generales y facturas de servicios, aunque pertenezcan al mismo cliente y tengan la misma moneda.
+6. Se mantienen las reglas de cliente y moneda dentro de cada ámbito: el pago debe corresponder al cliente de la factura y utilizar exactamente la misma moneda. No se permiten conversiones.
+7. Esta separación funcional no determina todavía si se implementarán tablas, servicios o componentes de código independientes o compartidos. Esa decisión técnica queda pendiente del diseño.
+
+**B. Prohibición de anticipos e importes no aplicados**
+
+1. No se permiten anticipos de clientes en el módulo de pagos.
+2. No se puede registrar una recepción de dinero sin una factura correspondiente a la que se aplique.
+3. No puede quedar un saldo positivo del pago disponible para aplicaciones futuras.
+4. La prefactura es un documento previo del proceso de facturación; no es un pago, un anticipo ni un saldo disponible. Su tratamiento y eventual paso a factura deben respetar el flujo documental correspondiente.
+5. Las reglas anteriores de este documento que describen anticipos, importes no aplicados, aplicaciones futuras o saldos disponibles quedan sin efecto.
+
+**C. Exceso recibido: pago indebido**
+
+1. Si el dinero recibido supera el importe que corresponde pagar por la factura, el excedente constituye un pago indebido. No se registra ni conserva como anticipo.
+2. El excedente debe devolverse al cliente. La devolución puede ser parcial respecto del pago recibido: se devuelve únicamente la cantidad cobrada en exceso y se conserva como pago válido la cantidad que correspondía a la factura.
+3. También puede realizarse una devolución total del dinero recibido. En ese caso se devuelve el importe completo y se revierten las aplicaciones asociadas, de modo que el documento recupere el saldo que corresponda.
+4. La devolución parcial por pago indebido y la devolución total deben quedar vinculadas al pago original y conservar importe, moneda, fecha de negocio, fecha/hora técnica, medio o método, referencia cuando exista, observaciones, usuario responsable y motivo.
+5. La devolución no se registra como un nuevo pago recibido. Es una salida de dinero hacia el cliente.
+6. La devolución parcial no debe confundirse con la anulación total del pago por error en sus datos. Si se corrige cualquier dato propio del pago registrado, continúa aplicándose el procedimiento ya aprobado: anular el pago original, revertir todas sus aplicaciones, devolver el importe total recibido y registrar un pago nuevo con referencia nueva y única.
+7. Se conservan las reglas aprobadas para devoluciones: registro no eliminable, razón/motivo obligatorio cuando corresponda, autorización mediante permisos, auditoría, vínculo al pago de origen, ejecución en una o varias entregas parciales, conservación de intentos fallidos y estados Pendiente, Parcialmente ejecutada y Ejecutada con validación de coherencia.
+8. El sistema debe impedir que el total de las entregas confirmadas de una devolución supere el importe de esa devolución. Una entrega fallida no se suma al importe devuelto.
+
+**D. Reglas anteriores que quedan sustituidas**
+
+Quedan expresamente sin efecto las reglas anteriores que permitían:
+- Aplicar un mismo pago a varias facturas de tipos distintos.
+- Registrar pagos sin factura o sin aplicación.
+- Mantener anticipos o importes no aplicados.
+- Aplicar anticipos posteriormente.
+- Mostrar anticipos/saldos disponibles y sus aplicaciones futuras en la traza bancaria.
+- Devolver obligatoriamente el importe total recibido cada vez que exista un exceso de cobro, cuando el caso sea un pago indebido parcial y se conserve como válido el importe correcto.
+
+Se mantienen las reglas compatibles ya aprobadas: referencia obligatoria y única dentro de cada base de datos individual, normalización de referencia, importes con dos decimales, fechas de negocio y técnicas, métodos de pago actuales, idempotencia, detección heurística de duplicados, permisos, auditoría, transacciones atómicas y prohibición de eliminar físicamente pagos. La regla de corrección de datos del pago sigue exigiendo anulación y devolución total del pago original.
