@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { PageHeader, useEffect, useMemo, useRef, useState } from 'react';
 import { useCasosUsoRrhh } from './casos-uso-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -42,7 +42,7 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 
 type Pestana = 'solicitudes' | 'calendario';
 
@@ -65,24 +65,11 @@ export function SolicitudesPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
-            <ClipboardList className="h-6 w-6 text-brand-600" />
-            Solicitudes
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Vacaciones y permisos: solicitud, aprobación y calendario de equipo
-          </p>
-        </div>
-        {pestana === 'solicitudes' && (
-          <CreateButton
-            label="Nueva solicitud"
-            onClick={() => setModalCrear(true)}
-            size="sm"
-          />
-        )}
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><ClipboardList className="h-5 w-5 text-brand-600" />Solicitudes</span>}
+        subtitle="Vacaciones y permisos: solicitud, aprobación y calendario de equipo"
+        actions={pestana === 'solicitudes' ? <CreateButton label="Nueva solicitud" onClick={() => setModalCrear(true)} /> : undefined}
+      />
 
       <div className="flex gap-1 border-b border-gray-200">
         {(
