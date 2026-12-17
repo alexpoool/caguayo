@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { EmpleadoBackButton } from './EmpleadoBackButton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -9,7 +9,6 @@ import { EmpleadoContratoFormModal } from './EmpleadoContratoFormModal';
 import { PageHeader, Button, Card, CardContent, CardHeader } from '@/shared/ui/components';
 
 export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
-  const location = useLocation();
   const [searchParams] = useSearchParams();
   const empleadoFiltro = Number(searchParams.get('empleado_id')) || null;
   const [open, setOpen] = useState(false);
