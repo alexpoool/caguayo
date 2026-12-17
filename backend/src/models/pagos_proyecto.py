@@ -137,6 +137,7 @@ class DistribucionPago(SQLModel, table=True):
         ),
         Index("idx_distribucion_pago_factura", "id_factura"),
         Index("idx_distribucion_pago_pago", "id_pago_proyecto"),
+        Index("uq_distribucion_pago_idempotencia", "clave_idempotencia", unique=True),
     )
 
     id_distribucion: Optional[int] = Field(default=None, primary_key=True)
@@ -157,6 +158,7 @@ class DistribucionPago(SQLModel, table=True):
         sa_column=Column(Numeric(15, 2), nullable=False)
     )
     fecha_aplicacion: date = Field(default_factory=date.today)
+    clave_idempotencia: str = Field(max_length=150)
     id_usuario: int = Field(
         sa_column=Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=False)
     )
