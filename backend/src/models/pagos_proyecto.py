@@ -25,23 +25,6 @@ if "id_cliente" not in Factura.__table__.c:
             nullable=False,
         )
     )
-if "id_cliente" not in Factura.__dict__:
-    Factura.__mapper__.add_property("id_cliente", Factura.__table__.c.id_cliente)
-
-
-def _sincronizar_cliente_factura(mapper, connection, target):
-    cliente_id = connection.execute(
-        text("SELECT id_cliente FROM contrato WHERE id_contrato = :id"),
-        {"id": target.id_contrato},
-    ).scalar_one_or_none()
-    if cliente_id is None:
-        raise ValueError("No se pudo obtener el cliente del contrato de la factura.")
-    target.id_cliente = cliente_id
-
-
-event.listen(Factura, "before_insert", _sincronizar_cliente_factura)
-event.listen(Factura, "before_update", _sincronizar_cliente_factura)
-
 event.listen(
     Factura.__table__,
     "after_create",
