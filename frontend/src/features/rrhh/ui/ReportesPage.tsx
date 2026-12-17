@@ -25,7 +25,8 @@ import {
   Search,
   Users,
 } from 'lucide-react';
-import {
+import {PageHeader,
+  
   Button,
   DateInput,
   Card,
@@ -37,7 +38,7 @@ import {
   TableRow,
   TableHead,
   TableCell,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
 
 type Pestana = 'evaluaciones' | 'nomina' | 'asistencia' | 'solicitudes';
@@ -109,10 +110,6 @@ const exportarCSV = (
   URL.revokeObjectURL(url);
 };
 
-// Degradado de la página (naranja), siguiendo el patrón de Monedas
-const GRADIENTE =
-  'bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-300';
-
 export function ReportesPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -128,41 +125,14 @@ export function ReportesPage() {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      {/* Header con icono animado */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-orange-500 to-orange-600 rounded shadow-lg animate-bounce-subtle">
-            <BarChart3 className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex items-baseline flex-wrap">
-            <h1 className="text-xl font-bold text-gray-900">Reportes</h1>
-            <p className="text-sm text-gray-500 ml-3 hidden sm:block">
-              Vista global del módulo: indicadores del día, nómina del mes y
-              reportes exportables
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <Button
-            onClick={() =>
-              queryClient.invalidateQueries({ queryKey: ['rrhh'] })
-            }
-            title="Recargar indicadores y reportes"
-            className={`gap-2 ${GRADIENTE}`}
-          >
-            <RefreshCw className="h-4 w-4" />
-            Actualizar
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => navigate('/rrhh')}
-            className="gap-2 hover:scale-105 transition-transform"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Volver
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><BarChart3 className="h-5 w-5 text-brand-600" />Reportes</span>}
+        subtitle="Vista global del módulo: indicadores del día, nómina del mes y reportes exportables"
+        actions={<>
+          <Button onClick={() => queryClient.invalidateQueries({ queryKey: ['rrhh'] })} title="Recargar indicadores y reportes" className="gap-2"><RefreshCw className="h-4 w-4" />Actualizar</Button>
+          <Button variant="secondary" onClick={() => navigate('/rrhh')} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver</Button>
+        </>}
+      />
 
       <TarjetasDashboard />
 

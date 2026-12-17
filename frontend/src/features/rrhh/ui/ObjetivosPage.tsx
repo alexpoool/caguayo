@@ -23,7 +23,8 @@ import {
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import {
+import {PageHeader,
+  
   Button,
   DateInput,
   Input,
@@ -41,7 +42,7 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 
 /** Rango del periodo (inicio – fin) en formato legible. */
 function rangoFechas(inicio: string, fin: string): string {
@@ -169,6 +170,7 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (objetivoMutation.isPending) return;
     const errs: Record<string, string> = {};
     if (!objForm.nombre.trim()) errs.nombre = 'El nombre es obligatorio';
     if (!objForm.periodo_inicio) {
@@ -263,44 +265,15 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      {/* Header con icono animado */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded shadow-lg animate-bounce-subtle">
-            <Target className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex items-baseline flex-wrap">
-            <h1 className="text-xl font-bold text-gray-900">
-              Objetivos de {nombreEmpleado}
-            </h1>
-            <p className="text-sm text-gray-500 ml-3 hidden sm:block">
-              {empleado?.codigo_empleado ? `${empleado.codigo_empleado} · ` : ''}
-              {objetivos.length} objetivo{objetivos.length === 1 ? '' : 's'} ·
-              periodo y peso definen en qué evaluaciones cuentan
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <Button
-            variant="secondary"
-            onClick={() => navigate('/rrhh/empleados')}
-            className="gap-2 hover:scale-105 transition-transform"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Volver
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => navigate('/rrhh/evaluaciones')}
-            title="Los objetivos se seleccionan y puntúan al calificar una evaluación"
-            className="gap-2"
-          >
-            <ClipboardCheck className="h-4 w-4" />
-            Ir a evaluaciones
-          </Button>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><Target className="h-5 w-5 text-brand-600" />Objetivos de {nombreEmpleado}</span>}
+        subtitle={`${empleado?.codigo_empleado ? `${empleado.codigo_empleado} · ` : ''}${objetivos.length} objetivo${objetivos.length === 1 ? '' : 's'} · periodo y peso definen en qué evaluaciones cuentan`}
+        actions={<>
+          <Button variant="secondary" onClick={() => navigate('/rrhh/empleados')} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver</Button>
+          <Button variant="outline" onClick={() => navigate('/rrhh/evaluaciones')} title="Los objetivos se seleccionan y puntúan al calificar una evaluación" className="gap-2"><ClipboardCheck className="h-4 w-4" />Ir a evaluaciones</Button>
           <CreateButton label="Nuevo objetivo" onClick={() => abrir()} />
-        </div>
-      </div>
+        </>}
+      />
 
       <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
         <CardContent>
@@ -459,7 +432,7 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
       {/* Modal de objetivo */}
       <Modal
         isOpen={formAbierto !== null}
-        onClose={() => setFormAbierto(null)}
+        onClose={() => { if (!objetivoMutation.isPending) setFormAbierto(null); }}
         className="!max-w-lg overflow-hidden !rounded-none [&>button.absolute]:hidden"
       >
         {/* Cabecera con el degradado de la página */}
@@ -480,7 +453,9 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             <X className="h-5 w-5" />
           </button>
         </div>
-        <form onSubmit={submit} className="px-6 pt-5 space-y-4">
+        <form onSubmit={submit} className="max-h-[min(75vh,48rem)] space-y-5 overflow-y-auto px-6 pt-5">
+          <section className="space-y-4">
+            <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Definición del objetivo</h3><p className="text-xs text-gray-500">Describe el resultado esperado y su periodo de cumplimiento.</p></div>
             <div className="space-y-2">
               <Label
                 htmlFor="obj-nombre"
@@ -547,6 +522,9 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 )}
               </div>
             </div>
+            </section>
+            <section className="space-y-3">
+              <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Ponderación y seguimiento</h3><p className="text-xs text-gray-500">Define el peso y añade observaciones si son necesarias.</p></div>
             <div className="space-y-2">
               <Label
                 htmlFor="obj-peso"
@@ -588,8 +566,10 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-all duration-200"
               />
             </div>
+            </section>
             {/* Pie fijo: siempre visible aunque el formulario haga scroll */}
-            <div className="sticky bottom-0 -mx-6 flex items-center gap-2 border-t bg-white px-6 pb-5 pt-4">
+            <div className="sticky bottom-0 -mx-6 flex items-center justify-end gap-2 border-t bg-white px-6 pb-5 pt-4">
+              <Button type="button" variant="outline" onClick={() => { if (!objetivoMutation.isPending) setFormAbierto(null); }} disabled={objetivoMutation.isPending}>Cancelar</Button>
               <Button
                 type="submit"
                 className={`gap-2 ${GRADIENTE}`}

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
+  PageHeader,
   Button,
   Card,
   CardContent,
@@ -86,7 +87,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
   };
 
   /** Catálogo de tipos para el modal de edición de la cabecera. */
-  const { data: tiposEvaluacion = [] } = useQuery({
+  const { data: tiposEvaluacion = [], isLoading: cargandoTipos, isError: errorTipos, refetch: recargarTipos } = useQuery({
     queryKey: ['rrhh', 'catalogos', 'tipos-evaluacion', 'activos'],
     queryFn: () => casosUso.listarTiposEvaluacion({ limit: 500, activo: true }),
   });
@@ -128,15 +129,14 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
 
   const guardarCabecera = (e: React.FormEvent) => {
     e.preventDefault();
+    if (cabeceraDatosMutation.isPending) return;
     const errs: Record<string, string> = {};
     if (!cabecera.periodo.trim()) errs.periodo = 'El periodo es obligatorio';
     if (!cabecera.tipo_evaluacion_id)
       errs.tipo_evaluacion_id = 'Selecciona un tipo';
-    if (
-      cabecera.inicio_periodo &&
-      cabecera.fin_periodo &&
-      cabecera.fin_periodo < cabecera.inicio_periodo
-    )
+    if (!cabecera.inicio_periodo) errs.inicio_periodo = 'Indica el inicio del periodo';
+    if (!cabecera.fin_periodo) errs.fin_periodo = 'Indica el fin del periodo';
+    if (cabecera.inicio_periodo && cabecera.fin_periodo && cabecera.fin_periodo < cabecera.inicio_periodo)
       errs.fin_periodo = 'El fin no puede ser anterior al inicio';
     setCabeceraErrores(errs);
     if (Object.keys(errs).length) return;
@@ -239,56 +239,17 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <button
-            type="button"
-            title="Volver al listado"
-            onClick={() => navigate('/rrhh/evaluaciones')}
-            className="mt-1 rounded-md p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
-              <ClipboardCheck className="h-6 w-6 text-brand-600" />
-              {evaluacion.empleado_nombre || 'Evaluación'}
-            </h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-gray-500">
-              <span>
-                {evaluacion.empleado_codigo} · {evaluacion.tipo_evaluacion ?? '—'} ·
-                Periodo {evaluacion.periodo} · {evaluacion.inicio_periodo} → {evaluacion.fin_periodo}
-              </span>
-              <button
-                type="button"
-                title="Editar periodo, tipo y fechas"
-                aria-label="Editar periodo, tipo y fechas"
-                onClick={abrirEditar}
-                className="rounded-md p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand-600"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Nota de la evaluación: promedio ponderado 0–5 (badge prominente). */}
+      <PageHeader
+        back={<Button variant="ghost" size="sm" onClick={() => navigate('/rrhh/evaluaciones')} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver a evaluaciones</Button>}
+        title={<span className="inline-flex flex-wrap items-center gap-2"><ClipboardCheck className="h-5 w-5 text-brand-600" />{evaluacion.empleado_nombre || 'Evaluación'}</span>}
+        subtitle={<span className="flex flex-wrap items-center gap-x-2 gap-y-1">{evaluacion.empleado_codigo} · {evaluacion.tipo_evaluacion ?? '—'} · Periodo {evaluacion.periodo} · {evaluacion.inicio_periodo} → {evaluacion.fin_periodo}<Button variant="ghost" size="sm" onClick={abrirEditar} title="Editar periodo, tipo y fechas" className="h-7 px-2"><Pencil className="h-3.5 w-3.5" />Editar</Button></span>}
+        actions={<>
+          {/* Nota de la evaluación: promedio ponderado 0–5. */}
           <span
-            className={`inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold tabular-nums shadow-sm ${
-              evaluacion.promedio_objetivos === null
-                ? 'bg-gray-100 text-gray-500'
-                : 'bg-brand-100 text-brand-700 ring-1 ring-brand-200'
-            }`}
+            className={`inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold tabular-nums ${evaluacion.promedio_objetivos === null ? 'bg-gray-100 text-gray-500' : 'bg-brand-100 text-brand-700 ring-1 ring-brand-200'}`}
             title="Promedio ponderado de los objetivos puntuados (0–5)"
           >
-            {evaluacion.promedio_objetivos === null ? (
-              'Sin puntuar'
-            ) : (
-              <>
-                {fmtPromedio5(evaluacion.promedio_objetivos)}
-                <span className="text-xs font-semibold text-brand-500">/ 5</span>
-              </>
-            )}
+            {evaluacion.promedio_objetivos === null ? 'Sin puntuar' : <>{fmtPromedio5(evaluacion.promedio_objetivos)}<span className="text-xs font-semibold text-brand-500">/ 5</span></>}
           </span>
           <Button
             variant="outline"
@@ -296,19 +257,18 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
             title="Ver los objetivos definidos para este empleado"
             onClick={() => navigate(`/rrhh/objetivos?empleado_id=${evaluacion.empleado_id}`)}
           >
-            <Target className="h-4 w-4" />
-            Ver objetivos
+            <Target className="h-4 w-4" />Ver objetivos
           </Button>
           <Button
             size="sm"
             title="Guardar cambios y volver al listado"
             onClick={guardarYSalir}
           >
-            <Save className="h-4 w-4" />
-            Guardar
+            <Save className="h-4 w-4" />Guardar
           </Button>
-        </div>
-      </div>
+        </>}
+      />
+
 
       {/* Objetivos del periodo: selección y puntuación */}
       <Card>
@@ -467,7 +427,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
       {/* Modal de edición de periodo, tipo y fechas (cuadrado, sin borde) */}
       <Modal
         isOpen={editarOpen}
-        onClose={() => setEditarOpen(false)}
+        onClose={() => { if (!cabeceraDatosMutation.isPending) setEditarOpen(false); }}
         className="overflow-hidden !rounded-none"
       >
         <div className="sticky top-0 flex items-center gap-3 border-b bg-gradient-to-r from-brand-50 to-brand-100 px-6 py-4">
@@ -476,7 +436,9 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
           </div>
           <h2 className="text-lg font-bold text-gray-900">Editar evaluación</h2>
         </div>
-        <form onSubmit={guardarCabecera} className="space-y-4 px-6 pt-5">
+        <form onSubmit={guardarCabecera} className="max-h-[min(75vh,44rem)] space-y-5 overflow-y-auto px-6 pt-5">
+          <section className="space-y-4">
+          <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Datos de la evaluación</h3><p className="text-xs text-gray-500">Periodo, tipo y fechas que definen el ciclo evaluado.</p></div>
           <div className="space-y-2">
             <Label htmlFor="ev-periodo" className="text-gray-700">
               Periodo
@@ -511,6 +473,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
                   tipo_evaluacion_id: Number(e.target.value),
                 })
               }
+              disabled={cargandoTipos || errorTipos || cabeceraDatosMutation.isPending}
               className={`w-full rounded-md border px-3 py-2 text-sm transition-all duration-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-500 ${
                 cabeceraErrores.tipo_evaluacion_id
                   ? 'border-red-500'
@@ -518,7 +481,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
               }`}
             >
               <option value={0} disabled>
-                Selecciona un tipo
+                {cargandoTipos ? 'Cargando tipos…' : errorTipos ? 'No se pudieron cargar los tipos' : 'Selecciona un tipo'}
               </option>
               {tiposEvaluacion.map((t) => (
                 <option
@@ -529,6 +492,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
                 </option>
               ))}
             </select>
+            {errorTipos && <div className="flex items-center justify-between gap-2 text-xs text-red-600"><span>No se pudo cargar el catálogo de tipos.</span><Button type="button" variant="ghost" size="sm" onClick={() => recargarTipos()}>Reintentar</Button></div>}
             {cabeceraErrores.tipo_evaluacion_id && (
               <p className="flex items-center gap-1 text-xs text-red-600">
                 <AlertCircle className="h-3 w-3" />
@@ -562,6 +526,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
                 }
                 className={cabeceraErrores.fin_periodo ? 'border-red-500' : ''}
               />
+              {cabeceraErrores.inicio_periodo && <p className="text-xs text-red-600">{cabeceraErrores.inicio_periodo}</p>}
               {cabeceraErrores.fin_periodo && (
                 <p className="flex items-center gap-1 text-xs text-red-600">
                   <AlertCircle className="h-3 w-3" />
@@ -571,11 +536,13 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
             </div>
           </div>
 
+          </section>
           <div className="sticky bottom-0 -mx-6 flex items-center justify-end gap-2 border-t bg-white px-6 pb-5 pt-4">
             <Button
               type="button"
               variant="outline"
               onClick={() => setEditarOpen(false)}
+              disabled={cabeceraDatosMutation.isPending}
             >
               Cancelar
             </Button>
