@@ -28,6 +28,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   const [escalaId, setEscalaId] = useState('');
   const [requisito, setRequisito] = useState({ competencia_id: '', nivel_requerido_id: '', peso: '100', criticidad: 'MEDIA', obligatoria: true });
   const [valoracionId, setValoracionId] = useState<number | null>(null);
+  const [valoracionOriginal, setValoracionOriginal] = useState<string | null>(null);
   const [requisitoOpen, setRequisitoOpen] = useState(false);
   const [valoracionOpen, setValoracionOpen] = useState(false);
   const [evidenciasOpen, setEvidenciasOpen] = useState(false);
@@ -74,13 +75,15 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   );
   const abrirValoracion = (v: Valoracion) => {
     setValoracionId(v.id);
-    setValoracion({
+    const inicial = {
       nivel_id: v.nivel_id ? String(v.nivel_id) : '',
       estado_valoracion: v.estado_valoracion,
       fuente: v.fuente || 'MANUAL',
       fecha_valoracion: v.fecha_valoracion || '',
       observaciones: v.observaciones || '',
-    });
+    };
+    setValoracion(inicial);
+    setValoracionOriginal(JSON.stringify(inicial));
     setEscalaId(String(v.escala_id));
     setValoracionOpen(true);
   };
@@ -143,9 +146,16 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
       if (!valoracion.fuente.trim()) throw new Error('Indica la fuente de la valoración.');
       return apiClient.put('/rrhh/competencias/valoraciones/' + valoracionId, { nivel_id: valoracion.nivel_id ? Number(valoracion.nivel_id) : null, estado_valoracion: valoracion.estado_valoracion, fecha_valoracion: valoracion.fecha_valoracion, fuente: valoracion.fuente.trim(), observaciones: valoracion.observaciones.trim() || null });
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'empleado', empleadoId] }); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'historial', empleadoId] }); toast.success('Valoración actualizada y guardada en el historial'); setValoracionId(null); setValoracionOpen(false); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'empleado', empleadoId] }); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'historial', empleadoId] }); toast.success('Valoración actualizada y guardada en el historial'); setValoracionId(null); setValoracionOriginal(null); setValoracionOpen(false); },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  const cerrarValoracion = () => {
+    if (actualizar.isPending) return;
+    if (valoracionOriginal && JSON.stringify(valoracion) !== valoracionOriginal && !window.confirm('Hay cambios sin guardar. ¿Deseas descartarlos?')) return;
+    setValoracionOpen(false);
+    setValoracionOriginal(null);
+  };
 
   return <section className="space-y-5">
     {(empleados.isError || competencias.isError || escalas.isError) && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><span>No se pudieron cargar algunos catálogos necesarios para gestionar las competencias.</span><button type="button" className="rounded-md border border-red-300 px-3 py-1.5 font-medium" onClick={() => { void empleados.refetch(); void competencias.refetch(); void escalas.refetch(); }}>Reintentar carga</button></div>}
@@ -218,7 +228,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
       </form>
     </Modal>
 
-    <Modal isOpen={valoracionOpen} onClose={() => { if (!actualizar.isPending) setValoracionOpen(false); }} className="!max-w-xl">
+    <Modal isOpen={valoracionOpen} onClose={cerrarValoracion} className="!max-w-xl">
       <form className="space-y-5 p-6" onSubmit={e => { e.preventDefault(); actualizar.mutate(); }}>
         <header>
           <h3 className="text-lg font-semibold">{valoracionId ? 'Editar valoración' : 'Registrar valoración'}</h3>
@@ -250,7 +260,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
           </label>
         </section>
         <footer className="flex justify-end gap-2 border-t pt-4">
-          <button type="button" className="rounded-lg border px-3 py-2 text-sm" disabled={actualizar.isPending} onClick={() => setValoracionOpen(false)}>Cancelar</button>
+          <button type="button" className="rounded-lg border px-3 py-2 text-sm" disabled={actualizar.isPending} onClick={cerrarValoracion}>Cancelar</button>
           <button type="submit" className={button} disabled={actualizar.isPending || (valoracion.estado_valoracion === 'VIGENTE' && !valoracion.nivel_id)}>{actualizar.isPending ? 'Guardando…' : 'Guardar valoración'}</button>
         </footer>
       </form>
