@@ -1,8 +1,8 @@
-import { PageHeader, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Plus, Search, Layers, MoreHorizontal } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Modal } from '@/shared/ui/components';
+import { Modal, PageHeader } from '@/shared/ui/components';
 import { CompetenciasGestionPanel } from './CompetenciasGestionPanel';
 
 type Competencia = { id: number; codigo: string; nombre: string; descripcion?: string | null; tipo: string; familia?: string | null; activo: boolean };
