@@ -92,6 +92,22 @@ class EvidenciaIn(BaseModel):
     fecha_emision: Optional[date] = None
     fecha_vencimiento: Optional[date] = None
 
+class ActividadPdiBrechaIn(BaseModel):
+    descripcion: str = PField(min_length=5, max_length=300)
+    fecha_objetivo: Optional[date] = None
+
+
+class CompetenciaPdiBrechaIn(BaseModel):
+    competencia_id: int
+    actividades: list[ActividadPdiBrechaIn] = PField(min_length=1)
+
+
+class PdiDesdeBrechasIn(BaseModel):
+    objetivo_general: str = PField(min_length=5, max_length=2000)
+    fecha_inicio: date
+    fecha_fin: Optional[date] = None
+    competencias: list[CompetenciaPdiBrechaIn] = PField(min_length=1)
+
 
 async def _get(db, model, item_id: int):
     item = await db.get(model, item_id)
@@ -632,13 +648,18 @@ async def brecha_competencias_empleado(
 @router.post("/empleados/{empleado_id}/pdi/generar-desde-brechas", status_code=201)
 async def generar_pdi_desde_brechas(
     empleado_id: int,
+    payload: PdiDesdeBrechasIn,
     usuario: dict = Depends(require_funcionalidad("rrhh_pdi_admin")),
     db: AsyncSession = Depends(get_session),
 ):
-    """Crea un PDI borrador y acciones para las brechas del perfil vigente."""
+    """Crea un PDI borrador con competencias y actividades elegidas por RR.HH."""
     await _assert_pdi_employee_scope(db, usuario, empleado_id)
     empleado = await _get(db, RrhhEmpleado, empleado_id)
     hoy = date.today()
+    if payload.fecha_fin and payload.fecha_fin < payload.fecha_inicio:
+        raise HTTPException(422, "La fecha final no puede ser anterior al inicio")
+    if not payload.objetivo_general.strip():
+        raise HTTPException(422, "El objetivo general no puede estar vacío")
     contrato = (await contratos_vigentes(db, [empleado_id], hoy)).get(empleado_id)
     puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
     if not puesto_id:
@@ -659,31 +680,31 @@ async def generar_pdi_desde_brechas(
     requisitos = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
         RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id
     ))).all()
+    por_competencia = {item.competencia_id: item for item in requisitos}
+    ids = [item.competencia_id for item in payload.competencias]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(422, "No repitas competencias en la selección")
     valoraciones = (await db.exec(select(RrhhCompetenciaEmpleado).where(
         RrhhCompetenciaEmpleado.empleado_id == empleado_id,
         RrhhCompetenciaEmpleado.activo.is_(True),
     ))).all()
-    # La generación vuelve a consultar las valoraciones vigentes; el análisis
-    # de brecha sigue siendo una acción explícita del usuario y no se persiste
-    # ni se recalcula en segundo plano.
-    valoraciones = sorted(
-        valoraciones,
-        key=lambda item: (
-            item.fecha_valoracion or date.min,
-            item.updated_at or item.created_at,
-        ),
-        reverse=True,
-    )
+    valoraciones = sorted(valoraciones, key=lambda item: (
+        item.fecha_valoracion or date.min, item.updated_at or item.created_at,
+    ), reverse=True)
     acciones_data = []
-    for requisito in requisitos:
-        valoracion = next((v for v in valoraciones
-            if v.competencia_id == requisito.competencia_id
-            and v.escala_id == requisito.escala_id
-            and v.estado_valoracion == "VIGENTE"), None)
+    for seleccion in payload.competencias:
+        requisito = por_competencia.get(seleccion.competencia_id)
+        if requisito is None:
+            raise HTTPException(422, f"La competencia {seleccion.competencia_id} no pertenece al perfil vigente")
+        valoracion = next((v for v in valoraciones if
+            v.competencia_id == requisito.competencia_id and
+            v.escala_id == requisito.escala_id and v.estado_valoracion == "VIGENTE"), None)
         nivel_actual = await db.get(RrhhNivelEscala, valoracion.nivel_id) if valoracion and valoracion.nivel_id else None
+        if valoracion and (nivel_actual is None or nivel_actual.escala_id != requisito.escala_id):
+            raise HTTPException(409, f"La competencia {seleccion.competencia_id} no es comparable con la escala del perfil")
         nivel_objetivo = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
         if nivel_actual and nivel_actual.escala_id == requisito.escala_id and nivel_actual.orden >= nivel_objetivo.orden:
-            continue
+            raise HTTPException(409, f"La competencia {seleccion.competencia_id} ya está cubierta; actualiza el análisis")
         competencia = await _get(db, RrhhCompetencia, requisito.competencia_id)
         curso_rel = (await db.exec(select(RrhhCursoCompetencia).join(
             RrhhCurso, RrhhCurso.id == RrhhCursoCompetencia.curso_id
@@ -692,40 +713,39 @@ async def generar_pdi_desde_brechas(
             RrhhCursoCompetencia.escala_id == requisito.escala_id,
             RrhhCurso.activo.is_(True),
         ).order_by(RrhhCurso.nombre))).first()
-        actual = nivel_actual.etiqueta if nivel_actual else "Sin valoración vigente"
-        acciones_data.append({
-            "descripcion": (
-                f"Desarrollar {competencia.nombre}: nivel actual {actual}; "
-                f"nivel requerido {nivel_objetivo.etiqueta}."
-            ),
-            "competencia_id": competencia.id,
-            "curso_id": curso_rel.curso_id if curso_rel else None,
-            "estado": "PENDIENTE",
-        })
-
+        for actividad in seleccion.actividades:
+            if not actividad.descripcion.strip():
+                raise HTTPException(422, "La descripción de cada actividad es obligatoria")
+            if actividad.fecha_objetivo and actividad.fecha_objetivo < payload.fecha_inicio:
+                raise HTTPException(422, "La fecha objetivo no puede ser anterior al inicio del PDI")
+            if payload.fecha_fin and actividad.fecha_objetivo and actividad.fecha_objetivo > payload.fecha_fin:
+                raise HTTPException(422, "La fecha objetivo de una actividad supera la fecha final del PDI")
+            acciones_data.append({
+                "descripcion": actividad.descripcion.strip(),
+                "competencia_id": competencia.id,
+                "curso_id": curso_rel.curso_id if curso_rel else None,
+                "fecha_objetivo": actividad.fecha_objetivo,
+                "estado": "PENDIENTE",
+            })
     if not acciones_data:
-        raise HTTPException(409, "No existen brechas pendientes para generar un PDI")
+        raise HTTPException(422, "Añade al menos una actividad para crear el PDI")
     plan = RrhhPlanDesarrollo(
-        empleado_id=empleado_id,
-        fecha_inicio=hoy, estado="BORRADOR",
-        objetivo_general="Cerrar brechas del perfil actual del puesto.",
+        empleado_id=empleado_id, fecha_inicio=payload.fecha_inicio,
+        fecha_fin=payload.fecha_fin, estado="BORRADOR",
+        objetivo_general=payload.objetivo_general.strip(),
         perfil_puesto_snapshot={
-            "perfil_puesto_id": perfil.id,
-            "puesto_id": perfil.puesto_id,
-            "observaciones": perfil.observaciones,
-            "capturado_en": hoy.isoformat(),
+            "perfil_puesto_id": perfil.id, "puesto_id": perfil.puesto_id,
+            "observaciones": perfil.observaciones, "capturado_en": hoy.isoformat(),
             "requisitos": await _snapshot_requisitos_perfil(db, requisitos),
         },
     )
     db.add(plan)
     await db.flush()
-    acciones = [
-        RrhhAccionDesarrollo(plan_id=plan.id, **data)
-        for data in acciones_data
-    ]
+    acciones = [RrhhAccionDesarrollo(plan_id=plan.id, **data) for data in acciones_data]
     db.add_all(acciones)
     await db.commit()
     await db.refresh(plan)
     return {"plan": plan, "acciones_creadas": len(acciones)}
+
 
 
