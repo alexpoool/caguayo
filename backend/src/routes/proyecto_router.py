@@ -152,6 +152,7 @@ async def registrar_distribucion_pago(
             db,
             id_pago_proyecto,
             payload["fecha_aplicacion"],
+            str(payload["clave_idempotencia"]),
             payload["aplicaciones"],
             current_user.id_usuario,
         )
