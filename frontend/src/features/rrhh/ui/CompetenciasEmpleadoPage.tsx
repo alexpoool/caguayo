@@ -1,10 +1,16 @@
 import { useParams } from 'react-router-dom';
 import { PageHeader } from '@/shared/ui/components';
 import { BadgeCheck } from 'lucide-react';
-import { apiClient } from '@/shared/infrastructure/http/api';
 import { CompetenciasGestionPanel } from './CompetenciasGestionPanel';
 
-export function CompetenciasEmpleadoPage() {
+type Api = {
+  get<T>(path: string, params?: Record<string, unknown>): Promise<T>;
+  post<T = unknown>(path: string, body?: unknown): Promise<T>;
+  put<T = unknown>(path: string, body: unknown): Promise<T>;
+  delete<T = unknown>(path: string): Promise<T>;
+};
+
+export function CompetenciasEmpleadoPage({ apiClient }: { apiClient: Api }) {
   const { empleadoId = '' } = useParams<{ empleadoId: string }>();
   const id = Number(empleadoId);
 
