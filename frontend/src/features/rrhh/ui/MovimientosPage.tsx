@@ -192,7 +192,7 @@ export function MovimientosPage() {
     const siguiente = new URLSearchParams(searchParams);
     siguiente.delete('empleado_id');
     setSearchParams(siguiente, { replace: true, state: location.state });
-  }, [empleadoParam, searchParams, setSearchParams]);
+  }, [empleadoParam, searchParams, setSearchParams, location.state]);
 
   return (
     <div className="space-y-4">
