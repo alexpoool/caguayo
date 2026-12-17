@@ -38,7 +38,6 @@ import {
   Clock,
   Timer,
   Target,
-  ClipboardCheck,
   MoreVertical,
   PlusCircle,
   MinusCircle,
