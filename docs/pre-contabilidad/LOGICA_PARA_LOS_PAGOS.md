@@ -117,6 +117,17 @@ La definición exacta de redondeos y tolerancias monetarias deberá ser coherent
 
 **Estado material de la devolución:** si el dinero todavía no se ha entregado al cliente, la devolución queda registrada como pendiente de ejecución. Solo se marcará como ejecutada cuando exista confirmación de que la salida de dinero se realizó materialmente. Registrar la anulación o la obligación de devolver no equivale a afirmar que el cliente ya recibió el dinero.
 
+**Ejecución parcial de la devolución (regla aprobada):**
+
+1. Una devolución por anulación se registra por el importe total que corresponde devolver, aunque el dinero se entregue al cliente en varias operaciones.
+2. Se permite registrar una o varias entregas parciales vinculadas a esa única devolución.
+3. Cada entrega debe conservar, como mínimo, importe, moneda, fecha de ejecución introducida por el usuario, fecha/hora técnica, medio o método, referencia si existe, observaciones y usuario responsable.
+4. El total acumulado de las entregas ejecutadas no puede superar el importe total de la devolución.
+5. Mientras el acumulado ejecutado sea cero, el estado será **Pendiente**; cuando sea mayor que cero y menor que el total, será **Parcialmente ejecutada**; cuando alcance exactamente el total, será **Ejecutada**.
+6. El saldo pendiente de devolución será el importe total menos la suma de las entregas efectivamente ejecutadas.
+7. Cada entrega debe registrarse de forma atómica y no podrá duplicarse por reintentos. No se marcará como ejecutada una entrega que solo esté planificada o registrada como obligación.
+8. No se crearán devoluciones independientes por cada entrega parcial: todas las entregas pertenecen a la devolución total originada por la anulación del pago.
+
 ### 3.8. Concurrencia y transacciones
 
 1. Debe impedirse que dos operaciones simultáneas apliquen más dinero que el saldo disponible de una factura.
@@ -268,7 +279,7 @@ Las siguientes medidas se proponen para aprobación:
 |---|---|
 | Política comercial de anticipos frente al cliente | Pendiente |
 | Permisos y condiciones para anular pagos | Pendiente de definición por los usuarios |
-| Estados de la devolución (registrada, pendiente, ejecutada, fallida, etc.) | Pendiente de completar el catálogo; aprobados los estados pendiente y ejecutada y su significado |
+| Estados de la devolución (pendiente, parcialmente ejecutada, ejecutada) | Aprobados; falta definir el tratamiento de fallos y reintentos |
 | Política de bloqueo/excepción para posibles duplicados | Pendiente |
 | Reglas de fechas anteriores/futuras y períodos cerrados | Pendiente |
 | Precisión, redondeo y tolerancias por moneda | Pendiente de especificación monetaria |
@@ -317,6 +328,7 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 - **2026-12-17:** aprobada la regla de facturas elegibles: emitidas, activas, no anuladas y con saldo pendiente; prefacturas excluidas.
 - **2026-12-17:** aprobado que los pagos registrados no se eliminen físicamente y que su anulación exija razón y genere un movimiento de devolución al cliente.
 - **2026-12-17:** aprobada la regla de anulación total: revertir todas las aplicaciones del pago y registrar una devolución por el importe total recibido, incluyendo el anticipo no aplicado. La devolución queda pendiente hasta confirmar su ejecución material.
+- **2026-12-17:** aprobada la ejecución parcial de una devolución total mediante varias entregas vinculadas a un único registro; se controlan los importes ejecutados y pendientes, con estados pendiente, parcialmente ejecutada y ejecutada.
 - **2026-12-17:** aprobada la necesidad de proteger las operaciones frente a concurrencia mediante transacciones atómicas.
 - **2026-12-17:** aprobada la incorporación de un historial financiero por cliente con entradas, aplicaciones, anticipos y salidas.
 - **2026-12-17:** acordado que las fechas de negocio las introduce el usuario, conservando además marcas técnicas de auditoría.
