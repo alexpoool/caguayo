@@ -372,6 +372,8 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 - **2026-12-17:** aprobada la presentación separada en la traza bancaria de los pagos recibidos, el saldo disponible como anticipo por moneda y las aplicaciones, que se muestran como asignaciones del dinero recibido y no como nuevas entradas.
 - **2026-12-17:** aprobado que cualquier error en cualquier dato de un pago ya registrado se corrija anulando el pago original, revirtiendo sus aplicaciones, registrando la devolución total en la moneda original y creando un nuevo pago independiente con una referencia nueva y única. No se editará ni reasignará el registro original; la corrección de aplicaciones queda fuera del alcance.
 
+- **2026-12-17:** aprobada una ventana inicial de tres días para advertencias heurísticas de posibles pagos duplicados: comparar pagos del mismo cliente, moneda e importe, considerando también el método de pago. La coincidencia genera advertencia y revisión humana, no bloqueo automático; continuar requiere justificación obligatoria por un usuario con `pagos_registrar` y queda auditado.
+
 
 ## 10. Decisiones aprobadas: precisión, fechas, métodos de pago y auditoría
 
@@ -475,3 +477,13 @@ Quedan aprobados:
 - Continuidad del campo/mecanismo actual `tipo_pago`, sin crear un catálogo nuevo.
 - Auditoría separada, cronológica, protegida y vinculada a las operaciones, con los datos y eventos descritos en esta sección.
 
+
+### 10.6. Ventana temporal para posibles pagos duplicados (aprobada)
+
+1. Se establece una **ventana inicial de tres días** para la detección heurística de posibles pagos duplicados.
+2. La comparación se realizará entre pagos del **mismo cliente**, con el **mismo importe** y la **misma moneda**, considerando también el **método de pago** (`tipo_pago`).
+3. La ventana se calculará tomando como referencia la fecha de recepción del pago introducida por el usuario. Se considerarán coincidencias dentro de un intervalo de tres días respecto a esa fecha.
+4. Una coincidencia con estos criterios generará una **advertencia de posible duplicado** para que el usuario revise el movimiento anterior. No será un bloqueo automático.
+5. Cualquier usuario con la funcionalidad `pagos_registrar` podrá continuar después de revisar la advertencia, siempre que introduzca una justificación obligatoria. La decisión, justificación, usuario, fecha/hora técnica y pago coincidente deberán quedar registrados en la auditoría.
+6. Esta regla heurística no permite repetir una referencia de pago normalizada ni una clave de idempotencia ya procesada: esos casos continúan siendo bloqueos técnicos obligatorios, sin excepción manual.
+7. Los tres días constituyen el valor inicial aprobado. La ventana podrá revisarse mediante una decisión funcional posterior, sin alterar los bloqueos de referencia e idempotencia.
