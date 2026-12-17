@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { PageHeader, useEffect, useMemo, useState } from 'react';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -48,7 +48,7 @@ import {
   MobileRecordCard,
   FilterButton,
   FilterModal,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 
 const hoyISO = () => toISODateLocal();
 
@@ -522,44 +522,14 @@ export function AsistenciaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Cabecera con icono animado (patrón de EmpleadosPage) */}
-        <div className="flex items-center gap-3">
-          <div className="rounded bg-gradient-to-br from-brand-500 to-brand-600 p-2 shadow-lg animate-bounce-subtle">
-            <CalendarCheck className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex flex-wrap items-baseline">
-            <h1 className="text-xl font-bold text-gray-900">Asistencia</h1>
-            <p className="ml-3 hidden text-sm text-gray-500 sm:block">
-              Marcación de entrada y salida, tardanzas y horas extras
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setModalResumen(true)}
-            title="Ver el resumen del periodo filtrado"
-            className="gap-2"
-          >
-            <BarChart3 className="h-4 w-4" />
-            Resumen
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              setFormMarcar(formMarcarVacio());
-              setBusquedaEmpleado('');
-              setModalMarcar(true);
-            }}
-            className={`gap-2 ${GRADIENTE}`}
-          >
-            <Plus className="h-4 w-4" />
-            Marcar asistencia
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><CalendarCheck className="h-5 w-5 text-brand-600" />Asistencia</span>}
+        subtitle="Marcación de entrada y salida, tardanzas y horas extras"
+        actions={<>
+          <Button variant="outline" size="sm" onClick={() => setModalResumen(true)} title="Ver el resumen del periodo filtrado" className="gap-2"><BarChart3 className="h-4 w-4" />Resumen</Button>
+          <Button size="sm" onClick={() => { setFormMarcar(formMarcarVacio()); setBusquedaEmpleado(''); setModalMarcar(true); }} className="gap-2"><Plus className="h-4 w-4" />Marcar asistencia</Button>
+        </>}
+      />
 
       {/* Resumen (día o rango filtrado) en modal */}
       <Modal
