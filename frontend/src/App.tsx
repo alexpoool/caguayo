@@ -1860,7 +1860,7 @@ function App() {
                 <Route
                   path="/rrhh/empleados/:empleadoId/competencias"
                   element={
-                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/competencias">
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/empleados">
                       <CompetenciasEmpleadoPage />
                     </ProtectedRoute>
                   }
