@@ -14,8 +14,9 @@ export function EmpleadoBackButton() {
   const candidato = state?.rrhhEmpleadoReturnTo;
   const destino =
     typeof candidato === 'string' &&
-    candidato.startsWith('/rrhh/empleados') &&
-    !candidato.startsWith('//')
+    (candidato === '/rrhh/empleados' ||
+      candidato.startsWith('/rrhh/empleados?') ||
+      candidato.startsWith('/rrhh/empleados/'))
       ? candidato
       : '/rrhh/empleados';
 
@@ -25,7 +26,7 @@ export function EmpleadoBackButton() {
       size="sm"
       variant="outline"
       className="gap-2"
-      onClick={() => navigate(destino)}
+      onClick={() => navigate(destino, { replace: true })}
     >
       <ArrowLeft className="h-4 w-4" />
       Atrás
