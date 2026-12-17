@@ -268,7 +268,7 @@ Las siguientes medidas se proponen para aprobación:
 2. **Separación entre anulación y devolución material:** mantener estados distintos para la solicitud/registro de anulación y para la devolución efectivamente ejecutada.
 3. **Saldo por moneda:** mostrar y calcular anticipos y saldos del cliente por moneda, nunca mediante una suma entre monedas diferentes.
 4. **Integridad de aplicaciones:** impedir que una aplicación pertenezca a un pago de un cliente y a una factura de otro, incluso ante llamadas directas a la API.
-5. **Prohibición de edición silenciosa:** después de registrar un pago, no modificar importe, cliente o moneda sin un procedimiento de corrección auditable.
+5. **Prohibición de edición silenciosa:** después de registrar un pago, no modificar importe, cliente o moneda sin un procedimiento de corrección auditable. **Regla aprobada:** esos datos no se editarán directamente una vez registrado el pago. Si se detecta un error, se utilizará un procedimiento explícito de corrección que conserve el registro original, identifique el motivo, al usuario responsable y las fechas correspondientes, y deje trazabilidad de los movimientos compensatorios o reversos que sean necesarios. La corrección no podrá alterar silenciosamente el historial financiero.
 6. **Conciliación:** ofrecer consultas que comparen importe recibido, aplicaciones, saldo no aplicado y devoluciones, identificando diferencias.
 7. **Comprobantes y adjuntos:** estudiar la conservación de comprobantes de transferencia o recibos, con permisos y trazabilidad.
 8. **Cierre de períodos:** definir si los usuarios pueden registrar pagos o devoluciones con fecha de negocio perteneciente a períodos cerrados.
@@ -288,7 +288,7 @@ Las siguientes medidas se proponen para aprobación:
 | Permisos diferenciados | Propuesta pendiente |
 | Adjuntos y comprobantes | Propuesta pendiente |
 | Consultas y conciliación | Propuesta pendiente |
-| Política de edición/corrección después del registro | Pendiente |
+| Política de edición/corrección después del registro | Aprobado: importe, cliente y moneda no se editan directamente; los errores se corrigen mediante un procedimiento auditable que conserva el original |
 
 ## 7. Ejemplo integral
 
@@ -335,4 +335,5 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 - **2026-12-17:** aprobada la necesidad de proteger las operaciones frente a concurrencia mediante transacciones atómicas.
 - **2026-12-17:** aprobada la incorporación de un historial financiero por cliente con entradas, aplicaciones, anticipos y salidas.
 - **2026-12-17:** acordado que las fechas de negocio las introduce el usuario, conservando además marcas técnicas de auditoría.
+- **2026-12-17:** aprobada la prohibición de editar directamente el importe, cliente o moneda de un pago registrado; los errores se resolverán mediante un procedimiento de corrección auditable que conserve el registro original.
 - **2026-12-17:** propuestas de prevención de duplicados y controles adicionales documentadas para revisión.
