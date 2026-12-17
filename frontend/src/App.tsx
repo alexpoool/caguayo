@@ -88,6 +88,7 @@ import {
   cargarRrhhDepartamentos,
   cargarRrhhPuestos,
   cargarRrhhPerfilPuesto,
+  cargarRrhhCompetenciasEmpleado,
   cargarRrhhCompetencias,
   cargarRrhhCapacitacion,
   cargarRrhhEmpleados,
@@ -180,7 +181,7 @@ const CatalogosPage = lazy(() => cargarRrhhCatalogos().then(m => ({ default: m.C
 const DepartamentosRrhhPage = lazy(() => cargarRrhhDepartamentos().then(m => ({ default: m.DepartamentosPageContainer })));
 const PuestosRrhhPage = lazy(() => cargarRrhhPuestos().then(m => ({ default: m.PuestosPageContainer })));
 const PerfilPuestoRrhhPage = lazy(() => cargarRrhhPerfilPuesto().then(m => ({ default: m.PerfilPuestoPageContainer })));
-const CompetenciasEmpleadoPage = lazy(() => import('./features/rrhh/ui/CompetenciasEmpleadoPage').then(m => ({ default: m.CompetenciasEmpleadoPage })));
+const CompetenciasEmpleadoPage = lazy(() => cargarRrhhCompetenciasEmpleado().then(m => ({ default: m.CompetenciasEmpleadoPageContainer })));
 const CompetenciasPage = lazy(() => cargarRrhhCompetencias().then(m => ({ default: m.CompetenciasPageContainer })));
 const CapacitacionPage = lazy(() => cargarRrhhCapacitacion().then(m => ({ default: m.CapacitacionPageContainer })));
 const EmpleadosPage = lazy(() => cargarRrhhEmpleados().then(m => ({ default: m.EmpleadosPageContainer })));
