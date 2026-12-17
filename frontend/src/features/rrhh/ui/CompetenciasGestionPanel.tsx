@@ -12,6 +12,7 @@ type Puesto = { id_puesto: number; nombre: string; departamento_nombre?: string 
 type Brecha = { competencia_id: number; competencia: string; codigo: string; nivel_requerido_id: number; nivel_requerido: string; nivel_actual_id: number | null; nivel_actual: string | null; estado_valoracion: string; comparabilidad: string; tipo_brecha: string; brecha_niveles: number | null; brecha_numerica: number | null; obligatoria: boolean; criticidad: string; cursos_recomendados: Array<{ id: number; codigo: string; nombre: string }> };
 type Evidencia = { id: number; tipo: string; nombre_archivo?: string | null; referencia_documento?: string | null; descripcion?: string | null; fecha_emision?: string | null; fecha_vencimiento?: string | null; validada: boolean };
 type Valoracion = { id: number; competencia_id: number; escala_id: number; nivel_id: number | null; estado_valoracion: string; fecha_valoracion?: string | null; fuente?: string | null; observaciones?: string | null };
+type ActividadPdiDraft = { descripcion: string; fecha_objetivo: string };
 
 const input = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm';
 const button = 'rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40';
@@ -24,6 +25,12 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   const [empleadoId, setEmpleadoId] = useState(empleadoInicial ? String(empleadoInicial) : '');
   const [buscarRequisito, setBuscarRequisito] = useState('');
   const [buscarValoracion, setBuscarValoracion] = useState('');
+  const [pdiOpen, setPdiOpen] = useState(false);
+  const [pdiObjetivo, setPdiObjetivo] = useState('Cerrar las brechas de competencias del puesto actual.');
+  const [pdiFechaInicio, setPdiFechaInicio] = useState(new Date().toISOString().slice(0, 10));
+  const [pdiFechaFin, setPdiFechaFin] = useState('');
+  const [pdiSeleccionadas, setPdiSeleccionadas] = useState<number[]>([]);
+  const [pdiActividades, setPdiActividades] = useState<Record<number, ActividadPdiDraft[]>>({});
   const [perfilId, setPerfilId] = useState<number | null>(null);
   const [escalaId, setEscalaId] = useState('');
   const [requisito, setRequisito] = useState({ competencia_id: '', nivel_requerido_id: '', peso: '100', criticidad: 'MEDIA', obligatoria: true });
@@ -151,11 +158,24 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
     onError: (e: Error) => toast.error(e.message),
   });
   const generarPdi = useMutation({
-    mutationFn: () => apiClient.post<{ plan: { id: number }; acciones_creadas: number }>(
-      `/rrhh/competencias/empleados/${empleadoId}/pdi/generar-desde-brechas`, {},
-    ),
+    mutationFn: () => {
+      const competenciasPdi = pdiSeleccionadas.map(competencia_id => ({
+        competencia_id,
+        actividades: (pdiActividades[competencia_id] || []).map(item => ({
+          descripcion: item.descripcion.trim(), fecha_objetivo: item.fecha_objetivo || null,
+        })),
+      }));
+      if (!pdiObjetivo.trim()) throw new Error('Define el objetivo general del PDI.');
+      if (!pdiFechaInicio || (pdiFechaFin && pdiFechaFin < pdiFechaInicio)) throw new Error('Revisa las fechas del PDI.');
+      if (!competenciasPdi.length || competenciasPdi.some(item => !item.actividades.length || item.actividades.some(a => a.descripcion.length < 5))) throw new Error('Cada competencia necesita al menos una actividad de cinco caracteres.');
+      return apiClient.post<{ plan: { id: number }; acciones_creadas: number }>(
+        `/rrhh/competencias/empleados/${empleadoId}/pdi/generar-desde-brechas`,
+        { objetivo_general: pdiObjetivo.trim(), fecha_inicio: pdiFechaInicio, fecha_fin: pdiFechaFin || null, competencias: competenciasPdi },
+      );
+    },
     onSuccess: result => {
-      toast.success(`PDI borrador creado con ${result.acciones_creadas} acciones`);
+      toast.success(`PDI borrador creado con ${result.acciones_creadas} actividades`);
+      setPdiOpen(false); setPdiSeleccionadas([]); setPdiActividades({});
       qc.invalidateQueries({ queryKey: ['rrhh', 'capacitacion', 'pdi', empleadoId] });
       qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'brecha', empleadoId] });
     },
@@ -303,25 +323,65 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
         </div>}
         {brecha.data?.brechas && <div className="p-4 md:p-5">
           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div><h4 className="font-semibold text-gray-900">Resultado del análisis</h4><p className="text-xs text-gray-500">El PDI se genera como borrador con las competencias que presentan brecha o están sin valoración.</p></div>
-            <button type="button" className={button} disabled={generarPdi.isPending || !(brecha.data.brechas || []).some(b => ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha))} onClick={() => generarPdi.mutate()}>{generarPdi.isPending ? 'Generando PDI…' : 'Crear PDI desde brechas'}</button>
+            <div><h4 className="font-semibold text-gray-900">Resultado del análisis</h4><p className="text-xs text-gray-500">Selecciona las competencias que deseas trabajar y define sus actividades antes de crear el PDI.</p></div>
+            <button type="button" className={button} disabled={!pdiSeleccionadas.length || generarPdi.isPending} onClick={() => {
+              const elegidas = (brecha.data?.brechas || []).filter(b => pdiSeleccionadas.includes(b.competencia_id));
+              setPdiActividades(actual => {
+                const next = { ...actual };
+                elegidas.forEach(b => { if (!next[b.competencia_id]?.length) next[b.competencia_id] = [{ descripcion: `Desarrollar ${b.competencia}: alcanzar el nivel ${b.nivel_requerido}.`, fecha_objetivo: '' }]; });
+                return next;
+              });
+              setPdiOpen(true);
+            }}>Definir PDI ({pdiSeleccionadas.length})</button>
           </div>
           {!(brecha.data.brechas || []).some(b => ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha)) && <p className="mb-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-600">No hay brechas ni competencias pendientes de valoración para generar un PDI.</p>}
           <div className="overflow-x-auto rounded-lg border border-gray-200">
-            <table className="w-full min-w-[620px] text-left text-sm">
-              <thead className="bg-gray-50 text-xs text-gray-500"><tr><th className="px-3 py-3">Competencia</th><th className="px-3 py-3">Nivel demostrado</th><th className="px-3 py-3">Nivel requerido</th><th className="px-3 py-3">Resultado</th></tr></thead>
-              <tbody className="divide-y divide-gray-100">{brecha.data.brechas.map(b => <tr key={b.competencia_id}>
-                <td className="px-3 py-3"><p className="font-medium text-gray-900">{b.competencia}</p><p className="text-xs text-gray-400">{b.codigo}</p></td>
-                <td className="px-3 py-3 text-gray-600">{b.nivel_actual || 'Sin valorar'}</td>
-                <td className="px-3 py-3 text-gray-600">{b.nivel_requerido}</td>
-                <td className="px-3 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${b.tipo_brecha === 'CUBIERTA' ? 'bg-green-50 text-green-700' : b.tipo_brecha === 'BRECHA' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-700'}`}>{b.tipo_brecha === 'CUBIERTA' ? 'Cubierta' : b.tipo_brecha === 'BRECHA' ? `Déficit ${Math.abs(b.brecha_niveles || 0)} nivel(es)` : b.tipo_brecha === 'SIN_VALORACION' ? 'Sin valoración' : 'No comparable'}</span></td>
-              </tr>)}
-              {!brecha.data.brechas.length && <tr><td colSpan={4} className="p-6 text-center text-sm text-gray-500">El análisis no devolvió competencias.</td></tr>}</tbody>
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="bg-gray-50 text-xs text-gray-500"><tr><th className="px-3 py-3">Incluir</th><th className="px-3 py-3">Competencia</th><th className="px-3 py-3">Nivel demostrado</th><th className="px-3 py-3">Nivel requerido</th><th className="px-3 py-3">Resultado</th></tr></thead>
+              <tbody className="divide-y divide-gray-100">{brecha.data.brechas.map(b => {
+                const elegible = ['BRECHA', 'SIN_VALORACION'].includes(b.tipo_brecha);
+                const checked = pdiSeleccionadas.includes(b.competencia_id);
+                return <tr key={b.competencia_id} className={checked ? 'bg-brand-50/40' : ''}>
+                  <td className="px-3 py-3">{elegible ? <input type="checkbox" aria-label={`Incluir ${b.competencia} en el PDI`} checked={checked} onChange={e => setPdiSeleccionadas(actual => e.target.checked ? [...actual, b.competencia_id] : actual.filter(id => id !== b.competencia_id))} /> : <span className="text-xs text-gray-300">—</span>}</td>
+                  <td className="px-3 py-3"><p className="font-medium text-gray-900">{b.competencia}</p><p className="text-xs text-gray-400">{b.codigo}</p></td>
+                  <td className="px-3 py-3 text-gray-600">{b.nivel_actual || 'Sin valorar'}</td>
+                  <td className="px-3 py-3 text-gray-600">{b.nivel_requerido}</td>
+                  <td className="px-3 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${b.tipo_brecha === 'CUBIERTA' ? 'bg-green-50 text-green-700' : b.tipo_brecha === 'BRECHA' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-700'}`}>{b.tipo_brecha === 'CUBIERTA' ? 'Cubierta' : b.tipo_brecha === 'BRECHA' ? `Déficit ${Math.abs(b.brecha_niveles || 0)} nivel(es)` : b.tipo_brecha === 'SIN_VALORACION' ? 'Sin valoración' : 'No comparable'}</span></td>
+                </tr>;
+              })}
+              {!brecha.data.brechas.length && <tr><td colSpan={5} className="p-6 text-center text-sm text-gray-500">El análisis no devolvió competencias.</td></tr>}</tbody>
             </table>
           </div>
         </div>}
       </section>
 
+      <Modal isOpen={pdiOpen} onClose={() => { if (!generarPdi.isPending) setPdiOpen(false); }} className="!max-w-3xl">
+        <form className="space-y-5 p-5 md:p-6" onSubmit={e => { e.preventDefault(); generarPdi.mutate(); }}>
+          <header><p className="text-xs font-semibold uppercase tracking-wide text-brand-700">Plan de desarrollo individual</p><h3 className="mt-1 text-lg font-semibold text-gray-900">Preparar PDI</h3><p className="mt-1 text-sm text-gray-500">Define el propósito y las actividades. El plan se guardará como borrador.</p></header>
+          <section className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-sm font-medium sm:col-span-2">Objetivo general <span className="text-red-600">*</span><textarea required minLength={5} maxLength={2000} rows={3} className={input} value={pdiObjetivo} onChange={e => setPdiObjetivo(e.target.value)} /></label>
+            <label className="space-y-1 text-sm font-medium">Fecha de inicio <span className="text-red-600">*</span><input required type="date" className={input} value={pdiFechaInicio} onChange={e => setPdiFechaInicio(e.target.value)} /></label>
+            <label className="space-y-1 text-sm font-medium">Fecha de fin<input type="date" min={pdiFechaInicio} className={input} value={pdiFechaFin} onChange={e => setPdiFechaFin(e.target.value)} /></label>
+          </section>
+          <section className="space-y-4 border-t border-gray-100 pt-4">
+            <div><h4 className="font-semibold text-gray-900">Competencias y actividades</h4><p className="text-xs text-gray-500">Cada actividad queda vinculada a su competencia.</p></div>
+            {(brecha.data?.brechas || []).filter(b => pdiSeleccionadas.includes(b.competencia_id)).map(b => <article key={b.competencia_id} className="space-y-3 rounded-lg border border-gray-200 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><h5 className="text-sm font-semibold text-gray-900">{b.competencia}</h5><p className="text-xs text-gray-500">Actual: {b.nivel_actual || 'Sin valorar'} · Requerido: {b.nivel_requerido}</p></div><button type="button" className="text-xs font-semibold text-red-600" onClick={() => setPdiSeleccionadas(ids => ids.filter(id => id !== b.competencia_id))}>Quitar</button></div>
+              {(pdiActividades[b.competencia_id] || []).map((actividad, index) => <div key={index} className="grid gap-2 rounded-md bg-gray-50 p-3 sm:grid-cols-[1fr_180px_auto]">
+                <label className="space-y-1 text-xs font-medium">Actividad {index + 1}<textarea required minLength={5} maxLength={300} rows={2} className={input} value={actividad.descripcion} onChange={e => setPdiActividades(state => ({ ...state, [b.competencia_id]: (state[b.competencia_id] || []).map((item, i) => i === index ? { ...item, descripcion: e.target.value } : item) }))} /></label>
+                <label className="space-y-1 text-xs font-medium">Fecha objetivo<input type="date" min={pdiFechaInicio} max={pdiFechaFin || undefined} className={input} value={actividad.fecha_objetivo} onChange={e => setPdiActividades(state => ({ ...state, [b.competencia_id]: (state[b.competencia_id] || []).map((item, i) => i === index ? { ...item, fecha_objetivo: e.target.value } : item) }))} /></label>
+                <button type="button" className="self-end rounded-lg border border-gray-300 px-2 py-2 text-xs text-gray-600 disabled:opacity-40" disabled={(pdiActividades[b.competencia_id] || []).length === 1} onClick={() => setPdiActividades(state => ({ ...state, [b.competencia_id]: (state[b.competencia_id] || []).filter((_, i) => i !== index) }))}>Eliminar</button>
+              </div>)}
+              <button type="button" className="text-sm font-semibold text-brand-700" onClick={() => setPdiActividades(state => ({ ...state, [b.competencia_id]: [...(state[b.competencia_id] || []), { descripcion: '', fecha_objetivo: '' }] }))}>+ Añadir actividad</button>
+            </article>)}
+            {!pdiSeleccionadas.length && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Selecciona al menos una competencia para continuar.</p>}
+          </section>
+          <footer className="flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-4">
+            <button type="button" className="rounded-lg border border-gray-300 px-3 py-2 text-sm" disabled={generarPdi.isPending} onClick={() => setPdiOpen(false)}>Cancelar</button>
+            <button type="submit" className={button} disabled={generarPdi.isPending || !pdiSeleccionadas.length || !pdiObjetivo.trim()}>{generarPdi.isPending ? 'Creando borrador…' : 'Crear PDI borrador'}</button>
+          </footer>
+        </form>
+      </Modal>
       <section className="rounded-xl border border-gray-200 bg-white p-4 md:p-5">
         <h3 className="font-semibold text-gray-900">Historial de valoraciones</h3>
         <p className="mt-1 text-xs text-gray-500">Registro cronológico de los cambios realizados en las competencias.</p>
