@@ -3,6 +3,7 @@ import { useCasosUsoRrhh } from './casos-uso-context';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
+import { EmpleadoBackButton } from './EmpleadoBackButton';
 
 import {
   type RrhhConsolidado,
@@ -197,6 +198,7 @@ export function MovimientosPage() {
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><Scale className="h-5 w-5 text-brand-600" />{empleadoFiltro !== null ? (pestana === 'bonificaciones' ? 'Bonificaciones' : 'Deducciones') : 'Deducciones y bonificaciones'}</span>}
         subtitle="Movimientos que se aplican en la nómina de cada empleado"
+        actions={empleadoFiltro !== null ? <EmpleadoBackButton /> : undefined}
       />
 
       {empleadoFiltro === null && (
