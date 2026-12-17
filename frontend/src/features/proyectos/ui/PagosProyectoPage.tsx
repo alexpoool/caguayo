@@ -207,7 +207,7 @@ export function PagosProyectoPage() {
           </div>
           <div><label className="mb-1 block text-sm font-medium">Observaciones</label><textarea rows={2} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-50 p-3">
-            <div><p className="text-xs uppercase text-gray-500">Total pendiente elegible</p><p className="text-lg font-bold">{monedaSeleccionada?.simbolo || ''} {fmt(totalPendiente)}</p><p className="text-xs text-gray-500">El importe no puede superar esta suma.</p></div>
+            <div><p className="text-xs uppercase text-gray-500">Total pendiente elegible</p><p className="text-lg font-bold">{monedaSeleccionada?.simbolo || ''} {fmt(totalPendiente)}</p><p className="text-xs text-gray-500">Máximo disponible para registrar ahora: {monedaSeleccionada?.simbolo || ''} {fmt(disponibleNuevoPago)}.</p></div>
             <button type="submit" disabled={guardando || !idCliente || !idMoneda || disponibleNuevoPago <= 0} className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{guardando ? 'Guardando…' : 'Registrar pago'}</button>
           </div>
         </form>
