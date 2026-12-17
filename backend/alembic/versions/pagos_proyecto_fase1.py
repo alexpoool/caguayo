@@ -111,6 +111,7 @@ def upgrade() -> None:
         sa.Column("id_factura", sa.Integer(), nullable=False),
         sa.Column("monto_aplicado", sa.Numeric(15, 2), nullable=False),
         sa.Column("fecha_aplicacion", sa.Date(), nullable=False),
+        sa.Column("clave_idempotencia", sa.String(150), nullable=False),
         sa.Column("id_usuario", sa.Integer(), nullable=False),
         sa.Column("creado_en", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.CheckConstraint("monto_aplicado > 0", name="ck_distribucion_pago_monto_positivo"),
@@ -121,6 +122,7 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(["id_factura"], ["factura.id_factura"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["id_usuario"], ["usuarios.id_usuario"]),
+        sa.UniqueConstraint("clave_idempotencia", name="uq_distribucion_pago_idempotencia"),
     )
     op.create_index("idx_distribucion_pago_factura", "distribucion_pago", ["id_factura"])
     op.create_index("idx_distribucion_pago_pago", "distribucion_pago", ["id_pago_proyecto"])
