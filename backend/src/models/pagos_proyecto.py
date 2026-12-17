@@ -7,6 +7,7 @@ from sqlalchemy import (
     Numeric, String, Text, event, text,
 )
 from sqlalchemy.schema import DDL
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 from src.models.cliente import Cliente  # noqa: F401
@@ -66,7 +67,7 @@ event.listen(
     DDL(
         """
         CREATE TRIGGER trg_factura_cliente_proyecto
-        BEFORE INSERT OR UPDATE OF id_contrato ON factura
+        BEFORE INSERT OR UPDATE OF id_contrato, id_cliente ON factura
         FOR EACH ROW EXECUTE FUNCTION sincronizar_cliente_factura_proyecto()
         """
     ).execute_if(dialect="postgresql"),
@@ -163,3 +164,59 @@ class DistribucionPago(SQLModel, table=True):
             server_default=text("CURRENT_TIMESTAMP"),
         ),
     )
+
+
+class AuditoriaPagoProyecto(SQLModel, table=True):
+    __tablename__ = "auditoria_pago_proyecto"
+    __table_args__ = (
+        Index("idx_auditoria_pago_proyecto_pago", "id_pago_proyecto"),
+        Index("idx_auditoria_pago_proyecto_fecha", "creado_en"),
+    )
+
+    id_auditoria: Optional[int] = Field(default=None, primary_key=True)
+    id_pago_proyecto: int = Field(
+        sa_column=Column(
+            Integer,
+            ForeignKey("pago_proyecto.id_pago_proyecto", ondelete="RESTRICT"),
+            nullable=False,
+        )
+    )
+    accion: str = Field(max_length=40)
+    detalle: dict = Field(sa_column=Column(JSONB, nullable=False))
+    id_usuario: int = Field(
+        sa_column=Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=False)
+    )
+    creado_en: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False,
+            server_default=text("CURRENT_TIMESTAMP"),
+        ),
+    )
+
+
+event.listen(
+    AuditoriaPagoProyecto.__table__,
+    "after_create",
+    DDL(
+        """
+        CREATE OR REPLACE FUNCTION impedir_cambio_auditoria_pago_proyecto()
+        RETURNS trigger AS $$
+        BEGIN
+            RAISE EXCEPTION 'La auditoría de pagos es inmutable';
+        END;
+        $$ LANGUAGE plpgsql
+        """
+    ).execute_if(dialect="postgresql"),
+)
+event.listen(
+    AuditoriaPagoProyecto.__table__,
+    "after_create",
+    DDL(
+        """
+        CREATE TRIGGER trg_auditoria_pago_proyecto_inmutable
+        BEFORE UPDATE OR DELETE ON auditoria_pago_proyecto
+        FOR EACH ROW EXECUTE FUNCTION impedir_cambio_auditoria_pago_proyecto()
+        """
+    ).execute_if(dialect="postgresql"),
+)
