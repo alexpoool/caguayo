@@ -201,7 +201,22 @@ export function PuestosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             className="pl-9"
           />
         </div>
-        <div className="ml-auto"><FilterButton onClick={() => { setDraftFiltroDepto(filtroDepto); setFilterOpen(true); }} active={filtroDepto !== ""} /></div>
+        <div className="ml-auto"><FilterButton onClick={() => { setDraftFiltroDepto(filtroDepto); setFilterOpen(true); }} active={filtroDepto !== ''} /></div>
+      </div>
+      <FilterModal
+        isOpen={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        onApply={() => { setFiltroDepto(draftFiltroDepto); setFilterOpen(false); }}
+        onClear={() => setDraftFiltroDepto('')}
+        title="Filtros de puestos"
+      >
+        <div>
+          <Label htmlFor="puestos-departamento-filtro">Departamento</Label>
+          <select id="puestos-departamento-filtro" value={draftFiltroDepto} onChange={(e) => setDraftFiltroDepto(e.target.value === '' ? '' : Number(e.target.value))} className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+            <option value="">Todos los departamentos</option>
+            {departamentos.map((d) => <option key={d.id_departamento} value={d.id_departamento}>{d.nombre}</option>)}
+          </select>
+        </div>
       </FilterModal>
 
       <Card>
