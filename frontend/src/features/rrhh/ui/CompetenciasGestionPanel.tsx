@@ -105,7 +105,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
           <input className={input} value={buscarRequisito} onChange={e => setBuscarRequisito(e.target.value)} placeholder="Buscar competencia..." />
           <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Nivel requerido</th><th className="p-3">Peso</th><th className="p-3">Criticidad</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{detalle.data.requisitos.filter(r => (competencias.data?.find(c => c.id === r.competencia_id)?.nombre || '').toLowerCase().includes(buscarRequisito.trim().toLowerCase())).map(r => <tr key={r.id}><td className="p-3">{competencias.data?.find(c => c.id === r.competencia_id)?.nombre || `Competencia #${r.competencia_id}`}</td><td className="p-3">#{r.nivel_requerido_id}</td><td className="p-3">{r.peso ?? '—'}</td><td className="p-3">{r.criticidad}</td><td className="p-3 text-right"><button className="text-red-600 hover:underline" onClick={() => quitar.mutate(r.id)}>Quitar</button></td></tr>)}{!detalle.data.requisitos.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">El perfil todavía no tiene competencias requeridas.</td></tr>}</tbody></table></div>
         </div>}
-      </div>
+      </div>}
 
       {(!soloPerfiles || soloEmpleados) && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div><h2 className="font-semibold text-gray-900">Competencias del empleado</h2><p className="text-xs text-gray-500">Consulta niveles demostrados, evidencia y brechas del puesto.</p></div>
