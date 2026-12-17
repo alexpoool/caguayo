@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { EmpleadoBackButton } from './EmpleadoBackButton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import type { CasosUsoRrhh } from '../application/casos-uso';
@@ -8,6 +9,7 @@ import { EmpleadoContratoFormModal } from './EmpleadoContratoFormModal';
 import { PageHeader, Button, Card, CardContent, CardHeader } from '@/shared/ui/components';
 
 export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const empleadoFiltro = Number(searchParams.get('empleado_id')) || null;
   const [open, setOpen] = useState(false);
@@ -56,7 +58,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     <PageHeader
       title="Contratos laborales"
       subtitle={<span>Historial, vigencias y renovaciones por empleado.{empleadoFiltro ? <span className="ml-2 font-medium text-brand-700">Empleado: {empleadoActual ? `${empleadoActual.apellido}, ${empleadoActual.nombre}` : `#${empleadoFiltro}`}</span> : null}</span>}
-      actions={<Button onClick={() => { setEditing(null); setOpen(true); }}>Nuevo contrato</Button>}
+      actions={<div className="flex items-center gap-2">{empleadoFiltro && <EmpleadoBackButton />}<Button onClick={() => { setEditing(null); setOpen(true); }}>Nuevo contrato</Button></div>}
     />
     <div className="relative max-w-md"><input aria-label="Buscar contratos" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" placeholder="Buscar contrato o empleado..." value={buscar} onChange={e => setBuscar(e.target.value)} /></div>
     <Card><CardHeader><h2 className="font-semibold">Historial de contratos</h2></CardHeader>
