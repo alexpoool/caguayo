@@ -144,7 +144,7 @@ def test_no_elimina_tercero_con_solicitudes(client):
     try:
         resp = client.delete(f"/api/v1/clientes/{id_cliente}")
         assert resp.status_code == 409, resp.text
-        assert "solicitudes de servicio" in resp.json()["detail"]
+        assert "proyectos de servicio" in resp.json()["detail"]
 
         # El cliente sigue existiendo.
         assert client.get(f"/api/v1/clientes/{id_cliente}").status_code == 200
@@ -181,7 +181,7 @@ def test_filtros_por_tipo_persona_y_entidad(client):
         # Filtro por tipo de persona: incluye el tipo pedido y excluye el resto.
         resp = client.get(
             "/api/v1/clientes",
-            params={"tipo_persona": "NATURAL", "limit": 10000},
+            params={"tipo_persona": "NATURAL", "limit": 1000},
         )
         assert resp.status_code == 200, resp.text
         ids = {c["id_cliente"] for c in resp.json()}
@@ -190,7 +190,7 @@ def test_filtros_por_tipo_persona_y_entidad(client):
         assert id_juridica not in ids
 
         resp = client.get(
-            "/api/v1/clientes", params={"tipo_persona": "TCP", "limit": 10000}
+            "/api/v1/clientes", params={"tipo_persona": "TCP", "limit": 1000}
         )
         assert resp.status_code == 200, resp.text
         ids = {c["id_cliente"] for c in resp.json()}
@@ -202,7 +202,7 @@ def test_filtros_por_tipo_persona_y_entidad(client):
         # total del header coincide con el WHERE.
         resp = client.get(
             "/api/v1/clientes",
-            params={"id_tipo_entidad": id_entidad, "limit": 10000},
+            params={"id_tipo_entidad": id_entidad, "limit": 1000},
         )
         assert resp.status_code == 200, resp.text
         assert resp.headers["X-Total-Count"] == "1"

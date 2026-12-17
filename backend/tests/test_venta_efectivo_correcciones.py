@@ -6,8 +6,14 @@ Tests de correcciones de Venta en Efectivo:
 - ExistenciaRepository.validar_disponibilidad acepta id_venta_efectivo
 - HTTP: validación de items en PUT, auth, endpoint validar-multiples
 """
+import asyncio
 from datetime import date
 from decimal import Decimal
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from src.database.connection import DATABASE_URL
 
 
 class TestVentaEfectivoDTOs:
@@ -148,6 +154,41 @@ class TestVentaEfectivoFlujoCompleto:
     """Integración real: crear → monto calculado → editar → items persisten."""
 
     @staticmethod
+    def _sql(sql: str, params: dict | None = None, fetch: bool = False):
+        async def _go():
+            engine = create_async_engine(DATABASE_URL)
+            try:
+                async with engine.begin() as conn:
+                    result = await conn.execute(text(sql), params or {})
+                    return result.scalar() if fetch else None
+            finally:
+                await engine.dispose()
+
+        return asyncio.run(_go())
+
+    @classmethod
+    def _seed_stock(cls) -> tuple[int, int]:
+        """Crea una existencia sintética para el producto 1 y limpia al final."""
+        anexo_id = cls._sql(
+            "SELECT id_anexo FROM anexo ORDER BY id_anexo LIMIT 1", fetch=True
+        )
+        moneda_id = cls._sql(
+            "SELECT id_moneda FROM moneda ORDER BY id_moneda LIMIT 1", fetch=True
+        )
+        assert anexo_id is not None, "Se requiere un anexo para sembrar stock"
+        assert moneda_id is not None, "Se requiere una moneda para sembrar stock"
+        item_id = cls._sql(
+            "INSERT INTO item_anexo "
+            "(id_anexo, id_producto, entrada, vendido, precio_compra, "
+            " precio_venta, id_moneda, codigo, a_vender) "
+            "VALUES (:anexo, 1, 10, 0, 1, 1, :moneda, 'PYTEST-EFEC', false) "
+            "RETURNING id_item_anexo",
+            {"anexo": anexo_id, "moneda": moneda_id},
+            fetch=True,
+        )
+        return item_id, anexo_id
+
+    @staticmethod
     def _login(client):
         conexiones = client.get("/api/v1/conexiones").json()
         nombre_db = conexiones[0]["nombre_database"]
@@ -162,104 +203,112 @@ class TestVentaEfectivoFlujoCompleto:
         token = self._login(client)
         headers = {"Authorization": f"Bearer {token}"}
 
-        r = client.post(
-            "/api/v1/ventas-efectivo",
-            headers=headers,
-            json={
-                "slip": "PYTEST-EFEC",
-                "fecha": "2026-10-07",
-                "id_dependencia": 1,
-                "cajero": "pytest",
-                "id_moneda": 1,
-                "items": [
-                    {
-                        "id_producto": 1,
-                        "cantidad": 2,
-                        "precio_venta": 1200,
-                        "id_moneda": 1,
-                        "id_item_anexo": 4,
-                    }
-                ],
-            },
-        )
-        assert r.status_code in (200, 201), r.text
-        venta = r.json()
-        id_ve = venta["id_venta_efectivo"]
-
+        id_item_anexo, id_anexo = self._seed_stock()
         try:
-            # Observación 1: el monto se calcula desde los items
-            assert Decimal(str(venta["monto"])) == Decimal("2400.00"), (
-                f"monto debe ser 2400.00, obtenido {venta['monto']}"
-            )
-            # Observación 4/round-trip: id_anexo viaja en la respuesta
-            assert venta["items"][0]["id_anexo"] == 4, (
-                f"id_anexo debe ser 4, obtenido {venta['items'][0].get('id_anexo')}"
-            )
-
-            # Observación 3: el PUT persiste los items y recalcula monto
-            r = client.put(
-                f"/api/v1/ventas-efectivo/{id_ve}",
+            r = client.post(
+                "/api/v1/ventas-efectivo",
                 headers=headers,
                 json={
                     "slip": "PYTEST-EFEC",
                     "fecha": "2026-10-07",
                     "id_dependencia": 1,
                     "cajero": "pytest",
+                    "id_moneda": 1,
                     "items": [
                         {
                             "id_producto": 1,
-                            "cantidad": 1,
+                            "cantidad": 2,
                             "precio_venta": 1200,
                             "id_moneda": 1,
-                            "id_anexo": 4,
+                            "id_item_anexo": id_item_anexo,
                         }
                     ],
                 },
             )
-            assert r.status_code == 200, r.text
-            actualizada = r.json()
-            assert actualizada["items"][0]["cantidad"] == 1, (
-                "los items deben persistirse en update"
-            )
-            assert Decimal(str(actualizada["monto"])) == Decimal("1200.00"), (
-                f"monto debe recalcularse a 1200.00, obtenido {actualizada['monto']}"
-            )
+            assert r.status_code in (200, 201), r.text
+            venta = r.json()
+            id_ve = venta["id_venta_efectivo"]
 
-            # Persistencia real (GET)
-            r = client.get(f"/api/v1/ventas-efectivo/{id_ve}")
-            assert r.status_code == 200
-            assert Decimal(str(r.json()["monto"])) == Decimal("1200.00")
+            try:
+                # Observación 1: el monto se calcula desde los items
+                assert Decimal(str(venta["monto"])) == Decimal("2400.00"), (
+                    f"monto debe ser 2400.00, obtenido {venta['monto']}"
+                )
+                # Observación 4/round-trip: id_anexo viaja en la respuesta
+                assert venta["items"][0]["id_anexo"] == id_anexo, (
+                    f"id_anexo debe ser {id_anexo}, obtenido "
+                    f"{venta['items'][0].get('id_anexo')}"
+                )
 
-            # Validación de stock en edición (excluye movimientos propios)
-            r = client.put(
-                f"/api/v1/ventas-efectivo/{id_ve}",
-                headers=headers,
-                json={
-                    "items": [
-                        {
-                            "id_producto": 1,
-                            "cantidad": 999999,
-                            "precio_venta": 1200,
-                            "id_moneda": 1,
-                            "id_anexo": 4,
-                        }
-                    ],
-                },
-            )
-            assert r.status_code == 400, (
-                f"esperado 400 por stock insuficiente, obtenido {r.status_code}: {r.text}"
-            )
-            assert "Stock insuficiente" in r.json()["detail"]
+                # Observación 3: el PUT persiste los items y recalcula monto
+                r = client.put(
+                    f"/api/v1/ventas-efectivo/{id_ve}",
+                    headers=headers,
+                    json={
+                        "slip": "PYTEST-EFEC",
+                        "fecha": "2026-10-07",
+                        "id_dependencia": 1,
+                        "cajero": "pytest",
+                        "items": [
+                            {
+                                "id_producto": 1,
+                                "cantidad": 1,
+                                "precio_venta": 1200,
+                                "id_moneda": 1,
+                                "id_anexo": id_anexo,
+                            }
+                        ],
+                    },
+                )
+                assert r.status_code == 200, r.text
+                actualizada = r.json()
+                assert actualizada["items"][0]["cantidad"] == 1, (
+                    "los items deben persistirse en update"
+                )
+                assert Decimal(str(actualizada["monto"])) == Decimal("1200.00"), (
+                    f"monto debe recalcularse a 1200.00, obtenido {actualizada['monto']}"
+                )
 
-            # Solo cabecera (sin items) debe seguir funcionando
-            r = client.put(
-                f"/api/v1/ventas-efectivo/{id_ve}",
-                headers=headers,
-                json={"slip": "PYTEST-EFEC-EDIT"},
-            )
-            assert r.status_code == 200, r.text
+                # Persistencia real (GET)
+                r = client.get(f"/api/v1/ventas-efectivo/{id_ve}")
+                assert r.status_code == 200
+                assert Decimal(str(r.json()["monto"])) == Decimal("1200.00")
+
+                # Validación de stock en edición (excluye movimientos propios)
+                r = client.put(
+                    f"/api/v1/ventas-efectivo/{id_ve}",
+                    headers=headers,
+                    json={
+                        "items": [
+                            {
+                                "id_producto": 1,
+                                "cantidad": 999999,
+                                "precio_venta": 1200,
+                                "id_moneda": 1,
+                                "id_anexo": id_anexo,
+                            }
+                        ],
+                    },
+                )
+                assert r.status_code == 400, (
+                    f"esperado 400 por stock insuficiente, obtenido {r.status_code}: {r.text}"
+                )
+                assert "Stock insuficiente" in r.json()["detail"]
+
+                # Solo cabecera (sin items) debe seguir funcionando
+                r = client.put(
+                    f"/api/v1/ventas-efectivo/{id_ve}",
+                    headers=headers,
+                    json={"slip": "PYTEST-EFEC-EDIT"},
+                )
+                assert r.status_code == 200, r.text
+            finally:
+                client.delete(f"/api/v1/ventas-efectivo/{id_ve}", headers=headers)
         finally:
-            client.delete(f"/api/v1/ventas-efectivo/{id_ve}", headers=headers)
+            self._sql(
+                "DELETE FROM item_anexo WHERE id_item_anexo = :id",
+                {"id": id_item_anexo},
+            )
 
         # La venta quedó limpia
         r = client.get(f"/api/v1/ventas-efectivo/{id_ve}")

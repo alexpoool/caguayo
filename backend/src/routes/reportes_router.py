@@ -764,6 +764,8 @@ async def preview_movimientos_dependencia(
             "total_existencia_final": total_existencia_final,
             "total_saldo_inicial": total_saldo_inicial,
             "total_saldo_final": total_saldo_final,
+            "total_entradas": total_entradas,
+            "total_salidas": total_salidas,
         }
     except Exception as e:
         logger.exception("Error en preview movimientos-dependencia")
