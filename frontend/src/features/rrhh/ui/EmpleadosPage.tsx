@@ -315,6 +315,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   /** Cierra el modal del formulario (crear o editar). */
   const cerrarForm = () => {
+    if (saveMutation.isPending) return;
     setFormOpen(false);
     setFormErrors({});
   };
@@ -448,7 +449,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validar()) return;
+    if (saveMutation.isPending || !validar()) return;
     saveMutation.mutate();
   };
 
@@ -1109,7 +1110,8 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
               </section>
 
               </>}
-              <div className="sticky bottom-0 -mx-6 flex gap-4 border-t bg-white px-6 pb-1 pt-4">
+              <div className="sticky bottom-0 -mx-6 flex flex-wrap items-center justify-end gap-2 border-t bg-white px-6 pb-1 pt-4">
+                <Button type="button" variant="outline" onClick={cerrarForm} disabled={saveMutation.isPending}>Cancelar</Button>
                 <Button
                   type="submit"
                   className={`gap-2 ${GRADIENTE}`}
