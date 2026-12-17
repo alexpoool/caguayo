@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PageHeader, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCasosUsoRrhh } from './casos-uso-context';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { createPortal } from 'react-dom';
@@ -53,7 +53,7 @@ import {
   MobileRecordCard,
   FilterButton,
   FilterModal,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 import { ModalNuevoPeriodo } from './components/ModalNuevoPeriodo';
 import { getCachedNumberFormat } from '@/utils/formato';
 import { addYears, toISODateLocal } from '@/utils/fecha';
@@ -102,20 +102,11 @@ export function NominaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 p-2 shadow-lg">
-            <Wallet className="h-5 w-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">Nómina</h1>
-            <p className="text-sm text-gray-500">
-              Lotes de nómina, su detalle por empleado y el costo
-            </p>
-          </div>
-        </div>
-        <CreateButton label="Nueva nómina" onClick={() => setModalNueva(true)} />
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><Wallet className="h-5 w-5 text-brand-600" />Nómina</span>}
+        subtitle="Lotes de nómina, su detalle por empleado y el costo"
+        actions={<CreateButton label="Nueva nómina" onClick={() => setModalNueva(true)} />}
+      />
 
       <div className="flex gap-1 border-b border-gray-200">
         {(
