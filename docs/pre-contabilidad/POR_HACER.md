@@ -2,7 +2,7 @@
 
 > **Proyecto:** Caguayo  
 > **Ámbito:** Fase 2 — análisis, especificación y planificación  
-> **Estado:** Pendiente de análisis y aprobación  
+> **Estado:** Diagnóstico inicial en curso; propuesta pendiente de especificación y aprobación  
 > **Documento de referencia:** `Propuesta_funcional_facturacion_Caguayo.pdf`, versión 1.0, diciembre de 2026  
 > **Rama de trabajo:** `pre-contabilidad`
 
@@ -296,6 +296,147 @@ La preparación del módulo de facturación estará lista para pasar a implement
 |---|---|---|---|
 | 2026-12-17 | Revisión de la propuesta funcional de facturación | Análisis inicial realizado | Evaluación conversacional; pendiente contraste con el código de `pre-contabilidad`. |
 | 2026-12-17 | Organización de actividades de Fase 2 | Documento creado | Esta lista constituye el punto de partida; tareas aún pendientes de ejecución y aprobación. |
+| 2026-12-17 | Inventario estático inicial del backend de facturación y pagos | Parcial | Revisión dirigida de modelos, DTO, rutas, servicios, repositorios y migraciones de facturación. No se inspeccionaron módulos excluidos ni se ejecutó código. |
+
+## 9. Diagnóstico inicial del código — 2026-12-17
+
+### 9.1. Alcance y limitaciones de esta revisión
+
+La revisión se realizó sobre la rama `pre-contabilidad` del repositorio `alexpoool/caguayo`, a través de lectura estática de archivos seleccionados del backend.
+
+No se importó ni ejecutó la aplicación, no se conectó a ninguna base de datos, no se ejecutaron pruebas ni migraciones y no se modificó código funcional.
+
+**Límite importante:** el modelo principal `Factura` aparece referenciado desde `src/models/contrato.py`. Ese archivo no se inspeccionó porque comparte ámbito con componentes excluidos. Por tanto, este diagnóstico no afirma haber revisado íntegramente el modelo ni todas las relaciones de factura. Tampoco se inspeccionaron archivos mixtos que pudieran contener lógica de áreas excluidas.
+
+### 9.2. Archivos revisados
+
+- [Modelo ItemFactura](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/src/models/item_factura.py).
+- [Modelo Pago](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/src/models/pago.py).
+- [DTO de pagos](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/src/dto/pago_dto.py).
+- [Ruta de pagos](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/src/routes/pagos.py).
+- [Servicio de pagos](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/src/services/pago_service.py).
+- [Repositorio de pagos](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/src/repository/pago_repo.py).
+- [Servicio de ventas](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/src/services/venta_service.py).
+- [Ruta de ventas](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/src/routes/ventas.py).
+- [DTO de ventas](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/src/dto/ventas_dto.py).
+- [Migración de estado de factura](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/alembic/versions/add_estado_anulada_factura.py).
+- [Migración del tipo de factura de venta](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/alembic/versions/add_tipo_factura_venta.py).
+- [Migración de ofertas y estado de factura de servicio](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/alembic/versions/8504e8479caf_add_oferta_tables_and_estado_to_factura_.py).
+- [Migración del tipo de factura de servicio](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/alembic/versions/add_tipo_to_factura_servicio.py).
+- [Migración del monto de factura de servicio](https://github.com/alexpoool/caguayo/blob/pre-contabilidad/backend/alembic/versions/add_monto_factura_servicio.py).
+
+### 9.3. Estructura funcional localizada
+
+La evidencia revisada muestra responsabilidades distribuidas:
+
+| Área | Archivos / componentes localizados | Responsabilidad observable |
+|---|---|---|
+| Detalles de factura | `models/item_factura.py` | Persistir líneas vinculadas a factura, producto, moneda y, opcionalmente, anexo. |
+| Pagos | `models/pago.py`, `dto/pago_dto.py` | Representar pagos asociados a una factura, con fecha, monto, moneda, tipo, referencia y observaciones. |
+| API de pagos | `routes/pagos.py` | Crear, consultar por factura y eliminar pagos. |
+| Lógica de pagos | `services/pago_service.py` | Validar existencia de factura, monto positivo y límite respecto al pendiente; actualizar el acumulado pagado. |
+| Persistencia de pagos | `repository/pago_repo.py` | Consultar pagos, sumar importes, crear y eliminar registros. |
+| Ventas | `routes/ventas.py`, `services/venta_service.py`, `dto/ventas_dto.py` | Crear, listar, consultar, actualizar y eliminar ventas con detalles y estados propios. |
+| Factura de servicio | Migraciones seleccionadas | Mantener campos de estado, tipo y monto en una estructura documental distinta denominada `factura_servicio`. |
+| Ofertas | Migración seleccionada | Crear estructuras de oferta e items de oferta; su relación funcional completa con facturación requiere revisión separada. |
+
+**Conclusión estructural provisional:** en el código revisado coexisten al menos los conceptos de `factura`, `factura_servicio` y `venta`. No deben tratarse como sinónimos ni unificarse sin estudiar sus reglas y uso real.
+
+### 9.4. Hallazgos sobre líneas de factura
+
+En `ItemFactura` se observan:
+
+- Identificador propio y referencia obligatoria a factura.
+- Referencias a producto y moneda.
+- Cantidad con tipo `Decimal`, precisión declarada de dos decimales.
+- Precio de compra y precio de venta, también declarados con dos decimales.
+- Código opcional y referencia opcional a anexo.
+- Índices declarados para factura y producto.
+
+No se observan en este modelo de línea campos explícitos para descuento, impuesto, retención, subtotal calculado o precio histórico separado por emisión. Esto solo describe el archivo revisado; no demuestra que esas funciones no existan en otras capas o estructuras.
+
+### 9.5. Hallazgos sobre pagos y saldos
+
+En los archivos revisados:
+
+1. Cada `Pago` está asociado directamente a un único `id_factura`.
+2. El DTO de creación exige `id_factura` y permite fecha, monto, moneda, tipo, referencia y observaciones.
+3. El servicio calcula el pendiente como `factura.monto - total_pagado`.
+4. El total pagado se obtiene sumando los registros de pago asociados a esa factura.
+5. Al registrar un pago, el servicio actualiza `factura.pago_actual`.
+6. Existe una operación de eliminación física de pagos.
+7. La clave foránea de `Pago.id_factura` declara `ON DELETE CASCADE`.
+8. El servicio y el repositorio realizan confirmaciones de transacción dentro del flujo de creación; el repositorio confirma antes de que el servicio actualice `factura.pago_actual`.
+9. En el código revisado no se observa validación explícita de que la moneda del pago coincida con la moneda de la factura, ni conversión de moneda en el cálculo del pendiente.
+10. El servicio no muestra una operación de aplicación de un cobro a varias facturas, ni un registro de anticipo no aplicado.
+
+**Brecha relevante frente a la propuesta:** el diseño actual visible acopla el pago a una factura concreta. No se evidencia el concepto separado de cobro recibido, aplicaciones de cobro y saldo disponible como anticipo.
+
+**Riesgos que requieren verificación y diseño:**
+
+- La eliminación física de un pago puede borrar el rastro de una operación financiera.
+- La cascada desde factura hacia pagos puede provocar pérdida de registros relacionados si se elimina físicamente una factura.
+- La confirmación de transacción dentro del repositorio, antes de actualizar el acumulado en factura desde el servicio, deja esas dos modificaciones fuera de una única transacción atómica.
+- Sin control de concurrencia demostrado en los archivos revisados, dos registros simultáneos podrían calcular el mismo pendiente antes de persistir.
+- La suma de pagos sin normalización monetaria puede producir saldos incorrectos si se admiten monedas distintas.
+
+Estos puntos son hallazgos de lectura estática; no se han reproducido mediante pruebas y no deben considerarse fallos dinámicos confirmados.
+
+### 9.6. Estados y ciclo de vida observables
+
+- Una migración añade a `factura` un campo `estado` con valor predeterminado `ACTIVA`.
+- Otra migración añade `tipo` a `factura`, con valor predeterminado `FACTURA`, y documenta la existencia del tipo `PREFACTURA`.
+- Para `factura_servicio`, las migraciones revisadas añaden `estado` con valor predeterminado `APROBADA` y un campo `tipo` con valor predeterminado `FACTURA`.
+- En el flujo de ventas se define una máquina de estados `PENDIENTE → COMPLETADA/ANULADA`; COMPLETADA y ANULADA son terminales.
+- El servicio de ventas impide eliminar una venta completada, pero permite la eliminación física de ventas en otros estados, junto con sus detalles.
+
+No se ha demostrado que los estados de factura, factura de servicio y venta estén coordinados ni que compartan una única máquina de estados.
+
+### 9.7. Seguridad observable y límites
+
+La ruta `/pagos` revisada no declara en sus propias operaciones una llamada explícita a `verify_auth` ni un parámetro de autorización. Esto **no permite concluir** que el endpoint sea público: podrían existir controles globales, middleware o dependencias en el montaje de rutas que no se han revisado.
+
+La ruta de ventas sí llama explícitamente a `verify_auth` en creación, actualización y eliminación; las consultas GET están documentadas en el código como acceso público.
+
+La autorización efectiva de pagos queda **pendiente de análisis**, sin ampliar la inspección a módulos excluidos.
+
+### 9.8. Matriz preliminar de brechas
+
+| Tema de la propuesta | Evidencia actual revisada | Evaluación provisional |
+|---|---|---|
+| Líneas de factura | Existe `ItemFactura` con producto, cantidad, precios y moneda. | Parcial; falta validar cálculo completo y datos históricos. |
+| Registro de pagos | Existe `Pago` vinculado directamente a factura. | Existe, pero no cubre el modelo de cobro independiente. |
+| Aplicación de cobros | No aparece en los archivos revisados. | No evidenciada; requiere búsqueda delimitada adicional. |
+| Anticipos | No aparecen en los archivos revisados. | No evidenciados; requiere búsqueda delimitada adicional. |
+| Reversos y anulaciones de pagos | El servicio expone eliminación física. | Brecha respecto a trazabilidad; requiere definir reversos. |
+| Saldos | Pendiente = monto de factura menos suma de pagos; se actualiza `pago_actual`. | Parcial; requiere fórmula oficial y consistencia transaccional. |
+| Multimoneda | Pago y línea tienen referencia a moneda. | Parcial; no se observó conversión ni control de coincidencia. |
+| Estado documental | Migración incorpora `ACTIVA`; tipo `FACTURA/PREFACTURA`. | Parcial; faltan transiciones y reglas completas. |
+| Rectificativos | No aparecen en los archivos revisados. | No evidenciados. |
+| Numeración y series | No se revisó una implementación específica de series en los archivos seleccionados. | Pendiente de evidencia. |
+| Auditoría documental | No aparece en el flujo de pagos revisado. | No evidenciada en el alcance revisado. |
+| Permisos | La ruta de pagos no declara verificación local explícita. | Pendiente; no equivale a ausencia confirmada de control global. |
+| Factura de servicio | Tiene migraciones propias para estado, tipo y monto. | Debe analizarse como concepto separado antes de decidir unificación. |
+
+### 9.9. Próximas acciones para cerrar el punto 3.1
+
+- [ ] Localizar, dentro de los límites permitidos, los puntos de entrada y usos de facturación que no estén en archivos mixtos con componentes excluidos.
+- [ ] Determinar cómo se genera y consulta una factura y cómo se relaciona con ventas, ofertas y factura de servicio, sin inspeccionar lógica excluida.
+- [ ] Verificar dónde se registra el importe total de factura y cómo se calcula.
+- [ ] Identificar si existen consultas, reportes o procesos de cobro independientes del flujo revisado.
+- [ ] Completar el inventario de estados, numeración, permisos y auditoría solo con evidencia accesible y permitida.
+- [ ] Registrar expresamente como no verificadas las áreas que dependan de archivos excluidos.
+- [ ] Completar la matriz de brechas con rutas, líneas o referencias concretas.
+
+**Estado del punto 3.1: PARCIAL.** Se ha identificado una parte del backend de pagos, líneas de factura y ventas, pero falta evidencia para describir de forma completa el ciclo de vida y la generación de facturas.
+
+## 10. Registro de avance
+
+| Fecha | Actividad | Estado | Evidencia / observaciones |
+|---|---|---|---|
+| 2026-12-17 | Revisión de la propuesta funcional de facturación | Análisis inicial realizado | Evaluación documental; pendiente aprobación de especificación. |
+| 2026-12-17 | Organización de actividades de Fase 2 | Documento creado | Lista de trabajo inicial. |
+| 2026-12-17 | Inventario estático inicial del backend de facturación y pagos | Parcial | Lectura dirigida de archivos enumerados en 9.2; sin ejecución ni modificaciones funcionales. |
 
 ---
 
