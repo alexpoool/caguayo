@@ -48,3 +48,14 @@ y, en empate o ausencia de fecha, la última actualización/creación.
 La generación no dispara un análisis automático en segundo plano: se invoca
 únicamente desde la acción explícita del usuario y vuelve a validar los datos
 actuales antes de crear el borrador.
+
+
+## Preparación del PDI desde brechas
+
+- RR.HH. selecciona explícitamente las competencias con brecha o sin valoración.
+- Antes de guardar, define objetivo general, fechas del plan y una o más
+  actividades por competencia; cada actividad puede tener fecha objetivo.
+- El backend valida que las competencias pertenezcan al perfil vigente y que
+  sigan teniendo una brecha o falta de valoración.
+- El plan se crea en BORRADOR y las actividades quedan vinculadas a su competencia.
+- No se modifica ninguna valoración ni se incluyen competencias cubiertas.
