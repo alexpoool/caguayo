@@ -268,45 +268,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
           </Button>
         </>}
       />
-      <div className="hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Nota de la evaluación: promedio ponderado 0–5 (badge prominente). */}
-          <span
-            className={`inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold tabular-nums shadow-sm ${
-              evaluacion.promedio_objetivos === null
-                ? 'bg-gray-100 text-gray-500'
-                : 'bg-brand-100 text-brand-700 ring-1 ring-brand-200'
-            }`}
-            title="Promedio ponderado de los objetivos puntuados (0–5)"
-          >
-            {evaluacion.promedio_objetivos === null ? (
-              'Sin puntuar'
-            ) : (
-              <>
-                {fmtPromedio5(evaluacion.promedio_objetivos)}
-                <span className="text-xs font-semibold text-brand-500">/ 5</span>
-              </>
-            )}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            title="Ver los objetivos definidos para este empleado"
-            onClick={() => navigate(`/rrhh/objetivos?empleado_id=${evaluacion.empleado_id}`)}
-          >
-            <Target className="h-4 w-4" />
-            Ver objetivos
-          </Button>
-          <Button
-            size="sm"
-            title="Guardar cambios y volver al listado"
-            onClick={guardarYSalir}
-          >
-            <Save className="h-4 w-4" />
-            Guardar
-          </Button>
-        </div>
-      </div>
+
 
       {/* Objetivos del periodo: selección y puntuación */}
       <Card>
