@@ -2,7 +2,6 @@ from datetime import date
 import json
 from decimal import Decimal, InvalidOperation
 from typing import Any
-from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -39,6 +38,7 @@ async def _bloquear_cliente_moneda(
         text("SELECT pg_advisory_xact_lock(hashtext(:clave))"),
         {"clave": clave},
     )
+
 
 async def _registrar_auditoria(
     db: AsyncSession,
