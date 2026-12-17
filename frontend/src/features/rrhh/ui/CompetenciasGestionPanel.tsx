@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '@/shared/ui/components';
+import { CreateButton, Modal, PageHeader } from '@/shared/ui/components';
+import { BookOpen } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 
@@ -49,6 +50,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   const puestos = useQuery({ queryKey: ['rrhh', 'competencias', 'puestos'], queryFn: () => apiClient.get<Puesto[]>('/rrhh/puestos', { limit: 500, activo: true }) });
   const empleados = useQuery({ queryKey: ['rrhh', 'competencias', 'empleados'], queryFn: () => apiClient.get<Empleado[]>('/rrhh/empleados', { limit: 1000, activo: true }) });
   const empleadoSeleccionado = (empleados.data || []).find(e => e.id === Number(empleadoId));
+  const puestoSeleccionado = (puestos.data || []).find(p => p.id_puesto === Number(puestoId));
   useEffect(() => {
     if (soloEmpleados && empleadoSeleccionado?.puesto_id) setPuestoId(String(empleadoSeleccionado.puesto_id));
   }, [soloEmpleados, empleadoSeleccionado?.puesto_id]);
@@ -87,9 +89,13 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
     },
     enabled: !!valoraciones.data?.length,
   });
-  const requisitosFiltrados = (detalle.data?.requisitos || []).filter(r =>
-    (competencias.data?.find(c => c.id === r.competencia_id)?.nombre || '').toLowerCase().includes(buscarRequisito.trim().toLowerCase()),
-  );
+  const requisitosFiltrados = (detalle.data?.requisitos || []).filter(r => {
+    const competencia = competencias.data?.find(c => c.id === r.competencia_id);
+    const termino = buscarRequisito.trim().toLowerCase();
+    return !termino || `${competencia?.codigo || ''} ${competencia?.nombre || ''}`.toLowerCase().includes(termino);
+  });
+  const competenciasAsignadas = new Set((detalle.data?.requisitos || []).map(r => r.competencia_id));
+  const competenciasDisponibles = (competencias.data || []).filter(c => !competenciasAsignadas.has(c.id));
   const valoracionesFiltradas = (valoraciones.data || []).filter(v =>
     (competencias.data?.find(c => c.id === v.competencia_id)?.nombre || '').toLowerCase().includes(buscarValoracion.trim().toLowerCase()),
   );
@@ -127,7 +133,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
 
   const crearPerfil = useMutation({
     mutationFn: () => apiClient.post<Perfil>('/rrhh/competencias/perfiles', { puesto_id: Number(puestoId) }),
-    onSuccess: p => { setPerfilId(p.id); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'perfiles'] }); toast.success('Perfil del puesto creado'); },
+    onSuccess: p => { setPerfilId(p.id); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'perfiles'] }); toast.success('Perfil del puesto disponible'); },
     onError: (e: Error) => toast.error(e.message),
   });
   const agregar = useMutation({
@@ -207,6 +213,13 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
     setEscalaId('');
     setRequisitoOpen(true);
   };
+  const handleNuevoRequisito = async () => {
+    if (!puestoId || crearPerfil.isPending || agregar.isPending) return;
+    if (!perfilId) {
+      try { await crearPerfil.mutateAsync(); } catch { return; }
+    }
+    abrirRequisito();
+  };
   const cerrarRequisito = () => {
     if (agregar.isPending) return;
     if (requisitoOriginal && JSON.stringify(requisito) !== requisitoOriginal && !window.confirm('Hay datos sin guardar. ¿Deseas descartarlos?')) return;
@@ -235,7 +248,8 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
   };
 
   return <section className="space-y-5">
-    {(empleados.isError || competencias.isError || escalas.isError) && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><span>No se pudieron cargar algunos catálogos necesarios para gestionar las competencias.</span><button type="button" className="rounded-md border border-red-300 px-3 py-1.5 font-medium" onClick={() => { void empleados.refetch(); void competencias.refetch(); void escalas.refetch(); }}>Reintentar carga</button></div>}
+    {soloPerfiles && <PageHeader title={<span className="inline-flex items-center gap-2"><BookOpen className="h-5 w-5 text-brand-600" />Competencias del puesto</span>} subtitle={`Competencias y niveles requeridos para ${puestoSeleccionado?.nombre || 'este puesto'}.`} actions={<CreateButton label="Nuevo" onClick={handleNuevoRequisito} size="sm" disabled={!puestoId || perfiles.isLoading || crearPerfil.isPending || agregar.isPending || (!!perfilId && detalle.isLoading)} />} />}
+    {(empleados.isError || competencias.isError || escalas.isError || puestos.isError) && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><span>No se pudieron cargar algunos catálogos necesarios para gestionar las competencias.</span><button type="button" className="rounded-md border border-red-300 px-3 py-1.5 font-medium" onClick={() => { void empleados.refetch(); void competencias.refetch(); void escalas.refetch(); void puestos.refetch(); }}>Reintentar carga</button></div>}
 
     {soloEmpleados && <div className="space-y-5">
       <section className="rounded-xl border border-gray-200 bg-white p-4 md:p-5">
@@ -397,17 +411,23 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
       </section>
     </div>}
 
-    {!soloEmpleados && <div className="grid gap-5 xl:grid-cols-2">
-      {!soloEmpleados && !soloPerfiles && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+    {!soloEmpleados && <div className={soloPerfiles ? 'space-y-4' : 'grid gap-5 xl:grid-cols-2'}>
+      <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div><h2 className="font-semibold text-gray-900">Perfil del puesto</h2><p className="text-xs text-gray-500">Competencias y niveles requeridos para este puesto.</p></div>
-        {soloPerfiles ? <p className="text-sm text-gray-600">Puesto seleccionado: <strong>{(puestos.data || []).find(p => p.id_puesto === puestoInicial)?.nombre || `#${puestoInicial}`}</strong></p> : <label className="block text-sm">Puesto<select className={input} value={puestoId} onChange={e => { setPuestoId(e.target.value); setPerfilId(null); }}><option value="">Seleccionar puesto</option>{(puestos.data || []).map(p => <option key={p.id_puesto} value={p.id_puesto}>{p.nombre}{p.departamento_nombre ? ` · ${p.departamento_nombre}` : ''}</option>)}</select></label>}
-        {!perfilId && <div className="flex justify-end"><button className={button} disabled={!puestoId || crearPerfil.isPending} onClick={() => crearPerfil.mutate()}>{crearPerfil.isPending ? 'Creando…' : 'Crear perfil'}</button></div>}
+        {soloPerfiles ? <p className="text-sm text-gray-600">Puesto seleccionado: <strong>{puestoSeleccionado?.nombre || `#${puestoInicial}`}</strong>{puestoSeleccionado?.departamento_nombre ? ` · ${puestoSeleccionado.departamento_nombre}` : ''}</p> : <label className="block text-sm">Puesto<select className={input} value={puestoId} onChange={e => { setPuestoId(e.target.value); setPerfilId(null); }}><option value="">Seleccionar puesto</option>{(puestos.data || []).map(p => <option key={p.id_puesto} value={p.id_puesto}>{p.nombre}{p.departamento_nombre ? ` · ${p.departamento_nombre}` : ''}</option>)}</select></label>}
+        {soloPerfiles && perfiles.isLoading && <p className="border-t pt-4 text-sm text-gray-500">Cargando perfil del puesto…</p>}
+        {soloPerfiles && perfiles.isError && <div role="alert" className="border-t pt-4 text-sm text-red-700">No se pudo cargar el perfil. <button type="button" className="font-semibold underline" onClick={() => void perfiles.refetch()}>Reintentar</button></div>}
+        {soloPerfiles && !perfiles.isLoading && !perfiles.isError && !perfilId && <div className="rounded-lg border border-dashed p-6 text-center"><p className="font-medium text-gray-800">El puesto todavía no tiene un perfil de competencias.</p><p className="mt-1 text-sm text-gray-500">Pulsa «Nuevo» para crear el perfil y agregar su primera competencia.</p></div>}
+        {detalle.isError && <div role="alert" className="border-t pt-4 text-sm text-red-700">No se pudo cargar el detalle del perfil. <button type="button" className="font-semibold underline" onClick={() => void detalle.refetch()}>Reintentar</button></div>}
+        {nivelesPerfil.isError && <div role="alert" className="border-t pt-4 text-sm text-red-700">No se pudieron cargar los niveles requeridos. <button type="button" className="font-semibold underline" onClick={() => void nivelesPerfil.refetch()}>Reintentar</button></div>}
+        {detalle.isLoading && perfilId && <p className="border-t pt-4 text-sm text-gray-500">Cargando competencias requeridas…</p>}
+        {!perfilId && !soloPerfiles && <div className="flex justify-end"><button type="button" className={button} disabled={!puestoId || crearPerfil.isPending} onClick={() => crearPerfil.mutate()}>{crearPerfil.isPending ? 'Creando…' : 'Crear perfil'}</button></div>}
         {detalle.data && <div className="space-y-3 border-t pt-3">
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-medium">Competencias requeridas</h3><p className="text-xs text-gray-500">Los cambios se aplican al perfil actual del puesto.</p></div><button className={button} onClick={abrirRequisito}>Nueva competencia</button></div>
-          <div className="flex gap-2"><input aria-label="Buscar competencias requeridas" className={input} value={buscarRequisito} onChange={e => setBuscarRequisito(e.target.value)} placeholder="Buscar competencia..." /><button type="button" className="shrink-0 rounded-lg border px-3 text-sm text-gray-600 disabled:opacity-40" disabled={!buscarRequisito} onClick={() => setBuscarRequisito('')}>Limpiar</button></div>
-          <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Nivel requerido</th><th className="p-3">Peso</th><th className="p-3">Criticidad</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{requisitosFiltrados.map(r => <tr key={r.id}><td className="p-3">{competencias.data?.find(c => c.id === r.competencia_id)?.nombre || `Competencia #${r.competencia_id}`}</td><td className="p-3">{nivelesPerfil.data?.find(n => n.id === r.nivel_requerido_id)?.etiqueta || `Nivel #${r.nivel_requerido_id}`}</td><td className="p-3">{r.peso ?? '—'}</td><td className="p-3">{r.criticidad}</td><td className="p-3 text-right"><button className="text-red-600 hover:underline" onClick={() => quitar.mutate(r.id)}>Quitar</button></td></tr>)}{!requisitosFiltrados.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">El perfil todavía no tiene competencias requeridas.</td></tr>}</tbody></table></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-medium">Competencias requeridas</h3><p className="text-xs text-gray-500">Los cambios se aplican al perfil actual del puesto.</p></div>{!soloPerfiles && <CreateButton label="Nuevo" onClick={abrirRequisito} size="sm" />}</div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center"><div className="w-full sm:max-w-md"><input aria-label="Buscar competencias requeridas" className={input} value={buscarRequisito} onChange={e => setBuscarRequisito(e.target.value)} placeholder="Buscar competencia..." /></div></div>
+          <div className="overflow-x-auto rounded-lg border"><table className="w-full text-left text-xs"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Competencia</th><th className="p-3">Nivel requerido</th><th className="p-3">Peso</th><th className="p-3">Criticidad</th><th className="p-3 text-right">Opciones</th></tr></thead><tbody className="divide-y">{requisitosFiltrados.map(r => <tr key={r.id}><td className="p-3">{competencias.data?.find(c => c.id === r.competencia_id)?.nombre || `Competencia #${r.competencia_id}`}</td><td className="p-3">{nivelesPerfil.data?.find(n => n.id === r.nivel_requerido_id)?.etiqueta || `Nivel #${r.nivel_requerido_id}`}</td><td className="p-3">{r.peso ?? '—'}</td><td className="p-3">{r.criticidad}</td><td className="p-3 text-right"><button type="button" className="text-red-600 hover:underline" disabled={quitar.isPending} onClick={() => { if (window.confirm('¿Quitar esta competencia del perfil? Los empleados conservarán su historial.')) quitar.mutate(r.id); }}>Quitar</button></td></tr>)}{!requisitosFiltrados.length && <tr><td colSpan={5} className="p-5 text-center text-gray-500">{buscarRequisito ? 'No hay competencias que coincidan con la búsqueda.' : 'El perfil todavía no tiene competencias requeridas.'}</td></tr>}</tbody></table></div>
         </div>}
-      </div>}
+      </div>
 
       {!soloPerfiles && <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div><h2 className="font-semibold text-gray-900">Competencias del empleado</h2><p className="text-xs text-gray-500">Consulta niveles demostrados, evidencia y brechas del puesto.</p></div>
@@ -444,8 +464,8 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
         <section className="space-y-3">
           <h4 className="text-sm font-semibold text-gray-800">Requisito del puesto</h4>
           <label className="block space-y-1 text-sm font-medium">Competencia <span className="text-red-600">*</span>
-            <select required className={input} value={requisito.competencia_id} onChange={e => setRequisito({ ...requisito, competencia_id: e.target.value })}>
-              <option value="">Seleccionar competencia</option>{(competencias.data || []).map(c => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}</option>)}
+            <select required className={input} value={requisito.competencia_id} onChange={e => { setRequisito({ ...requisito, competencia_id: e.target.value, nivel_requerido_id: '' }); setEscalaId(''); }}>
+              <option value="">{competenciasDisponibles.length ? "Seleccionar competencia" : "No hay competencias disponibles"}</option>{competenciasDisponibles.map(c => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}</option>)}
             </select>
           </label>
           <label className="block space-y-1 text-sm font-medium">Escala <span className="text-red-600">*</span>
@@ -464,7 +484,7 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
         </section>
         <footer className="flex justify-end gap-2 border-t pt-4">
           <button type="button" className="rounded-lg border px-3 py-2 text-sm" disabled={agregar.isPending} onClick={cerrarRequisito}>Cancelar</button>
-          <button type="submit" className={button} disabled={!requisito.competencia_id || !escalaId || !requisito.nivel_requerido_id || agregar.isPending}>{agregar.isPending ? 'Guardando…' : 'Guardar requisito'}</button>
+          <button type="submit" className={button} disabled={!competenciasDisponibles.length || !requisito.competencia_id || !escalaId || !requisito.nivel_requerido_id || agregar.isPending}>{agregar.isPending ? 'Guardando…' : 'Guardar requisito'}</button>
         </footer>
       </form>
     </Modal>

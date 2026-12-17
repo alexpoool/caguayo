@@ -41,3 +41,62 @@ def test_employee_ratings_evidence_history_and_gap_are_available():
     assert ("/rrhh/competencias/evidencias/{evidencia_id}/validar", "POST") in routes
     assert ("/rrhh/competencias/evidencias/{evidencia_id}", "DELETE") in routes
     assert ("/rrhh/competencias/empleados/{empleado_id}/sincronizar-puesto", "POST") in routes
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_duplicate_requirement_returns_conflict():
+    from types import SimpleNamespace
+    import pytest
+    from fastapi import HTTPException
+    from src.routes.rrhh_competencias import RequisitoIn, agregar_requisito
+
+    class Result:
+        def first(self):
+            return SimpleNamespace(id=99)
+
+    class FakeSession:
+        async def get(self, model, item_id):
+            return {
+                1: SimpleNamespace(id=1, puesto_id=10),
+                2: SimpleNamespace(id=2, activo=True),
+                3: SimpleNamespace(id=3),
+                4: SimpleNamespace(id=4, escala_id=3),
+            }[item_id]
+
+        async def exec(self, statement):
+            return Result()
+
+    with pytest.raises(HTTPException) as error:
+        await agregar_requisito(
+            1, RequisitoIn(competencia_id=2, escala_id=3, nivel_requerido_id=4, peso=100),
+            _user={}, db=FakeSession(),
+        )
+    assert error.value.status_code == 409
+    assert "ya está asignada" in error.value.detail
+
+
+@pytest.mark.asyncio
+async def test_inactive_competency_cannot_be_added_to_position_profile():
+    from types import SimpleNamespace
+    import pytest
+    from fastapi import HTTPException
+    from src.routes.rrhh_competencias import RequisitoIn, agregar_requisito
+
+    class FakeSession:
+        async def get(self, model, item_id):
+            if item_id == 1:
+                return SimpleNamespace(id=1, puesto_id=10)
+            if item_id == 2:
+                return SimpleNamespace(id=2, activo=False)
+            return None
+
+    with pytest.raises(HTTPException) as error:
+        await agregar_requisito(
+            1, RequisitoIn(competencia_id=2, escala_id=3, nivel_requerido_id=4, peso=100),
+            _user={}, db=FakeSession(),
+        )
+    assert error.value.status_code == 409
+    assert "inactiva" in error.value.detail

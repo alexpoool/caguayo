@@ -22,3 +22,11 @@
 - El nivel demostrado solo cambia mediante una valoración explícita con responsable, fecha y evidencia.
 - El PDI conserva una copia JSON del perfil y de sus requisitos al crearse; no depende del perfil actual ni de una tabla de versiones.
 - El PDI no modifica competencias ni crea inscripciones automáticamente.
+
+## Pantalla Competencias del puesto
+- La pantalla siempre muestra el perfil cuando se abre en modo `soloPerfiles`.
+- La cabecera presenta título y descripción a la izquierda y la acción principal **Nuevo** a la derecha.
+- El buscador va debajo de la cabecera, alineado a la izquierda; no se muestra un filtro si no existen criterios de filtrado.
+- El selector de altas solo ofrece competencias activas que aún no estén asignadas. Cambiar la competencia limpia escala y nivel.
+- La API rechaza competencias duplicadas o inactivas con HTTP 409. La pantalla confirma antes de quitar un requisito y diferencia carga, error, perfil vacío y búsqueda sin coincidencias.
+- Al agregar o quitar requisitos se conserva la sincronización: nuevas no evaluadas, compartidas conservadas y retiradas inactivas con historial.
