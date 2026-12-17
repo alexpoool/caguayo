@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { PageHeader, useState } from 'react';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -41,7 +41,7 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 
 /** Rango del periodo (inicio – fin) en formato legible. */
 function rangoFechas(inicio: string, fin: string): string {
@@ -263,44 +263,15 @@ export function ObjetivosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      {/* Header con icono animado */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded shadow-lg animate-bounce-subtle">
-            <Target className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex items-baseline flex-wrap">
-            <h1 className="text-xl font-bold text-gray-900">
-              Objetivos de {nombreEmpleado}
-            </h1>
-            <p className="text-sm text-gray-500 ml-3 hidden sm:block">
-              {empleado?.codigo_empleado ? `${empleado.codigo_empleado} · ` : ''}
-              {objetivos.length} objetivo{objetivos.length === 1 ? '' : 's'} ·
-              periodo y peso definen en qué evaluaciones cuentan
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <Button
-            variant="secondary"
-            onClick={() => navigate('/rrhh/empleados')}
-            className="gap-2 hover:scale-105 transition-transform"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Volver
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => navigate('/rrhh/evaluaciones')}
-            title="Los objetivos se seleccionan y puntúan al calificar una evaluación"
-            className="gap-2"
-          >
-            <ClipboardCheck className="h-4 w-4" />
-            Ir a evaluaciones
-          </Button>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><Target className="h-5 w-5 text-brand-600" />Objetivos de {nombreEmpleado}</span>}
+        subtitle={`${empleado?.codigo_empleado ? `${empleado.codigo_empleado} · ` : ''}${objetivos.length} objetivo${objetivos.length === 1 ? '' : 's'} · periodo y peso definen en qué evaluaciones cuentan`}
+        actions={<>
+          <Button variant="secondary" onClick={() => navigate('/rrhh/empleados')} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver</Button>
+          <Button variant="outline" onClick={() => navigate('/rrhh/evaluaciones')} title="Los objetivos se seleccionan y puntúan al calificar una evaluación" className="gap-2"><ClipboardCheck className="h-4 w-4" />Ir a evaluaciones</Button>
           <CreateButton label="Nuevo objetivo" onClick={() => abrir()} />
-        </div>
-      </div>
+        </>}
+      />
 
       <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
         <CardContent>
