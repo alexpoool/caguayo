@@ -90,10 +90,6 @@ const exportarCSV = (
   URL.revokeObjectURL(url);
 };
 
-// Degradado de la página (rojo), siguiendo el patrón de Monedas
-const GRADIENTE =
-  'bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-300';
-
 export function AuditoriaPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const navigate = useNavigate();
 
