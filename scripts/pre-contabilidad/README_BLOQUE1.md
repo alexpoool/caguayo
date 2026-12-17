@@ -62,6 +62,6 @@ El script no actualiza referencias remotas. Para comparar `dev` y
 como referencias remotas locales (`origin/dev`, `origin/pre-contabilidad`).
 Si falta alguna, ENV-08 queda bloqueada y el informe lo explica.
 
-La ejecución no cierra automáticamente el Bloque 1. Hay que revisar el informe,
+La ejecución incorpora cinco autotests de las salvaguardas del propio script. La ejecución no cierra automáticamente el Bloque 1. Hay que revisar el informe,
 confirmar que la rama sea `pre-contabilidad`, explicar los cambios locales y
 verificar que la comparación de ramas se haya realizado.
