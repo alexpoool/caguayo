@@ -225,6 +225,7 @@ async def crear_pago(
                 and existing["fecha"] == data["fecha"]
                 and existing["referencia_normalizada"] == normalized
                 and existing["tipo_pago"] == data["tipo_pago"]
+                and existing["observaciones"] == data.get("observaciones")
             )
             if not same:
                 raise ValueError(
