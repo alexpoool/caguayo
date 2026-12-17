@@ -128,15 +128,14 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
 
   const guardarCabecera = (e: React.FormEvent) => {
     e.preventDefault();
+    if (cabeceraDatosMutation.isPending) return;
     const errs: Record<string, string> = {};
     if (!cabecera.periodo.trim()) errs.periodo = 'El periodo es obligatorio';
     if (!cabecera.tipo_evaluacion_id)
       errs.tipo_evaluacion_id = 'Selecciona un tipo';
-    if (
-      cabecera.inicio_periodo &&
-      cabecera.fin_periodo &&
-      cabecera.fin_periodo < cabecera.inicio_periodo
-    )
+    if (!cabecera.inicio_periodo) errs.inicio_periodo = 'Indica el inicio del periodo';
+    if (!cabecera.fin_periodo) errs.fin_periodo = 'Indica el fin del periodo';
+    if (cabecera.inicio_periodo && cabecera.fin_periodo && cabecera.fin_periodo < cabecera.inicio_periodo)
       errs.fin_periodo = 'El fin no puede ser anterior al inicio';
     setCabeceraErrores(errs);
     if (Object.keys(errs).length) return;
@@ -522,6 +521,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
                 }
                 className={cabeceraErrores.fin_periodo ? 'border-red-500' : ''}
               />
+              {cabeceraErrores.inicio_periodo && <p className="text-xs text-red-600">{cabeceraErrores.inicio_periodo}</p>}
               {cabeceraErrores.fin_periodo && (
                 <p className="flex items-center gap-1 text-xs text-red-600">
                   <AlertCircle className="h-3 w-3" />
@@ -536,6 +536,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
               type="button"
               variant="outline"
               onClick={() => setEditarOpen(false)}
+              disabled={cabeceraDatosMutation.isPending}
             >
               Cancelar
             </Button>
