@@ -1,0 +1,313 @@
+# Lógica para los pagos
+
+- **Estado:** especificación funcional en elaboración.
+- **Rama de referencia:** `pre-contabilidad`.
+- **Fecha de elaboración:** 2026-12-17.
+- **Alcance:** pagos de clientes, aplicaciones a facturas, anticipos, anulaciones y trazabilidad financiera del cliente.
+- **Estado de implementación:** no implementado por este documento.
+
+Este documento recoge las decisiones aprobadas y las propuestas pendientes de aprobación. No autoriza por sí mismo cambios en código, base de datos ni migraciones.
+
+## 1. Objetivo
+
+Permitir registrar el dinero recibido de un cliente como una operación independiente y distribuirlo entre una o varias facturas de ese mismo cliente. Una factura podrá recibir aplicaciones procedentes de varios pagos.
+
+El sistema debe conservar la trazabilidad completa del dinero recibido, aplicado, disponible como anticipo y devuelto al cliente.
+
+## 2. Conceptos
+
+- **Pago recibido:** entrada de dinero procedente de un cliente.
+- **Aplicación:** parte de un pago que se asigna al saldo de una factura.
+- **Importe no aplicado / anticipo:** parte del dinero recibido que todavía no se ha asignado a facturas.
+- **Devolución al cliente:** salida de dinero de la empresa hacia el cliente, por ejemplo como consecuencia de la anulación de un pago.
+- **Traza o historial financiero del cliente:** registro cronológico de movimientos de dinero relacionados con el cliente, con sus referencias y datos de origen.
+
+No deben confundirse el pago recibido, sus aplicaciones y el anticipo. Aplicar posteriormente un anticipo no constituye un nuevo ingreso de dinero.
+
+## 3. Reglas aprobadas
+
+### 3.1. Cliente
+
+1. Cada pago pertenece a un único cliente.
+2. Un pago puede distribuirse entre varias facturas del mismo cliente.
+3. Todas las facturas de una aplicación múltiple deben pertenecer al cliente titular del pago.
+4. El servidor debe validar la pertenencia de cada factura al cliente; no basta con validarlo en la interfaz.
+5. Si se cambia el cliente durante la preparación de una operación, deben descartarse las facturas seleccionadas previamente.
+6. No se permite aplicar un pago a facturas de clientes diferentes.
+
+### 3.2. Moneda
+
+1. Un pago solo puede aplicarse a facturas cuya moneda sea exactamente la misma.
+2. No se permiten conversiones ni aplicaciones entre monedas diferentes en esta versión.
+3. La conversión monetaria queda fuera del alcance actual y podrá estudiarse en una versión futura.
+4. El pago, sus aplicaciones y el saldo no aplicado deben conservar su moneda.
+
+### 3.3. Importe y distribución
+
+1. El importe recibido debe ser estrictamente mayor que cero.
+2. Cada importe aplicado debe ser estrictamente mayor que cero.
+3. No se admiten importes negativos.
+4. La suma de las aplicaciones no puede superar el importe recibido.
+5. La aplicación a una factura no puede superar el saldo pendiente de esa factura.
+6. Un pago puede aplicarse a una o varias facturas.
+7. Una factura puede recibir aplicaciones de varios pagos.
+8. Se permiten pagos parciales.
+9. Las validaciones deben ejecutarse en el servidor y dentro de una operación transaccional segura.
+10. La suma de lo aplicado y lo que permanece sin aplicar debe coincidir con el importe recibido, mientras el pago esté vigente.
+
+**Invariante:**
+
+`importe_recibido = total_aplicado + importe_no_aplicado`
+
+Todos los importes de esta igualdad deben estar expresados en la misma moneda.
+
+### 3.4. Facturas elegibles
+
+Se adopta la siguiente regla:
+
+- Solo se puede aplicar dinero a facturas emitidas, activas, no anuladas y con saldo pendiente positivo.
+- Las prefacturas no son elegibles.
+- Una factura pagada no admite nuevas aplicaciones.
+- Una factura anulada no admite aplicaciones.
+- El sistema debe comprobar estas condiciones al registrar cada aplicación, incluso si la factura fue seleccionada previamente.
+
+### 3.5. Pagos parciales y estado de la factura
+
+El saldo de una factura debe poder reconstruirse a partir de sus aplicaciones válidas y de los ajustes legítimos que se definan para la factura.
+
+Estados de pago propuestos para la factura:
+
+- **Pendiente:** no tiene importe aplicado.
+- **Parcialmente pagada:** tiene importe aplicado y conserva saldo pendiente.
+- **Pagada:** el saldo pendiente es cero.
+- **Anulada:** estado documental que impide nuevas aplicaciones, según las reglas del ciclo de vida de facturas.
+
+El estado anulado no debe confundirse con un estado de pago. Una factura anulada debe conservar su historial y sus movimientos relacionados; no se debe borrar su historia financiera.
+
+La definición exacta de redondeos y tolerancias monetarias deberá ser coherente con la precisión admitida por la moneda y se concretará en la especificación monetaria general.
+
+### 3.6. Dinero no aplicado y anticipos
+
+1. Se permite que el importe recibido sea superior a la suma de los saldos pendientes de las facturas seleccionadas.
+2. La diferencia permanece registrada como importe no aplicado del cliente.
+3. Ese importe constituye un anticipo o saldo disponible del cliente.
+4. El anticipo no se considera una factura pagada.
+5. La aplicación posterior de un anticipo a una factura no genera un nuevo ingreso de dinero.
+6. El anticipo solo podrá aplicarse a facturas del mismo cliente y de la misma moneda.
+7. La política comercial para tratar el anticipo con el cliente queda pendiente de definición. No se decide aquí si se devuelve, se conserva, se compensa o se gestiona de otra manera.
+
+### 3.7. Anulación de pagos y devolución al cliente
+
+1. Un pago registrado no se elimina físicamente.
+2. La anulación se realiza mediante una acción explícita disponible para los usuarios autorizados.
+3. Las condiciones y permisos para decidir si un pago puede anularse serán determinados por los usuarios y deberán documentarse antes de implementar el control de autorización.
+4. Para anular un pago es imprescindible introducir la razón de la anulación. El campo será obligatorio y no podrá quedar vacío.
+5. La acción de anulación debe generar también un movimiento de pago/devolución al cliente.
+6. La devolución debe registrarse tanto en el historial financiero del cliente como en el registro de pagos/movimientos.
+7. El movimiento de devolución debe estar vinculado al pago original y a la anulación que lo originó.
+8. Deben registrarse el importe, moneda, fecha indicada por el usuario, método o medio, referencia cuando exista, observaciones, usuario responsable y razón de la anulación.
+9. Las aplicaciones del pago anulado deben revertirse de forma trazable y los saldos de las facturas deben quedar correctamente restablecidos.
+10. No se permite anular dos veces el mismo pago.
+11. La anulación y sus efectos financieros deben realizarse de forma atómica: o se registran todos los movimientos y reversiones correspondientes, o no se registra ninguno.
+12. La devolución debe quedar identificada como salida de dinero hacia el cliente, no como un nuevo pago recibido.
+
+La política para los casos en que el dinero no haya sido devuelto materialmente todavía deberá concretarse: el sistema no debe afirmar que se efectuó una devolución real si solo se autorizó o registró la anulación. Se deberá distinguir el registro de la obligación/acción de devolver del estado de devolución efectivamente ejecutada.
+
+### 3.8. Concurrencia y transacciones
+
+1. Debe impedirse que dos operaciones simultáneas apliquen más dinero que el saldo disponible de una factura.
+2. Las validaciones de saldo, la creación del pago, sus aplicaciones y la actualización de los saldos derivados deben quedar protegidas por una transacción atómica.
+3. Si una parte de la operación falla, toda la operación debe revertirse.
+4. El diseño debe utilizar mecanismos adecuados de PostgreSQL para evitar condiciones de carrera, por ejemplo bloqueos de filas o actualizaciones condicionales y restricciones apropiadas.
+5. No se confiará en una validación previa realizada únicamente por la interfaz o por una consulta sin protección transaccional.
+
+### 3.9. Fechas
+
+1. La fecha de recepción del pago la introduce el usuario.
+2. La fecha de cada aplicación la introduce el usuario.
+3. La fecha de la devolución al cliente la introduce el usuario.
+4. El sistema debe conservar además la fecha y hora técnica en que cada registro fue creado y, cuando corresponda, modificado. Esta marca técnica sirve para auditoría y no sustituye la fecha de negocio introducida por el usuario.
+5. La validación de fechas permitidas y la posibilidad de registrar movimientos con fecha anterior o futura quedan pendientes de una regla general.
+
+### 3.10. Datos del pago
+
+Como mínimo, el registro de pago debe conservar:
+
+- Identificador único.
+- Cliente.
+- Fecha de recepción introducida por el usuario.
+- Importe recibido.
+- Moneda.
+- Tipo o método de pago.
+- Referencia de la operación, cuando exista.
+- Observaciones.
+- Usuario que registra la operación.
+- Fecha y hora técnica de registro.
+- Estado.
+- Total aplicado e importe no aplicado, como valores derivados o mantenidos bajo reglas de consistencia verificables.
+
+### 3.11. Datos de cada aplicación
+
+Cada aplicación debe conservar:
+
+- Identificador único.
+- Pago de origen.
+- Factura de destino.
+- Cliente al que corresponde.
+- Importe aplicado.
+- Moneda.
+- Fecha de aplicación introducida por el usuario.
+- Usuario responsable.
+- Estado.
+- Referencia a la reversión, si se revierte.
+
+### 3.12. Historial financiero del cliente (traza)
+
+Se incorporará un historial financiero por cliente que registre cronológicamente los movimientos de dinero relacionados con él. Debe contemplar, como mínimo:
+
+- Pagos recibidos del cliente.
+- Aplicaciones de pagos a facturas.
+- Importes que permanecen como anticipos/saldos no aplicados.
+- Aplicaciones posteriores de anticipos.
+- Devoluciones o pagos realizados al cliente.
+- Anulaciones y reversiones relacionadas.
+
+Cada movimiento debe conservar los datos necesarios para identificarlo y auditarlo:
+
+- Identificador del movimiento.
+- Cliente.
+- Tipo y sentido del movimiento (entrada o salida).
+- Importe y moneda.
+- Fecha de negocio introducida por el usuario.
+- Fecha y hora técnica de registro.
+- Usuario responsable.
+- Concepto o descripción.
+- Referencia al pago, aplicación, factura, devolución o anulación que lo originó.
+- Estado del movimiento.
+- Razón y observaciones cuando correspondan.
+
+El historial debe permitir reconstruir el saldo disponible del cliente por moneda, sin mezclar monedas. Los movimientos originales no deben desaparecer al realizar una corrección: se deben registrar movimientos compensatorios o reversos relacionados.
+
+Debe evitarse contabilizar dos veces el mismo hecho económico: por ejemplo, la recepción del pago se registra como entrada una sola vez; sus aplicaciones son asignaciones internas de ese importe, no nuevos ingresos.
+
+## 4. Propuestas para prevenir pagos duplicados
+
+No existe un único criterio infalible para detectar duplicados. Una referencia bancaria puede faltar, repetirse o ser distinta para una misma operación. Se propone combinar varias medidas:
+
+### 4.1. Identificador de operación externo
+
+Cuando el medio de pago proporcione un identificador único (número de transferencia, operación, recibo o referencia), conservarlo y buscar coincidencias dentro del ámbito apropiado.
+
+**Propuesta:** unicidad de la referencia externa por cliente y proveedor/medio de pago cuando ese dato exista y el proveedor garantice su unicidad. No imponer unicidad global a referencias que puedan repetirse legítimamente.
+
+### 4.2. Advertencia por coincidencia de datos
+
+Antes de guardar, advertir si existe un pago con combinación coincidente o muy similar de:
+
+- Cliente.
+- Importe.
+- Moneda.
+- Fecha de recepción.
+- Tipo o método de pago.
+- Referencia externa, si existe.
+
+Esta coincidencia debe generar una advertencia y permitir al usuario revisar el registro anterior. No debe bloquear automáticamente todos los casos, porque dos pagos legítimos pueden compartir importe y fecha.
+
+### 4.3. Idempotencia de la operación
+
+Cada solicitud de registro debe llevar una clave de idempotencia única generada para esa operación. Si una misma solicitud se reintenta por pérdida de conexión o doble pulsación, el servidor debe devolver el resultado de la operación original en lugar de crear otro pago.
+
+Esta protección es especialmente importante en aplicaciones móviles o conexiones inestables.
+
+### 4.4. Confirmación ante coincidencias
+
+Si se detecta una posible coincidencia, mostrar los datos no sensibles del movimiento anterior y solicitar confirmación o revisión según los permisos del usuario. La decisión y el usuario que la tomó pueden quedar registrados.
+
+### 4.5. Registro de intentos
+
+Registrar los intentos rechazados por duplicidad técnica o las confirmaciones de posibles duplicados, sin crear movimientos financieros adicionales.
+
+### 4.6. Recomendación
+
+Adoptar conjuntamente:
+
+1. Clave de idempotencia obligatoria para evitar duplicados técnicos por reintentos.
+2. Referencia externa única cuando el medio de pago garantice que lo es.
+3. Advertencia por coincidencia de cliente, importe, moneda, fecha y método.
+4. Revisión del usuario ante coincidencias probables, sin bloquear automáticamente pagos legítimos.
+
+La política exacta de bloqueo, advertencia y autorización de excepciones debe aprobarse antes de implementar.
+
+## 5. Propuestas adicionales para completar la lógica
+
+Las siguientes medidas se proponen para aprobación:
+
+1. **Permisos diferenciados:** separar permisos para registrar pagos, aplicar anticipos, anular pagos, registrar devoluciones y consultar el historial financiero.
+2. **Separación entre anulación y devolución material:** mantener estados distintos para la solicitud/registro de anulación y para la devolución efectivamente ejecutada.
+3. **Saldo por moneda:** mostrar y calcular anticipos y saldos del cliente por moneda, nunca mediante una suma entre monedas diferentes.
+4. **Integridad de aplicaciones:** impedir que una aplicación pertenezca a un pago de un cliente y a una factura de otro, incluso ante llamadas directas a la API.
+5. **Prohibición de edición silenciosa:** después de registrar un pago, no modificar importe, cliente o moneda sin un procedimiento de corrección auditable.
+6. **Conciliación:** ofrecer consultas que comparen importe recibido, aplicaciones, saldo no aplicado y devoluciones, identificando diferencias.
+7. **Comprobantes y adjuntos:** estudiar la conservación de comprobantes de transferencia o recibos, con permisos y trazabilidad.
+8. **Cierre de períodos:** definir si los usuarios pueden registrar pagos o devoluciones con fecha de negocio perteneciente a períodos cerrados.
+9. **Búsqueda del historial:** permitir consultar movimientos por cliente, período, moneda, tipo, factura, referencia y estado.
+10. **Auditoría de cambios:** conservar quién realizó cada acción y cuándo, incluyendo anulaciones, reversiones y cambios de estado.
+
+## 6. Decisiones pendientes
+
+| Tema | Estado |
+|---|---|
+| Política comercial de anticipos frente al cliente | Pendiente |
+| Permisos y condiciones para anular pagos | Pendiente de definición por los usuarios |
+| Estados de la devolución (registrada, pendiente, ejecutada, fallida, etc.) | Pendiente |
+| Política de bloqueo/excepción para posibles duplicados | Pendiente |
+| Reglas de fechas anteriores/futuras y períodos cerrados | Pendiente |
+| Precisión, redondeo y tolerancias por moneda | Pendiente de especificación monetaria |
+| Permisos diferenciados | Propuesta pendiente |
+| Adjuntos y comprobantes | Propuesta pendiente |
+| Consultas y conciliación | Propuesta pendiente |
+| Política de edición/corrección después del registro | Pendiente |
+
+## 7. Ejemplo integral
+
+Un cliente tiene dos facturas activas en CUP:
+
+- Factura A: saldo pendiente de 1 000 CUP.
+- Factura B: saldo pendiente de 500 CUP.
+
+El cliente realiza un pago de 2 000 CUP.
+
+El sistema registra una sola entrada de dinero de 2 000 CUP y permite estas aplicaciones:
+
+- 1 000 CUP a la factura A.
+- 500 CUP a la factura B.
+- 500 CUP permanecen como anticipo no aplicado del cliente.
+
+El historial financiero del cliente muestra la entrada de 2 000 CUP, las dos aplicaciones y el saldo disponible de 500 CUP. Las aplicaciones no se cuentan como nuevas entradas de dinero.
+
+Si posteriormente se aplican 300 CUP del anticipo a otra factura elegible del mismo cliente y en CUP, el anticipo disponible pasa a 200 CUP. No se registra otro pago recibido.
+
+Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, revertir las aplicaciones relacionadas y generar el movimiento de devolución al cliente, vinculado al pago original y reflejado en el historial financiero. La devolución material debe quedar identificada con su estado real.
+
+## 8. Límites y orden de trabajo
+
+- Esta especificación no autoriza todavía la implementación.
+- No se deben ejecutar migraciones ni operaciones mutantes contra bases de datos reales o compartidas durante el diagnóstico.
+- Antes de implementar, contrastar estas reglas con el modelo actual de pagos y facturas de la rama `pre-contabilidad`.
+- Diseñar el modelo de pagos, aplicaciones, devoluciones e historial del cliente antes de modificar servicios o rutas.
+- Definir restricciones de base de datos y estrategia transaccional antes de programar.
+- Preparar pruebas con datos sintéticos en PostgreSQL desechable y aislado.
+- Mantener fuera del alcance RRHH, nómina, liquidaciones y personas, así como cualquier archivo o flujo que dependa de esos componentes.
+
+## 9. Historial de decisiones
+
+- **2026-12-17:** aprobada la distribución de un pago entre varias facturas del mismo cliente.
+- **2026-12-17:** aprobada la restricción de misma moneda entre pago y factura; conversión aplazada a futuras versiones.
+- **2026-12-17:** aprobados los pagos parciales y la reconstrucción de saldos mediante aplicaciones válidas.
+- **2026-12-17:** aprobado conservar el importe sobrante como anticipo no aplicado; su tratamiento comercial queda pendiente.
+- **2026-12-17:** aprobada la regla de facturas elegibles: emitidas, activas, no anuladas y con saldo pendiente; prefacturas excluidas.
+- **2026-12-17:** aprobado que los pagos registrados no se eliminen físicamente y que su anulación exija razón y genere un movimiento de devolución al cliente.
+- **2026-12-17:** aprobada la necesidad de proteger las operaciones frente a concurrencia mediante transacciones atómicas.
+- **2026-12-17:** aprobada la incorporación de un historial financiero por cliente con entradas, aplicaciones, anticipos y salidas.
+- **2026-12-17:** acordado que las fechas de negocio las introduce el usuario, conservando además marcas técnicas de auditoría.
+- **2026-12-17:** propuestas de prevención de duplicados y controles adicionales documentadas para revisión.
