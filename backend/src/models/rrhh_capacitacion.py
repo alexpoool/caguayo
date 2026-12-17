@@ -4,9 +4,10 @@ from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
-    CheckConstraint, Column, Date, DateTime, ForeignKey, Numeric, String,
+    CheckConstraint, Column, DateTime, Numeric,
     Text, UniqueConstraint, text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 
@@ -186,7 +187,7 @@ class RrhhPlanDesarrollo(SQLModel, table=True):
     __table_args__ = (CheckConstraint("estado IN ('BORRADOR','ACTIVO','CERRADO')", name="ck_rrhh_pdi_estado"),)
     id: Optional[int] = Field(default=None, primary_key=True)
     empleado_id: int = Field(foreign_key="empleados.id", index=True)
-    version_perfil_id: Optional[int] = Field(default=None, foreign_key="rrhh_versiones_perfil_puesto.id")
+    perfil_puesto_snapshot: Optional[dict] = Field(default=None, sa_type=JSONB)
     fecha_inicio: date
     fecha_fin: Optional[date] = None
     estado: str = Field(default="BORRADOR", max_length=20)

@@ -18,6 +18,7 @@ from src.models import (
     RrhhResultadoCapacitacion, RrhhCertificacionEmpleado,
     RrhhPlanDesarrollo, RrhhAccionDesarrollo, RrhhEmpleado, Cliente,
     RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala, Moneda,
+    RrhhPerfilPuesto, RrhhPerfilPuestoCompetencia,
     Usuario, Funcionalidad, GrupoFuncionalidad,
 )
 from src.utils.auth import require_funcionalidad, verify_auth
@@ -93,7 +94,6 @@ class ResultadoIn(BaseModel):
 
 class PdiIn(BaseModel):
     empleado_id: int
-    version_perfil_id: Optional[int] = None
     fecha_inicio: date
     fecha_fin: Optional[date] = None
     objetivo_general: Optional[str] = None
@@ -124,6 +124,33 @@ async def _get(db, model, item_id: int):
     if item is None:
         raise HTTPException(404, "Registro no encontrado")
     return item
+
+
+
+
+async def _snapshot_requisitos_perfil(db: AsyncSession, requisitos: list) -> list[dict]:
+    snapshot = []
+    for requisito in requisitos:
+        competencia = await _get(db, RrhhCompetencia, requisito.competencia_id)
+        escala = await _get(db, RrhhEscalaCompetencia, requisito.escala_id)
+        nivel = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
+        snapshot.append({
+            "requisito_id": requisito.id,
+            "competencia_id": competencia.id,
+            "competencia_codigo": competencia.codigo,
+            "competencia_nombre": competencia.nombre,
+            "escala_id": escala.id,
+            "escala_nombre": escala.nombre,
+            "nivel_requerido_id": nivel.id,
+            "nivel_codigo": nivel.codigo,
+            "nivel_etiqueta": nivel.etiqueta,
+            "nivel_valor": str(nivel.valor) if nivel.valor is not None else None,
+            "nivel_orden": nivel.orden,
+            "obligatoria": requisito.obligatoria,
+            "peso": str(requisito.peso) if requisito.peso is not None else None,
+            "criticidad": requisito.criticidad,
+        })
+    return snapshot
 
 
 async def _department_scope(db: AsyncSession, usuario: dict, admin_permission: str):
@@ -558,7 +585,27 @@ async def crear_pdi(empleado_id: int, payload: PdiIn, usuario: dict = Depends(_p
     if payload.fecha_fin and payload.fecha_fin < payload.fecha_inicio:
         raise HTTPException(422, "La fecha final del PDI no puede ser anterior al inicio")
     await _assert_employee_scope(db, usuario, empleado_id, "rrhh_pdi_admin")
-    item = RrhhPlanDesarrollo(**payload.model_dump())
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    perfil_snapshot = None
+    if empleado.puesto_id:
+        perfil = (await db.exec(select(RrhhPerfilPuesto).where(
+            RrhhPerfilPuesto.puesto_id == empleado.puesto_id
+        ))).first()
+        if perfil:
+            requisitos = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
+                RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id
+            ).order_by(RrhhPerfilPuestoCompetencia.competencia_id))).all()
+            perfil_snapshot = {
+                "perfil_puesto_id": perfil.id,
+                "puesto_id": perfil.puesto_id,
+                "observaciones": perfil.observaciones,
+                "capturado_en": date.today().isoformat(),
+                "requisitos": await _snapshot_requisitos_perfil(db, requisitos),
+            }
+    item = RrhhPlanDesarrollo(
+        **payload.model_dump(),
+        perfil_puesto_snapshot=perfil_snapshot,
+    )
     db.add(item)
     await db.commit()
     await db.refresh(item)

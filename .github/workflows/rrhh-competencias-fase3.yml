@@ -6,6 +6,7 @@ on:
     paths:
       - "backend/src/routes/rrhh_competencias.py"
       - "backend/tests/test_rrhh_competencias_fase3.py"
+      - "backend/tests/test_rrhh_perfil_puesto_sin_versiones.py"
       - "frontend/src/features/rrhh/ui/CompetenciasGestionPanel.tsx"
       - ".agents/rrhh/fase3-brechas-pdi.md"
       - ".agents/testing/rrhh-fase3-brechas-pdi.md"
@@ -47,5 +48,5 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --frozen
-      - run: uv run pytest tests/test_rrhh_competencias_fase1.py tests/test_rrhh_competencias_fase3.py -q
+      - run: uv run pytest tests/test_rrhh_competencias_fase1.py tests/test_rrhh_competencias_fase3.py tests/test_rrhh_perfil_puesto_sin_versiones.py -q
       - run: bash scripts/check_migrations.sh

@@ -15,7 +15,7 @@ export function PerfilPuestoPage({ apiClient, puestoId }: { apiClient: Api; pues
         <div className="rounded-xl bg-brand-50 p-3 text-brand-700"><BookOpen className="h-6 w-6" /></div>
         <div>
           <h1 className="text-xl font-bold text-gray-900">Competencias del puesto</h1>
-          <p className="text-sm text-gray-500">Perfil requerido, versiones, niveles y publicación.</p>
+          <p className="text-sm text-gray-500">Competencias y niveles requeridos para el puesto.</p>
         </div>
       </header>
       <CompetenciasGestionPanel apiClient={apiClient} puestoInicial={puestoId} soloPerfiles />

@@ -11,7 +11,6 @@ import {
   Clock,
   Home,
   Briefcase,
-  GraduationCap,
   BookOpen,
   CalendarDays,
   Award,
