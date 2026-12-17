@@ -43,3 +43,11 @@ def test_profile_api_has_no_version_creation_or_publication():
     assert ("/rrhh/competencias/perfiles", "POST") in routes
     assert ("/rrhh/competencias/perfiles", "GET") in routes
     assert not any(path.endswith("/publicar") for path, _ in routes)
+
+
+def test_main_registers_single_position_profile_model():
+    """El arranque de la app debe usar el modelo vigente, no el versionado."""
+    import main
+
+    assert main.RrhhPerfilPuesto in main.__all_models__
+    assert not hasattr(main, "RrhhVersionPerfilPuesto")
