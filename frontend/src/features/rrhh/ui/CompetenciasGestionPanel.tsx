@@ -79,7 +79,12 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
     onError: (e: Error) => toast.error(e.message),
   });
   const agregar = useMutation({
-    mutationFn: () => apiClient.post('/rrhh/competencias/perfiles/' + perfilId + '/requisitos', { ...requisito, competencia_id: Number(requisito.competencia_id), escala_id: Number(escalaId), nivel_requerido_id: Number(requisito.nivel_requerido_id), peso: Number(requisito.peso) }),
+    mutationFn: () => {
+      const peso = Number(requisito.peso);
+      if (!perfilId || !requisito.competencia_id || !escalaId || !requisito.nivel_requerido_id) throw new Error('Completa competencia, escala y nivel requerido.');
+      if (!Number.isFinite(peso) || peso < 0 || peso > 100) throw new Error('El peso debe estar entre 0 y 100.');
+      return apiClient.post('/rrhh/competencias/perfiles/' + perfilId + '/requisitos', { ...requisito, competencia_id: Number(requisito.competencia_id), escala_id: Number(escalaId), nivel_requerido_id: Number(requisito.nivel_requerido_id), peso });
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'perfil', perfilId] }); toast.success('Competencia agregada al perfil'); setRequisitoOpen(false); },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -89,7 +94,11 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
     onError: (e: Error) => toast.error(e.message),
   });
   const crearEvidencia = useMutation({
-    mutationFn: () => apiClient.post<Evidencia>(`/rrhh/competencias/valoraciones/${valoracionId}/evidencias`, { ...evidencia, fecha_emision: evidencia.fecha_emision || null, fecha_vencimiento: evidencia.fecha_vencimiento || null }),
+    mutationFn: () => {
+      if (!valoracionId || !evidencia.tipo.trim()) throw new Error('Indica el tipo de evidencia.');
+      if (evidencia.fecha_emision && evidencia.fecha_vencimiento && evidencia.fecha_vencimiento < evidencia.fecha_emision) throw new Error('La fecha de vencimiento no puede ser anterior a la emisión.');
+      return apiClient.post<Evidencia>(`/rrhh/competencias/valoraciones/${valoracionId}/evidencias`, { ...evidencia, tipo: evidencia.tipo.trim(), fecha_emision: evidencia.fecha_emision || null, fecha_vencimiento: evidencia.fecha_vencimiento || null });
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'evidencias', valoracionId] }); setEvidencia({ tipo: 'DOCUMENTO', nombre_archivo: '', referencia_documento: '', descripcion: '', fecha_emision: '', fecha_vencimiento: '' }); toast.success('Evidencia registrada'); },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -115,7 +124,13 @@ export function CompetenciasGestionPanel({ apiClient, puestoInicial, soloPerfile
     onError: (e: Error) => toast.error(e.message),
   });
   const actualizar = useMutation({
-    mutationFn: () => apiClient.put('/rrhh/competencias/valoraciones/' + valoracionId, { nivel_id: valoracion.nivel_id ? Number(valoracion.nivel_id) : null, estado_valoracion: valoracion.estado_valoracion, fecha_valoracion: valoracion.fecha_valoracion || null, fuente: valoracion.fuente, observaciones: valoracion.observaciones || null }),
+    mutationFn: () => {
+      if (!valoracionId) throw new Error('No se encontró la valoración que se desea actualizar.');
+      if (valoracion.estado_valoracion === 'VIGENTE' && !valoracion.nivel_id) throw new Error('Selecciona el nivel demostrado para una valoración vigente.');
+      if (!valoracion.fecha_valoracion) throw new Error('Indica la fecha de valoración.');
+      if (!valoracion.fuente.trim()) throw new Error('Indica la fuente de la valoración.');
+      return apiClient.put('/rrhh/competencias/valoraciones/' + valoracionId, { nivel_id: valoracion.nivel_id ? Number(valoracion.nivel_id) : null, estado_valoracion: valoracion.estado_valoracion, fecha_valoracion: valoracion.fecha_valoracion, fuente: valoracion.fuente.trim(), observaciones: valoracion.observaciones.trim() || null });
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'empleado', empleadoId] }); qc.invalidateQueries({ queryKey: ['rrhh', 'competencias', 'historial', empleadoId] }); toast.success('Valoración actualizada y guardada en el historial'); setValoracionId(null); setValoracionOpen(false); },
     onError: (e: Error) => toast.error(e.message),
   });
