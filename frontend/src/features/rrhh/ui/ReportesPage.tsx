@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { PageHeader, useMemo, useState } from 'react';
 import { useCasosUsoRrhh } from './casos-uso-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -37,7 +37,7 @@ import {
   TableRow,
   TableHead,
   TableCell,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
 
 type Pestana = 'evaluaciones' | 'nomina' | 'asistencia' | 'solicitudes';
@@ -128,31 +128,13 @@ export function ReportesPage() {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      {/* Header con icono animado */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-orange-500 to-orange-600 rounded shadow-lg animate-bounce-subtle">
-            <BarChart3 className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex items-baseline flex-wrap">
-            <h1 className="text-xl font-bold text-gray-900">Reportes</h1>
-            <p className="text-sm text-gray-500 ml-3 hidden sm:block">
-              Vista global del módulo: indicadores del día, nómina del mes y
-              reportes exportables
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <Button
-            onClick={() =>
-              queryClient.invalidateQueries({ queryKey: ['rrhh'] })
-            }
-            title="Recargar indicadores y reportes"
-            className={`gap-2 ${GRADIENTE}`}
-          >
-            <RefreshCw className="h-4 w-4" />
-            Actualizar
-          </Button>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><BarChart3 className="h-5 w-5 text-brand-600" />Reportes</span>}
+        subtitle="Vista global del módulo: indicadores del día, nómina del mes y reportes exportables"
+        actions={<Button onClick={() => queryClient.invalidateQueries({ queryKey: ['rrhh'] })} title="Recargar indicadores y reportes" className={`gap-2 ${GRADIENTE}`}><RefreshCw className="h-4 w-4" />Actualizar</Button>}
+      />
+      {/* La navegación de retorno se mantiene en el contexto de reportes. */}
+      <div className="sr-only">
           <Button
             variant="secondary"
             onClick={() => navigate('/rrhh')}
