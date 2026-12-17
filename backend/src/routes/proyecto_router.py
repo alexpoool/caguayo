@@ -50,6 +50,24 @@ async def get_current_user_required(
     return usuario
 
 
+async def get_current_user_required_proyectos(
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+) -> UsuarioInfo:
+    """Auth y grupo del usuario en la base de datos seleccionada."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=401, detail="Token de autenticación requerido"
+        )
+    token = authorization.replace("Bearer ", "")
+    usuario = await get_current_user(db, token)
+    if not usuario:
+        raise HTTPException(
+            status_code=401, detail="Token inválido o expirado"
+        )
+    return usuario
+
+
 async def _exigir_funcionalidad(
     db: AsyncSession, usuario: UsuarioInfo, funcionalidad: str
 ) -> None:
@@ -82,20 +100,18 @@ async def _exigir_funcionalidad(
 async def obtener_clientes_pago(
     q: str = Query("", max_length=100),
     db: AsyncSession = Depends(get_session),
-    db_auth: AsyncSession = Depends(get_auth_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required),
+    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
 ):
-    await _exigir_funcionalidad(db_auth, current_user, "pagos_consultar")
+    await _exigir_funcionalidad(db, current_user, "pagos_consultar")
     return await buscar_clientes(db, q)
 
 
 @router.get("/pagos/monedas")
 async def obtener_monedas_pago(
     db: AsyncSession = Depends(get_session),
-    db_auth: AsyncSession = Depends(get_auth_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required),
+    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
 ):
-    await _exigir_funcionalidad(db_auth, current_user, "pagos_consultar")
+    await _exigir_funcionalidad(db, current_user, "pagos_consultar")
     return await listar_monedas(db)
 
 
@@ -104,20 +120,18 @@ async def obtener_facturas_pendientes_pago(
     id_cliente: int = Query(gt=0),
     id_moneda: int = Query(gt=0),
     db: AsyncSession = Depends(get_session),
-    db_auth: AsyncSession = Depends(get_auth_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required),
+    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
 ):
-    await _exigir_funcionalidad(db_auth, current_user, "pagos_consultar")
+    await _exigir_funcionalidad(db, current_user, "pagos_consultar")
     return await obtener_facturas_pendientes(db, id_cliente, id_moneda)
 
 
 @router.get("/pagos")
 async def obtener_pagos_proyecto(
     db: AsyncSession = Depends(get_session),
-    db_auth: AsyncSession = Depends(get_auth_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required),
+    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
 ):
-    await _exigir_funcionalidad(db_auth, current_user, "pagos_consultar")
+    await _exigir_funcionalidad(db, current_user, "pagos_consultar")
     return await listar_pagos(db)
 
 
@@ -125,10 +139,9 @@ async def obtener_pagos_proyecto(
 async def registrar_pago_proyecto(
     data: PagoProyectoCreate,
     db: AsyncSession = Depends(get_session),
-    db_auth: AsyncSession = Depends(get_auth_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required),
+    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
 ):
-    await _exigir_funcionalidad(db_auth, current_user, "pagos_registrar")
+    await _exigir_funcionalidad(db, current_user, "pagos_registrar")
     try:
         payload = data.model_dump()
         payload["clave_idempotencia"] = str(payload["clave_idempotencia"])
@@ -148,10 +161,9 @@ async def registrar_distribucion_pago(
     id_pago_proyecto: int,
     data: DistribucionPagoCreate,
     db: AsyncSession = Depends(get_session),
-    db_auth: AsyncSession = Depends(get_auth_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required),
+    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
 ):
-    await _exigir_funcionalidad(db_auth, current_user, "pagos_registrar")
+    await _exigir_funcionalidad(db, current_user, "pagos_registrar")
     try:
         payload = data.model_dump()
         return await distribuir_pago(
