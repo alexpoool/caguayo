@@ -110,10 +110,6 @@ const exportarCSV = (
   URL.revokeObjectURL(url);
 };
 
-// Degradado de la página (naranja), siguiendo el patrón de Monedas
-const GRADIENTE =
-  'bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-300';
-
 export function ReportesPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
