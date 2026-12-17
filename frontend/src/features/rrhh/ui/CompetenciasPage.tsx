@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Plus, Search, Layers, MoreHorizontal } from 'lucide-react';
+import { BookOpen, Search, Layers, MoreHorizontal } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Modal, PageHeader } from '@/shared/ui/components';
-import { CompetenciasGestionPanel } from './CompetenciasGestionPanel';
+import { CreateButton, Modal, PageHeader } from '@/shared/ui/components';
 
 type Competencia = { id: number; codigo: string; nombre: string; descripcion?: string | null; tipo: string; familia?: string | null; activo: boolean };
 type Escala = { id: number; nombre: string; tipo: string; descripcion?: string | null };
@@ -55,18 +54,20 @@ export function CompetenciasPage({ apiClient }: { apiClient: Api }) {
     <PageHeader
       title={<span className="inline-flex items-center gap-2"><BookOpen className="h-5 w-5 text-brand-600" />Competencias</span>}
       subtitle="Administra el catálogo de competencias y sus escalas de dominio."
+      actions={<CreateButton label="Nuevo" onClick={() => setFormOpen(true)} />}
     />
 
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[12rem] max-w-md flex-1">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full max-w-md">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <input aria-label="Buscar competencias" placeholder="Buscar por código o nombre..." value={buscar} onChange={e => setBuscar(e.target.value)} className={input + ' pl-9'} />
         </div>
-        <select aria-label="Filtrar por tipo" value={tipo} onChange={e => setTipo(e.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
-          <option value="TODAS">Todas</option><option value="TECNICA">Técnicas</option><option value="CONDUCTUAL">Conductuales</option>
-        </select>
-        <button type="button" onClick={() => setFormOpen(true)} className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white"><Plus className="h-4 w-4" />Nuevo</button>
+        <div className="ml-auto">
+          <select aria-label="Filtrar por tipo" value={tipo} onChange={e => setTipo(e.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
+            <option value="TODAS">Todas</option><option value="TECNICA">Técnicas</option><option value="CONDUCTUAL">Conductuales</option>
+          </select>
+        </div>
       </div>
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
@@ -90,8 +91,6 @@ export function CompetenciasPage({ apiClient }: { apiClient: Api }) {
         </table>
       </div>
     </section>
-
-    <CompetenciasGestionPanel apiClient={apiClient} />
 
     <Modal isOpen={formOpen} onClose={() => { if (!guardar.isPending) setFormOpen(false); }} className="!max-w-2xl">
       <form className="max-h-[min(75vh,48rem)] space-y-5 overflow-y-auto p-6" onSubmit={e => { e.preventDefault(); if (guardar.isPending || !form.codigo.trim() || !form.nombre.trim()) return; guardar.mutate(); }}>
