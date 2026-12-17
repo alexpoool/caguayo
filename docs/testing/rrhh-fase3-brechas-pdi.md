@@ -13,7 +13,7 @@ bash scripts/check_migrations.sh
 - Comprobar resumen de requisitos, cubiertas, brechas y pendientes.
 - Probar escalas numéricas y cualitativas: se compara el orden de nivel.
 - Probar valoración ausente y escala no comparable.
-- Generar PDI y comprobar que queda en BORRADOR con acciones por brecha.
+- Generar PDI y comprobar que queda en BORRADOR con las actividades definidas.
 - Intentar generar otro PDI abierto para la misma versión: debe responder 409.
 - Confirmar que no se matricula al empleado ni se actualiza su competencia.
 
