@@ -27,9 +27,8 @@ porcentaje oculte falta de información.
 ## Generación del PDI
 
 El sistema crea un PDI en estado BORRADOR, vinculado a la versión de perfil
-vigente, y una acción por cada competencia por debajo del nivel requerido o sin
-valoración vigente. Puede asociar el primer curso activo relacionado con esa
-competencia. No matricula al empleado, no aprueba presupuesto y no eleva su
+vigente, con una o más actividades por cada competencia seleccionada por RR.HH.
+Puede asociar el primer curso activo relacionado con esa competencia. No matricula al empleado, no aprueba presupuesto y no eleva su
 competencia al completar un curso. La competencia solo cambia mediante una
 valoración posterior con evidencia y responsable.
 
