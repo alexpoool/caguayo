@@ -15,3 +15,14 @@
 - [ ] PDI nuevo guarda el snapshot del perfil y sus requisitos.
 - [ ] Cambiar el perfil después de crear el PDI no modifica su snapshot.
 - [ ] Ejecutar migración desde `a0903f7c546a` y verificar una sola cabeza Alembic.
+
+## Pantalla Competencias del puesto
+- [ ] Abrir desde un puesto con perfil y comprobar que se muestran todos los requisitos.
+- [ ] Abrir desde un puesto sin perfil: «Nuevo» crea el perfil y abre el formulario de la primera competencia.
+- [ ] Confirmar cabecera: título/descripción izquierda, «Nuevo» derecha; buscador debajo y a la izquierda.
+- [ ] Verificar que el selector excluye competencias ya asignadas.
+- [ ] Cambiar competencia después de seleccionar escala/nivel y verificar que se limpian ambos campos dependientes.
+- [ ] Intentar duplicar por API y comprobar HTTP 409, sin alterar empleados.
+- [ ] Intentar asignar una competencia inactiva y comprobar HTTP 409.
+- [ ] Quitar un requisito: requiere confirmación y conserva historial de empleados.
+- [ ] Diferenciar perfil vacío de búsqueda sin coincidencias y de errores de carga.

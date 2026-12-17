@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel, Field as PField
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -293,14 +294,26 @@ async def crear_perfil(payload: PerfilIn, _user=Depends(permiso), db: AsyncSessi
 @router.post("/perfiles/{perfil_id}/requisitos", status_code=201)
 async def agregar_requisito(perfil_id: int, payload: RequisitoIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
     perfil = await _get(db, RrhhPerfilPuesto, perfil_id)
-    await _get(db, RrhhCompetencia, payload.competencia_id)
+    competencia = await _get(db, RrhhCompetencia, payload.competencia_id)
+    if not competencia.activo:
+        raise HTTPException(409, "No se puede asignar una competencia inactiva")
     escala = await _get(db, RrhhEscalaCompetencia, payload.escala_id)
     nivel = await _get(db, RrhhNivelEscala, payload.nivel_requerido_id)
     if nivel.escala_id != escala.id:
         raise HTTPException(422, "El nivel seleccionado no pertenece a la escala")
+    existente = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
+        RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil_id,
+        RrhhPerfilPuestoCompetencia.competencia_id == payload.competencia_id,
+    ))).first()
+    if existente:
+        raise HTTPException(409, "Esta competencia ya está asignada al perfil del puesto")
     item = RrhhPerfilPuestoCompetencia(perfil_puesto_id=perfil_id, **payload.model_dump())
     db.add(item)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(409, "Esta competencia ya está asignada al perfil del puesto") from exc
     await _sincronizar_empleados_puesto(db, perfil.puesto_id)
     await db.commit()
     await db.refresh(item)

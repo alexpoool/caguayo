@@ -13,3 +13,6 @@ Las acreditaciones y certificaciones registran formación o cualificaciones. No 
 
 ## Plan de Desarrollo Individual
 Cada PDI guarda en `perfil_puesto_snapshot` una copia JSON de los datos del perfil y de sus requisitos al momento de creación. Así, la evolución posterior del perfil del puesto no altera el contexto histórico del plan. Los PDI no actualizan competencias ni generan inscripciones automáticamente.
+
+## Pantalla Competencias del puesto
+La pantalla debe mostrar siempre el perfil cuando se abre con `soloPerfiles`. La cabecera ubica título y descripción a la izquierda y la acción **Nuevo** a la derecha. El buscador va en una fila inferior alineado a la izquierda. El selector de requisitos excluye competencias ya asignadas; la API rechaza duplicados e inactivas con HTTP 409. Cambiar la competencia limpia escala y nivel. La eliminación requiere confirmación. Los estados de carga, error, perfil sin requisitos y búsqueda sin coincidencias se distinguen. La sincronización con empleados conserva las reglas de valoración e historial existentes.
