@@ -87,7 +87,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
   };
 
   /** Catálogo de tipos para el modal de edición de la cabecera. */
-  const { data: tiposEvaluacion = [] } = useQuery({
+  const { data: tiposEvaluacion = [], isLoading: cargandoTipos, isError: errorTipos, refetch: recargarTipos } = useQuery({
     queryKey: ['rrhh', 'catalogos', 'tipos-evaluacion', 'activos'],
     queryFn: () => casosUso.listarTiposEvaluacion({ limit: 500, activo: true }),
   });
@@ -427,7 +427,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
       {/* Modal de edición de periodo, tipo y fechas (cuadrado, sin borde) */}
       <Modal
         isOpen={editarOpen}
-        onClose={() => setEditarOpen(false)}
+        onClose={() => { if (!cabeceraDatosMutation.isPending) setEditarOpen(false); }}
         className="overflow-hidden !rounded-none"
       >
         <div className="sticky top-0 flex items-center gap-3 border-b bg-gradient-to-r from-brand-50 to-brand-100 px-6 py-4">
@@ -436,7 +436,9 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
           </div>
           <h2 className="text-lg font-bold text-gray-900">Editar evaluación</h2>
         </div>
-        <form onSubmit={guardarCabecera} className="space-y-4 px-6 pt-5">
+        <form onSubmit={guardarCabecera} className="max-h-[min(75vh,44rem)] space-y-5 overflow-y-auto px-6 pt-5">
+          <section className="space-y-4">
+          <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Datos de la evaluación</h3><p className="text-xs text-gray-500">Periodo, tipo y fechas que definen el ciclo evaluado.</p></div>
           <div className="space-y-2">
             <Label htmlFor="ev-periodo" className="text-gray-700">
               Periodo
@@ -471,6 +473,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
                   tipo_evaluacion_id: Number(e.target.value),
                 })
               }
+              disabled={cargandoTipos || errorTipos || cabeceraDatosMutation.isPending}
               className={`w-full rounded-md border px-3 py-2 text-sm transition-all duration-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-500 ${
                 cabeceraErrores.tipo_evaluacion_id
                   ? 'border-red-500'
@@ -478,7 +481,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
               }`}
             >
               <option value={0} disabled>
-                Selecciona un tipo
+                {cargandoTipos ? 'Cargando tipos…' : errorTipos ? 'No se pudieron cargar los tipos' : 'Selecciona un tipo'}
               </option>
               {tiposEvaluacion.map((t) => (
                 <option
@@ -489,6 +492,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
                 </option>
               ))}
             </select>
+            {errorTipos && <div className="flex items-center justify-between gap-2 text-xs text-red-600"><span>No se pudo cargar el catálogo de tipos.</span><Button type="button" variant="ghost" size="sm" onClick={() => recargarTipos()}>Reintentar</Button></div>}
             {cabeceraErrores.tipo_evaluacion_id && (
               <p className="flex items-center gap-1 text-xs text-red-600">
                 <AlertCircle className="h-3 w-3" />
@@ -532,6 +536,7 @@ export function EvaluacionDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) 
             </div>
           </div>
 
+          </section>
           <div className="sticky bottom-0 -mx-6 flex items-center justify-end gap-2 border-t bg-white px-6 pb-5 pt-4">
             <Button
               type="button"
