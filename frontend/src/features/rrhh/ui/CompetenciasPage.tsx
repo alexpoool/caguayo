@@ -93,34 +93,36 @@ export function CompetenciasPage({ apiClient }: { apiClient: Api }) {
 
     <CompetenciasGestionPanel apiClient={apiClient} />
 
-    <Modal isOpen={formOpen} onClose={() => setFormOpen(false)} className="!max-w-2xl">
-      <form className="space-y-4 p-6" onSubmit={e => { e.preventDefault(); guardar.mutate(); }}>
-        <h2 className="text-lg font-bold text-gray-900">Nueva competencia</h2>
+    <Modal isOpen={formOpen} onClose={() => { if (!guardar.isPending) setFormOpen(false); }} className="!max-w-2xl">
+      <form className="max-h-[min(75vh,48rem)] space-y-5 overflow-y-auto p-6" onSubmit={e => { e.preventDefault(); if (guardar.isPending || !form.codigo.trim() || !form.nombre.trim()) return; guardar.mutate(); }}>
+        <header><h2 className="text-lg font-bold text-gray-900">Nueva competencia</h2><p className="text-sm text-gray-500">Define su identificación y clasificación.</p></header>
+        <section className="space-y-3"><h3 className="border-b pb-2 text-sm font-semibold text-gray-800">Identificación</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">Código<input required maxLength={30} value={form.codigo} onChange={e => setForm({ ...form, codigo: e.target.value })} className={input} /></label>
           <label className="block text-sm">Nombre<input required value={form.nombre} onChange={e => setForm({ ...form, nombre: e.target.value })} className={input} /></label>
           <label className="block text-sm">Tipo<select value={form.tipo} onChange={e => setForm({ ...form, tipo: e.target.value })} className={input}><option value="TECNICA">Técnica</option><option value="CONDUCTUAL">Conductual</option></select></label>
           <label className="block text-sm">Familia<input value={form.familia} onChange={e => setForm({ ...form, familia: e.target.value })} className={input} /></label>
           <label className="block text-sm sm:col-span-2">Descripción<textarea rows={3} value={form.descripcion} onChange={e => setForm({ ...form, descripcion: e.target.value })} className={input} /></label>
-        </div>
-        <div className="flex justify-end gap-2"><button type="button" onClick={() => setFormOpen(false)} className="rounded-lg border px-4 py-2 text-sm">Cancelar</button><button disabled={guardar.isPending} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Guardar</button></div>
+        </div></section>
+        <footer className="flex justify-end gap-2 border-t pt-4"><button type="button" onClick={() => setFormOpen(false)} disabled={guardar.isPending} className="rounded-lg border px-4 py-2 text-sm">Cancelar</button><button disabled={guardar.isPending || !form.codigo.trim() || !form.nombre.trim()} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{guardar.isPending ? 'Guardando…' : 'Guardar competencia'}</button></footer>
       </form>
     </Modal>
 
-    <Modal isOpen={escalaFormOpen} onClose={() => setEscalaFormOpen(false)} className="!max-w-xl">
-      <form className="space-y-4 p-6" onSubmit={e => { e.preventDefault(); crearEscala.mutate(); }}>
-        <h2 className="text-lg font-bold text-gray-900">Nueva escala</h2>
+    <Modal isOpen={escalaFormOpen} onClose={() => { if (!crearEscala.isPending) setEscalaFormOpen(false); }} className="!max-w-xl">
+      <form className="max-h-[min(75vh,48rem)] space-y-4 overflow-y-auto p-6" onSubmit={e => { e.preventDefault(); if (crearEscala.isPending || !escala.nombre.trim()) return; crearEscala.mutate(); }}>
+        <header><h2 className="text-lg font-bold text-gray-900">Nueva escala</h2><p className="text-sm text-gray-500">Configura el tipo de escala que utilizarán las competencias.</p></header>
+        <section className="space-y-3"><h3 className="border-b pb-2 text-sm font-semibold text-gray-800">Datos de la escala</h3>
         <label className="block text-sm">Nombre<input required value={escala.nombre} onChange={e => setEscala({ ...escala, nombre: e.target.value })} className={input} /></label>
         <label className="block text-sm">Tipo<select value={escala.tipo} onChange={e => setEscala({ ...escala, tipo: e.target.value })} className={input}><option value="NUMERICA">Numérica</option><option value="CUALITATIVA">Cualitativa</option><option value="BINARIA">Binaria</option></select></label>
         <label className="block text-sm">Descripción<textarea rows={2} value={escala.descripcion} onChange={e => setEscala({ ...escala, descripcion: e.target.value })} className={input} /></label>
-        <div className="flex justify-end gap-2"><button type="button" onClick={() => setEscalaFormOpen(false)} className="rounded-lg border px-4 py-2 text-sm">Cancelar</button><button disabled={crearEscala.isPending} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white">Guardar</button></div>
+        </section><footer className="flex justify-end gap-2 border-t pt-4"><button type="button" onClick={() => setEscalaFormOpen(false)} disabled={crearEscala.isPending} className="rounded-lg border px-4 py-2 text-sm">Cancelar</button><button disabled={crearEscala.isPending || !escala.nombre.trim()} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{crearEscala.isPending ? 'Guardando…' : 'Guardar escala'}</button></footer>
       </form>
     </Modal>
 
-    <Modal isOpen={nivelesOpen} onClose={() => setNivelesOpen(false)} className="!max-w-2xl">
+    <Modal isOpen={nivelesOpen} onClose={() => { if (!crearNivel.isPending) setNivelesOpen(false); }} className="!max-w-2xl">
       <div className="space-y-4 p-6">
         <div className="flex items-center gap-3"><Layers className="h-5 w-5 text-brand-700" /><div><h2 className="text-lg font-bold text-gray-900">Niveles de {escalaActiva?.nombre || 'la escala'}</h2><p className="text-sm text-gray-500">Administra los niveles asociados a esta escala.</p></div></div>
-        <form className="grid gap-2 sm:grid-cols-4" onSubmit={e => { e.preventDefault(); crearNivel.mutate(); }}>
+        <form className="grid gap-2 rounded-lg border border-gray-100 p-4 sm:grid-cols-4" onSubmit={e => { e.preventDefault(); if (crearNivel.isPending || !nivel.codigo.trim() || !nivel.etiqueta.trim()) return; crearNivel.mutate(); }}>
           <input required aria-label="Código" placeholder="Código" value={nivel.codigo} onChange={e => setNivel({ ...nivel, codigo: e.target.value })} className={input} />
           <input required aria-label="Etiqueta" placeholder="Etiqueta" value={nivel.etiqueta} onChange={e => setNivel({ ...nivel, etiqueta: e.target.value })} className={input} />
           <input aria-label="Valor" type="number" step="0.01" placeholder="Valor" value={nivel.valor} onChange={e => setNivel({ ...nivel, valor: e.target.value })} className={input} />
