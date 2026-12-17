@@ -77,7 +77,7 @@ export function ContratosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     </Card>
     <EmpleadoContratoFormModal key={editing?.id_contrato ?? (open ? 'new' : 'closed')} open={open} onClose={() => { setOpen(false); setEditing(null); }}
       saving={save.isPending} empleados={empleadoInicial ? empleados.filter(e => e.id === empleadoInicial) : empleados} departamentos={departamentos}
-      puestos={puestos} tiposContrato={tiposContrato} titulo={editing ? 'Editar contrato' : 'Nuevo contrato o renovación'} initial={editing ?? undefined}
+      puestos={puestos} tiposContrato={tiposContrato} titulo={editing ? 'Editar contrato' : 'Nuevo contrato o renovación'} initial={editing ?? undefined} empleadoInicial={empleadoInicial ?? undefined}
       onSubmit={data => save.mutate(data)} />
   </div>;
 }
