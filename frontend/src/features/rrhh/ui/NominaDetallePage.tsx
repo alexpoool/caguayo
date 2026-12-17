@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { PageHeader, useEffect, useMemo, useRef, useState } from 'react';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -294,29 +294,28 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <button
-            type="button"
-            title="Volver al listado"
-            onClick={() => navigate('/rrhh/nomina')}
-            className="mt-1 rounded-md p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold text-gray-900">
-              <Wallet className="h-6 w-6 text-brand-600" />
-              {detalle.descripcion}
-              <span
-                className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
-                  COLOR_ESTADO_NOMINA[detalle.estado]
-                }`}
-              >
-                {ETIQUETA_ESTADO_NOMINA[detalle.estado]}
-              </span>
-            </h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-gray-500">
+      <PageHeader
+        back={<Button variant="ghost" size="sm" onClick={() => navigate('/rrhh/nomina')} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver a nóminas</Button>}
+        title={<span className="inline-flex flex-wrap items-center gap-2"><Wallet className="h-5 w-5 text-brand-600" />{detalle.descripcion}<span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${COLOR_ESTADO_NOMINA[detalle.estado]}`}>{ETIQUETA_ESTADO_NOMINA[detalle.estado]}</span></span>}
+        subtitle={<span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>Periodo {detalle.periodo_nombre || '—'}</span>
+              <span className="text-gray-300">·</span>
+              <span>{fmtFecha(detalle.inicio_periodo)} – {fmtFecha(detalle.fin_periodo)}</span>
+              <span className="text-gray-300">·</span>
+              <span>{detalle.moneda_nombre ?? 'Moneda'}{detalle.moneda_simbolo ? ` (${detalle.moneda_simbolo})` : ''} · Tasa {fmtNumero(detalle.tasa)}</span>
+              <span className="text-gray-300">·</span>
+              <span>Impuesto {fmtNumero(detalle.porcentaje_impuesto)}%</span>
+              {detalle.metodo_pago_nombre && <><span className="text-gray-300">·</span><span>Método {detalle.metodo_pago_nombre}</span></>}
+            </span>}
+        actions={esPreNomina ? <>
+          <Button variant="outline" size="sm" onClick={() => setEditarOpen(true)}><Pencil className="h-4 w-4" />Editar datos</Button>
+          <Button variant="outline" size="sm" onClick={() => guardarMutation.mutate()} disabled={!hayCambios || guardarMutation.isPending || confirmarMutation.isPending} title={hayCambios ? 'Guardar la selección de empleados' : 'No hay cambios en la selección'}>{guardarMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Guardar selección</Button>
+          <Button size="sm" onClick={() => setConfirmarOpen(true)} disabled={seleccion.size === 0 || guardarMutation.isPending || confirmarMutation.isPending} title={seleccion.size === 0 ? 'Añade al menos un empleado para confirmar' : 'Confirmar la nómina y bloquear su edición'}>{confirmarMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}Confirmar nómina</Button>
+        </> : <Button size="sm" variant="outline" onClick={() => navigate(`/rrhh/nomina/${detalle.id}/pagos`)}><Wallet className="h-4 w-4" />Pagos</Button>}
+      />
+      <div className="hidden">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
               <span>Periodo {detalle.periodo_nombre || '—'}</span>
               <span className="text-gray-300">·</span>
               <span>
