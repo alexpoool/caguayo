@@ -29,6 +29,7 @@ export function PagosProyectoPage() {
   const [observaciones, setObservaciones] = useState('');
   const [facturas, setFacturas] = useState<Factura[]>([]);
   const [totalPendiente, setTotalPendiente] = useState(0);
+  const [disponibleNuevoPago, setDisponibleNuevoPago] = useState(0);
   const [pagoActivo, setPagoActivo] = useState<Pago | null>(null);
   const [fechaAplicacion, setFechaAplicacion] = useState(hoy());
   const [aplicaciones, setAplicaciones] = useState<Record<number, string>>({});
@@ -77,17 +78,20 @@ export function PagosProyectoPage() {
     if (!cliente || !moneda) {
       setFacturas([]);
       setTotalPendiente(0);
+      setDisponibleNuevoPago(0);
       return;
     }
     try {
-      const result = await apiClient.get<{ facturas: Factura[]; total_pendiente: string | number }>(
+      const result = await apiClient.get<{ facturas: Factura[]; total_pendiente: string | number; disponible_nuevo_pago: string | number }>(
         '/proyecto/pagos/pendientes', { id_cliente: cliente, id_moneda: moneda },
       );
       setFacturas(result.facturas);
       setTotalPendiente(n(result.total_pendiente));
+      setDisponibleNuevoPago(n(result.disponible_nuevo_pago));
     } catch (error: any) {
       setFacturas([]);
       setTotalPendiente(0);
+      setDisponibleNuevoPago(0);
       toast.error(error.message || 'Error al consultar saldos pendientes.');
     }
   };
@@ -98,7 +102,7 @@ export function PagosProyectoPage() {
       toast.error('Completa cliente, moneda y referencia.');
       return;
     }
-    if (n(monto) <= 0 || n(monto) > totalPendiente) {
+    if (n(monto) <= 0 || n(monto) > disponibleNuevoPago) {
       toast.error('El importe debe ser positivo y no superar el total pendiente.');
       return;
     }
@@ -118,7 +122,7 @@ export function PagosProyectoPage() {
       setMonto('');
       setReferencia('');
       setObservaciones('');
-      await cargarPagos();
+      await Promise.all([cargarPagos(), cargarFacturas(idCliente, idMoneda)]);
     } catch (error: any) {
       toast.error(error.message || 'No se pudo registrar el pago.');
     } finally {
@@ -197,14 +201,14 @@ export function PagosProyectoPage() {
           </div>
           <div className="grid gap-4 md:grid-cols-4">
             <div><label className="mb-1 block text-sm font-medium">Fecha de recepción</label><input type="date" required max={hoy()} value={fecha} onChange={(e) => setFecha(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
-            <div><label className="mb-1 block text-sm font-medium">Importe recibido</label><input type="number" required min="0.01" step="0.01" max={totalPendiente} value={monto} onChange={(e) => setMonto(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
+            <div><label className="mb-1 block text-sm font-medium">Importe recibido</label><input type="number" required min="0.01" step="0.01" max={disponibleNuevoPago} value={monto} onChange={(e) => setMonto(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
             <div><label className="mb-1 block text-sm font-medium">Método de pago</label><input required maxLength={50} value={metodo} onChange={(e) => setMetodo(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
             <div><label className="mb-1 block text-sm font-medium">Referencia obligatoria</label><input required maxLength={100} value={referencia} onChange={(e) => setReferencia(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
           </div>
           <div><label className="mb-1 block text-sm font-medium">Observaciones</label><textarea rows={2} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-50 p-3">
             <div><p className="text-xs uppercase text-gray-500">Total pendiente elegible</p><p className="text-lg font-bold">{monedaSeleccionada?.simbolo || ''} {fmt(totalPendiente)}</p><p className="text-xs text-gray-500">El importe no puede superar esta suma.</p></div>
-            <button type="submit" disabled={guardando || !idCliente || !idMoneda || totalPendiente <= 0} className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{guardando ? 'Guardando…' : 'Registrar pago'}</button>
+            <button type="submit" disabled={guardando || !idCliente || !idMoneda || disponibleNuevoPago <= 0} className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{guardando ? 'Guardando…' : 'Registrar pago'}</button>
           </div>
         </form>
       </section>
