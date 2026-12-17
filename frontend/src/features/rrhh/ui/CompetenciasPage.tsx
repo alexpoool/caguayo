@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Search, Layers, MoreHorizontal } from 'lucide-react';
+import { BookOpen, Plus, Search, Layers, MoreHorizontal } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CreateButton, Modal, PageHeader } from '@/shared/ui/components';
 
