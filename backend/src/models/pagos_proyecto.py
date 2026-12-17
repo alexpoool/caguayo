@@ -1,0 +1,173 @@
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from typing import Optional
+
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    event,
+    text,
+)
+from sqlalchemy.schema import DDL
+from sqlmodel import Field, SQLModel
+
+from src.models.cliente import Cliente  # noqa: F401
+from src.models.contrato import Factura
+from src.models.moneda import Moneda  # noqa: F401
+from src.models.usuarios import Usuario  # noqa: F401
+
+
+# La factura hereda el cliente de su contrato. Se añade a la metadata sin
+# duplicar ni redefinir el modelo mixto de contratos/facturas.
+if "id_cliente" not in Factura.__table__.c:
+    Factura.__table__.append_column(
+        Column(
+            "id_cliente",
+            Integer,
+            ForeignKey("clientes.id_cliente", ondelete="RESTRICT"),
+            nullable=False,
+        )
+    )
+if "id_cliente" not in Factura.__mapper__.attrs:
+    Factura.__mapper__.add_property("id_cliente", Factura.__table__.c.id_cliente)
+
+
+def _sincronizar_cliente_factura(mapper, connection, target):
+    cliente_id = connection.execute(
+        text("SELECT id_cliente FROM contrato WHERE id_contrato = :id"),
+        {"id": target.id_contrato},
+    ).scalar_one_or_none()
+    if cliente_id is None:
+        raise ValueError("No se pudo obtener el cliente del contrato de la factura.")
+    target.id_cliente = cliente_id
+
+
+event.listen(Factura, "before_insert", _sincronizar_cliente_factura)
+event.listen(Factura, "before_update", _sincronizar_cliente_factura)
+
+# En bases nuevas, donde Alembic crea el esquema desde SQLModel.metadata y
+# estampa la cabeza, el trigger también queda instalado.
+event.listen(
+    Factura.__table__,
+    "after_create",
+    DDL(
+        """
+        CREATE OR REPLACE FUNCTION sincronizar_cliente_factura_proyecto()
+        RETURNS trigger AS $$
+        BEGIN
+            SELECT id_cliente INTO NEW.id_cliente
+            FROM contrato WHERE id_contrato = NEW.id_contrato;
+            IF NEW.id_cliente IS NULL THEN
+                RAISE EXCEPTION 'No se pudo obtener el cliente del contrato';
+            END IF;
+            RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql
+        """
+    ).execute_if(dialect="postgresql"),
+)
+event.listen(
+    Factura.__table__,
+    "after_create",
+    DDL(
+        """
+        CREATE TRIGGER trg_factura_cliente_proyecto
+        BEFORE INSERT OR UPDATE OF id_contrato ON factura
+        FOR EACH ROW EXECUTE FUNCTION sincronizar_cliente_factura_proyecto()
+        """
+    ).execute_if(dialect="postgresql"),
+)
+
+
+class PagoProyecto(SQLModel, table=True):
+    __tablename__ = "pago_proyecto"
+    __table_args__ = (
+        CheckConstraint("monto > 0", name="ck_pago_proyecto_monto_positivo"),
+        CheckConstraint(
+            "estado IN ('PENDIENTE_DISTRIBUCION', 'APLICADO', 'ANULADO')",
+            name="ck_pago_proyecto_estado",
+        ),
+        Index("idx_pago_proyecto_cliente_moneda", "id_cliente", "id_moneda"),
+    )
+
+    id_pago_proyecto: Optional[int] = Field(default=None, primary_key=True)
+    id_cliente: int = Field(
+        sa_column=Column(
+            Integer,
+            ForeignKey("clientes.id_cliente", ondelete="RESTRICT"),
+            nullable=False,
+        )
+    )
+    id_moneda: int = Field(
+        sa_column=Column(
+            Integer, ForeignKey("moneda.id_moneda"), nullable=False
+        )
+    )
+    fecha: date = Field(default_factory=date.today)
+    monto: Decimal = Field(
+        sa_column=Column(Numeric(15, 2), nullable=False)
+    )
+    tipo_pago: str = Field(default="TRANSFERENCIA", max_length=50)
+    referencia: str = Field(max_length=100)
+    referencia_normalizada: str = Field(max_length=100, unique=True, index=True)
+    clave_idempotencia: str = Field(max_length=100, unique=True)
+    observaciones: Optional[str] = Field(default=None, sa_column=Column(Text))
+    estado: str = Field(default="PENDIENTE_DISTRIBUCION", max_length=30)
+    id_usuario: int = Field(
+        sa_column=Column(
+            Integer, ForeignKey("usuarios.id_usuario"), nullable=False
+        )
+    )
+    creado_en: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+        ),
+    )
+
+
+class DistribucionPago(SQLModel, table=True):
+    __tablename__ = "distribucion_pago"
+    __table_args__ = (
+        CheckConstraint(
+            "monto_aplicado > 0", name="ck_distribucion_pago_monto_positivo"
+        ),
+        Index("idx_distribucion_pago_factura", "id_factura"),
+        Index("idx_distribucion_pago_pago", "id_pago_proyecto"),
+    )
+
+    id_distribucion: Optional[int] = Field(default=None, primary_key=True)
+    id_pago_proyecto: int = Field(
+        sa_column=Column(
+            Integer,
+            ForeignKey("pago_proyecto.id_pago_proyecto", ondelete="RESTRICT"),
+            nullable=False,
+        )
+    )
+    id_factura: int = Field(
+        sa_column=Column(
+            Integer, ForeignKey("factura.id_factura", ondelete="RESTRICT"), nullable=False
+        )
+    )
+    monto_aplicado: Decimal = Field(
+        sa_column=Column(Numeric(15, 2), nullable=False)
+    )
+    fecha_aplicacion: date = Field(default_factory=date.today)
+    id_usuario: int = Field(
+        sa_column=Column(
+            Integer, ForeignKey("usuarios.id_usuario"), nullable=False
+        )
+    )
+    creado_en: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+        ),
+    )
