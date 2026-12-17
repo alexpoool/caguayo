@@ -30,3 +30,8 @@
 - El selector de altas solo ofrece competencias activas que aún no estén asignadas. Cambiar la competencia limpia escala y nivel.
 - La API rechaza competencias duplicadas o inactivas con HTTP 409. La pantalla confirma antes de quitar un requisito y diferencia carga, error, perfil vacío y búsqueda sin coincidencias.
 - Al agregar o quitar requisitos se conserva la sincronización: nuevas no evaluadas, compartidas conservadas y retiradas inactivas con historial.
+
+## Ubicación del catálogo maestro
+- El catálogo maestro de competencias y sus escalas se administra en **Administración → RRHH → Competencias**.
+- La pantalla del catálogo no gestiona competencias del puesto ni valoraciones de empleados; esas operaciones se realizan desde las fichas de puestos y empleados.
+- La ruta anterior `/rrhh/competencias` se conserva como redirección a Administración. El acceso al catálogo usa la funcionalidad centralizada `rrhh_catalogos`.
