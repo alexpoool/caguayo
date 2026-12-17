@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CreditCard, Search, RefreshCw, ArrowRight, CheckCircle2, Clock3 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
@@ -40,7 +40,7 @@ export function PagosProyectoPage() {
   const [claveDistribucion, setClaveDistribucion] = useState(() => crypto.randomUUID());
 
   const totalSeleccionado = useMemo(
-    () => Object.values(aplicaciones).reduce((s, v) => s + n(v), 0),
+    () => Object.values(aplicaciones).reduce((s, v) => s + Math.round(n(v) * 100), 0) / 100,
     [aplicaciones],
   );
 
@@ -99,7 +99,7 @@ export function PagosProyectoPage() {
     }
   };
 
-  const registrar = async (event: React.FormEvent) => {
+  const registrar = async (event: FormEvent) => {
     event.preventDefault();
     if (!idCliente || !idMoneda || !referencia.trim()) {
       toast.error('Completa cliente, moneda y referencia.');
