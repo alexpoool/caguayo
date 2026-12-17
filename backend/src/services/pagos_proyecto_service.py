@@ -1,4 +1,5 @@
 from datetime import date
+import json
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
@@ -37,6 +38,32 @@ async def _bloquear_cliente_moneda(
     await db.execute(
         text("SELECT pg_advisory_xact_lock(hashtext(:clave))"),
         {"clave": clave},
+    )
+
+async def _registrar_auditoria(
+    db: AsyncSession,
+    id_pago_proyecto: int,
+    accion: str,
+    detalle: dict,
+    id_usuario: int,
+) -> None:
+    await db.execute(
+        text(
+            """
+            INSERT INTO auditoria_pago_proyecto (
+                id_pago_proyecto, accion, detalle, id_usuario
+            )
+            VALUES (
+                :id_pago, :accion, CAST(:detalle AS jsonb), :id_usuario
+            )
+            """
+        ),
+        {
+            "id_pago": id_pago_proyecto,
+            "accion": accion,
+            "detalle": json.dumps(detalle, ensure_ascii=False, default=str),
+            "id_usuario": id_usuario,
+        },
     )
 
 
@@ -286,6 +313,20 @@ async def crear_pago(
                 },
             )
         ).mappings().one()
+        await _registrar_auditoria(
+            db,
+            inserted["id_pago_proyecto"],
+            "PAGO_REGISTRADO",
+            {
+                "id_cliente": data["id_cliente"],
+                "id_moneda": data["id_moneda"],
+                "fecha": data["fecha"].isoformat(),
+                "monto": format(amount, ".2f"),
+                "referencia": reference,
+                "tipo_pago": data["tipo_pago"],
+            },
+            id_usuario,
+        )
         await db.commit()
         return dict(inserted)
     except Exception:
@@ -437,6 +478,25 @@ async def distribuir_pago(
                 """
             ),
             {"estado": status, "id": id_pago_proyecto},
+        )
+        await _registrar_auditoria(
+            db,
+            id_pago_proyecto,
+            "PAGO_DISTRIBUIDO",
+            {
+                "aplicaciones": [
+                    {
+                        "id_factura": id_factura,
+                        "monto_aplicado": format(amount, ".2f"),
+                    }
+                    for id_factura, amount in normalized_items
+                ],
+                "fecha_aplicacion": fecha_aplicacion.isoformat(),
+                "total_aplicado_acumulado": format(applied_after, ".2f"),
+                "pendiente_aplicar": format(pending_after, ".2f"),
+                "estado": status,
+            },
+            id_usuario,
         )
         await db.commit()
         return {
