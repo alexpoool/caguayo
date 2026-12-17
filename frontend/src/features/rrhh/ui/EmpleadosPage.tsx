@@ -1353,57 +1353,30 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
         createPortal(
           <div
             ref={menuRef}
-            className="fixed z-50 w-56 overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl animate-fade-in"
+            className="fixed z-50 w-60 overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl animate-fade-in"
             style={{ top: menu.y, left: menu.x }}
           >
-            <button
-              type="button"
-              onClick={() => {
-                setMenu(null);
-                navigate(`/rrhh/objetivos?empleado_id=${menu.id}`);
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-rose-50 hover:text-rose-700"
-            >
-              <Target className="h-4 w-4 text-rose-600" />
-              Objetivos
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenu(null);
-                navigate(`/rrhh/evaluaciones?empleado_id=${menu.id}`);
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700"
-            >
-              <ClipboardCheck className="h-4 w-4 text-emerald-600" />
-              Evaluaciones
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenu(null);
-                navigate(
-                  `/rrhh/movimientos?empleado_id=${menu.id}&tipo=bonificaciones`
-                );
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-green-50 hover:text-green-700"
-            >
-              <PlusCircle className="h-4 w-4 text-green-600" />
-              Bonificaciones
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenu(null);
-                navigate(
-                  `/rrhh/movimientos?empleado_id=${menu.id}&tipo=deducciones`
-                );
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-red-50 hover:text-red-700"
-            >
-              <MinusCircle className="h-4 w-4 text-red-600" />
-              Deducciones
-            </button>
+            {[
+              { label: 'Contrato', icon: FileText, to: `/rrhh/contratos?empleado_id=${menu.id}` },
+              { label: 'Deducciones', icon: MinusCircle, to: `/rrhh/movimientos?empleado_id=${menu.id}&tipo=deducciones` },
+              { label: 'Bonificaciones', icon: PlusCircle, to: `/rrhh/movimientos?empleado_id=${menu.id}&tipo=bonificaciones` },
+              { label: 'PDI', icon: Target, to: `/rrhh/capacitacion/pdi?empleado_id=${menu.id}` },
+              { label: 'Competencias', icon: BadgeCheck, to: `/rrhh/empleados/${menu.id}/competencias` },
+              { label: 'Certificaciones', icon: BadgeCheck, to: `/rrhh/capacitacion/certificaciones?empleado_id=${menu.id}` },
+            ].map(({ label, icon: Icon, to }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => {
+                  setMenu(null);
+                  navigate(to);
+                }}
+                className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-brand-50 hover:text-brand-700"
+              >
+                <Icon className="h-4 w-4 text-brand-600" />
+                {label}
+              </button>
+            ))}
           </div>,
           document.body
         )}
