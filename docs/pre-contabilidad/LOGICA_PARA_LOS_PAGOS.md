@@ -371,3 +371,107 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 - **2026-12-17:** aprobado que un pago pueda registrarse sin aplicaciones a facturas; el importe no aplicado queda reflejado como anticipo en la traza bancaria del cliente y su aplicación posterior no genera una nueva entrada de dinero.
 - **2026-12-17:** aprobada la presentación separada en la traza bancaria de los pagos recibidos, el saldo disponible como anticipo por moneda y las aplicaciones, que se muestran como asignaciones del dinero recibido y no como nuevas entradas.
 - **2026-12-17:** aprobado que cualquier error en cualquier dato de un pago ya registrado se corrija anulando el pago original, revirtiendo sus aplicaciones, registrando la devolución total en la moneda original y creando un nuevo pago independiente con una referencia nueva y única. No se editará ni reasignará el registro original; la corrección de aplicaciones queda fuera del alcance.
+
+
+## 10. Decisiones aprobadas: precisión, fechas, métodos de pago y auditoría
+
+Esta sección complementa y prevalece sobre cualquier propuesta o estado pendiente anterior que contradiga estas decisiones.
+
+### 10.1. Precisión monetaria (aprobada)
+
+1. Todos los importes del módulo de pagos se manejarán con exactamente dos cifras decimales.
+2. La regla alcanza pagos recibidos, aplicaciones, anticipos/importes no aplicados, devoluciones, entregas parciales, saldos y movimientos de la traza bancaria.
+3. En PostgreSQL se utilizarán tipos decimales exactos, como `NUMERIC`, evitando `FLOAT` y `REAL` para importes financieros.
+4. Las operaciones deberán validar y conservar la precisión de dos decimales. No se introducen tolerancias adicionales en esta decisión.
+
+### 10.2. Fechas de negocio y períodos (aprobado)
+
+1. Se distingue la fecha de negocio introducida por el usuario de la fecha/hora técnica generada automáticamente por el servidor.
+2. Se permiten fechas de negocio anteriores a la fecha actual siempre que correspondan a un período contable abierto.
+3. No se permite registrar un pago con fecha de recepción futura.
+4. Se bloquean las operaciones cuya fecha de negocio pertenezca a un período contable cerrado.
+5. La regla de períodos cerrados se aplica a las fechas de recepción de pagos, aplicaciones y devoluciones.
+6. La fecha/hora técnica de creación y los eventos posteriores se conservan automáticamente y no se sustituyen por la fecha de negocio.
+7. Una operación registrada hoy con fecha de negocio anterior conserva ambas fechas, de modo que se puede conocer cuándo ocurrió económicamente y cuándo fue introducida en el sistema.
+8. No se establece en esta decisión un procedimiento de excepción para operar dentro de períodos cerrados.
+
+### 10.3. Método de pago: reutilización del sistema actual (aprobado)
+
+1. No se creará por ahora un catálogo nuevo de métodos de pago ni se incorporarán nuevos valores por decisión de esta especificación.
+2. Se conservará el mecanismo que utiliza actualmente Caguayo: el campo `tipo_pago` de texto, con el valor predeterminado `TRANSFERENCIA`.
+3. La implementación del nuevo modelo de pagos deberá mantener compatibilidad con los valores y usos existentes, sin inventar ni imponer un catálogo distinto.
+4. El método de pago se mantiene como dato separado de la moneda, la referencia del pago y la cuenta bancaria relacionada.
+5. Cualquier cambio futuro del catálogo o de los valores admitidos requerirá una decisión funcional específica.
+
+### 10.4. Auditoría contable y trazabilidad (aprobado)
+
+Se adopta la recomendación de mantener un historial de auditoría separado de los datos operativos del pago. La auditoría debe permitir reconstruir quién hizo qué, cuándo, sobre qué operación, con qué datos y con qué resultado.
+
+**A. Datos mínimos del evento de auditoría**
+
+Cada evento debe conservar, como mínimo:
+
+- Identificador único del evento.
+- Identificador y tipo de la entidad afectada (pago, devolución, entrega de devolución u otro registro perteneciente al alcance de pagos).
+- Tipo de evento/acción realizada.
+- Usuario autenticado responsable; cuando corresponda, actor técnico claramente identificado.
+- Fecha y hora técnica generada por el servidor.
+- Fecha de negocio de la operación, cuando exista.
+- Datos anteriores y posteriores relevantes para comprender el cambio, evitando duplicar innecesariamente información sensible.
+- Motivo, razón u observación obligatoria cuando la regla de negocio lo exija.
+- Resultado de la operación: completada, rechazada o fallida.
+- Referencias a las operaciones relacionadas (pago original, anulación, devolución, entrega, referencia duplicada o intento relacionado).
+- Identificador de correlación/idempotencia cuando sea necesario para reconstruir una solicitud y sus reintentos.
+
+**B. Eventos que deben auditarse**
+
+Como mínimo:
+
+- Registro de un pago y resultado de la operación.
+- Rechazo por referencia de pago ya existente.
+- Detección de posible duplicado y datos de la coincidencia identificada.
+- Decisión de cancelar o continuar ante una posible coincidencia; si continúa, guardar la justificación obligatoria.
+- Intentos repetidos de una solicitud idempotente y respuesta asociada, sin crear entradas financieras duplicadas.
+- Anulación del pago, razón, usuario y resultado.
+- Registro de la devolución total vinculada a la anulación.
+- Creación de cada entrega/intentona de devolución y su resultado (exitosa o fallida), conservando los intentos fallidos.
+- Cambios del estado general de la devolución y validaciones de coherencia.
+- Cambios de estado del pago y demás acciones que alteren su ciclo de vida.
+- Acciones de consulta o exportación solo cuando una obligación de control o seguridad lo requiera; no se impone aquí una auditoría indiscriminada de cada lectura.
+
+**C. Integridad y protección del historial**
+
+1. Los eventos de auditoría no se borran ni se sobrescriben como consecuencia de una corrección del pago.
+2. La aplicación no ofrecerá operaciones ordinarias para modificar o eliminar eventos históricos.
+3. Las correcciones se reflejarán mediante nuevos eventos y operaciones compensatorias relacionadas, conservando el registro original.
+4. Los eventos se generarán dentro de la misma transacción que la operación financiera cuando formen parte de su resultado atómico. Si falla la operación, no debe quedar un evento que afirme falsamente que se completó.
+5. Los intentos rechazados o fallidos que deban auditarse se conservarán con resultado explícito, sin crear movimientos financieros que no ocurrieron.
+6. Se registrará siempre el usuario responsable a partir de la identidad autenticada del backend; no se confiará en un identificador de usuario enviado libremente por el cliente.
+7. La consulta del historial estará protegida por permisos y deberá permitir reconstruir cronológicamente la historia de cada pago y sus operaciones relacionadas.
+8. Los comprobantes y documentos justificativos, cuando se incorporen, se vincularán mediante identificadores y metadatos; la auditoría registrará su incorporación o cambio sin guardar el contenido binario dentro del evento.
+9. El acceso a datos de auditoría y su retención deberán respetar las políticas de seguridad, protección de información y conservación documental de la organización.
+
+**D. Separación de responsabilidades de datos**
+
+- **Pago:** conserva los datos operativos actuales del registro y su estado vigente.
+- **Evento de auditoría:** conserva la secuencia histórica e inmutable de acciones y resultados.
+- **Traza bancaria del cliente:** conserva los movimientos financieros y sus relaciones, permitiendo reconstruir entradas, aplicaciones, anticipos y salidas.
+- **Comprobantes/evidencias:** se almacenan como documentos vinculados, con sus propios controles de acceso y metadatos.
+
+La auditoría no sustituye la traza bancaria: la primera explica las acciones y responsabilidades; la segunda representa los movimientos financieros. Tampoco se deben contar eventos de auditoría como movimientos monetarios.
+
+**E. Límites**
+
+Estas decisiones especifican la información y los controles que deberá soportar el diseño. No autorizan todavía cambios en código, migraciones ni escrituras en bases de datos reales o compartidas. La implementación deberá diseñarse y probarse en un entorno PostgreSQL desechable y aislado conforme a las restricciones generales del proyecto.
+
+### 10.5. Actualización del estado de decisiones
+
+Quedan aprobados:
+- Precisión monetaria de dos decimales para todos los importes del módulo.
+- Fechas anteriores permitidas solo en períodos abiertos.
+- Prohibición de fecha futura para la recepción de pagos.
+- Bloqueo de operaciones con fecha perteneciente a períodos cerrados.
+- Conservación separada de fecha de negocio y fecha/hora técnica.
+- Continuidad del campo/mecanismo actual `tipo_pago`, sin crear un catálogo nuevo.
+- Auditoría separada, cronológica, protegida y vinculada a las operaciones, con los datos y eventos descritos en esta sección.
+
