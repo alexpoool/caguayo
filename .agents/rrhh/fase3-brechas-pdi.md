@@ -12,8 +12,8 @@ individual. La comparación se realiza contra la versión vigente del perfil.
 - Una escala incompatible no se interpreta como una brecha numérica.
 - La cobertura se calcula sobre requisitos comparables; no compara cursos con
   competencias ni acredita competencias automáticamente.
-- La generación del PDI crea un borrador y una acción por cada brecha o requisito
-  sin valoración vigente. No aprueba gastos ni inscribe empleados.
+- La generación del PDI crea un borrador y las actividades que RR.HH. define para
+  cada competencia seleccionada con brecha o sin valoración. No aprueba gastos ni inscribe empleados.
 - Cada PDI generado conserva la versión de perfil que originó las acciones.
 - No se permite duplicar un PDI abierto para el mismo empleado y versión.
 
