@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { PageHeader, useState } from 'react';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -29,7 +29,7 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
 
 const fmtMoneda = (v: number | string | null | undefined) =>
@@ -120,27 +120,11 @@ export function PagosResultadoPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="rounded bg-gradient-to-br from-brand-500 to-brand-600 p-2 shadow-lg">
-            <Target className="h-5 w-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">
-              Pago por resultado
-            </h1>
-            <p className="text-sm text-gray-500">
-              Reparte un monto entre los empleados evaluados en un periodo.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <CreateButton
-            label="Nuevo pago"
-            onClick={() => navigate('/rrhh/pagos-resultado/nuevo')}
-          />
-        </div>
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><Target className="h-5 w-5 text-brand-600" />Pago por resultado</span>}
+        subtitle="Reparte un monto entre los empleados evaluados en un periodo."
+        actions={<CreateButton label="Nuevo pago" onClick={() => navigate('/rrhh/pagos-resultado/nuevo')} />}
+      />
 
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>
