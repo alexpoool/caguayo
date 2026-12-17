@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { BadgeCheck, RefreshCw } from 'lucide-react';
 import { Button, PageHeader } from '@/shared/ui/components';
 import { CompetenciasGestionPanel } from './CompetenciasGestionPanel';
+import { EmpleadoBackButton } from './EmpleadoBackButton';
 
 type Api = {
   get<T>(path: string, params?: Record<string, unknown>): Promise<T>;
@@ -55,6 +56,8 @@ export function CompetenciasEmpleadoPage({ apiClient }: { apiClient: Api }) {
         title={<span className="inline-flex items-center gap-2"><BadgeCheck className="h-5 w-5 text-brand-600" />Competencias del empleado</span>}
         subtitle="Niveles demostrados, evidencias, historial y análisis de brechas."
         actions={
+          <div className="flex flex-wrap items-center gap-2">
+          <EmpleadoBackButton />
           <Button
             type="button"
             variant="outline"
@@ -65,6 +68,7 @@ export function CompetenciasEmpleadoPage({ apiClient }: { apiClient: Api }) {
             <RefreshCw className={`h-4 w-4 ${sincronizar.isPending ? 'animate-spin' : ''}`} />
             {sincronizar.isPending ? 'Sincronizando…' : 'Sincronizar competencias'}
           </Button>
+          </div>
         }
       />
       <CompetenciasGestionPanel
