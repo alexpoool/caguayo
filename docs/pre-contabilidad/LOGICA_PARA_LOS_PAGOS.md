@@ -110,8 +110,12 @@ La definición exacta de redondeos y tolerancias monetarias deberá ser coherent
 10. No se permite anular dos veces el mismo pago.
 11. La anulación y sus efectos financieros deben realizarse de forma atómica: o se registran todos los movimientos y reversiones correspondientes, o no se registra ninguno.
 12. La devolución debe quedar identificada como salida de dinero hacia el cliente, no como un nuevo pago recibido.
+13. **Al anular un pago se revierten todas sus aplicaciones**, no solo una parte. Los saldos pendientes de todas las facturas afectadas deben restablecerse por los importes revertidos.
+14. **La devolución que se registra por la anulación corresponde al importe total originalmente recibido**, incluyendo tanto lo que se había aplicado a facturas como lo que permanecía sin aplicar (anticipo).
+15. La anulación, la reversión de todas las aplicaciones y el registro de la devolución total deben formar una única operación atómica. Si falla cualquiera de sus partes, no debe quedar aplicada parcialmente.
+16. La devolución total debe quedar vinculada al pago original y a la anulación. No se crearán varias devoluciones independientes para representar cada aplicación revertida.
 
-La política para los casos en que el dinero no haya sido devuelto materialmente todavía deberá concretarse: el sistema no debe afirmar que se efectuó una devolución real si solo se autorizó o registró la anulación. Se deberá distinguir el registro de la obligación/acción de devolver del estado de devolución efectivamente ejecutada.
+**Estado material de la devolución:** si el dinero todavía no se ha entregado al cliente, la devolución queda registrada como pendiente de ejecución. Solo se marcará como ejecutada cuando exista confirmación de que la salida de dinero se realizó materialmente. Registrar la anulación o la obligación de devolver no equivale a afirmar que el cliente ya recibió el dinero.
 
 ### 3.8. Concurrencia y transacciones
 
@@ -264,7 +268,7 @@ Las siguientes medidas se proponen para aprobación:
 |---|---|
 | Política comercial de anticipos frente al cliente | Pendiente |
 | Permisos y condiciones para anular pagos | Pendiente de definición por los usuarios |
-| Estados de la devolución (registrada, pendiente, ejecutada, fallida, etc.) | Pendiente |
+| Estados de la devolución (registrada, pendiente, ejecutada, fallida, etc.) | Pendiente de completar el catálogo; aprobados los estados pendiente y ejecutada y su significado |
 | Política de bloqueo/excepción para posibles duplicados | Pendiente |
 | Reglas de fechas anteriores/futuras y períodos cerrados | Pendiente |
 | Precisión, redondeo y tolerancias por moneda | Pendiente de especificación monetaria |
@@ -292,7 +296,7 @@ El historial financiero del cliente muestra la entrada de 2 000 CUP, las dos apl
 
 Si posteriormente se aplican 300 CUP del anticipo a otra factura elegible del mismo cliente y en CUP, el anticipo disponible pasa a 200 CUP. No se registra otro pago recibido.
 
-Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, revertir las aplicaciones relacionadas y generar el movimiento de devolución al cliente, vinculado al pago original y reflejado en el historial financiero. La devolución material debe quedar identificada con su estado real.
+Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, revertir todas las aplicaciones (1 000 CUP y 500 CUP), restablecer los saldos de ambas facturas y registrar una única devolución por los 2 000 CUP completos, incluidos los 500 CUP que permanecían como anticipo. La devolución queda vinculada al pago original. Si el dinero aún no se entregó, su estado será pendiente; solo pasará a ejecutada cuando se confirme la devolución material.
 
 ## 8. Límites y orden de trabajo
 
@@ -312,6 +316,7 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 - **2026-12-17:** aprobado conservar el importe sobrante como anticipo no aplicado; su tratamiento comercial queda pendiente.
 - **2026-12-17:** aprobada la regla de facturas elegibles: emitidas, activas, no anuladas y con saldo pendiente; prefacturas excluidas.
 - **2026-12-17:** aprobado que los pagos registrados no se eliminen físicamente y que su anulación exija razón y genere un movimiento de devolución al cliente.
+- **2026-12-17:** aprobada la regla de anulación total: revertir todas las aplicaciones del pago y registrar una devolución por el importe total recibido, incluyendo el anticipo no aplicado. La devolución queda pendiente hasta confirmar su ejecución material.
 - **2026-12-17:** aprobada la necesidad de proteger las operaciones frente a concurrencia mediante transacciones atómicas.
 - **2026-12-17:** aprobada la incorporación de un historial financiero por cliente con entradas, aplicaciones, anticipos y salidas.
 - **2026-12-17:** acordado que las fechas de negocio las introduce el usuario, conservando además marcas técnicas de auditoría.
