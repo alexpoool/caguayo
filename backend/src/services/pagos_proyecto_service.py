@@ -6,6 +6,9 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Registra los modelos del módulo en SQLModel.metadata.
+from src.models.pagos_proyecto import PagoProyecto, DistribucionPago  # noqa: F401
+
 
 CENTAVO = Decimal("0.01")
 
