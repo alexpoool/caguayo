@@ -192,6 +192,7 @@ const RUTAS_BASE: RutaConfig[] = [
 
   // Administración
   { path: '/administracion', modulo: 'administracion', funcionalidades: FUNCIONALIDADES_POR_MODULO.administracion, exact: true },
+  { path: '/configuracion/rrhh/competencias', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
   { path: '/configuracion/rrhh', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
   { path: '/configuracion', modulo: 'administracion', funcionalidades: ['configuracion'] },
   { path: '/monedas', modulo: 'administracion', funcionalidades: ['monedas'] },
