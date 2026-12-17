@@ -40,6 +40,7 @@ def test_distribucion_no_repite_una_factura_en_la_misma_operacion():
     with pytest.raises(ValidationError):
         DistribucionPagoCreate(
             fecha_aplicacion=date(2026, 12, 17),
+            clave_idempotencia=uuid4(),
             aplicaciones=[
                 {"id_factura": 10, "monto_aplicado": "5.00"},
                 {"id_factura": 10, "monto_aplicado": "2.00"},
