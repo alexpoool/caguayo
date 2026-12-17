@@ -470,7 +470,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     <div className="space-y-4 animate-fade-in-up">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-xl font-bold text-gray-900">Empleados</h1><p className="text-sm text-gray-500">Ficha del personal, sus asignaciones y su estado</p></div>
-        <CreateButton label="Nuevo empleado" onClick={handleNuevo} />
+        <CreateButton label="Nuevo empleado" onClick={handleNuevo}  className="ml-auto" />
       </header>
 
       <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
@@ -523,7 +523,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 <p className="text-sm mb-4">
                   {searchTerm ? 'Prueba con otro término' : 'Comience creando un empleado nuevo'}
                 </p>
-                <CreateButton label="Nuevo empleado" onClick={handleNuevo} />
+                <CreateButton label="Nuevo empleado" onClick={handleNuevo}  className="ml-auto" />
               </div>
             ) : (
               <>

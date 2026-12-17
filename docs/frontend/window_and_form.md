@@ -20,6 +20,15 @@ Toda pantalla de listado debe mantener este orden, salvo que el proceso funciona
 5. **Contenido:** tabla en escritorio/tablet y tarjetas legibles en móvil. No forzar una tabla ancha en teléfonos.
 6. **Estados:** carga, error recuperable, resultado vacío, búsqueda sin coincidencias y carga adicional, según corresponda.
 
+## 1.1 Distribución obligatoria de cabeceras y controles
+En todas las pantallas de listado y gestión (incluido RRHH):
+- La cabecera presenta **título y descripción alineados a la izquierda**.
+- La acción principal de alta se ubica en esa cabecera, alineada a la derecha. Su texto visible es exclusivamente **«Nuevo»**; no añadir el nombre del registro.
+- Debajo de la cabecera se presenta una fila independiente de controles: **buscador a la izquierda** y **filtros a la derecha**. Si no existen filtros, el buscador conserva la alineación izquierda.
+- La fila de controles no debe mezclar el botón principal «Nuevo» con el buscador ni con los filtros.
+- En móvil permitir que los elementos se adapten o envuelvan sin cambiar su orden ni perder alineación lógica.
+- En pestañas o subprocesos, «Nuevo» crea el elemento principal de la vista activa. Las acciones secundarias conservan su verbo y contexto (ej.: «Asignar instructor», «Agregar actividad», «Registrar asistencia»).
+
 ## 2. Comportamiento del listado
 - Mostrar solo columnas útiles para identificar y gestionar el registro; evitar saturación.
 - Mantener acciones por fila claras: abrir/ver detalle, editar, eliminar y opciones relacionadas.
@@ -87,7 +96,8 @@ No concentrar consultas, reglas de negocio y toda la interfaz en un único compo
 - No dejar botones sin acción, formularios sin validación o estados vacíos sin explicación.
 
 ## 9. Lista de aceptación
-- [ ] Cabecera, título y acción principal siguen el patrón común.
+- [ ] Título y descripción están a la izquierda; «Nuevo» está a la derecha y su texto es exactamente ese.
+- [ ] En una fila inferior, el buscador está a la izquierda y los filtros a la derecha.
 - [ ] Búsqueda y filtros funcionan y pueden limpiarse.
 - [ ] Tabla y tarjetas móviles muestran la misma información esencial.
 - [ ] Carga, error y vacío están resueltos.

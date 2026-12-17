@@ -558,7 +558,7 @@ function TablaMovimientos({
               label={`Nueva ${cfg.etiqueta.toLowerCase()}`}
               onClick={abrirNuevo}
               size="sm"
-            />
+             className="ml-auto" />
             <FilterModal
               isOpen={filterOpen}
               onClose={() => setFilterOpen(false)}

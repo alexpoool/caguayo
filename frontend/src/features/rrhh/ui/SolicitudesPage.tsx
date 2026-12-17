@@ -69,7 +69,7 @@ export function SolicitudesPage() {
       <PageHeader
         title={<span className="inline-flex items-center gap-2"><ClipboardList className="h-5 w-5 text-brand-600" />Solicitudes</span>}
         subtitle="Vacaciones y permisos: solicitud, aprobación y calendario de equipo"
-        actions={pestana === 'solicitudes' ? <CreateButton label="Nueva solicitud" onClick={() => setModalCrear(true)} /> : undefined}
+        actions={pestana === 'solicitudes' ? <CreateButton label="Nuevo" onClick={() => setModalCrear(true)} /> : undefined}
       />
 
       <div className="flex gap-1 border-b border-gray-200">

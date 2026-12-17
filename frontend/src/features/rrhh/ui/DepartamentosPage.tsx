@@ -194,7 +194,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
           />
         </div>
         <FilterButton onClick={() => { setDraftFiltroEstado(filtroEstado); setFilterOpen(true); }} active={filtroEstado !== 'todos'} />
-        <CreateButton label="Nuevo departamento" onClick={handleNuevo} size="sm" />
+        <CreateButton label="Nuevo departamento" onClick={handleNuevo} size="sm"  className="ml-auto" />
       </div>
       <FilterModal
         isOpen={filterOpen}
