@@ -123,10 +123,12 @@ La definición exacta de redondeos y tolerancias monetarias deberá ser coherent
 2. Se permite registrar una o varias entregas parciales vinculadas a esa única devolución.
 3. Cada entrega debe conservar, como mínimo, importe, moneda, fecha de ejecución introducida por el usuario, fecha/hora técnica, medio o método, referencia si existe, observaciones y usuario responsable.
 4. El total acumulado de las entregas ejecutadas no puede superar el importe total de la devolución.
-5. Mientras el acumulado ejecutado sea cero, el estado será **Pendiente**; cuando sea mayor que cero y menor que el total, será **Parcialmente ejecutada**; cuando alcance exactamente el total, será **Ejecutada**.
-6. El saldo pendiente de devolución será el importe total menos la suma de las entregas efectivamente ejecutadas.
-7. Cada entrega debe registrarse de forma atómica y no podrá duplicarse por reintentos. No se marcará como ejecutada una entrega que solo esté planificada o registrada como obligación.
-8. No se crearán devoluciones independientes por cada entrega parcial: todas las entregas pertenecen a la devolución total originada por la anulación del pago.
+5. **El usuario administra el estado de cada intento de entrega** e indica expresamente si se ejecutó correctamente. El sistema no debe dar por realizada una devolución solo porque se haya registrado o planificado una entrega, ni inferir automáticamente su éxito mediante una integración externa.
+6. Una entrega marcada por el usuario como ejecutada correctamente se contabiliza en el total efectivamente devuelto. Una entrega marcada como fallida no incrementa ese total y conserva su registro como intento fallido.
+7. El usuario administra también el estado general de la devolución: **Pendiente**, **Parcialmente ejecutada** o **Ejecutada**. El sistema debe validar que el estado indicado sea coherente con las entregas confirmadas y los importes: no puede quedar **Ejecutada** si el importe confirmado es inferior al total, ni **Pendiente** si ya existe una entrega confirmada. Si hay contradicción, debe impedir el cambio y explicar la diferencia.
+8. El saldo pendiente de devolución se calcula como el importe total menos la suma de las entregas que el usuario confirmó como ejecutadas correctamente.
+9. Cada intento de entrega debe registrarse de forma atómica y no podrá duplicarse por reintentos. Un nuevo intento se registra como una nueva entrega, sin borrar ni sobrescribir el intento anterior.
+10. No se crearán devoluciones independientes por cada entrega parcial: todas las entregas pertenecen a la devolución total originada por la anulación del pago.
 
 ### 3.8. Concurrencia y transacciones
 
@@ -279,7 +281,7 @@ Las siguientes medidas se proponen para aprobación:
 |---|---|
 | Política comercial de anticipos frente al cliente | Pendiente |
 | Permisos y condiciones para anular pagos | Pendiente de definición por los usuarios |
-| Estados de la devolución (pendiente, parcialmente ejecutada, ejecutada) | Aprobados; falta definir el tratamiento de fallos y reintentos |
+| Estados de la devolución (pendiente, parcialmente ejecutada, ejecutada) y resultado de cada intento | Aprobado: el usuario informa el estado y confirma si cada entrega fue exitosa; los intentos fallidos se conservan sin sumarse al total devuelto |
 | Política de bloqueo/excepción para posibles duplicados | Pendiente |
 | Reglas de fechas anteriores/futuras y períodos cerrados | Pendiente |
 | Precisión, redondeo y tolerancias por moneda | Pendiente de especificación monetaria |
@@ -329,6 +331,7 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 - **2026-12-17:** aprobado que los pagos registrados no se eliminen físicamente y que su anulación exija razón y genere un movimiento de devolución al cliente.
 - **2026-12-17:** aprobada la regla de anulación total: revertir todas las aplicaciones del pago y registrar una devolución por el importe total recibido, incluyendo el anticipo no aplicado. La devolución queda pendiente hasta confirmar su ejecución material.
 - **2026-12-17:** aprobada la ejecución parcial de una devolución total mediante varias entregas vinculadas a un único registro; se controlan los importes ejecutados y pendientes, con estados pendiente, parcialmente ejecutada y ejecutada.
+- **2026-12-17:** aprobado que el usuario gestione los estados de la devolución e indique expresamente si cada intento de entrega se ejecutó correctamente; los intentos fallidos se conservan y no se contabilizan como dinero devuelto.
 - **2026-12-17:** aprobada la necesidad de proteger las operaciones frente a concurrencia mediante transacciones atómicas.
 - **2026-12-17:** aprobada la incorporación de un historial financiero por cliente con entradas, aplicaciones, anticipos y salidas.
 - **2026-12-17:** acordado que las fechas de negocio las introduce el usuario, conservando además marcas técnicas de auditoría.
