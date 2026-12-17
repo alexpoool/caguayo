@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
+  PageHeader,
   Button,
   Card,
   CardContent,
@@ -352,55 +353,12 @@ export function NominaPagosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <button
-            type="button"
-            title="Volver al detalle de la nómina"
-            onClick={() => navigate(`/rrhh/nomina/${nominaId}`)}
-            className="mt-1 rounded-md p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold text-gray-900">
-              <Banknote className="h-6 w-6 text-brand-600" />
-              Pagos de la nómina
-              <span
-                className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
-                  COLOR_ESTADO_NOMINA[detalle.estado]
-                }`}
-              >
-                {ETIQUETA_ESTADO_NOMINA[detalle.estado]}
-              </span>
-            </h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-gray-500">
-              <span className="font-medium text-gray-700">
-                {detalle.descripcion}
-              </span>
-              <span className="text-gray-300">·</span>
-              <span>
-                {fmtFecha(detalle.inicio_periodo)} –{' '}
-                {fmtFecha(detalle.fin_periodo)}
-              </span>
-            </p>
-          </div>
-        </div>
-
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => refetch()}
-          disabled={isFetching}
-        >
-          {isFetching ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
-          )}
-          Actualizar
-        </Button>
-      </div>
+      <PageHeader
+        back={<Button variant="ghost" size="sm" onClick={() => navigate(`/rrhh/nomina/${nominaId}`)} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver al detalle de nómina</Button>}
+        title={<span className="inline-flex flex-wrap items-center gap-2"><Banknote className="h-5 w-5 text-brand-600" />Pagos de la nómina<span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${COLOR_ESTADO_NOMINA[detalle.estado]}`}>{ETIQUETA_ESTADO_NOMINA[detalle.estado]}</span></span>}
+        subtitle={<span>{detalle.descripcion} · {fmtFecha(detalle.inicio_periodo)} – {fmtFecha(detalle.fin_periodo)}</span>}
+        actions={<Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>{isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Actualizar</Button>}
+      />
 
       {!esEditable && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700">

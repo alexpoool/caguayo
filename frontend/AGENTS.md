@@ -165,3 +165,7 @@ La documentación del frontend debe mantenerse en `frontend/doc/` y reflejar los
 - El índice de `frontend/doc/README.md` debe permitir localizar la documentación por módulo, pantalla y flujo.
 
 **Regla de cierre:** ante cualquier cambio observable en la interfaz o en la interacción con la API, el agente debe revisar y actualizar `frontend/doc/` antes de cerrar el PR, o justificar por qué no aplica.
+
+
+## Estándar obligatorio de ventanas y formularios
+Antes de crear o modificar páginas, listados, modales o formularios, consulta `../.agents/docs/frontend/window_and_form.md`. Es un requisito de trabajo, no una referencia opcional. Aplica su estructura, comportamiento y checklist, adaptándolos al dominio y a los componentes reales existentes. No copies reglas o campos exclusivos de Clientes.

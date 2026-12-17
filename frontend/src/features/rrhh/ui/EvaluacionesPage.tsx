@@ -26,7 +26,8 @@ import {
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import {
+import {PageHeader,
+  
   Button,
   DateInput,
   Input,
@@ -45,7 +46,7 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
-} from "@/shared/ui/components";
+ } from '@/shared/ui/components';
 import { ModalNuevoPeriodo } from "./components/ModalNuevoPeriodo";
 
 /** Fecha ISO local (sin desfase de UTC) para los inputs tipo date. */
@@ -147,6 +148,7 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     queryClient.invalidateQueries({ queryKey: ["rrhh", "evaluaciones"] });
 
   const cerrarForm = () => {
+    if (createMutation.isPending) return;
     setFormOpen(false);
     setFormErrors({});
   };
@@ -207,31 +209,17 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validar()) return;
+    if (createMutation.isPending || !validar()) return;
     createMutation.mutate(formData);
   };
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      {/* Header con icono animado */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-brand-500 to-brand-600 rounded shadow-lg animate-bounce-subtle">
-            <ClipboardCheck className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex items-baseline flex-wrap">
-            <h1 className="text-xl font-bold text-gray-900">Evaluaciones</h1>
-            <p className="text-sm text-gray-500 ml-3 hidden sm:block">
-              {evaluaciones.length} evaluación
-              {evaluaciones.length === 1 ? "" : "es"} · objetivos seleccionados
-              y ponderados
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <CreateButton label="Nueva evaluación" onClick={abrirForm} />
-        </div>
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-brand-600" />Evaluaciones</span>}
+        subtitle={`${evaluaciones.length} evaluación${evaluaciones.length === 1 ? '' : 'es'} · objetivos seleccionados y ponderados`}
+        actions={<CreateButton label="Nuevo" onClick={abrirForm}  className="ml-auto" />}
+      />
 
       <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
         <CardHeader className="pb-3">
@@ -291,7 +279,7 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 Crea la primera con «Nueva evaluación», selecciona sus
                 objetivos y puntúalos con estrellas
               </p>
-              <CreateButton label="Nueva evaluación" onClick={abrirForm} />
+              <CreateButton label="Nuevo" onClick={abrirForm}  className="ml-auto" />
             </div>
           ) : (
             <>
@@ -461,6 +449,8 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
           <h2 className="text-lg font-bold text-gray-900">Nueva evaluación</h2>
         </div>
         <form onSubmit={onSubmit} className="px-6 pt-5 space-y-4">
+          <section className="space-y-3">
+          <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Persona y periodo</h3><p className="text-xs text-gray-500">Selecciona a quién se evalúa y el ciclo correspondiente.</p></div>
           <div className="space-y-2">
             <Label
               htmlFor="empleado_id"
@@ -599,6 +589,9 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             </div>
           </div>
 
+          </section>
+          <section className="space-y-3">
+          <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Alcance temporal</h3><p className="text-xs text-gray-500">Define las fechas que delimitan la evaluación.</p></div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label
@@ -642,8 +635,9 @@ export function EvaluacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
             </div>
           </div>
 
+          </section>
           {/* Pie fijo: siempre visible aunque el formulario haga scroll */}
-          <div className="sticky bottom-0 -mx-6 flex items-center gap-2 border-t bg-white px-6 pb-5 pt-4">
+          <div className="sticky bottom-0 -mx-6 flex items-center justify-end gap-2 border-t bg-white px-6 pb-5 pt-4">
             <Button
               type="submit"
               className={`gap-2 ${GRADIENTE}`}

@@ -59,3 +59,10 @@ Estas reglas aplican a cualquier agente que modifique el repositorio:
 9. Si no se dispone de permisos para crear ramas o PR, entregar los comandos y el estado exacto; nunca simular que el PR fue creado.
 
 El procedimiento operativo completo está en `.agents/workflows/pull-request.md`.
+
+
+## Estándar obligatorio de ventanas y formularios
+- Para toda tarea frontend que cree, rediseñe o modifique una pantalla de gestión, listado, modal o formulario, lee y aplica `.agents/docs/frontend/window_and_form.md`.
+- La referencia visual/funcional es Clientes; adapta el patrón al dominio. No copies campos ni reglas exclusivas de Clientes.
+- Antes de cerrar el trabajo, verifica la lista de aceptación del documento y reporta cualquier punto no aplicable o pendiente.
+- Si esta instrucción entra en conflicto con una regla específica del módulo o un requisito explícito del usuario, conserva el requisito funcional y documenta la excepción.

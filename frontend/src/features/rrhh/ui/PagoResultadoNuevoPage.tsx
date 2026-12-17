@@ -18,7 +18,8 @@ import {
   Users,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import {
+import {PageHeader,
+  
   Button,
   Card,
   CardContent,
@@ -32,7 +33,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 import { ModalNuevoPeriodo } from './components/ModalNuevoPeriodo';
 import { getCachedNumberFormat } from '@/utils/formato';
 
@@ -264,29 +265,11 @@ export function PagoResultadoNuevoPage({ casosUso }: { casosUso: CasosUsoRrhh })
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={volver}
-            className="rounded-md p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
-            title="Volver al historial"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <div className="rounded bg-gradient-to-br from-brand-500 to-brand-600 p-2 shadow-lg">
-            <Target className="h-5 w-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">
-              Nuevo pago por resultado
-            </h1>
-            <p className="text-sm text-gray-500">
-              Selecciona un periodo de evaluación, revisa los empleados y define el monto a distribuir.
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        back={<Button variant="ghost" size="sm" onClick={volver} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver al historial</Button>}
+        title={<span className="inline-flex items-center gap-2"><Target className="h-5 w-5 text-brand-600" />Nuevo pago por resultado</span>}
+        subtitle="Selecciona un periodo de evaluación, revisa los empleados y define el monto a distribuir."
+      />
 
       <form onSubmit={onSubmit} className="space-y-4">
         <Card>

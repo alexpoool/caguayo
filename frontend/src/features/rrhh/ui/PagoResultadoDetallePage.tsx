@@ -15,7 +15,8 @@ import {
   Users,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import {
+import {PageHeader,
+  
   Button,
   Card,
   CardContent,
@@ -27,7 +28,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
 
 const fmtMoneda = (v: number | string | null | undefined) =>
@@ -113,57 +114,15 @@ export function PagoResultadoDetallePage({ casosUso }: { casosUso: CasosUsoRrhh 
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/rrhh/pagos-resultado')}
-            className="rounded-md p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
-            title="Volver al historial"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <div className="rounded bg-gradient-to-br from-brand-500 to-brand-600 p-2 shadow-lg">
-            <Target className="h-5 w-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">
-              Pago por resultado
-              {data ? ` #${data.id_pago_x_resultado}` : ''}
-            </h1>
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
-              <span>
-                {data?.periodo_nombre || 'Detalle del reparto por empleado'}
-              </span>
-            </p>
-          </div>
-        </div>
-        {data && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={descargarDocumento}
-              disabled={descargando}
-              className="gap-2"
-            >
-              {descargando ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <FileDown className="h-4 w-4" />
-              )}
-              Descargar documento
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setConfirmDelete(true)}
-              className="gap-2 text-red-600 hover:bg-red-50 hover:text-red-700"
-            >
-              <Trash2 className="h-4 w-4" />
-              Eliminar
-            </Button>
-          </div>
-        )}
-      </div>
+      <PageHeader
+        back={<Button variant="ghost" size="sm" onClick={() => navigate('/rrhh/pagos-resultado')} className="gap-2"><ArrowLeft className="h-4 w-4" />Volver al historial</Button>}
+        title={<span className="inline-flex items-center gap-2"><Target className="h-5 w-5 text-brand-600" />Pago por resultado{data ? ` #${data.id_pago_x_resultado}` : ''}</span>}
+        subtitle={data?.periodo_nombre || 'Detalle del reparto por empleado'}
+        actions={data ? <>
+          <Button variant="outline" onClick={descargarDocumento} disabled={descargando} className="gap-2">{descargando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}Descargar documento</Button>
+          <Button variant="outline" onClick={() => setConfirmDelete(true)} className="gap-2 text-red-600 hover:bg-red-50 hover:text-red-700"><Trash2 className="h-4 w-4" />Eliminar</Button>
+        </> : undefined}
+      />
 
       {isLoading ? (
         <Card>

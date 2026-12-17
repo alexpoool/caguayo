@@ -94,6 +94,7 @@ export type RrhhEscalaCompetencia = { id: number; nombre: string; tipo: string }
 export type RrhhNivelCompetencia = { id: number; escala_id: number; etiqueta: string; codigo: string; orden: number };
 export type RrhhCompetenciaEmpleado = {
   id: number; competencia_id: number; escala_id: number; nivel_id?: number | null;
+  nivel_requerido_id?: number; nivel_requerido?: string; perfil_id?: number;
   estado_valoracion: string; fecha_valoracion?: string | null; fuente: string;
 };
 export type RrhhHistorialCompetencia = {
@@ -125,6 +126,7 @@ export interface RrhhRepositorio {
   validarAcreditacion: (id: number) => Promise<RrhhAcreditacion>;
   rechazarAcreditacion: (id: number) => Promise<RrhhAcreditacion>;
   listarCompetenciasEmpleado: (empleadoId: number) => Promise<RrhhCompetenciaEmpleado[]>;
+  sincronizarCompetenciasPuesto: (empleadoId: number) => Promise<{ asignadas: number; nuevas: number; conservadas: number; perfil_id?: number }>;
   listarCatalogoCompetencias: () => Promise<RrhhCompetenciaCatalogo[]>;
   listarEscalasCompetencias: () => Promise<RrhhEscalaCompetencia[]>;
   listarNivelesCompetencia: (escalaId: number) => Promise<RrhhNivelCompetencia[]>;

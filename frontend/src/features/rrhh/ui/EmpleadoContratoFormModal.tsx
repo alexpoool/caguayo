@@ -8,7 +8,7 @@ type Props = {
   empleados: { id: number; codigo_empleado: string | null; nombre: string; apellido: string }[]; puestos: { id_puesto: number; nombre: string }[];
   departamentos: { id_departamento: number; nombre: string }[];
   tiposContrato: { id_tipo_contrato: number; nombre: string }[];
-  titulo?: string; initial?: RrhhContrato;
+  titulo?: string; initial?: RrhhContrato; empleadoInicialId?: number;
 };
 
 const nuevoContrato = (): RrhhContratoCreate => ({
@@ -20,7 +20,9 @@ const nuevoContrato = (): RrhhContratoCreate => ({
 
 /** Formulario único usado desde Empleados y Contratos para altas, edición y renovaciones. */
 export function EmpleadoContratoFormModal(p: Props) {
-  const [empleadoId, setEmpleadoId] = useState(p.initial ? String(p.initial.empleado_id) : '');
+  const [empleadoId, setEmpleadoId] = useState(p.initial ? String(p.initial.empleado_id) : p.empleadoInicialId ? String(p.empleadoInicialId) : '');
+  const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
+  const cerrar = () => { if (!p.saving) p.onClose(); };
   const [persona, setPersona] = useState<RrhhEmpleadoCreate>({
     codigo_empleado: '', nombre: '', apellido: '', carnet_identidad: '',
     correo: '', telefono: '', direccion: '', fecha_nacimiento: '',
@@ -40,8 +42,16 @@ export function EmpleadoContratoFormModal(p: Props) {
     setContrato(v => ({ ...v, [key]: value } as RrhhContratoCreate));
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
-    if (personaNueva && (!persona.codigo_empleado.trim() || !persona.nombre.trim() || !persona.apellido.trim())) return;
-    if (contrato.fecha_fin && contrato.fecha_fin < contrato.fecha_inicio) return;
+    if (p.saving) return;
+    const errores: string[] = [];
+    if (personaNueva && !persona.codigo_empleado.trim()) errores.push('El código del empleado es obligatorio.');
+    if (personaNueva && !persona.nombre.trim()) errores.push('El nombre del empleado es obligatorio.');
+    if (personaNueva && !persona.apellido.trim()) errores.push('Los apellidos del empleado son obligatorios.');
+    if (!contrato.fecha_inicio) errores.push('La fecha de inicio del contrato es obligatoria.');
+    if (contrato.fecha_fin && contrato.fecha_fin < contrato.fecha_inicio) errores.push('La fecha de fin no puede ser anterior al inicio.');
+    if (personaNueva && persona.correo?.trim() && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(persona.correo.trim())) errores.push('El correo no tiene un formato válido.');
+    setErrorFormulario(errores[0] ?? null);
+    if (errores.length) return;
     const empleado = personaNueva ? {
       ...persona, codigo_empleado: persona.codigo_empleado.trim(),
       nombre: persona.nombre.trim(), apellido: persona.apellido.trim(),
@@ -51,19 +61,19 @@ export function EmpleadoContratoFormModal(p: Props) {
     } : null;
     p.onSubmit({ empleado, empleadoId: empleadoId ? Number(empleadoId) : null, contrato });
   };
-  return <Modal isOpen={p.open} onClose={p.onClose} className="!max-w-4xl">
-    <form onSubmit={enviar} className="space-y-5 p-2">
+  return <Modal isOpen={p.open} onClose={cerrar} className="!max-w-4xl overflow-hidden">
+    <form onSubmit={enviar} className="max-h-[min(80vh,56rem)] space-y-5 overflow-y-auto p-4 sm:p-6">
       <header><h2 className="text-xl font-bold">{p.titulo ?? 'Alta de empleado y contrato'}</h2>
         <p className="text-sm text-gray-500">Datos personales y condiciones laborales se guardan por separado.</p></header>
       <section className="space-y-3">
         <h3 className="font-semibold">Empleado</h3>
-        {!p.initial && <label className="block text-sm">Empleado existente (para renovación)
+        {!p.initial && !p.empleadoInicialId && <label className="block text-sm">Empleado existente (para renovación)
           <select className="mt-1 w-full rounded-md border p-2" value={empleadoId} onChange={e => setEmpleadoId(e.target.value)}>
             <option value="">Crear un empleado nuevo</option>
             {p.empleados.map(e => <option key={e.id} value={e.id}>{e.codigo_empleado} · {e.apellido}, {e.nombre}</option>)}
           </select>
         </label>}
-        {p.initial && <p className="text-sm text-gray-600">{p.empleados.find(e => e.id === p.initial?.empleado_id)?.apellido}, {p.empleados.find(e => e.id === p.initial?.empleado_id)?.nombre}</p>}
+        {(p.initial || p.empleadoInicialId) && <p className="text-sm text-gray-600">{p.empleados.find(e => e.id === (p.initial?.empleado_id ?? p.empleadoInicialId))?.apellido}, {p.empleados.find(e => e.id === (p.initial?.empleado_id ?? p.empleadoInicialId))?.nombre}</p>}
         {personaNueva && <div className="grid gap-3 sm:grid-cols-2">
           <Campo label="Código *" value={persona.codigo_empleado} onChange={v => setP('codigo_empleado', v)} required />
           <Campo label="Nombre *" value={persona.nombre} onChange={v => setP('nombre', v)} required />
@@ -100,8 +110,9 @@ export function EmpleadoContratoFormModal(p: Props) {
         </div>
         <label className="block text-sm">Observaciones<textarea className="mt-1 w-full rounded-md border p-2" rows={2} value={contrato.observaciones ?? ''} onChange={e => setC('observaciones', e.target.value || null)} /></label>
       </section>
-      <footer className="flex justify-end gap-2 border-t pt-4">
-        <Button type="button" variant="outline" onClick={p.onClose}>Cancelar</Button>
+      {errorFormulario && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{errorFormulario}</p>}
+      <footer className="sticky bottom-0 flex justify-end gap-2 border-t bg-white pt-4">
+        <Button type="button" variant="outline" onClick={cerrar} disabled={p.saving}>Cancelar</Button>
         <Button type="submit" disabled={p.saving}>{p.saving ? 'Guardando…' : p.initial ? 'Guardar cambios' : empleadoId ? 'Guardar contrato' : 'Guardar empleado y contrato'}</Button>
       </footer>
     </form>

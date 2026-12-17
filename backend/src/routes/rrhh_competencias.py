@@ -3,7 +3,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel, Field as PField
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -11,12 +12,15 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.database.connection import get_session
 from src.models import (
     RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala,
-    RrhhVersionPerfilPuesto, RrhhPerfilPuestoCompetencia,
+    RrhhPerfilPuesto, RrhhPerfilPuestoCompetencia,
     RrhhCompetenciaEmpleado, RrhhHistorialCompetencia, RrhhEmpleado,
     RrhhPuesto, RrhhEvidenciaCompetencia, RrhhPlanDesarrollo,
-    RrhhAccionDesarrollo, RrhhCurso, RrhhCursoCompetencia,
+    RrhhAccionDesarrollo, RrhhCurso, RrhhCursoCompetencia, RrhhContrato,
+    Usuario, Funcionalidad, GrupoFuncionalidad,
 )
 from src.utils.auth import require_funcionalidad, verify_auth
+from src.services.rrhh_competencias_service import sincronizar_competencias_empleado
+from src.services.rrhh_contrato_query import contratos_vigentes
 
 router = APIRouter(prefix="/rrhh/competencias", tags=["rrhh-competencias"], dependencies=[Depends(verify_auth)])
 permiso = require_funcionalidad("rrhh_competencias")
@@ -47,7 +51,6 @@ class NivelIn(BaseModel):
 
 class PerfilIn(BaseModel):
     puesto_id: int
-    fecha_inicio: date
     observaciones: Optional[str] = None
 
 
@@ -79,7 +82,6 @@ class ValoracionUpdate(BaseModel):
 
 
 class PerfilUpdate(BaseModel):
-    fecha_inicio: date
     observaciones: Optional[str] = None
 
 
@@ -91,12 +93,92 @@ class EvidenciaIn(BaseModel):
     fecha_emision: Optional[date] = None
     fecha_vencimiento: Optional[date] = None
 
+class ActividadPdiBrechaIn(BaseModel):
+    descripcion: str = PField(min_length=5, max_length=300)
+    fecha_objetivo: Optional[date] = None
+
+
+class CompetenciaPdiBrechaIn(BaseModel):
+    competencia_id: int
+    actividades: list[ActividadPdiBrechaIn] = PField(min_length=1)
+
+
+class PdiDesdeBrechasIn(BaseModel):
+    objetivo_general: str = PField(min_length=5, max_length=2000)
+    fecha_inicio: date
+    fecha_fin: Optional[date] = None
+    competencias: list[CompetenciaPdiBrechaIn] = PField(min_length=1)
+
 
 async def _get(db, model, item_id: int):
     item = await db.get(model, item_id)
     if item is None:
         raise HTTPException(404, "Registro no encontrado")
     return item
+
+
+
+
+async def _snapshot_requisitos_perfil(db: AsyncSession, requisitos: list) -> list[dict]:
+    snapshot = []
+    for requisito in requisitos:
+        competencia = await _get(db, RrhhCompetencia, requisito.competencia_id)
+        escala = await _get(db, RrhhEscalaCompetencia, requisito.escala_id)
+        nivel = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
+        snapshot.append({
+            "requisito_id": requisito.id,
+            "competencia_id": competencia.id,
+            "competencia_codigo": competencia.codigo,
+            "competencia_nombre": competencia.nombre,
+            "escala_id": escala.id,
+            "escala_nombre": escala.nombre,
+            "nivel_requerido_id": nivel.id,
+            "nivel_codigo": nivel.codigo,
+            "nivel_etiqueta": nivel.etiqueta,
+            "nivel_valor": str(nivel.valor) if nivel.valor is not None else None,
+            "nivel_orden": nivel.orden,
+            "obligatoria": requisito.obligatoria,
+            "peso": str(requisito.peso) if requisito.peso is not None else None,
+            "criticidad": requisito.criticidad,
+        })
+    return snapshot
+
+
+async def _sincronizar_empleados_puesto(db: AsyncSession, puesto_id: int) -> None:
+    contratos = (await db.exec(select(RrhhContrato).where(
+        RrhhContrato.puesto_id == puesto_id,
+        RrhhContrato.fecha_inicio <= date.today(),
+        (RrhhContrato.fecha_fin.is_(None) | (RrhhContrato.fecha_fin >= date.today())),
+        RrhhContrato.estado.in_(["activo", "suspendido", "finalizado"]),
+    ))).all()
+    for empleado_id in {item.empleado_id for item in contratos}:
+        actual = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+        if actual and actual.puesto_id == puesto_id:
+            await sincronizar_competencias_empleado(db, empleado_id, puesto_id)
+
+
+async def _assert_pdi_employee_scope(db: AsyncSession, usuario: dict, empleado_id: int):
+    """Limita el PDI al departamento del usuario, salvo permiso administrador."""
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    account = await db.get(Usuario, usuario.get("id_usuario"))
+    if account is None:
+        raise HTTPException(403, "No se pudo resolver el usuario de RR.HH.")
+    stmt = (
+        select(Funcionalidad.nombre)
+        .join(GrupoFuncionalidad,
+              GrupoFuncionalidad.id_funcionalidad == Funcionalidad.id_funcionalidad)
+        .where(GrupoFuncionalidad.id_grupo == account.id_grupo)
+    )
+    permissions = set((await db.exec(stmt)).all())
+    if "rrhh_pdi_admin" in permissions:
+        return
+    actor = (await db.exec(select(RrhhEmpleado).where(
+        RrhhEmpleado.carnet_identidad == account.ci
+    ))).first()
+    if actor is None or actor.departamento_id is None:
+        raise HTTPException(403, "El usuario no tiene un expediente y departamento asignado.")
+    if empleado.departamento_id != actor.departamento_id:
+        raise HTTPException(403, "No tiene acceso al PDI de otro departamento.")
 
 
 @router.get("/catalogo")
@@ -196,30 +278,43 @@ async def listar_niveles(escala_id: int, db: AsyncSession = Depends(get_session)
 
 @router.post("/perfiles", status_code=201)
 async def crear_perfil(payload: PerfilIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
+    """Obtiene o crea el único perfil de competencias del puesto."""
     await _get(db, RrhhPuesto, payload.puesto_id)
-    borrador = (await db.exec(select(RrhhVersionPerfilPuesto).where(RrhhVersionPerfilPuesto.puesto_id == payload.puesto_id, RrhhVersionPerfilPuesto.estado == "BORRADOR"))).first()
-    if borrador:
-        raise HTTPException(409, "Ya existe un borrador para este puesto; complételo antes de crear otro")
-    ultimo = (await db.exec(select(RrhhVersionPerfilPuesto).where(RrhhVersionPerfilPuesto.puesto_id == payload.puesto_id).order_by(RrhhVersionPerfilPuesto.numero_version.desc()))).first()
-    item = RrhhVersionPerfilPuesto(puesto_id=payload.puesto_id, numero_version=(ultimo.numero_version + 1 if ultimo else 1), fecha_inicio=payload.fecha_inicio, observaciones=payload.observaciones)
-    db.add(item)
-    await db.commit()
-    await db.refresh(item)
+    item = (await db.exec(select(RrhhPerfilPuesto).where(
+        RrhhPerfilPuesto.puesto_id == payload.puesto_id
+    ))).first()
+    if item is None:
+        item = RrhhPerfilPuesto(puesto_id=payload.puesto_id, observaciones=payload.observaciones)
+        db.add(item)
+        await db.commit()
+        await db.refresh(item)
     return item
 
 
 @router.post("/perfiles/{perfil_id}/requisitos", status_code=201)
 async def agregar_requisito(perfil_id: int, payload: RequisitoIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
-    perfil = await _get(db, RrhhVersionPerfilPuesto, perfil_id)
-    if perfil.estado != "BORRADOR":
-        raise HTTPException(409, "La versión publicada es inmutable; cree una nueva versión")
-    await _get(db, RrhhCompetencia, payload.competencia_id)
+    perfil = await _get(db, RrhhPerfilPuesto, perfil_id)
+    competencia = await _get(db, RrhhCompetencia, payload.competencia_id)
+    if not competencia.activo:
+        raise HTTPException(409, "No se puede asignar una competencia inactiva")
     escala = await _get(db, RrhhEscalaCompetencia, payload.escala_id)
     nivel = await _get(db, RrhhNivelEscala, payload.nivel_requerido_id)
     if nivel.escala_id != escala.id:
         raise HTTPException(422, "El nivel seleccionado no pertenece a la escala")
-    item = RrhhPerfilPuestoCompetencia(version_perfil_id=perfil_id, **payload.model_dump())
+    existente = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
+        RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil_id,
+        RrhhPerfilPuestoCompetencia.competencia_id == payload.competencia_id,
+    ))).first()
+    if existente:
+        raise HTTPException(409, "Esta competencia ya está asignada al perfil del puesto")
+    item = RrhhPerfilPuestoCompetencia(perfil_puesto_id=perfil_id, **payload.model_dump())
     db.add(item)
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(409, "Esta competencia ya está asignada al perfil del puesto") from exc
+    await _sincronizar_empleados_puesto(db, perfil.puesto_id)
     await db.commit()
     await db.refresh(item)
     return item
@@ -227,56 +322,29 @@ async def agregar_requisito(perfil_id: int, payload: RequisitoIn, _user=Depends(
 
 @router.delete("/perfiles/{perfil_id}/requisitos/{requisito_id}")
 async def quitar_requisito(perfil_id: int, requisito_id: int, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
-    perfil = await _get(db, RrhhVersionPerfilPuesto, perfil_id)
-    if perfil.estado != "BORRADOR":
-        raise HTTPException(409, "No se pueden modificar requisitos de una versión publicada")
+    perfil = await _get(db, RrhhPerfilPuesto, perfil_id)
     requisito = await _get(db, RrhhPerfilPuestoCompetencia, requisito_id)
-    if requisito.version_perfil_id != perfil_id:
-        raise HTTPException(404, "El requisito no pertenece a esta versión")
+    if requisito.perfil_puesto_id != perfil_id:
+        raise HTTPException(404, "El requisito no pertenece al perfil de este puesto")
     await db.delete(requisito)
+    await _sincronizar_empleados_puesto(db, perfil.puesto_id)
     await db.commit()
     return {"ok": True}
 
 
 @router.get("/perfiles/{perfil_id}")
 async def detalle_perfil(perfil_id: int, db: AsyncSession = Depends(get_session)):
-    perfil = await _get(db, RrhhVersionPerfilPuesto, perfil_id)
-    requisitos = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(RrhhPerfilPuestoCompetencia.version_perfil_id == perfil_id).order_by(RrhhPerfilPuestoCompetencia.competencia_id))).all()
+    perfil = await _get(db, RrhhPerfilPuesto, perfil_id)
+    requisitos = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
+        RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil_id
+    ).order_by(RrhhPerfilPuestoCompetencia.competencia_id))).all()
     return {"perfil": perfil, "requisitos": requisitos}
 
 
 @router.put("/perfiles/{perfil_id}")
 async def actualizar_perfil(perfil_id: int, payload: PerfilUpdate, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
-    perfil = await _get(db, RrhhVersionPerfilPuesto, perfil_id)
-    if perfil.estado != "BORRADOR":
-        raise HTTPException(409, "La versión publicada es inmutable; cree una nueva versión")
-    anterior = (await db.exec(select(RrhhVersionPerfilPuesto).where(RrhhVersionPerfilPuesto.puesto_id == perfil.puesto_id, RrhhVersionPerfilPuesto.id != perfil_id, RrhhVersionPerfilPuesto.fecha_inicio > payload.fecha_inicio))).first()
-    if anterior:
-        raise HTTPException(422, "La fecha de inicio no puede solaparse con una versión posterior")
-    perfil.fecha_inicio = payload.fecha_inicio
+    perfil = await _get(db, RrhhPerfilPuesto, perfil_id)
     perfil.observaciones = payload.observaciones
-    await db.commit()
-    await db.refresh(perfil)
-    return perfil
-
-
-@router.post("/perfiles/{perfil_id}/publicar")
-async def publicar_perfil(perfil_id: int, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
-    perfil = await _get(db, RrhhVersionPerfilPuesto, perfil_id)
-    if perfil.estado != "BORRADOR":
-        raise HTTPException(409, "Solo se pueden publicar versiones en borrador")
-    if perfil.fecha_inicio > date.today():
-        raise HTTPException(422, "La fecha de inicio no puede estar en el futuro")
-    requisitos = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(RrhhPerfilPuestoCompetencia.version_perfil_id == perfil_id))).all()
-    if not requisitos:
-        raise HTTPException(422, "El perfil debe tener al menos una competencia requerida")
-    vigente = (await db.exec(select(RrhhVersionPerfilPuesto).where(RrhhVersionPerfilPuesto.puesto_id == perfil.puesto_id, RrhhVersionPerfilPuesto.estado == "VIGENTE"))).first()
-    if vigente:
-        if perfil.fecha_inicio <= vigente.fecha_inicio:
-            raise HTTPException(422, "La nueva versión debe iniciar después de la versión vigente")
-        vigente.fecha_fin = date.fromordinal(perfil.fecha_inicio.toordinal() - 1)
-        vigente.estado = "HISTORICA"
-    perfil.estado = "VIGENTE"
     await db.commit()
     await db.refresh(perfil)
     return perfil
@@ -284,23 +352,78 @@ async def publicar_perfil(perfil_id: int, _user=Depends(permiso), db: AsyncSessi
 
 @router.get("/perfiles")
 async def listar_perfiles(puesto_id: Optional[int] = None, db: AsyncSession = Depends(get_session)):
-    stmt = select(RrhhVersionPerfilPuesto)
+    stmt = select(RrhhPerfilPuesto)
     if puesto_id:
-        stmt = stmt.where(RrhhVersionPerfilPuesto.puesto_id == puesto_id)
-    return (await db.exec(stmt.order_by(RrhhVersionPerfilPuesto.puesto_id, RrhhVersionPerfilPuesto.numero_version.desc()))).all()
+        stmt = stmt.where(RrhhPerfilPuesto.puesto_id == puesto_id)
+    return (await db.exec(stmt.order_by(RrhhPerfilPuesto.puesto_id))).all()
+
+
+@router.post("/empleados/{empleado_id}/sincronizar-puesto")
+async def sincronizar_competencias_puesto(
+    empleado_id: int, _user=Depends(permiso), db: AsyncSession = Depends(get_session)
+):
+    """Asigna al empleado las competencias del perfil de su puesto vigente."""
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    contrato = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+    puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
+    resultado = await sincronizar_competencias_empleado(db, empleado_id, puesto_id)
+    await db.commit()
+    return resultado
 
 
 @router.get("/empleados/{empleado_id}")
 async def perfil_competencias_empleado(empleado_id: int, db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhEmpleado, empleado_id)
-    return (await db.exec(select(RrhhCompetenciaEmpleado).where(RrhhCompetenciaEmpleado.empleado_id == empleado_id).order_by(RrhhCompetenciaEmpleado.competencia_id))).all()
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    contrato = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+    puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
+    if not puesto_id:
+        return []
+    perfil = (await db.exec(select(RrhhPerfilPuesto).where(
+        RrhhPerfilPuesto.puesto_id == puesto_id
+    ))).first()
+    if not perfil:
+        return []
+    requisitos = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
+        RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id
+    ))).all()
+    filas = (await db.exec(select(RrhhCompetenciaEmpleado).where(
+        RrhhCompetenciaEmpleado.empleado_id == empleado_id,
+        RrhhCompetenciaEmpleado.activo.is_(True),
+        RrhhCompetenciaEmpleado.competencia_id.in_([r.competencia_id for r in requisitos]),
+    ).order_by(RrhhCompetenciaEmpleado.competencia_id))).all() if requisitos else []
+    por_id = {r.competencia_id: r for r in requisitos}
+    resultado = []
+    for item in filas:
+        requisito = por_id[item.competencia_id]
+        nivel_requerido = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
+        resultado.append({
+            **item.model_dump(),
+            "nivel_requerido_id": requisito.nivel_requerido_id,
+            "nivel_requerido": nivel_requerido.etiqueta,
+            "escala_id": requisito.escala_id,
+            "perfil_id": perfil.id,
+        })
+    return resultado
 
 
 @router.post("/empleados/{empleado_id}", status_code=201)
 async def registrar_competencia_empleado(empleado_id: int, payload: ValoracionIn, _user=Depends(permiso), db: AsyncSession = Depends(get_session)):
-    await _get(db, RrhhEmpleado, empleado_id)
+    empleado = await _get(db, RrhhEmpleado, empleado_id)
+    contrato = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+    puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
+    perfil = (await db.exec(select(RrhhPerfilPuesto).where(
+        RrhhPerfilPuesto.puesto_id == puesto_id
+    ))).first() if puesto_id else None
+    requisito = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
+        RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id,
+        RrhhPerfilPuestoCompetencia.competencia_id == payload.competencia_id,
+    ))).first() if perfil else None
+    if not requisito:
+        raise HTTPException(409, "La competencia no pertenece al perfil vigente del puesto")
     await _get(db, RrhhCompetencia, payload.competencia_id)
     escala = await _get(db, RrhhEscalaCompetencia, payload.escala_id)
+    if requisito.escala_id != payload.escala_id:
+        raise HTTPException(422, "La escala debe coincidir con la definida en el perfil del puesto")
     if payload.estado_valoracion not in {"VIGENTE", "NO_EVALUADO", "SIN_EVIDENCIA", "PENDIENTE_VALIDACION"}:
         raise HTTPException(422, "Estado de valoración no válido")
     nivel = None
@@ -421,24 +544,25 @@ async def eliminar_evidencia(evidencia_id: int, _user=Depends(permiso), db: Asyn
 
 
 @router.get("/empleados/{empleado_id}/brecha")
-async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depends(get_session)):
+async def brecha_competencias_empleado(
+    empleado_id: int,
+    usuario: dict = Depends(require_funcionalidad("rrhh_competencias")),
+    db: AsyncSession = Depends(get_session),
+):
     """Compara valoración vigente con el perfil de puesto vigente."""
     empleado = await _get(db, RrhhEmpleado, empleado_id)
-    if not empleado.puesto_id:
+    contrato = (await contratos_vigentes(db, [empleado_id], date.today())).get(empleado_id)
+    puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
+    if not puesto_id:
         return {"empleado_id": empleado_id, "perfil": None, "resumen": {
             "total": 0, "cubiertas": 0, "brechas": 0, "sin_valoracion": 0,
             "no_comparables": 0, "porcentaje_cobertura": 0,
         }, "brechas": []}
 
-    hoy = date.today()
     perfil = (await db.exec(
-        select(RrhhVersionPerfilPuesto).where(
-            RrhhVersionPerfilPuesto.puesto_id == empleado.puesto_id,
-            RrhhVersionPerfilPuesto.estado == "VIGENTE",
-            RrhhVersionPerfilPuesto.fecha_inicio <= hoy,
-        ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc())
+        select(RrhhPerfilPuesto).where(RrhhPerfilPuesto.puesto_id == puesto_id)
     )).first()
-    if not perfil or (perfil.fecha_fin and perfil.fecha_fin < hoy):
+    if not perfil:
         return {"empleado_id": empleado_id, "perfil": None, "resumen": {
             "total": 0, "cubiertas": 0, "brechas": 0, "sin_valoracion": 0,
             "no_comparables": 0, "porcentaje_cobertura": 0,
@@ -446,12 +570,13 @@ async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
 
     requisitos = (await db.exec(
         select(RrhhPerfilPuestoCompetencia).where(
-            RrhhPerfilPuestoCompetencia.version_perfil_id == perfil.id
+            RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id
         )
     )).all()
     valoraciones = (await db.exec(
         select(RrhhCompetenciaEmpleado).where(
-            RrhhCompetenciaEmpleado.empleado_id == empleado_id
+            RrhhCompetenciaEmpleado.empleado_id == empleado_id,
+            RrhhCompetenciaEmpleado.activo.is_(True),
         ).order_by(
             RrhhCompetenciaEmpleado.fecha_valoracion.desc().nullslast(),
             RrhhCompetenciaEmpleado.created_at.desc(),
@@ -485,7 +610,7 @@ async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
             ).where(
                 RrhhCursoCompetencia.competencia_id == requisito.competencia_id,
                 RrhhCursoCompetencia.escala_id == requisito.escala_id,
-                RrhhCurso.activo == True,
+                RrhhCurso.activo.is_(True),
             ).order_by(RrhhCurso.nombre)
         )).all()
         resultado.append({
@@ -523,11 +648,7 @@ async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
     evaluables = total - no_comparables
     return {
         "empleado_id": empleado_id,
-        "perfil": {
-            "id": perfil.id, "puesto_id": perfil.puesto_id,
-            "numero_version": perfil.numero_version,
-            "fecha_inicio": perfil.fecha_inicio, "fecha_fin": perfil.fecha_fin,
-        },
+        "perfil": {"id": perfil.id, "puesto_id": perfil.puesto_id},
         "resumen": {
             "total": total, "cubiertas": cubiertas, "brechas": brechas,
             "sin_valoracion": sin_valoracion, "no_comparables": no_comparables,
@@ -540,79 +661,104 @@ async def brecha_competencias_empleado(empleado_id: int, db: AsyncSession = Depe
 @router.post("/empleados/{empleado_id}/pdi/generar-desde-brechas", status_code=201)
 async def generar_pdi_desde_brechas(
     empleado_id: int,
-    _user=Depends(require_funcionalidad("rrhh_pdi_admin")),
+    payload: PdiDesdeBrechasIn,
+    usuario: dict = Depends(require_funcionalidad("rrhh_pdi_admin")),
     db: AsyncSession = Depends(get_session),
 ):
-    """Crea un PDI borrador y acciones para las brechas del perfil vigente."""
+    """Crea un PDI borrador con competencias y actividades elegidas por RR.HH."""
+    await _assert_pdi_employee_scope(db, usuario, empleado_id)
     empleado = await _get(db, RrhhEmpleado, empleado_id)
-    if not empleado.puesto_id:
-        raise HTTPException(409, "El empleado no tiene un puesto asignado")
     hoy = date.today()
-    perfil = (await db.exec(select(RrhhVersionPerfilPuesto).where(
-        RrhhVersionPerfilPuesto.puesto_id == empleado.puesto_id,
-        RrhhVersionPerfilPuesto.estado == "VIGENTE",
-        RrhhVersionPerfilPuesto.fecha_inicio <= hoy,
-    ).order_by(RrhhVersionPerfilPuesto.fecha_inicio.desc()))).first()
-    if not perfil or (perfil.fecha_fin and perfil.fecha_fin < hoy):
+    if payload.fecha_fin and payload.fecha_fin < payload.fecha_inicio:
+        raise HTTPException(422, "La fecha final no puede ser anterior al inicio")
+    if not payload.objetivo_general.strip():
+        raise HTTPException(422, "El objetivo general no puede estar vacío")
+    contrato = (await contratos_vigentes(db, [empleado_id], hoy)).get(empleado_id)
+    puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
+    if not puesto_id:
+        raise HTTPException(409, "El empleado no tiene un puesto asignado")
+    perfil = (await db.exec(select(RrhhPerfilPuesto).where(
+        RrhhPerfilPuesto.puesto_id == puesto_id
+    ))).first()
+    if not perfil:
         raise HTTPException(409, "El puesto no tiene un perfil de competencias vigente")
     existente = (await db.exec(select(RrhhPlanDesarrollo).where(
         RrhhPlanDesarrollo.empleado_id == empleado_id,
-        RrhhPlanDesarrollo.version_perfil_id == perfil.id,
         RrhhPlanDesarrollo.estado.in_(["BORRADOR", "ACTIVO"]),
+        RrhhPlanDesarrollo.perfil_puesto_snapshot["puesto_id"].astext == str(puesto_id),
     ))).first()
     if existente:
-        raise HTTPException(409, "Ya existe un PDI abierto para esta versión del perfil")
+        raise HTTPException(409, "Ya existe un PDI abierto para este empleado")
 
     requisitos = (await db.exec(select(RrhhPerfilPuestoCompetencia).where(
-        RrhhPerfilPuestoCompetencia.version_perfil_id == perfil.id
+        RrhhPerfilPuestoCompetencia.perfil_puesto_id == perfil.id
     ))).all()
+    por_competencia = {item.competencia_id: item for item in requisitos}
+    ids = [item.competencia_id for item in payload.competencias]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(422, "No repitas competencias en la selección")
     valoraciones = (await db.exec(select(RrhhCompetenciaEmpleado).where(
-        RrhhCompetenciaEmpleado.empleado_id == empleado_id
+        RrhhCompetenciaEmpleado.empleado_id == empleado_id,
+        RrhhCompetenciaEmpleado.activo.is_(True),
     ))).all()
-    acciones = []
-    for requisito in requisitos:
-        valoracion = next((v for v in valoraciones
-            if v.competencia_id == requisito.competencia_id
-            and v.escala_id == requisito.escala_id
-            and v.estado_valoracion == "VIGENTE"), None)
+    valoraciones = sorted(valoraciones, key=lambda item: (
+        item.fecha_valoracion or date.min, item.updated_at or item.created_at,
+    ), reverse=True)
+    acciones_data = []
+    for seleccion in payload.competencias:
+        requisito = por_competencia.get(seleccion.competencia_id)
+        if requisito is None:
+            raise HTTPException(422, f"La competencia {seleccion.competencia_id} no pertenece al perfil vigente")
+        valoracion = next((v for v in valoraciones if
+            v.competencia_id == requisito.competencia_id and
+            v.escala_id == requisito.escala_id and v.estado_valoracion == "VIGENTE"), None)
         nivel_actual = await db.get(RrhhNivelEscala, valoracion.nivel_id) if valoracion and valoracion.nivel_id else None
+        if valoracion and (nivel_actual is None or nivel_actual.escala_id != requisito.escala_id):
+            raise HTTPException(409, f"La competencia {seleccion.competencia_id} no es comparable con la escala del perfil")
         nivel_objetivo = await _get(db, RrhhNivelEscala, requisito.nivel_requerido_id)
-        if nivel_actual and nivel_actual.orden >= nivel_objetivo.orden:
-            continue
+        if nivel_actual and nivel_actual.escala_id == requisito.escala_id and nivel_actual.orden >= nivel_objetivo.orden:
+            raise HTTPException(409, f"La competencia {seleccion.competencia_id} ya está cubierta; actualiza el análisis")
         competencia = await _get(db, RrhhCompetencia, requisito.competencia_id)
         curso_rel = (await db.exec(select(RrhhCursoCompetencia).join(
             RrhhCurso, RrhhCurso.id == RrhhCursoCompetencia.curso_id
         ).where(
             RrhhCursoCompetencia.competencia_id == requisito.competencia_id,
             RrhhCursoCompetencia.escala_id == requisito.escala_id,
-            RrhhCurso.activo == True,
+            RrhhCurso.activo.is_(True),
         ).order_by(RrhhCurso.nombre))).first()
-        curso_id = curso_rel.curso_id if curso_rel else None
-        actual = nivel_actual.etiqueta if nivel_actual else "Sin valoración vigente"
-        acciones.append(RrhhAccionDesarrollo(
-            descripcion=(
-                f"Desarrollar {competencia.nombre}: nivel actual {actual}; "
-                f"nivel requerido {nivel_objetivo.etiqueta}."
-            ),
-            competencia_id=competencia.id,
-            curso_id=curso_id,
-            estado="PENDIENTE",
-        ))
-
-    if not acciones:
-        raise HTTPException(409, "No existen brechas pendientes para generar un PDI")
+        for actividad in seleccion.actividades:
+            if not actividad.descripcion.strip():
+                raise HTTPException(422, "La descripción de cada actividad es obligatoria")
+            if actividad.fecha_objetivo and actividad.fecha_objetivo < payload.fecha_inicio:
+                raise HTTPException(422, "La fecha objetivo no puede ser anterior al inicio del PDI")
+            if payload.fecha_fin and actividad.fecha_objetivo and actividad.fecha_objetivo > payload.fecha_fin:
+                raise HTTPException(422, "La fecha objetivo de una actividad supera la fecha final del PDI")
+            acciones_data.append({
+                "descripcion": actividad.descripcion.strip(),
+                "competencia_id": competencia.id,
+                "curso_id": curso_rel.curso_id if curso_rel else None,
+                "fecha_objetivo": actividad.fecha_objetivo,
+                "estado": "PENDIENTE",
+            })
+    if not acciones_data:
+        raise HTTPException(422, "Añade al menos una actividad para crear el PDI")
     plan = RrhhPlanDesarrollo(
-        empleado_id=empleado_id, version_perfil_id=perfil.id,
-        fecha_inicio=hoy, estado="BORRADOR",
-        objetivo_general=f"Cerrar brechas del perfil de puesto, versión {perfil.numero_version}.",
+        empleado_id=empleado_id, fecha_inicio=payload.fecha_inicio,
+        fecha_fin=payload.fecha_fin, estado="BORRADOR",
+        objetivo_general=payload.objetivo_general.strip(),
+        perfil_puesto_snapshot={
+            "perfil_puesto_id": perfil.id, "puesto_id": perfil.puesto_id,
+            "observaciones": perfil.observaciones, "capturado_en": hoy.isoformat(),
+            "requisitos": await _snapshot_requisitos_perfil(db, requisitos),
+        },
     )
     db.add(plan)
     await db.flush()
-    for accion in acciones:
-        accion.plan_id = plan.id
-        db.add(accion)
+    acciones = [RrhhAccionDesarrollo(plan_id=plan.id, **data) for data in acciones_data]
+    db.add_all(acciones)
     await db.commit()
     await db.refresh(plan)
     return {"plan": plan, "acciones_creadas": len(acciones)}
+
 
 

@@ -12,6 +12,7 @@ import {
   cargarProyectosServicios,
   cargarReportes,
   cargarRrhhCatalogos,
+  cargarRrhhCompetencias,
   cargarRrhhDepartamentos,
   cargarRrhhPuestos,
   cargarRrhhPerfilPuesto,
@@ -85,7 +86,11 @@ describe('cargarRuta', () => {
     expect(cargarRuta('/compra/clientes')).toBe(cargarCompra);
     expect(cargarRuta('/compra/proveedores')).toBe(cargarCompra);
     expect(cargarRuta('/compra/cuentas')).toBe(cargarCompra);
-    // El catálogo de RRHH se sirve desde rrhh.
+    // El catálogo maestro de competencias usa su pantalla independiente.
+    expect(cargarRuta('/configuracion/rrhh/competencias')).toBe(
+      cargarRrhhCompetencias,
+    );
+    // Los demás catálogos de RRHH se sirven desde Administración.
     expect(cargarRuta('/configuracion/rrhh/departamentos')).toBe(
       cargarRrhhCatalogos,
     );

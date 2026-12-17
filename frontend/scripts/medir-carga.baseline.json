@@ -1,5 +1,5 @@
 {
-  "_nota": "Rebaselined el 2026-12-10 tras la evolución acumulada de dev desde 2026-11-18 y la incorporación de Capacitación RRHH. La página más pesada de RRHH aumenta 2,06 kB gzip (23,54 → 25,60); el JS inicial permanece por debajo del presupuesto duro de 250 kB y todos los módulos quedan por debajo de 53 kB extra. No subir este baseline sin medir y justificar el cambio en docs/presupuesto-bundle.md.",
+  "_nota": "Rebaselined el 2026-12-17 tras aplicar el estándar de ventanas y formularios a RRHH. La peor página de RRHH pasa de 25,60 a 26,29 kB gzip (+0,69 kB; +2,7 %) por la normalización de encabezados, secciones de formulario, validaciones y estados seguros de guardado. El JS inicial medido es 148,64 kB gzip, muy por debajo del presupuesto duro de 250 kB; el chunk máximo es 85,26 kB gzip, por debajo de 500 kB. La variación se limita a RRHH y se documenta en frontend/docs/presupuesto-bundle.md.",
   "inicialKb": 147.83,
   "cssKb": 14.17,
   "porModulo": {
@@ -10,7 +10,7 @@
     "ventas": 52.92,
     "compra": 47.29,
     "proyectos": 30.34,
-    "rrhh": 25.6,
+    "rrhh": 26.29,
     "reportes": 24.76,
     "dj08": 17.52,
     "mensajeria": 6.3

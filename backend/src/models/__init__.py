@@ -73,7 +73,7 @@ from .rrhh_capacitacion import (
 from .rrhh_acreditacion import RrhhTipoAcreditacion, RrhhAcreditacionEmpleado
 from .rrhh_competencias import (
     RrhhCompetencia, RrhhEscalaCompetencia, RrhhNivelEscala,
-    RrhhVersionPerfilPuesto, RrhhPerfilPuestoCompetencia,
+    RrhhPerfilPuesto, RrhhPerfilPuestoCompetencia,
     RrhhCompetenciaEmpleado, RrhhEvidenciaCompetencia, RrhhHistorialCompetencia,
 )
 from .servicio import (

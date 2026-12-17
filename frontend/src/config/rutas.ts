@@ -58,7 +58,6 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'rrhh_empleados',
     'rrhh_departamentos',
     'rrhh_puestos',
-    'rrhh_competencias',
     'rrhh_cursos',
     'rrhh_capacitacion',
     'rrhh_pdi',
@@ -193,6 +192,7 @@ const RUTAS_BASE: RutaConfig[] = [
 
   // Administración
   { path: '/administracion', modulo: 'administracion', funcionalidades: FUNCIONALIDADES_POR_MODULO.administracion, exact: true },
+  { path: '/configuracion/rrhh/competencias', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
   { path: '/configuracion/rrhh', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
   { path: '/configuracion', modulo: 'administracion', funcionalidades: ['configuracion'] },
   { path: '/monedas', modulo: 'administracion', funcionalidades: ['monedas'] },
@@ -206,18 +206,18 @@ const RUTAS_BASE: RutaConfig[] = [
   // RRHH
   { path: '/rrhh', modulo: 'rrhh', funcionalidades: FUNCIONALIDADES_POR_MODULO.rrhh, exact: true },
   // Compatibilidad: las rutas heredadas de catálogos ahora pertenecen a Administración.
-  { path: '/rrhh/puestos/:puestoId/competencias', modulo: 'rrhh', funcionalidades: ['rrhh_competencias'] },
+  { path: '/rrhh/puestos/:puestoId/competencias', modulo: 'rrhh', funcionalidades: ['rrhh_puestos'] },
   { path: '/rrhh/departamentos', modulo: 'rrhh', funcionalidades: ['rrhh_departamentos'] },
   { path: '/rrhh/puestos', modulo: 'rrhh', funcionalidades: ['rrhh_puestos'] },
   { path: '/rrhh/catalogos', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
-  { path: '/rrhh/competencias', modulo: 'rrhh', funcionalidades: ['rrhh_competencias'] },
+  { path: '/rrhh/competencias', modulo: 'administracion', funcionalidades: ['rrhh_catalogos'] },
   { path: '/rrhh/capacitacion', modulo: 'rrhh', funcionalidades: ['rrhh_capacitacion', 'rrhh_capacitacion_admin', 'rrhh_cursos', 'rrhh_cursos_admin'] },
   { path: '/rrhh/capacitacion/cursos', modulo: 'rrhh', funcionalidades: ['rrhh_capacitacion', 'rrhh_capacitacion_admin', 'rrhh_cursos', 'rrhh_cursos_admin'] },
   { path: '/rrhh/capacitacion/convocatorias', modulo: 'rrhh', funcionalidades: ['rrhh_capacitacion', 'rrhh_capacitacion_admin', 'rrhh_cursos', 'rrhh_cursos_admin'] },
   { path: '/rrhh/capacitacion/convocatorias/:convocatoriaId/instructores', modulo: 'rrhh', funcionalidades: ['rrhh_capacitacion', 'rrhh_capacitacion_admin', 'rrhh_cursos', 'rrhh_cursos_admin'] },
   { path: '/rrhh/capacitacion/convocatorias/:convocatoriaId/participantes', modulo: 'rrhh', funcionalidades: ['rrhh_capacitacion', 'rrhh_capacitacion_admin', 'rrhh_cursos', 'rrhh_cursos_admin'] },
-  { path: '/rrhh/capacitacion/certificaciones', modulo: 'rrhh', funcionalidades: ['rrhh_capacitacion', 'rrhh_capacitacion_admin', 'rrhh_cursos', 'rrhh_cursos_admin'] },
-  { path: '/rrhh/capacitacion/pdi', modulo: 'rrhh', funcionalidades: ['rrhh_capacitacion', 'rrhh_capacitacion_admin', 'rrhh_cursos', 'rrhh_cursos_admin'] },
+  { path: '/rrhh/capacitacion/certificaciones', modulo: 'rrhh', funcionalidades: ['rrhh_certificaciones'] },
+  { path: '/rrhh/capacitacion/pdi', modulo: 'rrhh', funcionalidades: ['rrhh_pdi'] },
   { path: '/rrhh/empleados', modulo: 'rrhh', funcionalidades: ['rrhh_empleados'] },
   { path: '/rrhh/contratos', modulo: 'rrhh', funcionalidades: ['rrhh_empleados'] },
   { path: '/rrhh/asistencia', modulo: 'rrhh', funcionalidades: ['rrhh_asistencia'] },

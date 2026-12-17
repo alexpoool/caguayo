@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { CasosUsoRrhh } from '../application/casos-uso';
@@ -21,7 +21,8 @@ import {
   Eye,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import {
+import {PageHeader,
+  
   Button,
   Input,
   Label,
@@ -41,7 +42,7 @@ import {
   MobileRecordCard,
   FilterButton,
   FilterModal,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 
 interface Props {
   casosUso: CasosUsoRrhh;
@@ -114,6 +115,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
 
   /** Cierra el modal del formulario (crear o editar). */
   const cerrarForm = () => {
+    if (saveMutation.isPending) return;
     setFormOpen(false);
     setFormErrors({});
   };
@@ -160,7 +162,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validar()) return;
+    if (saveMutation.isPending || !validar()) return;
     saveMutation.mutate();
   };
 
@@ -176,18 +178,11 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
 
   return (
     <div className="space-y-4">
-      {/* Encabezado */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
-            <Building2 className="h-6 w-6 text-brand-600" />
-            Departamentos
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Estructura de departamentos y sus responsables
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2"><Building2 className="h-5 w-5 text-brand-600" />Departamentos</span>}
+        subtitle="Estructura de departamentos y sus responsables"
+        actions={<CreateButton label="Nuevo" onClick={handleNuevo} size="sm" />}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[12rem] max-w-md flex-1">
@@ -199,8 +194,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
             className="pl-9"
           />
         </div>
-        <FilterButton onClick={() => { setDraftFiltroEstado(filtroEstado); setFilterOpen(true); }} active={filtroEstado !== 'todos'} />
-        <CreateButton label="Nuevo departamento" onClick={handleNuevo} size="sm" />
+        <div className="ml-auto"><FilterButton onClick={() => { setDraftFiltroEstado(filtroEstado); setFilterOpen(true); }} active={filtroEstado !== 'todos'} /></div>
       </div>
       <FilterModal
         isOpen={filterOpen}
@@ -327,9 +321,7 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                         {dep.responsable_nombre || 'Sin asignar'}
                       </TableCell>
                       <TableCell className="text-center">
-                        <Link to={`/rrhh/puestos?departamento_id=${dep.id_departamento}`} className="font-semibold text-brand-700 hover:underline">
-                          {dep.total_puestos} · Ver puestos
-                        </Link>
+                        {dep.total_puestos}
                       </TableCell>
                       <TableCell className="text-center text-gray-600">
                         {dep.total_empleados}
@@ -339,6 +331,9 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
+                          <ActionButton titulo="Ver puestos del departamento" onClick={() => navigate(`/rrhh/puestos?departamento_id=${dep.id_departamento}`)}>
+                            <Briefcase className="h-4 w-4" />
+                          </ActionButton>
                           <ActionButton
                             titulo="Ver detalle"
                             onClick={() => onIrADetalle?.(dep.id_departamento)}
@@ -389,12 +384,15 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
             onClick={cerrarForm}
             title="Cerrar"
             aria-label="Cerrar"
-            className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 transition-colors hover:bg-brand-100 hover:text-gray-600"
+            disabled={saveMutation.isPending}
+            className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 transition-colors hover:bg-brand-100 hover:text-gray-600 disabled:opacity-40"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <form onSubmit={onSubmit} className="space-y-6 px-6 py-5">
+        <form onSubmit={onSubmit} className="max-h-[min(75vh,48rem)] space-y-6 overflow-y-auto px-6 py-5">
+              <section className="space-y-4">
+                <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Datos del departamento</h3><p className="text-xs text-gray-500">Identificación y propósito del área.</p></div>
               <div className="space-y-2">
                 <Label htmlFor="nombre">Nombre *</Label>
                 <Input
@@ -428,6 +426,9 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                 />
               </div>
 
+              </section>
+              <section className="space-y-3">
+                <div className="border-b border-gray-100 pb-2"><h3 className="text-sm font-semibold text-gray-800">Responsabilidad</h3><p className="text-xs text-gray-500">Asigna un empleado activo como responsable, si corresponde.</p></div>
               <div className="space-y-2">
                 <Label htmlFor="responsable">Responsable</Label>
                 <SearchSelect
@@ -449,7 +450,9 @@ export function DepartamentosPage({ casosUso, onIrADetalle }: Props) {
                 </p>
               </div>
 
-              <div className="sticky bottom-0 -mx-6 flex items-center gap-2 border-t bg-white px-6 pb-1 pt-4">
+              </section>
+              <div className="sticky bottom-0 -mx-6 flex items-center justify-end gap-2 border-t bg-white px-6 pb-1 pt-4">
+                <Button type="button" variant="outline" onClick={cerrarForm} disabled={saveMutation.isPending}>Cancelar</Button>
                 <Button type="submit" disabled={saveMutation.isPending}>
                   {saveMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

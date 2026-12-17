@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useInfiniteList } from '@/shared/ui/hooks/useInfiniteList';
 import {
@@ -38,14 +38,12 @@ import {
   Clock,
   Timer,
   Target,
-  ClipboardCheck,
   MoreVertical,
   PlusCircle,
   MinusCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import {
-  Button,
+import {Button,
   Input,
   Label,
   Card,
@@ -63,7 +61,7 @@ import {
   CreateButton,
   IconButton,
   MobileRecordCard,
-} from '@/shared/ui/components';
+ } from '@/shared/ui/components';
 import { getCachedNumberFormat } from '@/utils/formato';
 import { EmpleadoContratoFormModal } from './EmpleadoContratoFormModal';
 import { EmpleadoExpedientePanel } from './EmpleadoExpedientePanel';
@@ -107,6 +105,7 @@ const GRADIENTE =
 export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const [formOpen, setFormOpen] = useState(false);
   const [detalle, setDetalle] = useState<RrhhEmpleadoListado | null>(null);
   const [editing, setEditing] = useState<RrhhEmpleado | null>(null);
@@ -315,6 +314,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   /** Cierra el modal del formulario (crear o editar). */
   const cerrarForm = () => {
+    if (saveMutation.isPending) return;
     setFormOpen(false);
     setFormErrors({});
   };
@@ -448,7 +448,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validar()) return;
+    if (saveMutation.isPending || !validar()) return;
     saveMutation.mutate();
   };
 
@@ -468,21 +468,10 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      {/* Header con icono animado */}
-      <div className="flex flex-wrap justify-between items-center gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-brand-500 to-brand-600 rounded shadow-lg animate-bounce-subtle">
-            <Users className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex items-baseline flex-wrap">
-            <h1 className="text-xl font-bold text-gray-900">Empleados</h1>
-            <p className="text-sm text-gray-500 ml-3 hidden sm:block">
-              Ficha del personal, sus asignaciones y su estado
-            </p>
-          </div>
-        </div>
-        <CreateButton label="Nuevo empleado" onClick={handleNuevo} />
-      </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div><h1 className="text-xl font-bold text-gray-900">Empleados</h1><p className="text-sm text-gray-500">Ficha del personal, sus asignaciones y su estado</p></div>
+        <CreateButton label="Nuevo" onClick={handleNuevo}  className="ml-auto" />
+      </header>
 
       <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300">
           <CardHeader className="pb-3">
@@ -534,7 +523,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                 <p className="text-sm mb-4">
                   {searchTerm ? 'Prueba con otro término' : 'Comience creando un empleado nuevo'}
                 </p>
-                <CreateButton label="Nuevo empleado" onClick={handleNuevo} />
+                <CreateButton label="Nuevo" onClick={handleNuevo}  className="ml-auto" />
               </div>
             ) : (
               <>
@@ -1119,7 +1108,7 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
               </section>
 
               </>}
-              <div className="sticky bottom-0 -mx-6 flex gap-4 border-t bg-white px-6 pb-1 pt-4">
+              <div className="sticky bottom-0 -mx-6 flex flex-wrap items-center justify-end gap-2 border-t bg-white px-6 pb-1 pt-4">
                 <Button
                   type="submit"
                   className={`gap-2 ${GRADIENTE}`}
@@ -1353,57 +1342,34 @@ export function EmpleadosPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
         createPortal(
           <div
             ref={menuRef}
-            className="fixed z-50 w-56 overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl animate-fade-in"
+            className="fixed z-50 w-60 overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl animate-fade-in"
             style={{ top: menu.y, left: menu.x }}
           >
-            <button
-              type="button"
-              onClick={() => {
-                setMenu(null);
-                navigate(`/rrhh/objetivos?empleado_id=${menu.id}`);
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-rose-50 hover:text-rose-700"
-            >
-              <Target className="h-4 w-4 text-rose-600" />
-              Objetivos
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenu(null);
-                navigate(`/rrhh/evaluaciones?empleado_id=${menu.id}`);
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700"
-            >
-              <ClipboardCheck className="h-4 w-4 text-emerald-600" />
-              Evaluaciones
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenu(null);
-                navigate(
-                  `/rrhh/movimientos?empleado_id=${menu.id}&tipo=bonificaciones`
-                );
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-green-50 hover:text-green-700"
-            >
-              <PlusCircle className="h-4 w-4 text-green-600" />
-              Bonificaciones
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenu(null);
-                navigate(
-                  `/rrhh/movimientos?empleado_id=${menu.id}&tipo=deducciones`
-                );
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-red-50 hover:text-red-700"
-            >
-              <MinusCircle className="h-4 w-4 text-red-600" />
-              Deducciones
-            </button>
+            {[
+              { label: 'Contrato', icon: FileText, to: `/rrhh/contratos?empleado_id=${menu.id}` },
+              { label: 'Deducciones', icon: MinusCircle, to: `/rrhh/movimientos?empleado_id=${menu.id}&tipo=deducciones` },
+              { label: 'Bonificaciones', icon: PlusCircle, to: `/rrhh/movimientos?empleado_id=${menu.id}&tipo=bonificaciones` },
+              { label: 'PDI', icon: Target, to: `/rrhh/capacitacion/pdi?empleado_id=${menu.id}` },
+              { label: 'Competencias', icon: BadgeCheck, to: `/rrhh/empleados/${menu.id}/competencias` },
+              { label: 'Certificaciones', icon: BadgeCheck, to: `/rrhh/capacitacion/certificaciones?empleado_id=${menu.id}` },
+            ].map(({ label, icon: Icon, to }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => {
+                  setMenu(null);
+                  navigate(to, {
+                    state: {
+                      rrhhEmpleadoReturnTo: `${location.pathname}${location.search}`,
+                    },
+                  });
+                }}
+                className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-brand-50 hover:text-brand-700"
+              >
+                <Icon className="h-4 w-4 text-brand-600" />
+                {label}
+              </button>
+            ))}
           </div>,
           document.body
         )}
