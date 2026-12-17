@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCasosUsoRrhh } from './casos-uso-context';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { EmpleadoBackButton } from './EmpleadoBackButton';
 
 import {
@@ -167,6 +167,7 @@ const fmtFecha = (v: string) => {
 };
 
 export function MovimientosPage() {
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const tipoParam = searchParams.get('tipo');
   const empleadoParam = Number(searchParams.get('empleado_id')) || null;
@@ -190,7 +191,7 @@ export function MovimientosPage() {
     setAutoAbrir(false);
     const siguiente = new URLSearchParams(searchParams);
     siguiente.delete('empleado_id');
-    setSearchParams(siguiente, { replace: true });
+    setSearchParams(siguiente, { replace: true, state: location.state });
   }, [empleadoParam, searchParams, setSearchParams]);
 
   return (
