@@ -1,7 +1,16 @@
+import { lazy, Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ProyectosPage } from '../../../features/proyectos/ui/ProyectosPage';
 import { PagosProyectoPage } from '../../../features/proyectos/ui/PagosProyectoPage';
-import { casosUsoProyectos } from './casos-uso';
+
+const ProyectosListado = lazy(async () => {
+  const [page, casos] = await Promise.all([
+    import('../../../features/proyectos/ui/ProyectosPage'),
+    import('./casos-uso'),
+  ]);
+  return {
+    default: () => <page.ProyectosPage casosUso={casos.casosUsoProyectos} />,
+  };
+});
 
 export function ProyectosPageContainer() {
   const [searchParams] = useSearchParams();
@@ -19,7 +28,9 @@ export function ProyectosPageContainer() {
           Pagos de proyectos
         </Link>
       </div>
-      <ProyectosPage casosUso={casosUsoProyectos} />
+      <Suspense fallback={<div className="p-6 text-sm text-gray-500">Cargando proyectos…</div>}>
+        <ProyectosListado />
+      </Suspense>
     </div>
   );
 }
