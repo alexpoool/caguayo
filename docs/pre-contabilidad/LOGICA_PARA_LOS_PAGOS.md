@@ -238,7 +238,9 @@ Esta protección es especialmente importante en aplicaciones móviles o conexion
 
 ### 4.4. Confirmación ante coincidencias
 
-Si se detecta una posible coincidencia, mostrar los datos no sensibles del movimiento anterior y solicitar confirmación o revisión según los permisos del usuario. La decisión y el usuario que la tomó pueden quedar registrados.
+Si se detecta una posible coincidencia, mostrar los datos no sensibles del movimiento anterior y solicitar confirmación o revisión. **Regla aprobada:** cualquier usuario que tenga asignada la funcionalidad `pagos_registrar` puede decidir continuar con el registro de un pago marcado como posible duplicado, siempre que introduzca una justificación obligatoria. No se requiere una funcionalidad adicional ni un grupo especial para esta excepción. La decisión, justificación, usuario, fecha/hora técnica y pago coincidente deben quedar registrados.
+
+Esta autorización solo permite continuar ante coincidencias probables o posibles. No permite saltarse los bloqueos técnicos: una clave de idempotencia ya procesada o una referencia externa cuya unicidad esté garantizada no puede duplicarse mediante confirmación manual.
 
 ### 4.5. Registro de intentos
 
@@ -251,13 +253,13 @@ Se recomienda adoptar los siguientes controles complementarios:
 1. **Idempotencia obligatoria en el registro:** cada intento lógico de crear un pago debe llevar una clave de idempotencia única. La clave se guarda con el resultado de la operación. Si llega otra solicitud con la misma clave, el servidor devuelve el pago ya creado y no vuelve a registrar el importe. La misma clave no puede reutilizarse con datos diferentes; en ese caso se rechaza la solicitud.
 2. **Referencia externa con unicidad condicionada:** cuando el medio de pago garantice que su identificador es único, impedir repetirlo dentro del ámbito definido por el proveedor/medio de pago y la cuenta o canal correspondiente. La referencia no será obligatoria si el medio no la proporciona y no se impondrá una unicidad global que pueda bloquear referencias legítimamente repetidas.
 3. **Detección de coincidencias probables:** antes de confirmar, buscar pagos del mismo cliente con igual moneda e importe y fechas cercanas; comparar también método y referencia. La ventana temporal debe ser configurable y definirse durante el diseño. La coincidencia es una alerta, no una prueba concluyente.
-4. **Revisión humana:** mostrar al usuario una advertencia con los datos necesarios del posible pago coincidente, sin revelar información de otros clientes. El usuario podrá cancelar el registro o continuar si tiene autorización. Si continúa, deberá indicar una justificación y quedará registrada la decisión.
+4. **Revisión humana (aprobado):** mostrar al usuario una advertencia con los datos necesarios del posible pago coincidente, sin revelar información de otros clientes. Cualquier usuario con la funcionalidad `pagos_registrar` podrá cancelar el registro o continuar. Para continuar deberá introducir una justificación obligatoria. La decisión, la justificación, el usuario, la fecha/hora técnica y la coincidencia detectada quedarán auditados. Esta facultad no permite omitir bloqueos por idempotencia o por referencias externas cuya unicidad esté garantizada.
 5. **Protección contra doble pulsación y reintentos:** deshabilitar temporalmente la confirmación mientras se procesa la solicitud en la interfaz, sin depender de ello como control de integridad; la protección definitiva será la idempotencia del servidor.
 6. **Auditoría:** conservar los eventos de coincidencia detectada, decisión tomada, usuario, fecha/hora técnica y justificación cuando se autorice continuar. Los intentos idempotentes repetidos deben quedar identificables sin crear movimientos financieros adicionales.
 7. **Ámbito de búsqueda:** comprobar duplicados entre los pagos del cliente y no solo entre las aplicaciones de una factura. Un pago puede distribuirse entre varias facturas, por lo que la detección no debe depender de una factura concreta.
 8. **No borrar para corregir:** si un duplicado se confirma después del registro, se resolverá mediante el procedimiento de anulación/reverso aprobado, nunca eliminando el registro ni alterando silenciosamente su importe.
 
-**Criterio recomendado:** bloquear automáticamente únicamente la repetición de una misma clave de idempotencia o de una referencia externa cuya unicidad esté garantizada. Para coincidencias basadas en cliente, importe, moneda, fecha y método, emitir advertencia y exigir revisión/justificación según permisos. Así se reducen duplicados sin impedir dos pagos legítimos de igual importe.
+**Criterio aprobado:** bloquear automáticamente únicamente la repetición de una misma clave de idempotencia o de una referencia externa cuya unicidad esté garantizada. Para coincidencias basadas en cliente, importe, moneda, fecha y método, emitir advertencia. Cualquier usuario con `pagos_registrar` podrá continuar si aporta una justificación obligatoria, que quedará auditada. Así se reducen duplicados sin impedir dos pagos legítimos de igual importe.
 
 
 ## 5. Propuestas adicionales para completar la lógica
@@ -282,7 +284,7 @@ Las siguientes medidas se proponen para aprobación:
 | Política comercial de anticipos frente al cliente | Pendiente |
 | Permisos y condiciones para anular pagos | Aprobado: funcionalidad independiente `pagos_anular`, asignada mediante grupos; separada de la gestión material de devoluciones |
 | Estados de la devolución (pendiente, parcialmente ejecutada, ejecutada) y resultado de cada intento | Aprobado: el usuario informa el estado y confirma si cada entrega fue exitosa; los intentos fallidos se conservan sin sumarse al total devuelto |
-| Política de bloqueo/excepción para posibles duplicados | Pendiente |
+| Política de bloqueo/excepción para posibles duplicados | Aprobado: detección automática; bloqueo de duplicados técnicos; ante coincidencias probables/posibles, cualquier usuario con `pagos_registrar` puede continuar con justificación obligatoria y auditoría |
 | Reglas de fechas anteriores/futuras y períodos cerrados | Pendiente |
 | Precisión, redondeo y tolerancias por moneda | Pendiente de especificación monetaria |
 | Autorizaciones de pagos | Aprobado: funcionalidades independientes `pagos_consultar`, `pagos_registrar`, `pagos_aplicar_anticipos`, `pagos_anular` y `pagos_devoluciones`, asignadas a grupos y verificadas en backend |
@@ -337,4 +339,4 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 - **2026-12-17:** acordado que las fechas de negocio las introduce el usuario, conservando además marcas técnicas de auditoría.
 - **2026-12-17:** aprobada la prohibición de editar directamente el importe, cliente o moneda de un pago registrado; los errores se resolverán mediante un procedimiento de corrección auditable que conserve el registro original.
 - **2026-12-17:** aprobada la autorización de pagos mediante funcionalidades independientes asignadas a grupos, reutilizando el mecanismo existente de Caguayo: `pagos_consultar`, `pagos_registrar`, `pagos_aplicar_anticipos`, `pagos_anular` y `pagos_devoluciones`. El backend verificará los permisos y la autorización para anular será independiente de la gestión material de devoluciones.
-- **2026-12-17:** propuestas de prevención de duplicados y controles adicionales documentadas para revisión.
+- **2026-12-17:** aprobada la detección automática de posibles pagos duplicados. Los duplicados técnicos por idempotencia o referencia externa garantizada se bloquean sin excepción manual; ante coincidencias probables o posibles, cualquier usuario con `pagos_registrar` puede continuar con justificación obligatoria y auditoría.
