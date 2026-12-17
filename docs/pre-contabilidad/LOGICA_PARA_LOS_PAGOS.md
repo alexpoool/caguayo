@@ -209,6 +209,12 @@ El historial debe permitir reconstruir el saldo disponible del cliente por moned
 
 Debe evitarse contabilizar dos veces el mismo hecho económico: por ejemplo, la recepción del pago se registra como entrada una sola vez; sus aplicaciones son asignaciones internas de ese importe, no nuevos ingresos.
 
+**Presentación aprobada en la traza bancaria:**
+
+- Los pagos recibidos se mostrarán como entradas individuales, con su referencia, fecha, importe, moneda y método.
+- El saldo disponible como anticipo/importe no aplicado se mostrará por separado y calculado por moneda a partir de los movimientos. No se registrará como una segunda entrada de dinero.
+- Las aplicaciones se mostrarán como movimientos diferenciados que explican cómo se distribuye el dinero recibido, sin contabilizarlas como nuevas entradas.
+
 ## 4. Propuestas para prevenir pagos duplicados
 
 No existe un único criterio infalible para detectar duplicados. Una referencia bancaria puede faltar, repetirse o ser distinta para una misma operación. Se propone combinar varias medidas:
@@ -363,4 +369,5 @@ Si el pago original se anula, el sistema no lo borra. Debe exigir una razón, re
 - **2026-12-17:** aprobada la detección automática de posibles pagos duplicados. La referencia de pago es obligatoria, la introduce el usuario, es única globalmente y no puede reutilizarse incluso después de anular el pago; su repetición se bloquea sin excepción manual. Ante coincidencias heurísticas por otros datos, cualquier usuario con `pagos_registrar` puede continuar con justificación obligatoria y auditoría.
 - **2026-12-17:** aprobada la normalización de la referencia de pago: rechazar valores vacíos, recortar espacios exteriores, convertir letras a mayúsculas, conservar los caracteres internos sin eliminarlos ni sustituirlos, guardar el valor original y el normalizado, y garantizar la unicidad global sobre el normalizado.
 - **2026-12-17:** aprobado que un pago pueda registrarse sin aplicaciones a facturas; el importe no aplicado queda reflejado como anticipo en la traza bancaria del cliente y su aplicación posterior no genera una nueva entrada de dinero.
+- **2026-12-17:** aprobada la presentación separada en la traza bancaria de los pagos recibidos, el saldo disponible como anticipo por moneda y las aplicaciones, que se muestran como asignaciones del dinero recibido y no como nuevas entradas.
 - **2026-12-17:** aprobado que cualquier error en cualquier dato de un pago ya registrado se corrija anulando el pago original, revirtiendo sus aplicaciones, registrando la devolución total en la moneda original y creando un nuevo pago independiente con una referencia nueva y única. No se editará ni reasignará el registro original; la corrección de aplicaciones queda fuera del alcance.
