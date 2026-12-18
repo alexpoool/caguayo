@@ -1277,6 +1277,24 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
             </div>
           )}
 
+          <div className="flex justify-end border-t pt-5">
+            <div className="bg-brand-50 border border-brand-200 rounded-lg px-5 py-3 text-right min-w-56">
+              <p className="text-sm text-brand-700 font-medium">Total de la factura</p>
+              <p className="text-xl font-bold text-brand-900 tabular-nums">
+                {getMonedaSymbol(formData.id_moneda)} {formatCifra(selectedCertificacion
+                  ? Number(certificacionesDeEtapa.find(c => c.id_certificacion === selectedCertificacion)?.a_cobrar || 0)
+                  : tareasDeEtapa
+                    .filter(t => selectedTareas.includes(t.id_tarea_etapa))
+                    .reduce((sum, t) => {
+                      const mod = tareaModifiers[t.id_tarea_etapa];
+                      const cant = mod?.cantidad ?? Number(t.cantidad || 0);
+                      const prec = mod?.precio ?? Number(t.precio_ajustado || 0);
+                      return sum + (cant * prec);
+                    }, 0))}
+              </p>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
               <Label className="text-sm font-medium">Cuenta</Label>
