@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  ArrowRight, CheckCircle2, Clock3, CreditCard, Eye, RefreshCw, Search,
+  ArrowRight, CheckCircle2, Clock3, CreditCard, Eye, Search,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
@@ -39,6 +39,9 @@ export function PagosProyectoPage() {
   const [pagoDetalleAbierto, setPagoDetalleAbierto] = useState<number | null>(null);
   const [cargandoDetalle, setCargandoDetalle] = useState<number | null>(null);
   const [busqueda, setBusqueda] = useState('');
+  const [busquedaCliente, setBusquedaCliente] = useState('');
+  const [selectorClienteAbierto, setSelectorClienteAbierto] = useState(false);
+  const selectorClienteRef = useRef<HTMLDivElement>(null);
   const [filtro, setFiltro] = useState('');
   const [idCliente, setIdCliente] = useState('');
   const [idMoneda, setIdMoneda] = useState('');
@@ -97,6 +100,30 @@ export function PagosProyectoPage() {
 
   useEffect(() => { void cargarBase(); }, []);
 
+  useEffect(() => {
+    if (!registroAbierto || !selectorClienteAbierto) return;
+    const termino = busquedaCliente.trim();
+    const temporizador = window.setTimeout(async () => {
+      try {
+        const resultados = await apiClient.get<Cliente[]>('/proyecto/pagos/clientes', termino ? { q: termino } : undefined);
+        setClientes(resultados);
+      } catch (error: any) {
+        toast.error(error.message || 'Error al buscar clientes.');
+      }
+    }, 250);
+    return () => window.clearTimeout(temporizador);
+  }, [busquedaCliente, selectorClienteAbierto, registroAbierto]);
+
+  useEffect(() => {
+    const cerrarAlHacerClicFuera = (event: MouseEvent) => {
+      if (selectorClienteRef.current && !selectorClienteRef.current.contains(event.target as Node)) {
+        setSelectorClienteAbierto(false);
+      }
+    };
+    document.addEventListener('mousedown', cerrarAlHacerClicFuera);
+    return () => document.removeEventListener('mousedown', cerrarAlHacerClicFuera);
+  }, []);
+
   const alternarDetalle = async (idPago: number) => {
     if (pagoDetalleAbierto === idPago) {
       setPagoDetalleAbierto(null);
@@ -113,14 +140,6 @@ export function PagosProyectoPage() {
       toast.error(error.message || 'No se pudo cargar el detalle del pago.');
     } finally {
       setCargandoDetalle(null);
-    }
-  };
-
-  const buscarClientes = async () => {
-    try {
-      setClientes(await apiClient.get<Cliente[]>('/proyecto/pagos/clientes', { q: busqueda }));
-    } catch (error: any) {
-      toast.error(error.message || 'Error al buscar clientes.');
     }
   };
 
@@ -224,6 +243,7 @@ export function PagosProyectoPage() {
   };
 
   const monedaSeleccionada = monedas.find((m) => String(m.id_moneda) === idMoneda);
+  const clienteSeleccionado = clientes.find((c) => String(c.id_cliente) === idCliente);
   const estadoPago = (p: Pago) => p.estado === 'APLICADO'
     ? <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-800"><CheckCircle2 className="h-3.5 w-3.5" />Aplicado</span>
     : <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800"><Clock3 className="h-3.5 w-3.5" />Pendiente</span>;
@@ -266,12 +286,7 @@ export function PagosProyectoPage() {
       <PageHeader
         title="Pagos de proyectos"
         subtitle="Consulta los pagos recibidos y administra su distribución entre facturas."
-        actions={
-          <>
-            <Button variant="outline" onClick={() => void cargarBase()} disabled={cargando} leftIcon={<RefreshCw className="h-4 w-4" />}>Actualizar</Button>
-            <CreateButton label="Registrar pago" onClick={() => setRegistroAbierto(true)} />
-          </>
-        }
+        actions={<CreateButton label="Registrar pago" onClick={() => { setBusquedaCliente(''); setSelectorClienteAbierto(false); setRegistroAbierto(true); }} />}
       />
 
       <Card hover={false} className="overflow-hidden">
@@ -381,16 +396,54 @@ export function PagosProyectoPage() {
         }
       >
         <form id="pago-proyecto-form" onSubmit={registrar} className="space-y-4 p-4 md:p-6">
-          <div>
-            <label className="mb-1 block text-sm font-medium">Buscar cliente</label>
-            <div className="flex gap-2">
-              <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Nombre o NIT" className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm" />
-              <Button type="button" variant="outline" onClick={() => void buscarClientes()} leftIcon={<Search className="h-4 w-4" />}>Buscar</Button>
+          <div ref={selectorClienteRef} className="relative">
+            <label className="mb-1 block text-sm font-medium">Cliente *</label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                required
+                autoComplete="off"
+                value={idCliente ? (clienteSeleccionado?.nombre || busquedaCliente) : busquedaCliente}
+                onFocus={() => setSelectorClienteAbierto(true)}
+                onChange={(e) => {
+                  setBusquedaCliente(e.target.value);
+                  setSelectorClienteAbierto(true);
+                  if (idCliente) {
+                    setIdCliente('');
+                    setFacturas([]);
+                    setTotalPendiente(0);
+                    setDisponibleNuevoPago(0);
+                  }
+                }}
+                placeholder="Buscar cliente por nombre o NIT..."
+                className="w-full rounded-lg border py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              />
             </div>
-            <select required value={idCliente} onChange={(e) => { setIdCliente(e.target.value); void cargarFacturas(e.target.value, idMoneda); }} className="mt-2 w-full rounded-lg border bg-white px-3 py-2 text-sm">
-              <option value="">Selecciona cliente</option>
-              {clientes.map((c) => <option key={c.id_cliente} value={c.id_cliente}>{c.nombre} · {c.nit}</option>)}
-            </select>
+            {selectorClienteAbierto && (
+              <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                {clientes.filter((c) => !busquedaCliente.trim() || (c.nombre + ' ' + c.nit).toLocaleLowerCase().includes(busquedaCliente.trim().toLocaleLowerCase())).length ? (
+                  clientes.filter((c) => !busquedaCliente.trim() || (c.nombre + ' ' + c.nit).toLocaleLowerCase().includes(busquedaCliente.trim().toLocaleLowerCase())).map((c) => (
+                    <button
+                      key={c.id_cliente}
+                      type="button"
+                      onClick={() => {
+                        setIdCliente(String(c.id_cliente));
+                        setBusquedaCliente(c.nombre);
+                        setSelectorClienteAbierto(false);
+                        void cargarFacturas(String(c.id_cliente), idMoneda);
+                      }}
+                      className="w-full border-b border-gray-100 px-3 py-2 text-left text-sm last:border-0 hover:bg-brand-50"
+                    >
+                      <span className="block font-medium text-gray-900">{c.nombre}</span>
+                      <span className="block text-xs text-gray-500">NIT: {c.nit}</span>
+                    </button>
+                  ))
+                ) : (
+                  <p className="px-3 py-3 text-sm text-gray-500">No se encontraron clientes.</p>
+                )}
+              </div>
+            )}
+            {idCliente && <p className="mt-1 text-xs text-green-700">Cliente seleccionado: {clienteSeleccionado?.nombre || ('#' + idCliente)}</p>}
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium">Moneda</label>
