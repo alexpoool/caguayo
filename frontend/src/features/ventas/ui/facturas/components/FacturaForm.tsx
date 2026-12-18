@@ -280,7 +280,6 @@ export function FacturaForm({
             onRemoveProduct={onRemoveProduct}
             productos={productos}
             monedas={monedas}
-            idMoneda={Number(formData.id_moneda) || undefined}
             total={total}
           />
 
