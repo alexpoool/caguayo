@@ -216,7 +216,7 @@ async def obtener_detalle_distribucion(
     result = await db.execute(
         text("""
             SELECT
-                d.id_distribucion_pago,
+                d.id_distribucion,
                 f.id_factura,
                 f.codigo_factura,
                 f.fecha AS fecha_factura,
