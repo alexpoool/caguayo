@@ -48,6 +48,8 @@ FUNCIONALIDADES_POR_MODULO = MappingProxyType({
         "facturas_servicio",
         "reporte_proyectos",
         "reporte_creadores",
+        "pagos_registrar",
+        "pagos_consultar",
     ),
     "reportes": (
         "reporte_existencias",
