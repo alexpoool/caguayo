@@ -31,7 +31,7 @@ import {
   MobileRecordCard,
 } from "@/shared/ui/components";
 import type { Grupo, GrupoCreate, GrupoUpdate } from "../domain/administracion";
-import { FUNCIONALIDADES_CATALOGO, FUNCIONALIDADES_POR_MODULO, MODULOS_GESTION } from "@/config/rutas";
+import { FUNCIONALIDADES_POR_MODULO, MODULOS_GESTION } from "@/config/rutas";
 
 const GRUPO_FORM_ID = "grupo-form";
 
@@ -73,23 +73,36 @@ export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
     queryFn: () => casosUso.getGrupos(),
   });
 
-  const { data: funcionalidades = [] } = useQuery({
+  // Sincroniza únicamente los permisos de los módulos gestionados aquí.
+  // Las funcionalidades adicionales del backend no deben bloquear esta pantalla.
+  const funcionalidadesGestion = [
+    ...new Set(
+      MODULOS_GESTION
+        .filter(({ id }) => id !== "rrhh")
+        .flatMap(({ id }) => FUNCIONALIDADES_POR_MODULO[id]),
+    ),
+  ].sort();
+
+  const funcionalidadesQuery = useQuery({
     queryKey: ["funcionalidades"],
     queryFn: async () => {
       const catalogoBackend = await casosUso.getCatalogoFuncionalidades();
-      const frontend = [...FUNCIONALIDADES_CATALOGO].sort();
-      const backend = [...catalogoBackend].sort();
-      if (
-        frontend.length !== backend.length ||
-        frontend.some((nombre, index) => nombre !== backend[index])
-      ) {
+      const backend = new Set(catalogoBackend);
+      const faltantes = funcionalidadesGestion.filter(
+        (nombre) => !backend.has(nombre),
+      );
+
+      if (faltantes.length > 0) {
         throw new Error(
-          "El catálogo de funcionalidades del frontend no coincide con el backend",
+          `El backend no reconoce estos permisos: ${faltantes.join(", ")}`,
         );
       }
-      return casosUso.asegurarFuncionalidades(frontend);
+
+      await casosUso.asegurarFuncionalidades(funcionalidadesGestion);
+      return casosUso.getFuncionalidades();
     },
   });
+  const funcionalidades = funcionalidadesQuery.data ?? [];
 
   const { data: usuarios = [] } = useQuery({
     queryKey: ["usuarios"],
@@ -487,13 +500,28 @@ export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
               <Check className="h-5 w-5 text-green-500" />
               Funcionalidades por Módulo
             </Label>
+            {funcionalidadesQuery.isLoading && (
+              <p className="text-sm text-gray-500">Cargando permisos...</p>
+            )}
+            {funcionalidadesQuery.isError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
+                No se pudieron cargar los permisos. {funcionalidadesQuery.error instanceof Error
+                  ? funcionalidadesQuery.error.message
+                  : "Compruebe la conexión con el servidor e inténtelo nuevamente."}
+              </div>
+            )}
             {MODULOS.map((modulo) => {
               const funcsDelModulo = funcionalidades.filter((f) =>
                 modulo.funcionalidades.includes(f.nombre)
               );
-              const todasSeleccionadas = funcsDelModulo.every((f) =>
-                grupoForm.funcionalidades?.includes(f.id_funcionalidad)
-              );
+              const todasSeleccionadas =
+                funcsDelModulo.length > 0 &&
+                funcsDelModulo.every((f) =>
+                  grupoForm.funcionalidades?.includes(f.id_funcionalidad)
+                );
               const algunasSeleccionadas = funcsDelModulo.some((f) =>
                 grupoForm.funcionalidades?.includes(f.id_funcionalidad)
               );
@@ -515,6 +543,7 @@ export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
                       onChange={(e) =>
                         handleModuloChange(modulo, e.target.checked)
                       }
+                      disabled={funcsDelModulo.length === 0}
                       className="sr-only"
                     />
                     <div
