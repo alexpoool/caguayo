@@ -184,11 +184,60 @@ async def listar_pagos(db: AsyncSession) -> list[dict]:
                 ON d.id_pago_proyecto = p.id_pago_proyecto
             GROUP BY p.id_pago_proyecto, cl.nombre, m.denominacion
             ORDER BY p.fecha DESC, p.id_pago_proyecto DESC
-            LIMIT 200
             """
         )
     )
     return [dict(row) for row in result.mappings().all()]
+
+
+async def obtener_detalle_distribucion(
+    db: AsyncSession, id_pago_proyecto: int
+) -> dict:
+    pago = (
+        await db.execute(
+            text("""
+                SELECT p.id_pago_proyecto, p.monto,
+                       COALESCE(SUM(d.monto_aplicado), 0)::numeric(15,2)
+                           AS total_distribuido,
+                       (p.monto - COALESCE(SUM(d.monto_aplicado), 0))::numeric(15,2)
+                           AS pendiente_aplicar
+                FROM pago_proyecto AS p
+                LEFT JOIN distribucion_pago AS d
+                  ON d.id_pago_proyecto = p.id_pago_proyecto
+                WHERE p.id_pago_proyecto = :id_pago
+                GROUP BY p.id_pago_proyecto
+            """),
+            {"id_pago": id_pago_proyecto},
+        )
+    ).mappings().first()
+    if not pago:
+        raise ValueError("El pago no existe.")
+
+    result = await db.execute(
+        text("""
+            SELECT
+                d.id_distribucion_pago,
+                f.id_factura,
+                f.codigo_factura,
+                f.fecha AS fecha_factura,
+                f.monto AS importe_factura,
+                d.monto_aplicado,
+                d.fecha_aplicacion
+            FROM distribucion_pago AS d
+            JOIN factura AS f ON f.id_factura = d.id_factura
+            WHERE d.id_pago_proyecto = :id_pago
+            ORDER BY d.fecha_aplicacion, f.fecha, f.id_factura,
+                     d.id_distribucion_pago
+        """),
+        {"id_pago": id_pago_proyecto},
+    )
+    return {
+        "id_pago_proyecto": id_pago_proyecto,
+        "total_pago": pago["monto"],
+        "total_distribuido": pago["total_distribuido"],
+        "pendiente_aplicar": pago["pendiente_aplicar"],
+        "facturas": [dict(row) for row in result.mappings().all()],
+    }
 
 
 async def crear_pago(
