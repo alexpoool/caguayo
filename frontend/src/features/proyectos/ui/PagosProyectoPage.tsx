@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowRight, CheckCircle2, Clock3, CreditCard, Eye, RefreshCw, Search,
-  ChevronDown, ChevronUp, X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
