@@ -1,8 +1,14 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CreditCard, Search, RefreshCw, ArrowRight, CheckCircle2, Clock3, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  ArrowRight, CheckCircle2, Clock3, CreditCard, Eye, RefreshCw, Search,
+  ChevronDown, ChevronUp, X,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
-import { Link } from 'react-router-dom';
+import {
+  Button, Card, CreateButton, FormModal, MobileRecordCard, PageHeader,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from '@/shared/ui/components';
 
 type Cliente = { id_cliente: number; nombre: string; nit: string };
 type Moneda = { id_moneda: number; nombre: string; denominacion: string; simbolo: string };
@@ -34,6 +40,7 @@ export function PagosProyectoPage() {
   const [pagoDetalleAbierto, setPagoDetalleAbierto] = useState<number | null>(null);
   const [cargandoDetalle, setCargandoDetalle] = useState<number | null>(null);
   const [busqueda, setBusqueda] = useState('');
+  const [filtro, setFiltro] = useState('');
   const [idCliente, setIdCliente] = useState('');
   const [idMoneda, setIdMoneda] = useState('');
   const [fecha, setFecha] = useState(hoy());
@@ -45,6 +52,7 @@ export function PagosProyectoPage() {
   const [totalPendiente, setTotalPendiente] = useState(0);
   const [disponibleNuevoPago, setDisponibleNuevoPago] = useState(0);
   const [pagoActivo, setPagoActivo] = useState<Pago | null>(null);
+  const [registroAbierto, setRegistroAbierto] = useState(false);
   const [fechaAplicacion, setFechaAplicacion] = useState(hoy());
   const [aplicaciones, setAplicaciones] = useState<Record<number, string>>({});
   const [cargando, setCargando] = useState(false);
@@ -56,6 +64,14 @@ export function PagosProyectoPage() {
     () => Object.values(aplicaciones).reduce((s, v) => s + Math.round(n(v) * 100), 0) / 100,
     [aplicaciones],
   );
+  const pagosFiltrados = useMemo(() => {
+    const q = filtro.trim().toLocaleLowerCase();
+    if (!q) return pagos;
+    return pagos.filter((p) =>
+      [p.cliente, p.referencia, p.tipo_pago, p.moneda, p.estado, p.fecha]
+        .some((v) => String(v || '').toLocaleLowerCase().includes(q)),
+    );
+  }, [pagos, filtro]);
 
   const cargarPagos = async () => {
     const result = await apiClient.get<Pago[]>('/proyecto/pagos');
@@ -91,9 +107,7 @@ export function PagosProyectoPage() {
     if (detalles[idPago]) return;
     setCargandoDetalle(idPago);
     try {
-      const detalle = await apiClient.get<DetallePago>(
-        '/proyecto/pagos/' + idPago + '/distribuciones',
-      );
+      const detalle = await apiClient.get<DetallePago>('/proyecto/pagos/' + idPago + '/distribuciones');
       setDetalles((actual) => ({ ...actual, [idPago]: detalle }));
     } catch (error: any) {
       setPagoDetalleAbierto(null);
@@ -146,13 +160,8 @@ export function PagosProyectoPage() {
     setGuardando(true);
     try {
       await apiClient.post('/proyecto/pagos', {
-        id_cliente: Number(idCliente),
-        id_moneda: Number(idMoneda),
-        fecha,
-        monto,
-        tipo_pago: metodo,
-        referencia: referencia.trim(),
-        clave_idempotencia: clavePago,
+        id_cliente: Number(idCliente), id_moneda: Number(idMoneda), fecha, monto,
+        tipo_pago: metodo, referencia: referencia.trim(), clave_idempotencia: clavePago,
         observaciones: observaciones.trim() || undefined,
       });
       toast.success('Pago registrado. Debes distribuirlo entre facturas.');
@@ -160,6 +169,7 @@ export function PagosProyectoPage() {
       setReferencia('');
       setObservaciones('');
       setClavePago(crypto.randomUUID());
+      setRegistroAbierto(false);
       await Promise.all([cargarPagos(), cargarFacturas(idCliente, idMoneda)]);
     } catch (error: any) {
       toast.error(error.message || 'No se pudo registrar el pago.');
@@ -175,8 +185,7 @@ export function PagosProyectoPage() {
     setClaveDistribucion(crypto.randomUUID());
     try {
       const result = await apiClient.get<{ facturas: Factura[] }>(
-        '/proyecto/pagos/pendientes',
-        { id_cliente: pago.id_cliente, id_moneda: pago.id_moneda },
+        '/proyecto/pagos/pendientes', { id_cliente: pago.id_cliente, id_moneda: pago.id_moneda },
       );
       setFacturas(result.facturas);
     } catch (error: any) {
@@ -185,7 +194,7 @@ export function PagosProyectoPage() {
     }
   };
 
-  const distribuir = async (event: React.FormEvent) => {
+  const distribuir = async (event: FormEvent) => {
     event.preventDefault();
     if (!pagoActivo) return;
     const items = Object.entries(aplicaciones)
@@ -202,11 +211,12 @@ export function PagosProyectoPage() {
         { fecha_aplicacion: fechaAplicacion, clave_idempotencia: claveDistribucion, aplicaciones: items },
       );
       toast.success(n(result.pendiente_aplicar) === 0 ? 'Pago completamente distribuido.' : 'Distribución parcial guardada.');
+      const idPago = pagoActivo.id_pago_proyecto;
       setPagoActivo(null);
       setAplicaciones({});
-      setDetalles((actual) => { const siguiente = { ...actual }; delete siguiente[pagoActivo.id_pago_proyecto]; return siguiente; });
+      setDetalles((actual) => { const siguiente = { ...actual }; delete siguiente[idPago]; return siguiente; });
       setClaveDistribucion(crypto.randomUUID());
-      await Promise.all([cargarPagos(), cargarFacturas(idCliente, idMoneda)]);
+      await cargarPagos();
     } catch (error: any) {
       toast.error(error.message || 'No se pudo distribuir el pago.');
     } finally {
@@ -215,141 +225,238 @@ export function PagosProyectoPage() {
   };
 
   const monedaSeleccionada = monedas.find((m) => String(m.id_moneda) === idMoneda);
+  const estadoPago = (p: Pago) => p.estado === 'APLICADO'
+    ? <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-800"><CheckCircle2 className="h-3.5 w-3.5" />Aplicado</span>
+    : <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800"><Clock3 className="h-3.5 w-3.5" />Pendiente</span>;
+
+  const renderDetalle = (p: Pago) => {
+    const detalle = detalles[p.id_pago_proyecto];
+    if (cargandoDetalle === p.id_pago_proyecto) return <p className="py-4 text-sm text-gray-500">Cargando detalle de distribución…</p>;
+    if (!detalle) return null;
+    return (
+      <div className="space-y-3 rounded-lg bg-gray-50 p-3 sm:p-4">
+        <div className="grid gap-2 text-sm sm:grid-cols-3">
+          <p>Total del pago: <b>{p.moneda} {fmt(detalle.total_pago)}</b></p>
+          <p>Total distribuido: <b>{p.moneda} {fmt(detalle.total_distribuido)}</b></p>
+          <p>Pendiente de aplicar: <b>{p.moneda} {fmt(detalle.pendiente_aplicar)}</b></p>
+        </div>
+        {detalle.facturas.length ? (
+          <Table>
+            <TableHeader className="bg-white text-xs uppercase text-gray-500">
+              <TableRow><TableHead>Factura</TableHead><TableHead>Fecha</TableHead><TableHead>Importe factura</TableHead><TableHead>Aplicado por este pago</TableHead><TableHead>Fecha aplicación</TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
+              {detalle.facturas.map((f) => (
+                <TableRow key={f.id_distribucion}>
+                  <TableCell className="font-medium">{f.codigo_factura}<span className="ml-1 text-xs text-gray-500">#{f.id_factura}</span></TableCell>
+                  <TableCell>{f.fecha_factura}</TableCell>
+                  <TableCell>{p.moneda} {fmt(f.importe_factura)}</TableCell>
+                  <TableCell className="font-semibold">{p.moneda} {fmt(f.monto_aplicado)}</TableCell>
+                  <TableCell>{f.fecha_aplicacion}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : <p className="py-3 text-center text-sm text-gray-500">Este pago todavía no tiene distribuciones.</p>}
+      </div>
+    );
+  };
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-100 bg-gradient-to-r from-brand-50 to-brand-50 p-4">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 p-3 shadow-lg"><CreditCard className="h-8 w-8 text-white" /></div>
-          <div><h1 className="text-2xl font-bold text-gray-900">Pagos de proyectos</h1><p className="text-sm text-gray-600">Registro de pagos y distribución entre facturas del mismo cliente.</p></div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link to="/proyectos/proyectos" className="rounded-lg border bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Volver a proyectos</Link>
-          <button onClick={() => void cargarBase()} disabled={cargando} className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"><RefreshCw className="h-4 w-4" />Actualizar</button>
-        </div>
-      </header>
+    <div className="space-y-5 p-4 md:p-6">
+      <PageHeader
+        title="Pagos de proyectos"
+        subtitle="Consulta los pagos recibidos y administra su distribución entre facturas."
+        actions={
+          <>
+            <Button variant="outline" onClick={() => void cargarBase()} disabled={cargando} leftIcon={<RefreshCw className="h-4 w-4" />}>Actualizar</Button>
+            <CreateButton label="Registrar pago" onClick={() => setRegistroAbierto(true)} />
+          </>
+        }
+      />
 
-      <section className="space-y-4 rounded-xl border bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-semibold">Registrar pago recibido</h2>
-        <form onSubmit={registrar} className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Buscar cliente</label>
-              <div className="flex gap-2">
-                <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Nombre o NIT" className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm" />
-                <button type="button" onClick={() => void buscarClientes()} className="rounded-lg border px-3"><Search className="h-4 w-4" /></button>
-              </div>
-              <select required value={idCliente} onChange={(e) => { setIdCliente(e.target.value); void cargarFacturas(e.target.value, idMoneda); }} className="w-full rounded-lg border bg-white px-3 py-2 text-sm">
-                <option value="">Selecciona cliente</option>
-                {clientes.map((c) => <option key={c.id_cliente} value={c.id_cliente}>{c.nombre} · {c.nit}</option>)}
-              </select>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Moneda</label>
-              <select required value={idMoneda} onChange={(e) => { setIdMoneda(e.target.value); void cargarFacturas(idCliente, e.target.value); }} className="w-full rounded-lg border bg-white px-3 py-2 text-sm">
-                <option value="">Selecciona moneda</option>
-                {monedas.map((m) => <option key={m.id_moneda} value={m.id_moneda}>{m.denominacion} ({m.simbolo})</option>)}
-              </select>
-            </div>
+      <Card hover={false} className="overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold text-gray-900">Pagos registrados</h2>
+            <p className="text-sm text-gray-500">{pagosFiltrados.length} de {pagos.length} pagos</p>
           </div>
-          <div className="grid gap-4 md:grid-cols-4">
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Buscar cliente, referencia…" className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100" />
+          </div>
+        </div>
+
+        <div className="space-y-3 p-3 md:hidden">
+          {pagosFiltrados.map((p) => {
+            const abierto = pagoDetalleAbierto === p.id_pago_proyecto;
+            return (
+              <Fragment key={p.id_pago_proyecto}>
+                <MobileRecordCard
+                  title={p.cliente}
+                  subtitle={`Pago #${p.id_pago_proyecto} · ${p.fecha}`}
+                  icon={<CreditCard className="h-5 w-5" />}
+                  badges={estadoPago(p)}
+                  fields={[
+                    { label: 'Importe', value: <b>{p.moneda} {fmt(p.monto)}</b> },
+                    { label: 'Aplicado', value: `${p.moneda} ${fmt(p.total_aplicado)}` },
+                    { label: 'Pendiente', value: `${p.moneda} ${fmt(p.pendiente_aplicar)}` },
+                    { label: 'Referencia', value: p.referencia },
+                    { label: 'Método', value: p.tipo_pago },
+                  ]}
+                  actions={
+                    <>
+                      <Button size="sm" variant="outline" onClick={() => void alternarDetalle(p.id_pago_proyecto)} leftIcon={<Eye className="h-4 w-4" />}>
+                        {abierto ? 'Ocultar detalle' : 'Ver detalle'}
+                      </Button>
+                      {p.estado === 'PENDIENTE_DISTRIBUCION' && <Button size="sm" onClick={() => void abrirDistribucion(p)} leftIcon={<ArrowRight className="h-4 w-4" />}>Distribuir</Button>}
+                    </>
+                  }
+                />
+                {abierto && <div className="px-1">{renderDetalle(p)}</div>}
+              </Fragment>
+            );
+          })}
+          {pagosFiltrados.length === 0 && <p className="py-10 text-center text-sm text-gray-500">{filtro ? 'No hay pagos que coincidan con la búsqueda.' : 'Todavía no hay pagos registrados.'}</p>}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
+          <Table>
+            <TableHeader className="bg-gradient-to-r from-brand-50 to-brand-50">
+              <TableRow>
+                <TableHead>Fecha</TableHead>
+                <TableHead>Cliente / referencia</TableHead>
+                <TableHead>Importe</TableHead>
+                <TableHead>Aplicado</TableHead>
+                <TableHead>Pendiente</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pagosFiltrados.map((p) => {
+                const abierto = pagoDetalleAbierto === p.id_pago_proyecto;
+                return (
+                  <Fragment key={p.id_pago_proyecto}>
+                    <TableRow>
+                      <TableCell className="whitespace-nowrap font-medium">{p.fecha}</TableCell>
+                      <TableCell>
+                        <p className="font-medium text-gray-900">{p.cliente}</p>
+                        <p className="text-xs text-gray-500">{p.referencia} · {p.tipo_pago}</p>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap font-semibold">{p.moneda} {fmt(p.monto)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{fmt(p.total_aplicado)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{fmt(p.pendiente_aplicar)}</TableCell>
+                      <TableCell>{estadoPago(p)}</TableCell>
+                      <TableCell>
+                        <div className="flex justify-end gap-2">
+                          <Button size="sm" variant="outline" onClick={() => void alternarDetalle(p.id_pago_proyecto)} leftIcon={<Eye className="h-4 w-4" />}>
+                            {abierto ? 'Ocultar' : 'Detalle'}
+                          </Button>
+                          {p.estado === 'PENDIENTE_DISTRIBUCION' && <Button size="sm" onClick={() => void abrirDistribucion(p)} leftIcon={<ArrowRight className="h-4 w-4" />}>Distribuir</Button>}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                    {abierto && <TableRow><TableCell colSpan={7} className="bg-gray-50">{renderDetalle(p)}</TableCell></TableRow>}
+                  </Fragment>
+                );
+              })}
+              {pagosFiltrados.length === 0 && <TableRow><TableCell colSpan={7} className="py-12 text-center text-gray-500">{filtro ? 'No hay pagos que coincidan con la búsqueda.' : 'Todavía no hay pagos registrados.'}</TableCell></TableRow>}
+            </TableBody>
+          </Table>
+        </div>
+      </Card>
+
+      <FormModal
+        isOpen={registroAbierto}
+        onClose={() => setRegistroAbierto(false)}
+        title="Registrar pago recibido"
+        subtitle="Registra el ingreso antes de distribuirlo entre las facturas."
+        icon={<CreditCard className="h-6 w-6" />}
+        size="lg"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setRegistroAbierto(false)} disabled={guardando}>Cancelar</Button>
+            <Button type="submit" form="pago-proyecto-form" isLoading={guardando} disabled={!idCliente || !idMoneda || disponibleNuevoPago <= 0}>Guardar pago</Button>
+          </>
+        }
+      >
+        <form id="pago-proyecto-form" onSubmit={registrar} className="space-y-4 p-4 md:p-6">
+          <div>
+            <label className="mb-1 block text-sm font-medium">Buscar cliente</label>
+            <div className="flex gap-2">
+              <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Nombre o NIT" className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm" />
+              <Button type="button" variant="outline" onClick={() => void buscarClientes()} leftIcon={<Search className="h-4 w-4" />}>Buscar</Button>
+            </div>
+            <select required value={idCliente} onChange={(e) => { setIdCliente(e.target.value); void cargarFacturas(e.target.value, idMoneda); }} className="mt-2 w-full rounded-lg border bg-white px-3 py-2 text-sm">
+              <option value="">Selecciona cliente</option>
+              {clientes.map((c) => <option key={c.id_cliente} value={c.id_cliente}>{c.nombre} · {c.nit}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium">Moneda</label>
+            <select required value={idMoneda} onChange={(e) => { setIdMoneda(e.target.value); void cargarFacturas(idCliente, e.target.value); }} className="w-full rounded-lg border bg-white px-3 py-2 text-sm">
+              <option value="">Selecciona moneda</option>
+              {monedas.map((m) => <option key={m.id_moneda} value={m.id_moneda}>{m.denominacion} ({m.simbolo})</option>)}
+            </select>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
             <div><label className="mb-1 block text-sm font-medium">Fecha de recepción</label><input type="date" required max={hoy()} value={fecha} onChange={(e) => setFecha(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
             <div><label className="mb-1 block text-sm font-medium">Importe recibido</label><input type="number" required min="0.01" step="0.01" max={disponibleNuevoPago} value={monto} onChange={(e) => setMonto(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
             <div><label className="mb-1 block text-sm font-medium">Método de pago</label><input required maxLength={50} value={metodo} onChange={(e) => setMetodo(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
             <div><label className="mb-1 block text-sm font-medium">Referencia obligatoria</label><input required maxLength={100} value={referencia} onChange={(e) => setReferencia(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
           </div>
           <div><label className="mb-1 block text-sm font-medium">Observaciones</label><textarea rows={2} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm" /></div>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-50 p-3">
-            <div><p className="text-xs uppercase text-gray-500">Total pendiente elegible</p><p className="text-lg font-bold">{monedaSeleccionada?.simbolo || ''} {fmt(totalPendiente)}</p><p className="text-xs text-gray-500">Máximo disponible para registrar ahora: {monedaSeleccionada?.simbolo || ''} {fmt(disponibleNuevoPago)}.</p></div>
-            <button type="submit" disabled={guardando || !idCliente || !idMoneda || disponibleNuevoPago <= 0} className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{guardando ? 'Guardando…' : 'Registrar pago'}</button>
+          <div className="rounded-xl border border-brand-100 bg-brand-50/60 p-4">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div><p className="text-xs uppercase tracking-wide text-gray-500">Total pendiente elegible</p><p className="text-lg font-bold text-gray-900">{monedaSeleccionada?.simbolo || ''} {fmt(totalPendiente)}</p></div>
+              <div><p className="text-xs uppercase tracking-wide text-gray-500">Máximo registrable</p><p className="text-lg font-bold text-gray-900">{monedaSeleccionada?.simbolo || ''} {fmt(disponibleNuevoPago)}</p></div>
+            </div>
           </div>
         </form>
-      </section>
+      </FormModal>
 
-      <section className="space-y-4 rounded-xl border bg-white p-5 shadow-sm">
-        <div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Pagos registrados</h2><span className="text-sm text-gray-500">{pagos.length} registros</span></div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[800px] text-left text-sm">
-            <thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr><th className="px-3 py-3">Fecha / referencia</th><th className="px-3 py-3">Cliente</th><th className="px-3 py-3">Importe</th><th className="px-3 py-3">Aplicado</th><th className="px-3 py-3">Pendiente</th><th className="px-3 py-3">Estado</th><th className="px-3 py-3 text-right">Acción</th></tr></thead>
-            <tbody className="divide-y">
-              {pagos.map((p) => {
-                const detalle = detalles[p.id_pago_proyecto];
-                const detalleAbierto = pagoDetalleAbierto === p.id_pago_proyecto;
-                return (
-                  <Fragment key={p.id_pago_proyecto}>
-                    <tr>
-                      <td className="px-3 py-3"><b>{p.fecha}</b><p className="text-xs text-gray-500">{p.referencia}</p></td>
-                      <td className="px-3 py-3">{p.cliente}<p className="text-xs text-gray-500">{p.tipo_pago}</p></td>
-                      <td className="px-3 py-3">{p.moneda} {fmt(p.monto)}</td>
-                      <td className="px-3 py-3">{fmt(p.total_aplicado)}</td>
-                      <td className="px-3 py-3">{fmt(p.pendiente_aplicar)}</td>
-                      <td className="px-3 py-3">{p.estado === 'APLICADO' ? <span className="inline-flex items-center gap-1 text-green-700"><CheckCircle2 className="h-4 w-4" />Aplicado</span> : <span className="inline-flex items-center gap-1 text-amber-700"><Clock3 className="h-4 w-4" />Pendiente</span>}</td>
-                      <td className="px-3 py-3 text-right">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <button type="button" onClick={() => void alternarDetalle(p.id_pago_proyecto)} className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold">
-                            Detalle {detalleAbierto ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                          </button>
-                          {p.estado === 'PENDIENTE_DISTRIBUCION' && <button type="button" onClick={() => void abrirDistribucion(p)} className="inline-flex items-center gap-1 rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700">Distribuir <ArrowRight className="h-3.5 w-3.5" /></button>}
-                        </div>
-                      </td>
-                    </tr>
-                    {detalleAbierto && (
-                      <tr key={`detalle-${p.id_pago_proyecto}`}>
-                        <td colSpan={7} className="bg-gray-50 p-4">
-                          {cargandoDetalle === p.id_pago_proyecto ? (
-                            <p className="py-4 text-sm text-gray-500">Cargando detalle de distribución...</p>
-                          ) : detalle ? (
-                            <div className="space-y-3">
-                              <div className="grid gap-2 text-sm sm:grid-cols-3">
-                                <p>Total del pago: <b>{p.moneda} {fmt(detalle.total_pago)}</b></p>
-                                <p>Total distribuido: <b>{p.moneda} {fmt(detalle.total_distribuido)}</b></p>
-                                <p>Pendiente de aplicar: <b>{p.moneda} {fmt(detalle.pendiente_aplicar)}</b></p>
-                              </div>
-                              {detalle.facturas.length ? (
-                                <div className="overflow-x-auto">
-                                  <table className="w-full min-w-[650px] text-left text-sm">
-                                    <thead className="text-xs uppercase text-gray-500"><tr><th className="px-3 py-2">Factura</th><th className="px-3 py-2">Fecha factura</th><th className="px-3 py-2">Importe total</th><th className="px-3 py-2">Aplicado por este pago</th><th className="px-3 py-2">Fecha aplicación</th></tr></thead>
-                                    <tbody className="divide-y">
-                                      {detalle.facturas.map((f) => (
-                                        <tr key={f.id_distribucion}>
-                                          <td className="px-3 py-3 font-medium">{f.codigo_factura} <span className="text-xs text-gray-500">#{f.id_factura}</span></td>
-                                          <td className="px-3 py-3">{f.fecha_factura}</td>
-                                          <td className="px-3 py-3">{p.moneda} {fmt(f.importe_factura)}</td>
-                                          <td className="px-3 py-3 font-semibold">{p.moneda} {fmt(f.monto_aplicado)}</td>
-                                          <td className="px-3 py-3">{f.fecha_aplicacion}</td>
-                                        </tr>
-                                      ))}
-                                    </tbody>
-                                  </table>
-                                </div>
-                              ) : <p className="py-4 text-center text-sm text-gray-500">Este pago todavía no tiene distribuciones.</p>}
-                            </div>
-                          ) : null}
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-              {pagos.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-gray-500">Todavía no hay pagos registrados.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {pagoActivo && <section className="space-y-4 rounded-xl border border-brand-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold">Distribuir pago #{pagoActivo.id_pago_proyecto}</h2><p className="text-sm text-gray-500">{pagoActivo.cliente} · {pagoActivo.referencia}</p></div><button type="button" onClick={() => setPagoActivo(null)} className="rounded-lg border px-3 py-2 text-sm">Cerrar</button></div>
-        <div className="grid gap-3 rounded-lg bg-gray-50 p-3 sm:grid-cols-3"><div><p className="text-xs text-gray-500">Importe</p><b>{fmt(pagoActivo.monto)}</b></div><div><p className="text-xs text-gray-500">Pendiente de aplicar</p><b>{fmt(pagoActivo.pendiente_aplicar)}</b></div><div><p className="text-xs text-gray-500">Seleccionado</p><b>{fmt(totalSeleccionado)}</b></div></div>
-        <form onSubmit={distribuir} className="space-y-4">
-          <div><label className="mb-1 block text-sm font-medium">Fecha de aplicación</label><input type="date" max={hoy()} required value={fechaAplicacion} onChange={(e) => setFechaAplicacion(e.target.value)} className="rounded-lg border px-3 py-2 text-sm" /></div>
-          <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm">
-            <thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr><th className="px-3 py-2">Factura</th><th className="px-3 py-2">Importe</th><th className="px-3 py-2">Pagado</th><th className="px-3 py-2">Saldo</th><th className="px-3 py-2">Aplicar</th></tr></thead>
-            <tbody className="divide-y">{facturas.map((f) => <tr key={f.id_factura}><td className="px-3 py-3">{f.codigo_factura}<p className="text-xs text-gray-500">{f.fecha}</p></td><td className="px-3 py-3">{fmt(f.monto)}</td><td className="px-3 py-3">{fmt(f.pago_actual)}</td><td className="px-3 py-3 font-semibold">{fmt(f.saldo_pendiente)}</td><td className="px-3 py-3"><input type="number" min="0" max={Math.min(n(f.saldo_pendiente), n(pagoActivo.pendiente_aplicar))} step="0.01" value={aplicaciones[f.id_factura] || ''} onChange={(e) => setAplicaciones((prev) => ({ ...prev, [f.id_factura]: e.target.value }))} className="w-32 rounded-lg border px-2 py-1.5" /></td></tr>)}
-            {facturas.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-gray-500">No hay facturas elegibles pendientes para este cliente y moneda.</td></tr>}</tbody>
-          </table></div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3"><p className="text-xs text-gray-500">Puedes distribuir por partes. El pago quedará aplicado al llegar a cero el importe pendiente.</p><button type="submit" disabled={guardando || totalSeleccionado <= 0 || totalSeleccionado > n(pagoActivo.pendiente_aplicar)} className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{guardando ? 'Aplicando…' : 'Registrar distribución'}</button></div>
-        </form>
-      </section>}
+      <FormModal
+        isOpen={!!pagoActivo}
+        onClose={() => setPagoActivo(null)}
+        title={pagoActivo ? `Distribuir pago #${pagoActivo.id_pago_proyecto}` : 'Distribuir pago'}
+        subtitle={pagoActivo ? `${pagoActivo.cliente} · ${pagoActivo.referencia}` : undefined}
+        icon={<ArrowRight className="h-6 w-6" />}
+        size="xl"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setPagoActivo(null)} disabled={guardando}>Cancelar</Button>
+            <Button type="submit" form="distribuir-pago-form" isLoading={guardando} disabled={!pagoActivo || totalSeleccionado <= 0 || totalSeleccionado > n(pagoActivo.pendiente_aplicar)}>Registrar distribución</Button>
+          </>
+        }
+      >
+        {pagoActivo && (
+          <form id="distribuir-pago-form" onSubmit={distribuir} className="space-y-4 p-4 md:p-6">
+            <div className="grid gap-3 rounded-xl bg-gray-50 p-3 sm:grid-cols-3">
+              <div><p className="text-xs text-gray-500">Importe del pago</p><b>{pagoActivo.moneda} {fmt(pagoActivo.monto)}</b></div>
+              <div><p className="text-xs text-gray-500">Pendiente de aplicar</p><b>{pagoActivo.moneda} {fmt(pagoActivo.pendiente_aplicar)}</b></div>
+              <div><p className="text-xs text-gray-500">Seleccionado</p><b>{pagoActivo.moneda} {fmt(totalSeleccionado)}</b></div>
+            </div>
+            <div><label className="mb-1 block text-sm font-medium">Fecha de aplicación</label><input type="date" max={hoy()} required value={fechaAplicacion} onChange={(e) => setFechaAplicacion(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm sm:max-w-xs" /></div>
+            <Table>
+              <TableHeader className="bg-gradient-to-r from-brand-50 to-brand-50">
+                <TableRow><TableHead>Factura</TableHead><TableHead>Importe</TableHead><TableHead>Pagado</TableHead><TableHead>Saldo</TableHead><TableHead>Aplicar</TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
+                {facturas.map((f) => <TableRow key={f.id_factura}>
+                  <TableCell><span className="font-medium">{f.codigo_factura}</span><p className="text-xs text-gray-500">{f.fecha}</p></TableCell>
+                  <TableCell>{fmt(f.monto)}</TableCell>
+                  <TableCell>{fmt(f.pago_actual)}</TableCell>
+                  <TableCell className="font-semibold">{fmt(f.saldo_pendiente)}</TableCell>
+                  <TableCell><input type="number" min="0" max={Math.min(n(f.saldo_pendiente), n(pagoActivo.pendiente_aplicar))} step="0.01" value={aplicaciones[f.id_factura] || ''} onChange={(e) => setAplicaciones((prev) => ({ ...prev, [f.id_factura]: e.target.value }))} className="w-28 rounded-lg border px-2 py-2 text-sm" /></TableCell>
+                </TableRow>)}
+                {facturas.length === 0 && <TableRow><TableCell colSpan={5} className="py-10 text-center text-gray-500">No hay facturas elegibles pendientes para este cliente y moneda.</TableCell></TableRow>}
+              </TableBody>
+            </Table>
+            <p className="text-xs text-gray-500">Puedes distribuir por partes. El pago quedará completamente aplicado cuando el importe pendiente llegue a cero.</p>
+          </form>
+        )}
+      </FormModal>
     </div>
   );
 }
