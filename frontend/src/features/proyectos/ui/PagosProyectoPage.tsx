@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CreditCard, Search, RefreshCw, ArrowRight, CheckCircle2, Clock3, ChevronDown, ChevronUp, ReceiptText } from 'lucide-react';
+import { CreditCard, Search, RefreshCw, ArrowRight, CheckCircle2, Clock3, ChevronDown, ChevronUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
 import { Link } from 'react-router-dom';
