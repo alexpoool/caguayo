@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CreditCard, Search, RefreshCw, ArrowRight, CheckCircle2, Clock3, ChevronDown, ChevronUp, ReceiptText } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
@@ -204,6 +204,7 @@ export function PagosProyectoPage() {
       toast.success(n(result.pendiente_aplicar) === 0 ? 'Pago completamente distribuido.' : 'Distribución parcial guardada.');
       setPagoActivo(null);
       setAplicaciones({});
+      setDetalles((actual) => { const siguiente = { ...actual }; delete siguiente[pagoActivo.id_pago_proyecto]; return siguiente; });
       setClaveDistribucion(crypto.randomUUID());
       await Promise.all([cargarPagos(), cargarFacturas(idCliente, idMoneda)]);
     } catch (error: any) {
@@ -275,8 +276,8 @@ export function PagosProyectoPage() {
                 const detalle = detalles[p.id_pago_proyecto];
                 const detalleAbierto = pagoDetalleAbierto === p.id_pago_proyecto;
                 return (
-                  <>
-                    <tr key={p.id_pago_proyecto}>
+                  <Fragment key={p.id_pago_proyecto}>
+                    <tr>
                       <td className="px-3 py-3"><b>{p.fecha}</b><p className="text-xs text-gray-500">{p.referencia}</p></td>
                       <td className="px-3 py-3">{p.cliente}<p className="text-xs text-gray-500">{p.tipo_pago}</p></td>
                       <td className="px-3 py-3">{p.moneda} {fmt(p.monto)}</td>
@@ -327,7 +328,7 @@ export function PagosProyectoPage() {
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 );
               })}
               {pagos.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-gray-500">Todavía no hay pagos registrados.</td></tr>}
