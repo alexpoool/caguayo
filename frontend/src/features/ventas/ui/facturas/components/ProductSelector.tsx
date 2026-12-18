@@ -134,7 +134,7 @@ export function ProductSelector({
                         : '-'}
                     </span>
                     <span className="text-sm font-semibold tabular-nums text-gray-800">
-                      ${monedas?.find((m: any) => m.id_moneda === p.id_moneda)?.simbolo || ''} {subtotal.toFixed(2)}
+                      {monedas?.find((m: any) => m.id_moneda === p.id_moneda)?.simbolo || ''} {subtotal.toFixed(2)}
                     </span>
                   </div>
                 </div>
@@ -208,7 +208,7 @@ export function ProductSelector({
                         : '-'}
                     </td>
                     <td className="px-4 py-2.5 text-right text-sm font-medium tabular-nums text-gray-800">
-                      ${subtotal.toFixed(2)}
+                      {monedas?.find((m: any) => m.id_moneda === p.id_moneda)?.simbolo || ''} {subtotal.toFixed(2)}
                     </td>
                     <td className="px-4 py-2.5 text-center">
                       <button
