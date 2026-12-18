@@ -46,6 +46,9 @@ class Moneda(SQLModel, table=True):
     items_anexo: List["ItemAnexo"] = Relationship(back_populates="moneda")
     precios_item_anexo: List["PrecioItemAnexo"] = Relationship(back_populates="moneda")
     items_factura: List["ItemFactura"] = Relationship(back_populates="moneda")
+    items_venta_efectivo: List["ItemVentaEfectivo"] = Relationship(
+        back_populates="moneda"
+    )
 
 
 # Importación lateral para registrar las tablas en SQLModel.metadata incluso
