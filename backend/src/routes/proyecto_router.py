@@ -18,6 +18,7 @@ from src.services.pagos_proyecto_service import (
     listar_pagos,
     crear_pago,
     distribuir_pago,
+    obtener_detalle_distribucion,
 )
 from src.services.reportes_service import get_registro_creadores
 from src.utils.logger import AppLogger
@@ -133,6 +134,19 @@ async def obtener_pagos_proyecto(
 ):
     await _exigir_funcionalidad(db, current_user, "pagos_consultar")
     return await listar_pagos(db)
+
+
+@router.get("/pagos/{id_pago_proyecto}/distribuciones")
+async def obtener_detalle_pago_proyecto(
+    id_pago_proyecto: int,
+    db: AsyncSession = Depends(get_session),
+    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
+):
+    await _exigir_funcionalidad(db, current_user, "pagos_consultar")
+    try:
+        return await obtener_detalle_distribucion(db, id_pago_proyecto)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
 
 
 @router.post("/pagos", status_code=201)
