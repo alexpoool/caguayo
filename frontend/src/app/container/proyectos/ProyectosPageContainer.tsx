@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PagosProyectoPage } from '../../../features/proyectos/ui/PagosProyectoPage';
-import { HistorialPagosProyectoPage } from '../../../features/proyectos/ui/HistorialPagosProyectoPage';
 
 const ProyectosListado = lazy(async () => {
   const [page, casos] = await Promise.all([
@@ -16,10 +15,7 @@ const ProyectosListado = lazy(async () => {
 
 export function ProyectosPageContainer() {
   const [searchParams] = useSearchParams();
-  if (searchParams.get('vista') === 'historial-pagos') {
-    return <HistorialPagosProyectoPage />;
-  }
-  if (searchParams.get('vista') === 'pagos') {
+  if (['pagos', 'historial-pagos'].includes(searchParams.get('vista') || '')) {
     return <PagosProyectoPage />;
   }
 
