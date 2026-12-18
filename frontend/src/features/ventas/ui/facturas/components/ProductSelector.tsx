@@ -23,6 +23,7 @@ interface ProductSelectorProps {
   onRemoveProduct: (id: number) => void;
   productos: Productos[];
   total: number;
+  idMoneda?: number;
   monedas?: any[];
 }
 
@@ -38,11 +39,14 @@ export function ProductSelector({
   onRemoveProduct,
   productos,
   total,
+  idMoneda,
   monedas,
 }: ProductSelectorProps) {
   const [showAllModal, setShowAllModal] = useState(false);
   const { user } = useAuth();
   const currentDependenciaId = user?.dependencia?.id_dependencia ?? null;
+  const monedaTotalId = idMoneda ?? selectedProducts[0]?.id_moneda;
+  const simboloTotal = monedas?.find((m: any) => m.id_moneda === monedaTotalId)?.simbolo || '';
   const { data: stockData = [] } = useStockVentas(casosUso, {
     idDependencia: currentDependenciaId,
   });
@@ -130,7 +134,7 @@ export function ProductSelector({
                         : '-'}
                     </span>
                     <span className="text-sm font-semibold tabular-nums text-gray-800">
-                      ${subtotal.toFixed(2)}
+                      ${monedas?.find((m: any) => m.id_moneda === p.id_moneda)?.simbolo || ''} {subtotal.toFixed(2)}
                     </span>
                   </div>
                 </div>
@@ -222,15 +226,14 @@ export function ProductSelector({
           </table>
           </div>
 
-          {/* Total */}
-          <div className="flex justify-end mt-3 pt-3 border-t border-gray-200">
-            <div className="bg-gray-50 px-5 py-2.5 rounded-lg">
-              <span className="text-sm text-gray-500">Total </span>
-              <span className="text-lg font-bold text-gray-800 tabular-nums">${total.toFixed(2)}</span>
-            </div>
-          </div>
         </div>
       )}
+      <div className="flex justify-end mt-3 pt-3 border-t border-gray-200">
+        <div className="bg-gray-50 px-5 py-2.5 rounded-lg">
+          <span className="text-sm text-gray-500">Total de la factura </span>
+          <span className="text-lg font-bold text-gray-800 tabular-nums">{simboloTotal} {total.toFixed(2)}</span>
+        </div>
+      </div>
 
       {/* Buscador */}
       <div className="flex gap-2 mb-2">
