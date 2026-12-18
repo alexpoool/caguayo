@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CreditCard, Search, RefreshCw, ArrowRight, CheckCircle2, Clock3 } from 'lucide-react';
+import { CreditCard, Search, RefreshCw, ArrowRight, CheckCircle2, Clock3, ChevronDown, ChevronUp, ReceiptText } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
 import { Link } from 'react-router-dom';
@@ -8,6 +8,16 @@ type Cliente = { id_cliente: number; nombre: string; nit: string };
 type Moneda = { id_moneda: number; nombre: string; denominacion: string; simbolo: string };
 type Factura = { id_factura: number; codigo_factura: string; fecha: string; monto: string | number; pago_actual: string | number; saldo_pendiente: string | number };
 type Pago = { id_pago_proyecto: number; id_cliente: number; cliente: string; id_moneda: number; moneda: string; fecha: string; monto: string | number; tipo_pago: string; referencia: string; estado: string; total_aplicado: string | number; pendiente_aplicar: string | number };
+type FacturaAplicada = {
+  id_distribucion: number; id_factura: number; codigo_factura: string;
+  fecha_factura: string; importe_factura: string | number;
+  monto_aplicado: string | number; fecha_aplicacion: string;
+};
+type DetallePago = {
+  id_pago_proyecto: number; total_pago: string | number;
+  total_distribuido: string | number; pendiente_aplicar: string | number;
+  facturas: FacturaAplicada[];
+};
 
 const hoy = () => {
   const d = new Date();
@@ -20,6 +30,9 @@ export function PagosProyectoPage() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [monedas, setMonedas] = useState<Moneda[]>([]);
   const [pagos, setPagos] = useState<Pago[]>([]);
+  const [detalles, setDetalles] = useState<Record<number, DetallePago>>({});
+  const [pagoDetalleAbierto, setPagoDetalleAbierto] = useState<number | null>(null);
+  const [cargandoDetalle, setCargandoDetalle] = useState<number | null>(null);
   const [busqueda, setBusqueda] = useState('');
   const [idCliente, setIdCliente] = useState('');
   const [idMoneda, setIdMoneda] = useState('');
@@ -68,6 +81,27 @@ export function PagosProyectoPage() {
   };
 
   useEffect(() => { void cargarBase(); }, []);
+
+  const alternarDetalle = async (idPago: number) => {
+    if (pagoDetalleAbierto === idPago) {
+      setPagoDetalleAbierto(null);
+      return;
+    }
+    setPagoDetalleAbierto(idPago);
+    if (detalles[idPago]) return;
+    setCargandoDetalle(idPago);
+    try {
+      const detalle = await apiClient.get<DetallePago>(
+        '/proyecto/pagos/' + idPago + '/distribuciones',
+      );
+      setDetalles((actual) => ({ ...actual, [idPago]: detalle }));
+    } catch (error: any) {
+      setPagoDetalleAbierto(null);
+      toast.error(error.message || 'No se pudo cargar el detalle del pago.');
+    } finally {
+      setCargandoDetalle(null);
+    }
+  };
 
   const buscarClientes = async () => {
     try {
@@ -237,13 +271,65 @@ export function PagosProyectoPage() {
           <table className="w-full min-w-[800px] text-left text-sm">
             <thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr><th className="px-3 py-3">Fecha / referencia</th><th className="px-3 py-3">Cliente</th><th className="px-3 py-3">Importe</th><th className="px-3 py-3">Aplicado</th><th className="px-3 py-3">Pendiente</th><th className="px-3 py-3">Estado</th><th className="px-3 py-3 text-right">Acción</th></tr></thead>
             <tbody className="divide-y">
-              {pagos.map((p) => <tr key={p.id_pago_proyecto}>
-                <td className="px-3 py-3"><b>{p.fecha}</b><p className="text-xs text-gray-500">{p.referencia}</p></td>
-                <td className="px-3 py-3">{p.cliente}<p className="text-xs text-gray-500">{p.tipo_pago}</p></td>
-                <td className="px-3 py-3">{p.moneda} {fmt(p.monto)}</td><td className="px-3 py-3">{fmt(p.total_aplicado)}</td><td className="px-3 py-3">{fmt(p.pendiente_aplicar)}</td>
-                <td className="px-3 py-3">{p.estado === 'APLICADO' ? <span className="inline-flex items-center gap-1 text-green-700"><CheckCircle2 className="h-4 w-4" />Aplicado</span> : <span className="inline-flex items-center gap-1 text-amber-700"><Clock3 className="h-4 w-4" />Pendiente</span>}</td>
-                <td className="px-3 py-3 text-right">{p.estado === 'PENDIENTE_DISTRIBUCION' && <button type="button" onClick={() => void abrirDistribucion(p)} className="inline-flex items-center gap-1 rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700">Distribuir <ArrowRight className="h-3.5 w-3.5" /></button>}</td>
-              </tr>)}
+              {pagos.map((p) => {
+                const detalle = detalles[p.id_pago_proyecto];
+                const detalleAbierto = pagoDetalleAbierto === p.id_pago_proyecto;
+                return (
+                  <>
+                    <tr key={p.id_pago_proyecto}>
+                      <td className="px-3 py-3"><b>{p.fecha}</b><p className="text-xs text-gray-500">{p.referencia}</p></td>
+                      <td className="px-3 py-3">{p.cliente}<p className="text-xs text-gray-500">{p.tipo_pago}</p></td>
+                      <td className="px-3 py-3">{p.moneda} {fmt(p.monto)}</td>
+                      <td className="px-3 py-3">{fmt(p.total_aplicado)}</td>
+                      <td className="px-3 py-3">{fmt(p.pendiente_aplicar)}</td>
+                      <td className="px-3 py-3">{p.estado === 'APLICADO' ? <span className="inline-flex items-center gap-1 text-green-700"><CheckCircle2 className="h-4 w-4" />Aplicado</span> : <span className="inline-flex items-center gap-1 text-amber-700"><Clock3 className="h-4 w-4" />Pendiente</span>}</td>
+                      <td className="px-3 py-3 text-right">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <button type="button" onClick={() => void alternarDetalle(p.id_pago_proyecto)} className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold">
+                            Detalle {detalleAbierto ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                          </button>
+                          {p.estado === 'PENDIENTE_DISTRIBUCION' && <button type="button" onClick={() => void abrirDistribucion(p)} className="inline-flex items-center gap-1 rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700">Distribuir <ArrowRight className="h-3.5 w-3.5" /></button>}
+                        </div>
+                      </td>
+                    </tr>
+                    {detalleAbierto && (
+                      <tr key={`detalle-${p.id_pago_proyecto}`}>
+                        <td colSpan={7} className="bg-gray-50 p-4">
+                          {cargandoDetalle === p.id_pago_proyecto ? (
+                            <p className="py-4 text-sm text-gray-500">Cargando detalle de distribución...</p>
+                          ) : detalle ? (
+                            <div className="space-y-3">
+                              <div className="grid gap-2 text-sm sm:grid-cols-3">
+                                <p>Total del pago: <b>{p.moneda} {fmt(detalle.total_pago)}</b></p>
+                                <p>Total distribuido: <b>{p.moneda} {fmt(detalle.total_distribuido)}</b></p>
+                                <p>Pendiente de aplicar: <b>{p.moneda} {fmt(detalle.pendiente_aplicar)}</b></p>
+                              </div>
+                              {detalle.facturas.length ? (
+                                <div className="overflow-x-auto">
+                                  <table className="w-full min-w-[650px] text-left text-sm">
+                                    <thead className="text-xs uppercase text-gray-500"><tr><th className="px-3 py-2">Factura</th><th className="px-3 py-2">Fecha factura</th><th className="px-3 py-2">Importe total</th><th className="px-3 py-2">Aplicado por este pago</th><th className="px-3 py-2">Fecha aplicación</th></tr></thead>
+                                    <tbody className="divide-y">
+                                      {detalle.facturas.map((f) => (
+                                        <tr key={f.id_distribucion}>
+                                          <td className="px-3 py-3 font-medium">{f.codigo_factura} <span className="text-xs text-gray-500">#{f.id_factura}</span></td>
+                                          <td className="px-3 py-3">{f.fecha_factura}</td>
+                                          <td className="px-3 py-3">{p.moneda} {fmt(f.importe_factura)}</td>
+                                          <td className="px-3 py-3 font-semibold">{p.moneda} {fmt(f.monto_aplicado)}</td>
+                                          <td className="px-3 py-3">{f.fecha_aplicacion}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              ) : <p className="py-4 text-center text-sm text-gray-500">Este pago todavía no tiene distribuciones.</p>}
+                            </div>
+                          ) : null}
+                        </td>
+                      </tr>
+                    )}
+                  </>
+                );
+              })}
               {pagos.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-gray-500">Todavía no hay pagos registrados.</td></tr>}
             </tbody>
           </table>
