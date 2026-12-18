@@ -1175,13 +1175,9 @@ function App() {
                     <Layers className="w-6 h-6" />
                     Proyectos
                   </SidebarLink>
-                  <SidebarLink slim={slimSidebar} to="/proyectos/proyectos?vista=pagos" onClick={handleLinkClick} disabled={!hasFuncionalidad('pagos_registrar')}>
+                  <SidebarLink slim={slimSidebar} to="/proyectos/proyectos?vista=pagos" onClick={handleLinkClick} disabled={!hasFuncionalidad('pagos_registrar') && !hasFuncionalidad('pagos_consultar')}>
                     <Banknote className="w-6 h-6" />
                     Pagos de proyectos
-                  </SidebarLink>
-                  <SidebarLink slim={slimSidebar} to="/proyectos/proyectos?vista=historial-pagos" onClick={handleLinkClick} disabled={!hasFuncionalidad('pagos_consultar')}>
-                    <Clock className="w-6 h-6" />
-                    Historial de pagos
                   </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/proyectos/liquidaciones" onClick={handleLinkClick} disabled={!hasFuncionalidad('liquidaciones_servicio')}>
                     <Calculator className="w-6 h-6" />
