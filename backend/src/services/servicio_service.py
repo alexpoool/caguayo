@@ -1402,7 +1402,6 @@ class PersonaLiquidacionService:
             puede_liquidar=puede_liquidar,
             id_etapa=id_etapa,
             id_persona=id_persona,
-            factura=None,
             mensaje=mensaje,
         )
 
