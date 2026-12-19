@@ -3,10 +3,10 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
-from src.models.pago import Pago, FacturaCobro, DistribucionPago
+from src.models.pago import (Pago, FacturaCobro, DistribucionPago, DevolucionPago, ReversionDistribucionPago, EntregaDevolucion)
 from src.models.contrato import Factura, Contrato
 from src.models.servicio import FacturaServicio, Etapa, ProyectoServicio, Certificacion
-from src.dto.pago_dto import PagoCreate
+from src.dto.pago_dto import PagoCreate, DevolucionCreate, EntregaDevolucionCreate
 from src.repository.pago_repo import pago_repo
 
 
@@ -206,3 +206,199 @@ class PagoService:
     async def list(db: AsyncSession, id_cliente: Optional[int] = None):
         pagos = await pago_repo.list(db, id_cliente)
         return [await PagoService.get(db, pago.id_pago) for pago in pagos]
+
+
+    @staticmethod
+    async def _devolucion_read(db: AsyncSession, devolucion: DevolucionPago):
+        entregas = (await db.execute(
+            select(EntregaDevolucion).where(
+                EntregaDevolucion.id_devolucion == devolucion.id_devolucion
+            ).order_by(EntregaDevolucion.fecha, EntregaDevolucion.id_entrega)
+        )).scalars().all()
+        reversiones = (await db.execute(
+            select(ReversionDistribucionPago, DistribucionPago, FacturaCobro)
+            .join(DistribucionPago, ReversionDistribucionPago.id_distribucion == DistribucionPago.id_distribucion)
+            .join(FacturaCobro, DistribucionPago.id_factura_cobro == FacturaCobro.id_factura_cobro)
+            .where(ReversionDistribucionPago.id_devolucion == devolucion.id_devolucion)
+        )).all()
+        entregado = sum((_money(e.monto) for e in entregas), Decimal("0.00"))
+        pendiente = _money(devolucion.monto) - entregado
+        estado = "PENDIENTE" if entregado == 0 else ("EJECUTADA" if pendiente == 0 else "PARCIALMENTE_EJECUTADA")
+        return {
+            "id_devolucion": devolucion.id_devolucion,
+            "id_pago": devolucion.id_pago,
+            "tipo": devolucion.tipo,
+            "fecha": devolucion.fecha,
+            "monto": devolucion.monto,
+            "razon": devolucion.razon,
+            "monto_entregado": entregado,
+            "saldo_pendiente": pendiente,
+            "estado": estado,
+            "entregas": [{
+                "id_entrega": e.id_entrega, "fecha": e.fecha, "monto": e.monto,
+                "tipo_pago": e.tipo_pago, "referencia": e.referencia,
+                "observaciones": e.observaciones,
+            } for e in entregas],
+            "reversiones": [{
+                "id_distribucion": d.id_distribucion,
+                "id_factura_cobro": cobro.id_factura_cobro,
+                "tipo_origen": cobro.tipo_origen,
+                "monto_revertido": rev.monto_revertido,
+            } for rev, d, cobro in reversiones],
+        }
+
+    @staticmethod
+    async def listar_devoluciones(db: AsyncSession, id_pago: int):
+        pago = await pago_repo.get(db, id_pago)
+        if not pago:
+            raise ValueError("Pago no encontrado.")
+        rows = (await db.execute(
+            select(DevolucionPago).where(DevolucionPago.id_pago == id_pago)
+            .order_by(DevolucionPago.fecha.desc(), DevolucionPago.id_devolucion.desc())
+        )).scalars().all()
+        return [await PagoService._devolucion_read(db, row) for row in rows]
+
+    @staticmethod
+    async def crear_devolucion(db: AsyncSession, id_pago: int, data: DevolucionCreate, id_usuario: int):
+        monto = _money(data.monto)
+        razon = data.razon.strip()
+        if not razon:
+            raise ValueError("La razón de la devolución es obligatoria.")
+        if len({r.id_distribucion for r in data.reversiones}) != len(data.reversiones):
+            raise ValueError("Una aplicación no puede repetirse en la misma devolución.")
+        total_reversion = sum((_money(r.monto_revertido) for r in data.reversiones), Decimal("0.00"))
+        if total_reversion != monto:
+            raise ValueError("La suma de las reversiones debe coincidir con el importe de la devolución.")
+        async with db.begin_nested():
+            pago = await pago_repo.get(db, id_pago, lock=True)
+            if not pago:
+                raise ValueError("Pago no encontrado.")
+            devoluciones_previas = (await db.execute(
+                select(DevolucionPago).where(DevolucionPago.id_pago == id_pago)
+                .with_for_update()
+            )).scalars().all()
+            total_devuelto = sum((_money(d.monto) for d in devoluciones_previas), Decimal("0.00"))
+            pendiente_pago = _money(pago.monto) - total_devuelto
+            if monto > pendiente_pago:
+                raise ValueError("La devolución supera el importe todavía no devuelto del pago.")
+            if data.tipo == "ANULACION" and monto != pendiente_pago:
+                raise ValueError("La anulación debe devolver todo el importe pendiente del pago.")
+            if data.tipo == "ANULACION" and pago.estado == "ANULADO":
+                raise ValueError("El pago ya fue anulado.")
+            ids = [r.id_distribucion for r in data.reversiones]
+            distribuciones = (await db.execute(
+                select(DistribucionPago).where(
+                    DistribucionPago.id_pago == id_pago,
+                    DistribucionPago.id_distribucion.in_(ids),
+                ).with_for_update()
+            )).scalars().all()
+            if len(distribuciones) != len(ids):
+                raise ValueError("Todas las aplicaciones deben pertenecer al pago indicado.")
+            por_id = {d.id_distribucion: d for d in distribuciones}
+            reversiones_anteriores = (await db.execute(
+                select(ReversionDistribucionPago.id_distribucion, func.sum(ReversionDistribucionPago.monto_revertido))
+                .join(DevolucionPago, DevolucionPago.id_devolucion == ReversionDistribucionPago.id_devolucion)
+                .where(DevolucionPago.id_pago == id_pago)
+                .group_by(ReversionDistribucionPago.id_distribucion)
+            )).all()
+            acumulado = {int(i): _money(v) for i, v in reversiones_anteriores}
+            cobros = {}
+            for item in data.reversiones:
+                distribucion = por_id[item.id_distribucion]
+                ya_revertido = acumulado.get(item.id_distribucion, Decimal("0.00"))
+                valor = _money(item.monto_revertido)
+                if valor > _money(distribucion.monto_aplicado) - ya_revertido:
+                    raise ValueError(f"La reversión supera el importe aún aplicado de la distribución {item.id_distribucion}.")
+                cobro = await pago_repo.get_factura_cobro(db, distribucion.id_factura_cobro, lock=True)
+                factura, cliente, moneda, importe, pagado, codigo = await PagoService._resolver_factura(db, cobro)
+                if valor > pagado:
+                    raise ValueError(f"La reversión supera el importe pagado vigente de {codigo or cobro.id_factura_cobro}.")
+                cobros[item.id_distribucion] = (distribucion, cobro, factura, pagado, valor)
+            if data.tipo == "ANULACION":
+                # Una anulación debe revertir la totalidad de cada aplicación aún vigente.
+                restante = {
+                    d.id_distribucion: _money(d.monto_aplicado) - acumulado.get(d.id_distribucion, Decimal("0.00"))
+                    for d in (await db.execute(select(DistribucionPago).where(DistribucionPago.id_pago == id_pago))).scalars().all()
+                }
+                solicitado = {r.id_distribucion: _money(r.monto_revertido) for r in data.reversiones}
+                if any(restante[k] != solicitado.get(k, Decimal("0.00")) for k in restante):
+                    raise ValueError("La anulación debe revertir todas las aplicaciones pendientes del pago.")
+            devolucion = DevolucionPago(
+                id_pago=id_pago, tipo=data.tipo, fecha=data.fecha, monto=monto,
+                razon=razon, id_usuario=id_usuario,
+            )
+            db.add(devolucion)
+            await db.flush()
+            for item in data.reversiones:
+                distribucion, cobro, factura, pagado, valor = cobros[item.id_distribucion]
+                db.add(ReversionDistribucionPago(
+                    id_devolucion=devolucion.id_devolucion,
+                    id_distribucion=distribucion.id_distribucion,
+                    monto_revertido=valor,
+                ))
+                nuevo_pagado = _money(pagado) - valor
+                if cobro.tipo_origen == "FACTURA":
+                    factura.pago_actual = nuevo_pagado
+                else:
+                    factura.pagado = nuevo_pagado
+                db.add(factura)
+            if data.tipo == "ANULACION":
+                pago.estado = "ANULADO"
+                db.add(pago)
+            await db.flush()
+        await db.commit()
+        return await PagoService._devolucion_read(db, devolucion)
+
+    @staticmethod
+    async def registrar_entrega_devolucion(db: AsyncSession, id_devolucion: int, data: EntregaDevolucionCreate, id_usuario: int):
+        async with db.begin_nested():
+            devolucion = (await db.execute(
+                select(DevolucionPago).where(DevolucionPago.id_devolucion == id_devolucion).with_for_update()
+            )).scalar_one_or_none()
+            if not devolucion:
+                raise ValueError("Devolución no encontrada.")
+            entregas = (await db.execute(
+                select(EntregaDevolucion).where(EntregaDevolucion.id_devolucion == id_devolucion).with_for_update()
+            )).scalars().all()
+            total = sum((_money(e.monto) for e in entregas), Decimal("0.00"))
+            valor = _money(data.monto)
+            if valor > _money(devolucion.monto) - total:
+                raise ValueError("La entrega supera el saldo pendiente de la devolución.")
+            entrega = EntregaDevolucion(
+                id_devolucion=id_devolucion, fecha=data.fecha, monto=valor,
+                tipo_pago=data.tipo_pago, referencia=(data.referencia.strip() or None) if data.referencia else None,
+                observaciones=data.observaciones, id_usuario=id_usuario,
+            )
+            db.add(entrega)
+            await db.flush()
+        await db.commit()
+        return await PagoService._devolucion_read(db, devolucion)
+
+    @staticmethod
+    async def listar_devoluciones_factura(db: AsyncSession, tipo_origen: str, factura_id: int):
+        tipo = tipo_origen.upper()
+        if tipo not in {"FACTURA", "FACTURA_SERVICIO"}:
+            raise ValueError("Tipo de factura no válido.")
+        cobro_stmt = select(FacturaCobro).where(
+            FacturaCobro.id_factura == factura_id if tipo == "FACTURA"
+            else FacturaCobro.id_factura_servicio == factura_id
+        )
+        cobro = (await db.execute(cobro_stmt)).scalar_one_or_none()
+        if not cobro:
+            return []
+        ids = (await db.execute(
+            select(ReversionDistribucionPago.id_devolucion)
+            .join(DistribucionPago, ReversionDistribucionPago.id_distribucion == DistribucionPago.id_distribucion)
+            .where(DistribucionPago.id_factura_cobro == cobro.id_factura_cobro)
+            .distinct()
+        )).scalars().all()
+        resultado = []
+        for id_devolucion in ids:
+            devolucion = await db.get(DevolucionPago, id_devolucion)
+            read = await PagoService._devolucion_read(db, devolucion)
+            read["monto_revertido_factura"] = sum(
+                (_money(x["monto_revertido"]) for x in read["reversiones"] if x["id_factura_cobro"] == cobro.id_factura_cobro),
+                Decimal("0.00"),
+            )
+            resultado.append(read)
+        return resultado
