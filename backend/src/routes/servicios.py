@@ -755,7 +755,7 @@ async def validar_liquidar_persona(
     id_moneda: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_session),
 ):
-    """Valida el saldo propio de la persona en la etapa, sin depender de cobros a clientes."""
+    """Valida el derecho pendiente y los cobros aplicados a facturas de la etapa."""
     return await PersonaLiquidacionService.validar_liquidar(
         db, id_etapa, id_persona, id_moneda
     )
@@ -802,7 +802,11 @@ async def create_liquidacion(
     authorization: Optional[str] = Header(None),
 ):
     denominacion = await _get_denominacion_from_token(authorization)
-    return await PersonaLiquidacionService.create(db, data, denominacion=denominacion)
+    try:
+        return await PersonaLiquidacionService.create(db, data, denominacion=denominacion)
+    except (ValueError, BusinessLogicError) as e:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @persona_liquidacion_router.put("/{id}", response_model=PersonaLiquidacionRead)
@@ -831,9 +835,11 @@ async def confirmar_liquidacion(
         if not result:
             raise HTTPException(status_code=404, detail="Liquidación no encontrada")
         return result
-    except ValueError as e:
+    except (ValueError, BusinessLogicError) as e:
+        await db.rollback()
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
+        await db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 
 
