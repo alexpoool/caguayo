@@ -109,10 +109,10 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
     personaLiquidacionService.deleteLiquidacion(id),
   confirmarLiquidacion: (id, data) =>
     personaLiquidacionService.confirmarLiquidacion(id, data),
-  validarLiquidar: (idEtapa, idPersona) =>
-    personaLiquidacionService.validarLiquidar(idEtapa, idPersona),
-  getDisponibleLiquidar: (idEtapa, idPersona) =>
-    personaLiquidacionService.getDisponibleLiquidar(idEtapa, idPersona),
+  validarLiquidar: (idEtapa, idPersona, idMoneda) =>
+    personaLiquidacionService.validarLiquidar(idEtapa, idPersona, idMoneda),
+  getDisponibleLiquidar: (idEtapa, idPersona, idMoneda) =>
+    personaLiquidacionService.getDisponibleLiquidar(idEtapa, idPersona, idMoneda),
 
   getContratos: (...args) => contratosService.getContratos(...args),
   getContrato: (id) => contratosService.getContrato(id),
