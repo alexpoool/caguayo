@@ -195,9 +195,6 @@ class FacturaServicio(SQLModel, table=True):
 
     etapa: "Etapa" = Relationship(back_populates="facturas")
     certificacion: Optional["Certificacion"] = Relationship(back_populates="facturas")
-    pagos: List["PagoFacturaServicio"] = Relationship(
-        back_populates="factura", sa_relationship_kwargs={"lazy": "selectin"}
-    )
     items: List["ItemFacturaServicio"] = Relationship(
         back_populates="factura", sa_relationship_kwargs={"lazy": "selectin"}
     )
@@ -228,27 +225,6 @@ class Oferta(SQLModel, table=True):
     certificacion: Optional["Certificacion"] = Relationship(back_populates="ofertas")
     items: List["ItemOferta"] = Relationship(
         back_populates="oferta", sa_relationship_kwargs={"lazy": "selectin"}
-    )
-
-
-class PagoFacturaServicio(SQLModel, table=True):
-    __tablename__ = "pago_factura_servicio"
-
-    id_pago_factura_servicio: Optional[int] = Field(
-        default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
-    )
-    id_factura_servicio: Optional[int] = Field(
-        default=None, foreign_key="factura_servicio.id_factura_servicio"
-    )
-    monto: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
-    monto_disponible: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
-    id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
-    fecha: Optional[date] = None
-    doc_traza: Optional[str] = Field(default=None, max_length=100)
-
-    factura: "FacturaServicio" = Relationship(back_populates="pagos")
-    liquidaciones: List["PersonaLiquidacion"] = Relationship(
-        back_populates="pago", sa_relationship_kwargs={"lazy": "selectin"}
     )
 
 
@@ -284,11 +260,6 @@ class PersonaLiquidacion(SQLModel, table=True):
     gasto_empresa: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     observacion: Optional[str] = None
     confirmado: bool = Field(default=False)
-    id_pago: Optional[int] = Field(
-        default=None, foreign_key="pago_factura_servicio.id_pago_factura_servicio"
-    )
-
-    pago: Optional["PagoFacturaServicio"] = Relationship(back_populates="liquidaciones")
 
 
 class Certificacion(SQLModel, table=True):
