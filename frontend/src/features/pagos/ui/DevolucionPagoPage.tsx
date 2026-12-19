@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, RefreshCw, RotateCcw, Wallet } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { pagoDetalleService } from './application/pago-detalle-service';
+import { pagoDetalleService } from '../application/pago-detalle-service';
 import { Button, Card, PageHeader } from '@/shared/ui/components';
 import { clientesService, monedaService } from '@/services/api';
 import type { Cliente } from '@/types/ventas';
