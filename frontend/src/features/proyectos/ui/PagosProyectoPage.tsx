@@ -88,7 +88,7 @@ export function PagosProyectoPage() {
     setCargando(true);
     try {
       const [listaClientes, listaMonedas, listaPagos] = await Promise.all([
-        clientesService.getClientes(0, 10000, 'CLIENTE,AMBAS'),
+        clientesService.getClientes(0, 1000, 'CLIENTE,AMBAS'),
         monedaService.getMonedas(0, 100),
         apiClient.get<Pago[]>('/pagos'),
       ]);
