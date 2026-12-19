@@ -200,7 +200,7 @@ class PagoService:
             return None
         aplicaciones = (await db.execute(select(DistribucionPago, FacturaCobro).join(FacturaCobro).where(DistribucionPago.id_pago == id_pago))).all()
         total = sum((_money(d.monto_aplicado) for d, c in aplicaciones), Decimal("0.00"))
-        return {"id_pago": pago.id_pago, "id_cliente": pago.id_cliente, "id_moneda": pago.id_moneda, "fecha": pago.fecha, "monto": pago.monto, "tipo_pago": pago.tipo_pago, "referencia": pago.referencia, "referencia_normalizada": pago.referencia_normalizada, "estado": pago.estado, "monto_distribuido": total, "monto_sin_distribuir": _money(pago.monto)-total, "aplicaciones": [{"id_distribucion": d.id_distribucion, "id_factura_cobro": c.id_factura_cobro, "tipo_origen": c.tipo_origen, "monto_aplicado": d.monto_aplicado} for d,c in aplicaciones]}
+        return {"id_pago": pago.id_pago, "id_cliente": pago.id_cliente, "id_moneda": pago.id_moneda, "fecha": pago.fecha, "monto": pago.monto, "tipo_pago": pago.tipo_pago, "referencia": pago.referencia, "referencia_normalizada": pago.referencia_normalizada, "estado": pago.estado, "monto_distribuido": total, "monto_sin_distribuir": _money(pago.monto)-total, "aplicaciones": [{"id_distribucion": d.id_distribucion, "id_factura_cobro": c.id_factura_cobro, "tipo_origen": c.tipo_origen, "monto_aplicado": d.monto_aplicado} for d,c in aplicaciones], "devoluciones": [await PagoService._devolucion_read(db, row) for row in (await db.execute(select(DevolucionPago).where(DevolucionPago.id_pago == id_pago).order_by(DevolucionPago.fecha.desc(), DevolucionPago.id_devolucion.desc()))).scalars().all()]}
 
     @staticmethod
     async def list(db: AsyncSession, id_cliente: Optional[int] = None):
