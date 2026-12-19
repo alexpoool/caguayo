@@ -550,15 +550,6 @@ async def get_facturas_by_etapa(etapa_id: int, db: AsyncSession = Depends(get_se
     return await FacturaServicioService.get_by_etapa(db, etapa_id)
 
 
-@facturas_servicio_router.get(
-    "/etapa/{etapa_id}/validar-pago", response_model=FacturaPagoValidacion
-)
-async def validar_pago_factura_etapa(
-    etapa_id: int, db: AsyncSession = Depends(get_session)
-):
-    return await FacturaServicioService.validar_pago_etapa(db, etapa_id)
-
-
 @facturas_servicio_router.post("", response_model=FacturaServicioRead, status_code=201)
 async def create_factura_servicio(
     data: FacturaServicioCreate,
