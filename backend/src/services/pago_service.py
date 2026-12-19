@@ -1,11 +1,11 @@
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 from src.models.pago import Pago, FacturaCobro, DistribucionPago
 from src.models.contrato import Factura, Contrato
-from src.models.servicio import FacturaServicio, Etapa, ProyectoServicio
+from src.models.servicio import FacturaServicio, Etapa, ProyectoServicio, Certificacion
 from src.dto.pago_dto import PagoCreate
 from src.repository.pago_repo import pago_repo
 
@@ -37,7 +37,11 @@ class PagoService:
             raise ValueError("La factura de servicio indicada no existe.")
         if factura.tipo != "FACTURA" or factura.estado != "APROBADA":
             raise ValueError("Solo se pueden cobrar facturas de servicio aprobadas.")
-        etapa = await db.get(Etapa, factura.id_etapa) if factura.id_etapa else None
+        etapa_id = factura.id_etapa
+        if not etapa_id and factura.id_certificacion:
+            certificacion = await db.get(Certificacion, factura.id_certificacion)
+            etapa_id = certificacion.id_etapa if certificacion else None
+        etapa = await db.get(Etapa, etapa_id) if etapa_id else None
         proyecto = await db.get(ProyectoServicio, etapa.id_proyecto_servicio) if etapa else None
         if not proyecto or not proyecto.id_cliente:
             raise ValueError("No se pudo resolver el cliente de la factura de servicio.")
@@ -73,7 +77,18 @@ class PagoService:
             pagado = _money(factura.pago_actual or 0)
             if total > pagado:
                 resultado.append({"id_factura_cobro": cobro.id_factura_cobro, "tipo_origen": "FACTURA", "codigo_factura": factura.codigo_factura, "importe": total, "pagado": pagado, "saldo": total-pagado})
-        stmt = select(FacturaServicio, Etapa, ProyectoServicio).join(Etapa, FacturaServicio.id_etapa == Etapa.id_etapa).join(ProyectoServicio, Etapa.id_proyecto_servicio == ProyectoServicio.id_proyecto_servicio).where(ProyectoServicio.id_cliente == id_cliente, FacturaServicio.id_moneda == id_moneda, FacturaServicio.estado == "APROBADA", FacturaServicio.tipo == "FACTURA")
+        stmt = (
+            select(FacturaServicio, Etapa, ProyectoServicio)
+            .outerjoin(Certificacion, FacturaServicio.id_certificacion == Certificacion.id_certificacion)
+            .join(Etapa, Etapa.id_etapa == func.coalesce(FacturaServicio.id_etapa, Certificacion.id_etapa))
+            .join(ProyectoServicio, Etapa.id_proyecto_servicio == ProyectoServicio.id_proyecto_servicio)
+            .where(
+                ProyectoServicio.id_cliente == id_cliente,
+                FacturaServicio.id_moneda == id_moneda,
+                FacturaServicio.estado == "APROBADA",
+                FacturaServicio.tipo == "FACTURA",
+            )
+        )
         for factura, etapa, proyecto in (await db.execute(stmt)).all():
             cobro = (await db.execute(select(FacturaCobro).where(FacturaCobro.id_factura_servicio == factura.id_factura_servicio))).scalar_one_or_none()
             if not cobro:
