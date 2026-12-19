@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { CreditCard, Plus, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
 import { Button, FormModal } from '@/shared/ui/components';
 
 type TipoOrigen = 'FACTURA' | 'FACTURA_SERVICIO';
+type DevolucionFactura = { id_devolucion: number; id_pago: number; fecha: string; tipo: string; razon: string; estado: string; monto_revertido_factura: number | string; monto: number | string; monto_entregado: number | string; saldo_pendiente: number | string; entregas: { id_entrega: number; fecha: string; monto: number | string; tipo_pago: string; referencia?: string }[] };
 type Pago = {
   id_pago: number;
   fecha: string;
@@ -36,7 +38,9 @@ export function FacturaPagosModal({
   pagado: number | string;
   onPagoCreado?: () => void;
 }) {
+  const navigate = useNavigate();
   const [pagos, setPagos] = useState<Pago[]>([]);
+  const [devoluciones, setDevoluciones] = useState<DevolucionFactura[]>([]);
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [nuevo, setNuevo] = useState(false);
@@ -51,8 +55,12 @@ export function FacturaPagosModal({
     if (!facturaId) return;
     setCargando(true);
     try {
-      const data = await apiClient.get<Pago[]>(`/pagos/factura/${tipoOrigen}/${facturaId}/pagos`);
+      const [data, devolucionesData] = await Promise.all([
+        apiClient.get<Pago[]>(`/pagos/factura/${tipoOrigen}/${facturaId}/pagos`),
+        apiClient.get<DevolucionFactura[]>(`/pagos/factura/${tipoOrigen}/${facturaId}/devoluciones`),
+      ]);
       setPagos(data);
+      setDevoluciones(devolucionesData);
     } catch (error: any) {
       toast.error(error.message || 'No se pudo cargar el historial de pagos.');
     } finally {
@@ -149,6 +157,16 @@ export function FacturaPagosModal({
             </article>
           )) : <p className="py-6 text-center text-sm text-gray-500">Esta factura todavía no tiene pagos registrados.</p>}
           <p className="text-xs text-gray-500">Total aplicado en el historial: {moneda} {formato(totalPagado)}</p>
+          <div className="border-t pt-3">
+            <h3 className="mb-2 font-semibold">Devoluciones que afectan esta factura</h3>
+            {devoluciones.length ? devoluciones.map(d => <article key={d.id_devolucion} className="mb-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+              <div className="flex justify-between gap-2"><b>Devolución #{d.id_devolucion} · {moneda} {formato(d.monto_revertido_factura)}</b><span>{d.fecha}</span></div>
+              <p>{d.razon}</p><p className="text-xs text-gray-600">Pago original #{d.id_pago} · {d.tipo} · {d.estado}</p>
+              <p className="text-xs text-gray-600">Entregado total: {moneda} {formato(d.monto_entregado)} · Pendiente: {moneda} {formato(d.saldo_pendiente)}</p>
+              {d.entregas.map(e => <p key={e.id_entrega} className="text-xs text-gray-600">Entrega {e.fecha}: {moneda} {formato(e.monto)} · {e.tipo_pago} {e.referencia || ''}</p>)}
+              <button type="button" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${d.id_pago}`)} className="mt-2 text-xs font-medium text-brand-700 underline">Ver pago original y detalle</button>
+            </article>) : <p className="text-sm text-gray-500">No hay devoluciones aplicadas a esta factura.</p>}
+          </div>
         </div>
       )}
     </FormModal>
