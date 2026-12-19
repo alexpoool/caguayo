@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import text
 from sqlmodel.ext.asyncio.session import AsyncSession
 from src.database.connection import get_session
-from src.dto.pago_dto import PagoCreate, PagoFacturaCreate
+from src.dto.pago_dto import PagoCreate, PagoFacturaCreate, DevolucionCreate, EntregaDevolucionCreate
 from src.services.pago_service import PagoService
 from src.services.auth_service import get_current_user
 from src.dto.auth_dto import UsuarioInfo
@@ -96,3 +96,52 @@ async def crear_pago(data: PagoCreate, authorization: Optional[str] = Header(Non
     except IntegrityError:
         await db.rollback()
         raise HTTPException(status_code=409, detail="Conflicto de integridad al registrar el pago.")
+
+
+@router.get("/{id_pago}/devoluciones")
+async def listar_devoluciones(id_pago: int, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_consultar")
+    try:
+        return await PagoService.listar_devoluciones(db, id_pago)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.post("/{id_pago}/devoluciones", status_code=201)
+async def crear_devolucion(id_pago: int, data: DevolucionCreate, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    permiso = "pagos_anular" if data.tipo == "ANULACION" else "pagos_devolver"
+    await _exigir_funcionalidad(db, user, permiso)
+    try:
+        return await PagoService.crear_devolucion(db, id_pago, data, user.id_usuario)
+    except ValueError as error:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(error))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Conflicto al registrar la devolución.")
+
+
+@router.post("/devoluciones/{id_devolucion}/entregas", status_code=201)
+async def registrar_entrega_devolucion(id_devolucion: int, data: EntregaDevolucionCreate, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_devolver")
+    try:
+        return await PagoService.registrar_entrega_devolucion(db, id_devolucion, data, user.id_usuario)
+    except ValueError as error:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(error))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Conflicto al registrar la entrega de devolución.")
+
+
+@router.get("/factura/{tipo_origen}/{factura_id}/devoluciones")
+async def listar_devoluciones_factura(tipo_origen: str, factura_id: int, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_consultar")
+    try:
+        return await PagoService.listar_devoluciones_factura(db, tipo_origen, factura_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
