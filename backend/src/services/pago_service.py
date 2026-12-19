@@ -198,9 +198,46 @@ class PagoService:
         pago = await pago_repo.get(db, id_pago)
         if not pago:
             return None
-        aplicaciones = (await db.execute(select(DistribucionPago, FacturaCobro).join(FacturaCobro).where(DistribucionPago.id_pago == id_pago))).all()
+        aplicaciones = (await db.execute(select(DistribucionPago, FacturaCobro).join(FacturaCobro).where(DistribucionPago.id_pago == id_pago).order_by(DistribucionPago.fecha_aplicacion, DistribucionPago.id_distribucion))).all()
         total = sum((_money(d.monto_aplicado) for d, c in aplicaciones), Decimal("0.00"))
-        return {"id_pago": pago.id_pago, "id_cliente": pago.id_cliente, "id_moneda": pago.id_moneda, "fecha": pago.fecha, "monto": pago.monto, "tipo_pago": pago.tipo_pago, "referencia": pago.referencia, "referencia_normalizada": pago.referencia_normalizada, "estado": pago.estado, "monto_distribuido": total, "monto_sin_distribuir": _money(pago.monto)-total, "aplicaciones": [{"id_distribucion": d.id_distribucion, "id_factura_cobro": c.id_factura_cobro, "tipo_origen": c.tipo_origen, "monto_aplicado": d.monto_aplicado} for d,c in aplicaciones], "devoluciones": [await PagoService._devolucion_read(db, row) for row in (await db.execute(select(DevolucionPago).where(DevolucionPago.id_pago == id_pago).order_by(DevolucionPago.fecha.desc(), DevolucionPago.id_devolucion.desc()))).scalars().all()]}
+        detalle_aplicaciones = []
+        for distribucion, cobro in aplicaciones:
+            factura, cliente_id, moneda_id, importe, pagado, codigo = await PagoService._resolver_factura(db, cobro)
+            detalle_aplicaciones.append({
+                "id_distribucion": distribucion.id_distribucion,
+                "id_factura_cobro": cobro.id_factura_cobro,
+                "tipo_origen": cobro.tipo_origen,
+                "id_factura": cobro.id_factura,
+                "id_factura_servicio": cobro.id_factura_servicio,
+                "codigo_factura": codigo,
+                "fecha_aplicacion": distribucion.fecha_aplicacion,
+                "monto_aplicado": distribucion.monto_aplicado,
+                "importe_factura": importe,
+                "pagado_actual_factura": pagado,
+                "saldo_actual_factura": _money(importe) - _money(pagado),
+            })
+        devoluciones = (await db.execute(
+            select(DevolucionPago)
+            .where(DevolucionPago.id_pago == id_pago)
+            .order_by(DevolucionPago.fecha.desc(), DevolucionPago.id_devolucion.desc())
+        )).scalars().all()
+        return {
+            "id_pago": pago.id_pago,
+            "id_cliente": pago.id_cliente,
+            "id_moneda": pago.id_moneda,
+            "fecha": pago.fecha,
+            "monto": pago.monto,
+            "tipo_pago": pago.tipo_pago,
+            "referencia": pago.referencia,
+            "referencia_normalizada": pago.referencia_normalizada,
+            "observaciones": pago.observaciones,
+            "creado_en": pago.creado_en,
+            "estado": pago.estado,
+            "monto_distribuido": total,
+            "monto_sin_distribuir": _money(pago.monto) - total,
+            "aplicaciones": detalle_aplicaciones,
+            "devoluciones": [await PagoService._devolucion_read(db, row) for row in devoluciones],
+        }
 
     @staticmethod
     async def list(db: AsyncSession, id_cliente: Optional[int] = None):
