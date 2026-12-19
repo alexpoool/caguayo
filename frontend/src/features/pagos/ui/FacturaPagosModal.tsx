@@ -154,6 +154,7 @@ export function FacturaPagosModal({
               <div className="flex flex-wrap justify-between gap-2"><b>{moneda} {formato(pago.monto_aplicado_factura)}</b><span className="text-sm text-gray-500">{pago.fecha}</span></div>
               <p className="text-sm">{pago.referencia} · {pago.tipo_pago}</p>
               <p className="text-xs text-gray-500">Pago #{pago.id_pago} · {pago.estado}</p>
+              <button type="button" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)} className="mt-2 text-xs font-medium text-brand-700 underline">Ver detalle y gestionar devoluciones</button>
             </article>
           )) : <p className="py-6 text-center text-sm text-gray-500">Esta factura todavía no tiene pagos registrados.</p>}
           <p className="text-xs text-gray-500">Total aplicado en el historial: {moneda} {formato(totalPagado)}</p>
