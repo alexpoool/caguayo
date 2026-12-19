@@ -1,6 +1,7 @@
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlalchemy import String, and_, cast, func, or_
+from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from decimal import Decimal
 from src.models.cliente import Cliente
