@@ -82,10 +82,6 @@ import type {
   VentaEfectivoUpdate,
 } from '../types/contrato';
 import type {
-  Pago,
-  PagoCreate,
-} from '../types/pago';
-import type {
   Servicio, ServicioCreate, ServicioUpdate,
   ProyectoServicio, ProyectoServicioCreate, ProyectoServicioUpdate,
   Etapa, EtapaCreate, EtapaUpdate,
@@ -95,7 +91,6 @@ import type {
   ItemFacturaServicio,
   Oferta, OfertaCreate, OfertaUpdate,
   ItemOferta,
-  PagoFacturaServicio, PagoFacturaServicioCreate,
   PersonaLiquidacion, PersonaLiquidacionCreate, PersonaLiquidacionUpdate,
   PersonaLiquidacionInput, PersonaLiquidacionInputUpdate,
   FacturaPagoValidacion, PersonaLiquidacionValidacion,
@@ -713,19 +708,7 @@ export const ofertasTiendaService = {
   }
 };
 
-export const pagosService = {
-  async getPagosByFactura(facturaId: number): Promise<Pago[]> {
-    return apiClient.get<Pago[]>(`/pagos/factura/${facturaId}`);
-  },
 
-  async createPago(data: PagoCreate): Promise<Pago> {
-    return apiClient.post<Pago>('/pagos', data);
-  },
-
-  async deletePago(id: number): Promise<void> {
-    return apiClient.delete<void>(`/pagos/${id}`);
-  }
-};
 
 export const serviciosProyectoService = {
   async getServicios(skip = 0, limit = 100, onTotal?: (t: number | null) => void, search?: string): Promise<Servicio[]> {
@@ -925,17 +908,7 @@ export const ofertasService = {
   }
 };
 
-export const pagosFacturaServicioService = {
-  async getPagosByFactura(facturaId: number): Promise<PagoFacturaServicio[]> {
-    return apiClient.get<PagoFacturaServicio[]>(`/pagos-factura-servicio/factura/${facturaId}`);
-  },
-  async createPago(data: PagoFacturaServicioCreate): Promise<PagoFacturaServicio> {
-    return apiClient.post<PagoFacturaServicio>('/pagos-factura-servicio', data);
-  },
-  async deletePago(id: number): Promise<void> {
-    return apiClient.delete<void>(`/pagos-factura-servicio/${id}`);
-  }
-};
+
 
 import type { Certificacion, CertificacionCreate, CertificacionUpdate } from '../types/servicio';
 
