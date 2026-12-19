@@ -84,10 +84,6 @@ export function PagosProyectoPage() {
     });
   }, [pagos, clientes, monedas, filtro]);
 
-  const cargarPagos = async () => {
-    setPagos(await apiClient.get<Pago[]>('/pagos'));
-  };
-
   const cargarDatos = useCallback(async () => {
     setCargando(true);
     try {
