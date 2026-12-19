@@ -183,7 +183,6 @@ class FacturaBase(SQLModel):
     observaciones: Optional[str] = None
     fecha: date
     monto: Decimal = Field(default=Decimal("0.00"), ge=0)
-    pago_actual: Decimal = Field(default=Decimal("0.00"), ge=0)
     id_dependencia: Optional[int] = None
 
 
@@ -198,6 +197,7 @@ class FacturaCreate(FacturaBase):
 
 class FacturaRead(FacturaBase):
     id_factura: int
+    pago_actual: Decimal = Field(default=Decimal("0.00"), ge=0)
     estado: str = "ACTIVA"
     tipo: str = "FACTURA"
 
@@ -213,7 +213,6 @@ class FacturaUpdate(SQLModel):
     observaciones: Optional[str] = None
     fecha: Optional[date] = None
     monto: Optional[Decimal] = Field(default=None, ge=0)
-    pago_actual: Optional[Decimal] = Field(default=None, ge=0)
     id_dependencia: Optional[int] = None
     id_moneda: Optional[int] = None
     items: Optional[List[ItemFacturaCreate]] = None
