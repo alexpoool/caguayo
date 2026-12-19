@@ -43,7 +43,7 @@ export function HistorialPagosProyectoPage() {
     try {
       const [listaPagos, listaClientes, listaMonedas] = await Promise.all([
         apiClient.get<Pago[]>('/pagos'),
-        clientesService.getClientes(0, 10000),
+        clientesService.getClientes(0, 10000, 'CLIENTE,AMBAS'),
         monedaService.getMonedas(0, 100),
       ]);
       setPagos(listaPagos);
