@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, RefreshCw, ReceiptText } from 'lucide-react';
+import { ChevronDown, ChevronUp, RefreshCw, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { apiClient } from '@/shared/infrastructure/http/api';
@@ -68,7 +68,7 @@ export function HistorialPagosProyectoPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-100 bg-gradient-to-r from-brand-50 to-brand-50 p-4">
         <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 p-3 shadow-lg"><ReceiptText className="h-8 w-8 text-white" /></div>
+          <div className="rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 p-3 shadow-lg"><FileText className="h-8 w-8 text-white" /></div>
           <div><h1 className="text-2xl font-bold text-gray-900">Historial de pagos de clientes</h1><p className="text-sm text-gray-600">Consulta los pagos recibidos y sus aplicaciones a facturas generales y de servicios.</p></div>
         </div>
         <div className="flex flex-wrap gap-2">
