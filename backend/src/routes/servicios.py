@@ -755,7 +755,7 @@ async def validar_liquidar_persona(
     id_moneda: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_session),
 ):
-    """Valida si se puede liquidar a una persona en una etapa (verifica que la factura esté pagada)."""
+    """Valida el saldo propio de la persona en la etapa, sin depender de cobros a clientes."""
     return await PersonaLiquidacionService.validar_liquidar(
         db, id_etapa, id_persona, id_moneda
     )
