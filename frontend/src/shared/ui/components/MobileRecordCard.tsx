@@ -60,7 +60,7 @@ export function MobileRecordCard({
           {onOpen ? (
             <button
               type="button"
-              onClick={onOpen}
+              onClick={(event) => { event.stopPropagation(); onOpen(); }}
               aria-label={openLabel}
               className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
             >
