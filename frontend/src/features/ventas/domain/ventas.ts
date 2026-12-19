@@ -1,6 +1,5 @@
 import type { ProductoConCantidad, Productos } from '@/types/index';
 import type { Moneda } from '@/types/moneda';
-import type { Pago, PagoCreate } from '@/types/pago';
 import type { Dependencia } from '@/types/dependencia';
 import type { ProyectoServicio, ProyectoServicioUpdate } from '@/types/servicio';
 import type {
@@ -43,8 +42,6 @@ export type {
   OfertaTiendaCreate,
   OfertaTiendaUpdate,
   OfertaTiendaWithDetails,
-  Pago,
-  PagoCreate,
   ProductoConCantidad,
   Productos,
   ProyectoServicio,
@@ -158,10 +155,6 @@ export interface VentasRepositorio {
   ): Promise<FacturaWithDetails>;
   eliminarFactura(id: number): Promise<void>;
   aprobarFactura(id: number): Promise<FacturaWithDetails>;
-
-  listarPagosFactura(facturaId: number): Promise<Pago[]>;
-  crearPago(data: PagoCreate): Promise<Pago>;
-  eliminarPago(id: number): Promise<void>;
 
   listarOfertas(
     skip?: number,
