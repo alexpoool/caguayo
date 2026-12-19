@@ -26,7 +26,6 @@ from src.models.servicio import (
     PersonaLiquidacion,
     ItemFacturaServicio,
     ItemOferta,
-    PagoFacturaServicio,
 )
 from src.dto.clientes_dto import ClienteRead
 from src.dto.servicio_dto import (
@@ -48,17 +47,13 @@ from src.dto.servicio_dto import (
     FacturaServicioCreate,
     FacturaServicioRead,
     FacturaServicioUpdate,
-    PagoFacturaServicioCreate,
-    PagoFacturaServicioRead,
     PersonaLiquidacionCreate,
     PersonaLiquidacionCreateInput,
     PersonaLiquidacionRead,
     PersonaLiquidacionUpdate,
     PersonaLiquidacionUpdateInput,
     PersonaLiquidacionConfirmar,
-    FacturaPagoValidacion,
     PersonaLiquidacionValidacion,
-    PagoDetalleRead,
     CertificacionCreate,
     CertificacionRead,
     CertificacionUpdate,
@@ -79,7 +74,6 @@ from src.repository.servicio_repo import (
     tarea_etapa_repo,
     persona_etapa_repo,
     factura_servicio_repo,
-    pago_factura_servicio_repo,
     persona_liquidacion_repo,
     item_factura_servicio_repo,
     oferta_repo,
@@ -727,7 +721,7 @@ class FacturaServicioService:
         if data.id_etapa:
             existing = await factura_servicio_repo.get_by_etapa_with_pagos(db, data.id_etapa)
             if existing:
-                pagado = sum((p.monto or Decimal("0")) for p in existing.pagos)
+                pagado = existing.pagado or Decimal("0")
                 importe = existing.importe or Decimal("0")
                 if importe > 0 and pagado >= importe:
                     raise Exception(
@@ -980,13 +974,7 @@ class FacturaServicioService:
         if not factura:
             return False
 
-        pagos = (
-            await db.exec(
-                select(func.count())
-                .select_from(PagoFacturaServicio)
-                .where(PagoFacturaServicio.id_factura_servicio == id)
-            )
-        ).one() or 0
+        pagos = factura.pagado or Decimal("0")
 
         async def _desmarcar_tareas():
             items = await item_factura_servicio_repo.get_by_factura(db, id)
@@ -1084,154 +1072,9 @@ class FacturaServicioService:
 
         return FacturaServicioRead(**f.model_dump())
 
-    @staticmethod
-    async def validar_pago_etapa(
-        db: AsyncSession, id_etapa: int
-    ) -> FacturaPagoValidacion:
-        factura = await factura_servicio_repo.get_by_etapa_with_pagos(db, id_etapa)
-
-        if not factura:
-            return FacturaPagoValidacion(
-                id_factura_servicio=None,
-                codigo_factura=None,
-                importe=Decimal("0.00"),
-                pagado=Decimal("0.00"),
-                saldo=Decimal("0.00"),
-                esta_pagada=False,
-                pagos=[],
-            )
-
-        pagado = sum((pago.monto or Decimal("0")) for pago in factura.pagos)
-        importe = factura.importe or Decimal("0")
-        saldo = importe - pagado
-
-        pagos_detalle = [
-            PagoDetalleRead(
-                id_pago_factura_servicio=p.id_pago_factura_servicio,
-                monto=p.monto or Decimal("0"),
-                id_moneda=p.id_moneda,
-                fecha=p.fecha,
-                doc_traza=p.doc_traza,
-                codigo_factura=p.factura.codigo_factura if p.factura else None,
-            )
-            for p in factura.pagos
-        ]
-
-        return FacturaPagoValidacion(
-            id_factura_servicio=factura.id_factura_servicio,
-            codigo_factura=factura.codigo_factura,
-            importe=importe,
-            pagado=pagado,
-            saldo=saldo,
-            esta_pagada=saldo <= 0,
-            pagos=pagos_detalle,
-        )
-
-
-class PagoFacturaServicioService:
-    @staticmethod
-    async def create(
-        db: AsyncSession, data: PagoFacturaServicioCreate
-    ) -> PagoFacturaServicioRead:
-        # Verificar si la factura ya está completamente pagada
-        if data.id_factura_servicio:
-            factura_check = await factura_servicio_repo.get(db, data.id_factura_servicio)
-            if factura_check:
-                pagado_actual = factura_check.pagado or Decimal("0")
-                importe = factura_check.importe or Decimal("0")
-                if importe > 0 and pagado_actual >= importe:
-                    raise ValueError(
-                        f"La factura {factura_check.codigo_factura} ya está completamente pagada "
-                        f"(pagado: {pagado_actual}, importe: {importe}). No se puede registrar otro pago."
-                    )
-
-        data.monto_disponible = data.monto
-        p = await pago_factura_servicio_repo.create(db, obj_in=data)
-
-        if data.id_factura_servicio:
-            await factura_servicio_repo.actualizar_pagado(
-                db, data.id_factura_servicio, data.monto or Decimal("0")
-            )
-
-            factura = await factura_servicio_repo.get(db, data.id_factura_servicio)
-            if (
-                factura
-                and factura.id_certificacion
-                and factura.pagado >= factura.importe
-            ):
-                from src.models.servicio import Certificacion
-
-                stmt = select(Certificacion).where(
-                    Certificacion.id_certificacion == factura.id_certificacion
-                )
-                result = await db.exec(stmt)
-                certificacion = result.first()
-                if certificacion:
-                    certificacion.facturado = True
-                    await db.commit()
-
-        await db.commit()
-        return PagoFacturaServicioRead(**p.model_dump())
-
-    @staticmethod
-    async def get_by_factura(
-        db: AsyncSession, id_factura: int
-    ) -> List[PagoFacturaServicioRead]:
-        items = await pago_factura_servicio_repo.get_by_factura(db, id_factura)
-        return [PagoFacturaServicioRead(**i.model_dump()) for i in items]
-
-    @staticmethod
-    async def delete(db: AsyncSession, id: int) -> bool:
-        pago = await pago_factura_servicio_repo.get(db, id)
-        if not pago:
-            return False
-
-        # Si el pago ya generó liquidaciones de persona, las eliminamos en
-        # cascada (recalculando por_cobrar y el monto disponible del pago).
-        # Una liquidación confirmada bloquea el borrado con mensaje claro.
-        liquidaciones = (
-            await db.exec(
-                select(PersonaLiquidacion).where(PersonaLiquidacion.id_pago == id)
-            )
-        ).all()
-        for liq in liquidaciones:
-            if liq.confirmado:
-                raise BusinessLogicError(
-                    "No se puede eliminar: el pago tiene "
-                    f"{len(liquidaciones)} liquidación(es) de persona confirmada(s)."
-                )
-        for liq in liquidaciones:
-            await PersonaLiquidacionService.delete(db, liq.id_liquidacion)
-        await db.flush()
-
-        if pago.id_factura_servicio:
-            await factura_servicio_repo.actualizar_pagado(
-                db, pago.id_factura_servicio, -(pago.monto or Decimal("0"))
-            )
-
-        obj = await pago_factura_servicio_repo.remove(db, id=id)
-        await db.commit()
-        return obj is not None
 
 
 class PersonaLiquidacionService:
-    @staticmethod
-    async def _resolver_factura_pago(
-        db: AsyncSession, id_pago: Optional[int], factura_manual: Optional[str]
-    ) -> Optional[str]:
-        if not id_pago:
-            return factura_manual
-        result = await db.exec(
-            select(FacturaServicio.codigo_factura)
-            .join(
-                PagoFacturaServicio,
-                PagoFacturaServicio.id_factura_servicio == FacturaServicio.id_factura_servicio,
-            )
-            .where(PagoFacturaServicio.id_pago_factura_servicio == id_pago)
-        )
-        codigo = result.first()
-        return codigo or factura_manual
-
     @staticmethod
     async def create(
         db: AsyncSession, data: PersonaLiquidacionCreateInput, denominacion: Optional[str] = None
@@ -1251,12 +1094,6 @@ class PersonaLiquidacionService:
 
         if data.importe is not None:
             importe = Decimal(str(data.importe))
-        elif data.id_pago:
-            pago = await pago_factura_servicio_repo.get(db, data.id_pago)
-            if pago and pago.monto_disponible:
-                importe = Decimal(str(pago.monto_disponible))
-            elif pago and pago.monto:
-                importe = Decimal(str(pago.monto))
         else:
             statement = select(PersonaEtapa).where(
                 PersonaEtapa.id_etapa == data.id_etapa,
@@ -1285,7 +1122,6 @@ class PersonaLiquidacionService:
             numero=data.numero,
             id_etapa=data.id_etapa,
             id_persona=data.id_persona,
-            id_pago=data.id_pago,
             fecha_emision=fecha_emision,
             fecha_liquidacion=data.fecha_liquidacion,
             descripcion=data.descripcion,
@@ -1302,9 +1138,7 @@ class PersonaLiquidacionService:
             neto_pagar=neto_pagar,
             doc_pago_liquidacion=data.doc_pago_liquidacion,
             referencia_bancaria=data.referencia_bancaria,
-            factura=await PersonaLiquidacionService._resolver_factura_pago(
-                db, data.id_pago, data.factura
-            ),
+            factura=data.factura,
             observacion=data.observacion,
         )
 
@@ -1315,17 +1149,6 @@ class PersonaLiquidacionService:
         )
 
         liquidacion = await persona_liquidacion_repo.create(db, obj_in=liquidacion_data)
-
-        if data.id_pago and importe > 0:
-            pago = await pago_factura_servicio_repo.get(db, data.id_pago)
-            if pago:
-                disponible = pago.monto_disponible or Decimal("0")
-                if importe > disponible:
-                    raise BusinessLogicError(
-                        f"El importe de la liquidación ({importe:.2f}) excede el monto disponible del pago ({disponible:.2f})"
-                    )
-                pago.monto_disponible = disponible - importe
-                db.add(pago)
 
         await db.commit()
 
@@ -1354,7 +1177,6 @@ class PersonaLiquidacionService:
             return None
 
         old_importe = liq.importe or Decimal("0")
-        old_id_pago = liq.id_pago
 
         importe = (
             Decimal(str(data.importe))
@@ -1390,17 +1212,7 @@ class PersonaLiquidacionService:
         )
         neto_pagar = subtotal - gasto_empresa - comision
 
-        id_pago_actualizado = (
-            data.id_pago
-            if "id_pago" in data.model_fields_set
-            else liq.id_pago
-        )
-        factura_input = (
-            data.factura if "factura" in data.model_fields_set else liq.factura
-        )
-        factura_valor = await PersonaLiquidacionService._resolver_factura_pago(
-            db, id_pago_actualizado, factura_input
-        )
+        factura_valor = data.factura if "factura" in data.model_fields_set else liq.factura
         referencia_bancaria_valor = (
             data.referencia_bancaria
             if "referencia_bancaria" in data.model_fields_set
@@ -1427,7 +1239,6 @@ class PersonaLiquidacionService:
             doc_pago_liquidacion=data.doc_pago_liquidacion,
             referencia_bancaria=referencia_bancaria_valor,
             factura=factura_valor,
-            id_pago=id_pago_actualizado,
             observacion=data.observacion,
         )
 
@@ -1437,20 +1248,6 @@ class PersonaLiquidacionService:
 
         delta = importe - old_importe
         if delta != 0:
-            if data.id_pago and data.id_pago == old_id_pago:
-                pago_obj = await pago_factura_servicio_repo.get(db, data.id_pago)
-                if pago_obj and pago_obj.monto_disponible is not None:
-                    if delta > 0:
-                        pago_obj.monto_disponible = max(
-                            Decimal("0"), pago_obj.monto_disponible - delta
-                        )
-                    else:
-                        pago_obj.monto_disponible = min(
-                            pago_obj.monto or Decimal("0"),
-                            pago_obj.monto_disponible + abs(delta),
-                        )
-                    db.add(pago_obj)
-
             if updated.confirmado:
                 statement = select(PersonaEtapa).where(
                     PersonaEtapa.id_etapa == updated.id_etapa,
@@ -1493,7 +1290,7 @@ class PersonaLiquidacionService:
 
         if not validacion.puede_liquidar:
             raise ValueError(
-                validacion.mensaje or "No se puede confirmar: no hay pagos registrados"
+                validacion.mensaje or "No se puede confirmar esta liquidación"
             )
 
         importe = liquidacion_obj.importe or Decimal("0")
@@ -1581,10 +1378,6 @@ class PersonaLiquidacionService:
         id_moneda: Optional[int] = None,
     ) -> PersonaLiquidacionValidacion:
 
-        validacion_factura = await FacturaServicioService.validar_pago_etapa(
-            db, id_etapa
-        )
-
         mensaje = None
         puede_liquidar = True
 
@@ -1608,7 +1401,7 @@ class PersonaLiquidacionService:
             puede_liquidar=puede_liquidar,
             id_etapa=id_etapa,
             id_persona=id_persona,
-            factura=validacion_factura,
+            factura=None,
             mensaje=mensaje,
         )
 
@@ -1658,17 +1451,6 @@ class PersonaLiquidacionService:
                 db.add(persona_etapa)
                 await db.commit()
 
-            if liquidacion.id_pago and liquidacion.importe:
-                pago_obj = await pago_factura_servicio_repo.get(db, liquidacion.id_pago)
-                if pago_obj and pago_obj.monto_disponible is not None:
-                    pago_obj.monto_disponible = min(
-                        pago_obj.monto or Decimal("0"),
-                        pago_obj.monto_disponible
-                        + (liquidacion.importe or Decimal("0")),
-                    )
-                    db.add(pago_obj)
-                    await db.commit()
-
         return obj is not None
 
     @staticmethod
@@ -1686,23 +1468,6 @@ class PersonaLiquidacionService:
     ) -> List[PersonaLiquidacionRead]:
         items = await persona_liquidacion_repo.get_by_persona(db, id_persona)
         return [PersonaLiquidacionRead(**i.model_dump()) for i in items]
-
-    @staticmethod
-    async def get_pagos_disponibles_etapa(
-        db: AsyncSession, id_etapa: int
-    ) -> List[PagoDetalleRead]:
-        pagos = await pago_factura_servicio_repo.get_by_etapa(db, id_etapa)
-        return [
-            PagoDetalleRead(
-                id_pago_factura_servicio=p.id_pago_factura_servicio,
-                monto=p.monto or Decimal("0"),
-                monto_disponible=p.monto_disponible or Decimal("0"),
-                id_moneda=p.id_moneda,
-                fecha=p.fecha,
-                doc_traza=p.doc_traza,
-            )
-            for p in pagos
-        ]
 
     @staticmethod
     async def get_disponible_liquidar(
