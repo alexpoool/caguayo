@@ -11,7 +11,7 @@ type Aplicacion = { id_distribucion: number; id_factura_cobro: number; tipo_orig
 type Reversion = { id_distribucion: number; id_factura_cobro: number; tipo_origen: string; monto_revertido: number | string };
 type Entrega = { id_entrega: number; fecha: string; monto: number | string; tipo_pago: string; referencia?: string };
 type Devolucion = { id_devolucion: number; tipo: string; fecha: string; monto: number | string; razon: string; monto_entregado: number | string; saldo_pendiente: number | string; estado: string; entregas: Entrega[]; reversiones: Reversion[] };
-type Pago = { id_pago: number; id_cliente: number; id_moneda: number; fecha: string; monto: number | string; tipo_pago: string; referencia: string; referencia_normalizada?: string; observaciones?: string | null; creado_en?: string; estado: string; monto_distribuido?: number | string; monto_sin_distribuir?: number | string; aplicaciones: Aplicacion[]; devoluciones: Devolucion[] };
+type Pago = { id_pago: number; id_cliente: number; id_moneda: number; fecha: string; monto: number | string; tipo_pago: string; referencia: string; referencia_normalizada?: string; id_usuario?: number; observaciones?: string | null; creado_en?: string; estado: string; monto_distribuido?: number | string; monto_sin_distribuir?: number | string; aplicaciones: Aplicacion[]; devoluciones: Devolucion[] };
 const n = (v: number | string | undefined) => Number(v || 0);
 const money = (v: number | string) => n(v).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
@@ -122,6 +122,7 @@ export function PagoDetallePage({ idPago, onBack }: { idPago: number; onBack: ()
         <div><p className="text-gray-500">Importe recibido</p><b>{moneyPago(pago.monto)}</b></div>
         <div><p className="text-gray-500">Método de pago</p><b>{pago.tipo_pago}</b></div>
         <div><p className="text-gray-500">Estado</p><b>{pago.estado}</b></div>
+        {pago.id_usuario && <div><p className="text-gray-500">Registrado por usuario</p><b>Usuario #{pago.id_usuario}</b></div>}
         <div><p className="text-gray-500">Referencia</p><b className="break-all">{pago.referencia}</b></div>
         {pago.referencia_normalizada && <div><p className="text-gray-500">Referencia normalizada</p><b className="break-all">{pago.referencia_normalizada}</b></div>}
         <div><p className="text-gray-500">Total distribuido</p><b>{moneyPago(pago.monto_distribuido ?? 0)}</b></div>
