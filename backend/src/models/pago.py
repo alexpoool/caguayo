@@ -2,8 +2,20 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, Column, Date, DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, Column, Date, DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, event, text
 from sqlmodel import Field, SQLModel
+
+
+def _registrar_funcionalidades_pagos(target, connection, **kwargs):
+    if connection.dialect.has_table(connection, "funcionalidad"):
+        connection.execute(text("""
+            INSERT INTO funcionalidad (nombre)
+            VALUES ('pagos_consultar'), ('pagos_registrar')
+            ON CONFLICT (nombre) DO NOTHING
+        """))
+
+
+event.listen(SQLModel.metadata, "after_create", _registrar_funcionalidades_pagos)
 
 
 class Pago(SQLModel, table=True):
