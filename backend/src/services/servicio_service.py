@@ -1296,31 +1296,29 @@ class PersonaLiquidacionService:
         )
 
         updated = await persona_liquidacion_repo.update(
-            db, db_obj=liq, obj_in=update_data
+            db, db_obj=liq, obj_in=update_data, commit=False
         )
 
         delta = importe - old_importe
-        if delta != 0:
-            if updated.confirmado:
-                statement = select(PersonaEtapa).where(
-                    PersonaEtapa.id_etapa == updated.id_etapa,
-                    PersonaEtapa.id_persona == updated.id_persona,
-                    PersonaEtapa.id_moneda == updated.id_moneda,
+        if delta != 0 and updated.confirmado:
+            statement = select(PersonaEtapa).where(
+                PersonaEtapa.id_etapa == updated.id_etapa,
+                PersonaEtapa.id_persona == updated.id_persona,
+                PersonaEtapa.id_moneda == updated.id_moneda,
+            )
+            result = await db.exec(statement)
+            persona_etapa = result.first()
+            if persona_etapa:
+                total_liquidado = await persona_liquidacion_repo.get_total_liquidado_by_persona_etapa(
+                    db, updated.id_etapa, updated.id_persona, updated.id_moneda
                 )
-                result = await db.exec(statement)
-                persona_etapa = result.first()
-                if persona_etapa:
-                    total_liquidado = await persona_liquidacion_repo.get_total_liquidado_by_persona_etapa(
-                        db, updated.id_etapa, updated.id_persona, updated.id_moneda
-                    )
-                    persona_etapa.por_cobrar = max(
-                        Decimal("0"),
-                        (persona_etapa.cobro or Decimal("0")) - total_liquidado,
-                    )
-                    db.add(persona_etapa)
+                persona_etapa.por_cobrar = max(
+                    Decimal("0"),
+                    (persona_etapa.cobro or Decimal("0")) - total_liquidado,
+                )
+                db.add(persona_etapa)
 
-            await db.commit()
-
+        await db.commit()
         return PersonaLiquidacionRead(**updated.model_dump())
 
     @staticmethod
