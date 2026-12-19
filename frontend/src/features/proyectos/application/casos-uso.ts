@@ -9,7 +9,6 @@ import type {
   FiltrosProyectosServicio,
   OfertaCreate,
   OfertaUpdate,
-  PagoFacturaServicioCreate,
   PersonaEtapaCreate,
   PersonaEtapaUpdate,
   PersonaLiquidacionInput,
