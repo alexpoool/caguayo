@@ -197,7 +197,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
   }, [monedaContrato]);
 
   const [disponibleLiquidar, setDisponibleLiquidar] = useState<number>(0);
-  const [porCobrarPersona, setPorCobrarPersona] = useState<number>(0);
 
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
@@ -299,7 +298,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
   useEffect(() => {
     if (selectedPersona && selectedEtapa) {
-      loadPersonaEtapaCobro(selectedEtapa, selectedPersona);
       if (view === 'form') {
         cargarDisponibleLiquidar(selectedEtapa, selectedPersona);
       }
@@ -429,12 +427,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     setPorCobrarPersona(0);
   };
 
-  const obtenerPersonasEtapa = (idEtapa: number) =>
-    queryClient.fetchQuery({
-      queryKey: ['personas-etapa', idEtapa],
-      queryFn: () => casosUso.getPersonasByEtapa(idEtapa),
-      staleTime: 60 * 1000,
-    });
 
   const calculateImporteGestion = () => {
     const importe = Number(formData.importe) || 0;
