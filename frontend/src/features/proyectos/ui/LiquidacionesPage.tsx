@@ -40,7 +40,6 @@ import type { Usuario } from '../domain/proyectos';
 import type { PersonaLiquidacionInput, PersonaLiquidacionInputUpdate, PersonaLiquidacionValidacion } from '../domain/proyectos';
 import type { 
   PersonaLiquidacion,
-  PersonaEtapa,
   Etapa,
   ProyectoServicio,
   Moneda,
@@ -459,20 +458,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     return subtotal - gasto_empresa - comision;
   };
 
-  const loadPersonaEtapaCobro = async (idEtapa: number, idPersona: number) => {
-    try {
-      const personasEtapa = await obtenerPersonasEtapa(idEtapa);
-      const personaEtapa = personasEtapa.find((p: PersonaEtapa) => p.id_persona === idPersona);
-      if (personaEtapa) {
-        setPorCobrarPersona(Number(personaEtapa.por_cobrar) || 0);
-      } else {
-        setPorCobrarPersona(0);
-      }
-    } catch (error) {
-      console.error('Error loading persona etapa:', error);
-      setPorCobrarPersona(0);
-    }
-  };
 
   const handleSolicitudChange = (solicitud: ProyectoServicio) => {
     setSelectedSolicitud(solicitud.id_proyecto_servicio);
@@ -1098,13 +1083,8 @@ setDisponibleLiquidar(0);
               </div>
             </div>
             <CreateButton
-              label={
-                !!filtroPersona && !!filtroEtapa && porCobrarPersona <= 0
-                  ? 'Liquidado'
-                  : 'Nueva Liquidación'
-              }
+              label="Nueva Liquidación"
               onClick={() => openForm()}
-              disabled={!!(filtroPersona && filtroEtapa) && porCobrarPersona <= 0}
               className="shadow-lg hover:shadow-xl"
             />
           </div>
