@@ -9,17 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database.connection import get_auth_session, get_session
 from src.dto.auth_dto import UsuarioInfo
-from src.dto.pagos_proyecto_dto import PagoProyectoCreate, DistribucionPagoCreate
 from src.services.auth_service import get_current_user
-from src.services.pagos_proyecto_service import (
-    buscar_clientes,
-    listar_monedas,
-    obtener_facturas_pendientes,
-    listar_pagos,
-    crear_pago,
-    distribuir_pago,
-    obtener_detalle_distribucion,
-)
 from src.services.reportes_service import get_registro_creadores
 from src.utils.logger import AppLogger
 from src.utils.pdf_generator import generar_pdf_creadores
@@ -94,107 +84,6 @@ async def _exigir_funcionalidad(
         raise HTTPException(
             status_code=403,
             detail="No tiene autorización para " + funcionalidad + ".",
-        )
-
-
-@router.get("/pagos/clientes")
-async def obtener_clientes_pago(
-    q: str = Query("", max_length=100),
-    db: AsyncSession = Depends(get_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
-):
-    await _exigir_funcionalidad(db, current_user, "pagos_consultar")
-    return await buscar_clientes(db, q)
-
-
-@router.get("/pagos/monedas")
-async def obtener_monedas_pago(
-    db: AsyncSession = Depends(get_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
-):
-    await _exigir_funcionalidad(db, current_user, "pagos_consultar")
-    return await listar_monedas(db)
-
-
-@router.get("/pagos/pendientes")
-async def obtener_facturas_pendientes_pago(
-    id_cliente: int = Query(gt=0),
-    id_moneda: int = Query(gt=0),
-    db: AsyncSession = Depends(get_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
-):
-    await _exigir_funcionalidad(db, current_user, "pagos_consultar")
-    return await obtener_facturas_pendientes(db, id_cliente, id_moneda)
-
-
-@router.get("/pagos")
-async def obtener_pagos_proyecto(
-    db: AsyncSession = Depends(get_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
-):
-    await _exigir_funcionalidad(db, current_user, "pagos_consultar")
-    return await listar_pagos(db)
-
-
-@router.get("/pagos/{id_pago_proyecto}/distribuciones")
-async def obtener_detalle_pago_proyecto(
-    id_pago_proyecto: int,
-    db: AsyncSession = Depends(get_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
-):
-    await _exigir_funcionalidad(db, current_user, "pagos_consultar")
-    try:
-        return await obtener_detalle_distribucion(db, id_pago_proyecto)
-    except ValueError as error:
-        raise HTTPException(status_code=404, detail=str(error))
-
-
-@router.post("/pagos", status_code=201)
-async def registrar_pago_proyecto(
-    data: PagoProyectoCreate,
-    db: AsyncSession = Depends(get_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
-):
-    await _exigir_funcionalidad(db, current_user, "pagos_registrar")
-    try:
-        payload = data.model_dump()
-        payload["clave_idempotencia"] = str(payload["clave_idempotencia"])
-        return await crear_pago(db, payload, current_user.id_usuario)
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail="La referencia o la clave de idempotencia ya fue utilizada.",
-        )
-
-
-@router.post("/pagos/{id_pago_proyecto}/distribuciones")
-async def registrar_distribucion_pago(
-    id_pago_proyecto: int,
-    data: DistribucionPagoCreate,
-    db: AsyncSession = Depends(get_session),
-    current_user: UsuarioInfo = Depends(get_current_user_required_proyectos),
-):
-    await _exigir_funcionalidad(db, current_user, "pagos_registrar")
-    try:
-        payload = data.model_dump()
-        return await distribuir_pago(
-            db,
-            id_pago_proyecto,
-            payload["fecha_aplicacion"],
-            str(payload["clave_idempotencia"]),
-            payload["aplicaciones"],
-            current_user.id_usuario,
-        )
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail="No se pudo registrar la distribución por un conflicto de integridad.",
         )
 
 
