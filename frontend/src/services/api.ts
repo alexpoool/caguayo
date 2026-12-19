@@ -172,7 +172,7 @@ export const categoriasService = {
 export const clientesService = {
   async getClientes(
     skip = 0,
-    limit = 10000,
+    limit = 1000,
     tipoRelacion?: string,
     search?: string,
     onTotal?: (t: number | null) => void,
