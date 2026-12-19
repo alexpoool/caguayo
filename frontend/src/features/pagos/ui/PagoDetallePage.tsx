@@ -3,18 +3,23 @@ import { ArrowLeft, RefreshCw, RotateCcw, Wallet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { pagoDetalleService } from '../application/pago-detalle-service';
 import { Button, Card, PageHeader } from '@/shared/ui/components';
+import { clientesService, monedaService } from '@/services/api';
+import type { Cliente } from '@/types/ventas';
+import type { Moneda } from '@/types/moneda';
 
-type Aplicacion = { id_distribucion: number; id_factura_cobro: number; tipo_origen: string; monto_aplicado: number | string };
+type Aplicacion = { id_distribucion: number; id_factura_cobro: number; tipo_origen: string; id_factura?: number | null; id_factura_servicio?: number | null; codigo_factura?: string | null; fecha_aplicacion?: string; monto_aplicado: number | string; importe_factura?: number | string; pagado_actual_factura?: number | string; saldo_actual_factura?: number | string };
 type Reversion = { id_distribucion: number; id_factura_cobro: number; tipo_origen: string; monto_revertido: number | string };
 type Entrega = { id_entrega: number; fecha: string; monto: number | string; tipo_pago: string; referencia?: string };
 type Devolucion = { id_devolucion: number; tipo: string; fecha: string; monto: number | string; razon: string; monto_entregado: number | string; saldo_pendiente: number | string; estado: string; entregas: Entrega[]; reversiones: Reversion[] };
-type Pago = { id_pago: number; id_cliente: number; id_moneda: number; fecha: string; monto: number | string; tipo_pago: string; referencia: string; estado: string; aplicaciones: Aplicacion[]; devoluciones: Devolucion[] };
+type Pago = { id_pago: number; id_cliente: number; id_moneda: number; fecha: string; monto: number | string; tipo_pago: string; referencia: string; referencia_normalizada?: string; observaciones?: string | null; creado_en?: string; estado: string; monto_distribuido?: number | string; monto_sin_distribuir?: number | string; aplicaciones: Aplicacion[]; devoluciones: Devolucion[] };
 const n = (v: number | string | undefined) => Number(v || 0);
 const money = (v: number | string) => n(v).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
 
 export function PagoDetallePage({ idPago, onBack }: { idPago: number; onBack: () => void }) {
   const [pago, setPago] = useState<Pago | null>(null);
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [monedas, setMonedas] = useState<Moneda[]>([]);
   const [loading, setLoading] = useState(false);
   const [tipo, setTipo] = useState<'PARCIAL' | 'ANULACION'>('PARCIAL');
   const [fecha, setFecha] = useState(today());
@@ -30,8 +35,16 @@ export function PagoDetallePage({ idPago, onBack }: { idPago: number; onBack: ()
 
   const cargar = useCallback(async () => {
     setLoading(true);
-    try { setPago(await pagoDetalleService.obtener<Pago>(idPago)); }
-    catch (e: any) { toast.error(e.message || 'No se pudo cargar el pago.'); }
+    try {
+      const [detalle, listaClientes, listaMonedas] = await Promise.all([
+        pagoDetalleService.obtener<Pago>(idPago),
+        clientesService.getClientes(0, 1000, 'CLIENTE,AMBAS').catch(() => [] as Cliente[]),
+        monedaService.getMonedas(0, 100).catch(() => [] as Moneda[]),
+      ]);
+      setPago(detalle);
+      setClientes(listaClientes);
+      setMonedas(listaMonedas);
+    } catch (e: any) { toast.error(e.message || 'No se pudo cargar el pago.'); }
     finally { setLoading(false); }
   }, [idPago]);
   useEffect(() => { void cargar(); }, [cargar]);
@@ -45,6 +58,10 @@ export function PagoDetallePage({ idPago, onBack }: { idPago: number; onBack: ()
   const totalSeleccion = Object.values(seleccion).reduce((s, v) => s + Math.round(n(v) * 100), 0) / 100;
   const totalDevuelto = (pago?.devoluciones || []).reduce((s, d) => s + n(d.monto), 0);
   const pendientePago = Math.max(0, n(pago?.monto) - totalDevuelto);
+  const clienteNombre = clientes.find((cliente) => cliente.id_cliente === pago?.id_cliente)?.nombre || `Cliente #${pago?.id_cliente ?? ''}`;
+  const moneda = monedas.find((item) => item.id_moneda === pago?.id_moneda);
+  const monedaNombre = moneda?.simbolo || moneda?.denominacion || `Moneda #${pago?.id_moneda ?? ''}`;
+  const moneyPago = (value: number | string) => `${monedaNombre} ${money(value)}`;
 
   const cambiarTipo = (value: 'PARCIAL' | 'ANULACION') => {
     setTipo(value);
@@ -97,11 +114,40 @@ export function PagoDetallePage({ idPago, onBack }: { idPago: number; onBack: ()
   return <div className="space-y-5 p-4 md:p-6">
     <PageHeader title={`Pago #${pago.id_pago}`} subtitle={`Detalle, aplicaciones y devoluciones · ${pago.referencia}`} actions={<Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Volver a pagos</Button>} />
     <Card hover={false} className="p-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-        <div><p className="text-gray-500">Fecha</p><b>{pago.fecha}</b></div><div><p className="text-gray-500">Importe recibido</p><b>{money(pago.monto)}</b></div><div><p className="text-gray-500">Método / referencia</p><b>{pago.tipo_pago} · {pago.referencia}</b></div><div><p className="text-gray-500">Estado</p><b>{pago.estado}</b></div>
+      <h3 className="mb-3 font-semibold">Información del pago</h3>
+      <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <div><p className="text-gray-500">Cliente</p><b>{clienteNombre}</b><p className="text-xs text-gray-400">ID {pago.id_cliente}</p></div>
+        <div><p className="text-gray-500">Moneda</p><b>{monedaNombre}</b></div>
+        <div><p className="text-gray-500">Fecha del pago</p><b>{pago.fecha}</b></div>
+        <div><p className="text-gray-500">Importe recibido</p><b>{moneyPago(pago.monto)}</b></div>
+        <div><p className="text-gray-500">Método de pago</p><b>{pago.tipo_pago}</b></div>
+        <div><p className="text-gray-500">Estado</p><b>{pago.estado}</b></div>
+        <div><p className="text-gray-500">Referencia</p><b className="break-all">{pago.referencia}</b></div>
+        {pago.referencia_normalizada && <div><p className="text-gray-500">Referencia normalizada</p><b className="break-all">{pago.referencia_normalizada}</b></div>}
+        <div><p className="text-gray-500">Total distribuido</p><b>{moneyPago(pago.monto_distribuido ?? 0)}</b></div>
+        <div><p className="text-gray-500">Sin distribuir</p><b>{moneyPago(pago.monto_sin_distribuir ?? 0)}</b></div>
+        {pago.creado_en && <div><p className="text-gray-500">Registrado el</p><b>{new Date(pago.creado_en).toLocaleString('es-ES')}</b></div>}
+        {pago.observaciones && <div className="sm:col-span-2 lg:col-span-3"><p className="text-gray-500">Observaciones</p><p className="whitespace-pre-wrap">{pago.observaciones}</p></div>}
       </div>
-      <h3 className="mt-5 border-b pb-2 font-semibold">Aplicaciones originales</h3>
-      {pago.aplicaciones.map(a => <div key={a.id_distribucion} className="flex justify-between gap-3 border-b py-2 text-sm"><span>{a.tipo_origen === 'FACTURA_SERVICIO' ? 'Factura de servicio' : 'Factura general'} · obligación #{a.id_factura_cobro}</span><b>{money(a.monto_aplicado)} · disponible {money(disponible(a))}</b></div>)}
+      <h3 className="mt-5 border-b pb-2 font-semibold">Distribuciones de este pago</h3>
+      {!pago.aplicaciones.length ? <p className="py-4 text-sm text-gray-500">Este pago no tiene distribuciones registradas.</p> : (
+        <div className="mt-2 space-y-3">
+          {pago.aplicaciones.map(a => <div key={a.id_distribucion} className="rounded-lg border p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div><p className="font-semibold">{a.codigo_factura || (a.tipo_origen === 'FACTURA_SERVICIO' ? `Factura de servicio #${a.id_factura_servicio ?? a.id_factura_cobro}` : `Factura #${a.id_factura ?? a.id_factura_cobro}`)}</p><p className="text-xs text-gray-500">{a.tipo_origen === 'FACTURA_SERVICIO' ? 'Factura de servicio' : 'Factura general'} · Distribución #{a.id_distribucion} · {a.fecha_aplicacion || 'Fecha no disponible'}</p></div>
+              <b className="text-base">{moneyPago(a.monto_aplicado)}</b>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3 border-t pt-2 text-sm sm:grid-cols-3">
+              <div><p className="text-xs text-gray-500">Importe de factura</p><b>{moneyPago(a.importe_factura ?? 0)}</b></div>
+              <div><p className="text-xs text-gray-500">Pagado actualmente</p><b>{moneyPago(a.pagado_actual_factura ?? 0)}</b></div>
+              <div><p className="text-xs text-gray-500">Saldo actual</p><b>{moneyPago(a.saldo_actual_factura ?? 0)}</b></div>
+              <div><p className="text-xs text-gray-500">Aplicado por este pago</p><b>{moneyPago(a.monto_aplicado)}</b></div>
+              <div><p className="text-xs text-gray-500">Revertido de esta aplicación</p><b>{moneyPago(n(a.monto_aplicado) - disponible(a))}</b></div>
+              <div><p className="text-xs text-gray-500">Aún aplicado</p><b>{moneyPago(disponible(a))}</b></div>
+            </div>
+          </div>)}
+        </div>
+      )}
     </Card>
     <Card hover={false} className="p-4">
       <h3 className="font-semibold">Registrar devolución</h3>
