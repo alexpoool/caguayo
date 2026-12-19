@@ -168,37 +168,44 @@ export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
     funcionalidadId: number,
     checked: boolean,
   ) => {
-    const current = grupoForm.funcionalidades || [];
-    if (checked) {
-      setGrupoForm({
-        ...grupoForm,
-        funcionalidades: [...current, funcionalidadId],
-      });
-    } else {
-      setGrupoForm({
-        ...grupoForm,
-        funcionalidades: current.filter((id) => id !== funcionalidadId),
-      });
+    if (!Number.isFinite(funcionalidadId)) {
+      console.error("Identificador de funcionalidad no válido:", funcionalidadId);
+      return;
     }
+
+    // Actualización funcional para evitar usar un estado anterior del formulario.
+    setGrupoForm((prev) => {
+      const current = prev.funcionalidades || [];
+      const next = checked
+        ? [...new Set([...current, funcionalidadId])]
+        : current.filter((id) => id !== funcionalidadId);
+      return { ...prev, funcionalidades: next };
+    });
   };
 
   const handleModuloChange = (modulo: Modulo, checked: boolean) => {
     const funcsDelModulo = funcionalidades
       .filter((f) => modulo.funcionalidades.includes(f.nombre))
-      .map((f) => f.id_funcionalidad);
-    const current = grupoForm.funcionalidades || [];
-    if (checked) {
-      const newFuncionalidades = [...new Set([...current, ...funcsDelModulo])];
-      setGrupoForm({ ...grupoForm, funcionalidades: newFuncionalidades });
-    } else {
-      // Una misma funcionalidad puede aparecer en varios sidebars (por ejemplo,
-      // Proveedores en Terceros y Compra). Conservamos ese permiso compartido
-      // cuando el otro módulo mantiene seleccionadas funcionalidades propias.
+      .map((f) => f.id_funcionalidad)
+      .filter((id): id is number => Number.isFinite(id));
+
+    setGrupoForm((prev) => {
+      const current = prev.funcionalidades || [];
+      if (checked) {
+        return {
+          ...prev,
+          funcionalidades: [...new Set([...current, ...funcsDelModulo])],
+        };
+      }
+
+      // Una misma funcionalidad puede aparecer en varios sidebars. Conservamos
+      // el permiso compartido si otro módulo mantiene funcionalidades propias.
       const compartidasConOtrosModulos = new Set<number>();
       for (const otro of MODULOS.filter((item) => item.nombre !== modulo.nombre)) {
         const idsOtroModulo = funcionalidades
           .filter((f) => otro.funcionalidades.includes(f.nombre))
-          .map((f) => f.id_funcionalidad);
+          .map((f) => f.id_funcionalidad)
+          .filter((id): id is number => Number.isFinite(id));
         const conservaAccesoPropio = idsOtroModulo.some(
           (id) => current.includes(id) && !funcsDelModulo.includes(id),
         );
@@ -208,11 +215,14 @@ export function GruposPage({ casosUso }: { casosUso: CasosUsoAdministracion }) {
             .forEach((id) => compartidasConOtrosModulos.add(id));
         }
       }
-      const newFuncionalidades = current.filter(
-        (id) => !funcsDelModulo.includes(id) || compartidasConOtrosModulos.has(id),
-      );
-      setGrupoForm({ ...grupoForm, funcionalidades: newFuncionalidades });
-    }
+
+      return {
+        ...prev,
+        funcionalidades: current.filter(
+          (id) => !funcsDelModulo.includes(id) || compartidasConOtrosModulos.has(id),
+        ),
+      };
+    });
   };
 
   const handleGrupoSubmit = (e: React.FormEvent) => {
