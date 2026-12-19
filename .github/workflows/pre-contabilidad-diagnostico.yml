@@ -76,11 +76,13 @@ jobs:
         run: uv run ruff check src tests
 
       - name: Inspect Alembic graph
+        if: always()
         run: |
           uv run alembic heads
           uv run alembic history
 
       - name: Initialize disposable PostgreSQL schema
+        if: always()
         run: uv run alembic upgrade heads
 
       - name: Run backend tests
