@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, RefreshCw, RotateCcw, Wallet } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { apiClient } from '@/shared/infrastructure/http/api';
+import { pagoDetalleService } from '../application/pago-detalle-service';
 import { Button, Card, PageHeader } from '@/shared/ui/components';
 
 type Aplicacion = { id_distribucion: number; id_factura_cobro: number; tipo_origen: string; monto_aplicado: number | string };
@@ -30,7 +30,7 @@ export function PagoDetallePage({ idPago, onBack }: { idPago: number; onBack: ()
 
   const cargar = useCallback(async () => {
     setLoading(true);
-    try { setPago(await apiClient.get<Pago>(`/pagos/${idPago}`)); }
+    try { setPago(await pagoDetalleService.obtener<Pago>(idPago)); }
     catch (e: any) { toast.error(e.message || 'No se pudo cargar el pago.'); }
     finally { setLoading(false); }
   }, [idPago]);
@@ -66,7 +66,7 @@ export function PagoDetallePage({ idPago, onBack }: { idPago: number; onBack: ()
     if (valor > pendientePago) { toast.error('El importe supera el saldo todavía no devuelto.'); return; }
     setSaving(true);
     try {
-      await apiClient.post(`/pagos/${idPago}/devoluciones`, {
+      await pagoDetalleService.crearDevolucion(idPago, {
         tipo, fecha, monto: valor, razon: razon.trim(),
         reversiones: Object.entries(seleccion).filter(([, v]) => n(v) > 0).map(([id, v]) => ({ id_distribucion: Number(id), monto_revertido: Math.round(n(v) * 100) / 100 })),
       });
@@ -81,7 +81,7 @@ export function PagoDetallePage({ idPago, onBack }: { idPago: number; onBack: ()
     if (!devolucionActiva || n(montoEntrega) <= 0) return;
     setSaving(true);
     try {
-      await apiClient.post(`/pagos/devoluciones/${devolucionActiva}/entregas`, {
+      await pagoDetalleService.registrarEntrega(devolucionActiva, {
         fecha: fechaEntrega, monto: Math.round(n(montoEntrega) * 100) / 100, tipo_pago: metodo,
         referencia: referencia.trim() || undefined,
       });
