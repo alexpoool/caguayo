@@ -21,6 +21,14 @@ class PagoCreate(SQLModel):
     observaciones: Optional[str] = None
     aplicaciones: List[AplicacionPagoInput] = Field(min_length=1)
 
+    @field_validator("tipo_pago")
+    @classmethod
+    def validar_tipo_pago(cls, value: str) -> str:
+        value = value.strip().upper()
+        if value not in {"TRANSFERENCIA", "EFECTIVO", "CHEQUE", "OTRO"}:
+            raise ValueError("tipo_pago debe ser TRANSFERENCIA, EFECTIVO, CHEQUE u OTRO.")
+        return value
+
     @field_validator("referencia")
     @classmethod
     def validar_referencia(cls, value: str) -> str:
