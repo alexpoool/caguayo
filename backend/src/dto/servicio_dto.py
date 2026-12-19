@@ -247,7 +247,6 @@ class FacturaServicioBase(BusinessDecimalDTO):
     fecha: Optional[date] = None
     descripcion: Optional[str] = None
     importe: Decimal = Decimal("0.00")
-    pagado: Decimal = Decimal("0.00")
     observaciones: Optional[str] = None
     cuenta_factura: Optional[str] = None
     id_usuario: Optional[int] = None
@@ -264,6 +263,7 @@ class FacturaServicioCreate(FacturaServicioBase):
 
 class FacturaServicioRead(FacturaServicioBase):
     id_factura_servicio: int
+    pagado: Decimal = Decimal("0.00")
 
 
 class FacturaServicioUpdate(BusinessDecimalDTO):
@@ -274,7 +274,6 @@ class FacturaServicioUpdate(BusinessDecimalDTO):
     fecha: Optional[date] = None
     descripcion: Optional[str] = None
     importe: Optional[Decimal] = None
-    pagado: Optional[Decimal] = None
     observaciones: Optional[str] = None
     cuenta_factura: Optional[str] = None
     id_usuario: Optional[int] = None
