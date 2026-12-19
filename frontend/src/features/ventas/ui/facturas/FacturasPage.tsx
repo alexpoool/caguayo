@@ -1,12 +1,11 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 /* eslint-disable react-refresh/only-export-components */
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CasosUsoVentas } from '../../application/casos-uso';
 import type {
   Cliente,
   Dependencia,
-  Pago,
   Productos,
 } from '../../domain/ventas';
 import toast from "react-hot-toast";
@@ -19,12 +18,10 @@ import { Receipt } from "lucide-react";
 import { FacturasListView } from "./components/FacturasListView";
 import { FacturaForm } from "./components/FacturaForm";
 import { FacturaDetailModal } from "./components/modals/FacturaDetailModal";
-import { PagoModal } from "./components/modals/PagoModal";
 import { ConfirmDeleteModal } from "./components/modals/ConfirmDeleteModal";
 
 // Hooks personalizados
 import { useFacturas } from "./hooks/useFacturas";
-import { usePagos } from "./hooks/usePagos";
 import { useProductSelection } from "./hooks/useProductSelection";
 import { useStockVentas } from "../hooks/useStockVentas";
 import { formatFecha } from "@/utils/fecha";
@@ -333,12 +330,9 @@ export function FacturasPage({
     onConfirm: () => {},
     type: "danger",
   });
-  const [pagoModalOpen, setPagoModalOpen] = useState(false);
-  const [pagoModalFactura, setPagoModalFactura] = useState<any | null>(null);
 
   // Hooks personalizados
   const facturasHook = useFacturas(casosUso, tipo, initialContratoId);
-  const pagosHook = usePagos(casosUso);
   const productSelectionHook = useProductSelection();
 
   const { data: clientes = [] } = useQuery({
@@ -554,47 +548,8 @@ export function FacturasPage({
     });
   };
 
-  /**
-   * Abrir modal de pagos
-   */
-  const handleOpenPagoModal = async (factura: any) => {
-    setPagoModalFactura(factura);
-    await pagosHook.loadPagos(factura.id_factura);
-    pagosHook.openPagoForm(factura);
-    setPagoModalOpen(true);
-  };
-
-  /**
-   * Crear pago
-   */
-  const handleCreatePago = async () => {
-    if (!pagoModalFactura) return;
-    const result = await pagosHook.handleCreatePago(
-      pagoModalFactura.id_factura,
-    );
-    if (result.success) {
-      toast.success(result.message);
-      facturasHook.refresh();
-    } else {
-      toast.error(result.message);
-    }
-  };
-
-  /**
-   * Eliminar pago
-   */
-  const handleDeletePago = async (pago: Pago) => {
-    if (!pagoModalFactura) return;
-    const result = await pagosHook.handleDeletePago(
-      pago,
-      pagoModalFactura.id_factura,
-    );
-    if (result.success) {
-      toast.success(result.message);
-      facturasHook.refresh();
-    } else {
-      toast.error(result.message);
-    }
+  const handleOpenPagoModal = (_factura: any) => {
+    navigate('/proyectos/proyectos?vista=pagos');
   };
 
   /**
@@ -896,20 +851,6 @@ export function FacturasPage({
           onPrintDocument={handlePrintDocument}
           onAprobar={handleAprobarFactura}
           onClose={() => setDetailModal({ isOpen: false, item: null })}
-        />
-
-        <PagoModal
-          isOpen={pagoModalOpen}
-          factura={pagoModalFactura}
-          pagos={pagosHook.pagos}
-          pagoForm={pagosHook.pagoForm}
-          onPagoFormChange={(form) => pagosHook.setPagoForm(form)}
-          onCreatePago={handleCreatePago}
-          onDeletePago={handleDeletePago}
-          onClose={() => {
-            setPagoModalOpen(false);
-            setPagoModalFactura(null);
-          }}
         />
 
         <ConfirmDeleteModal
