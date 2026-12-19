@@ -815,7 +815,11 @@ async def update_liquidacion(
     data: PersonaLiquidacionUpdateInput,
     db: AsyncSession = Depends(get_session),
 ):
-    result = await PersonaLiquidacionService.update(db, id, data)
+    try:
+        result = await PersonaLiquidacionService.update(db, id, data)
+    except (ValueError, BusinessLogicError) as e:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
     if not result:
         raise HTTPException(status_code=404, detail="Liquidación no encontrada")
     return result
