@@ -111,8 +111,6 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
     personaLiquidacionService.confirmarLiquidacion(id, data),
   validarLiquidar: (idEtapa, idPersona) =>
     personaLiquidacionService.validarLiquidar(idEtapa, idPersona),
-  getPagosDisponibles: (idEtapa) =>
-    personaLiquidacionService.getPagosDisponibles(idEtapa),
   getDisponibleLiquidar: (idEtapa, idPersona) =>
     personaLiquidacionService.getDisponibleLiquidar(idEtapa, idPersona),
 
