@@ -1,79 +1,137 @@
-from sqlmodel.ext.asyncio.session import AsyncSession
-from typing import List
-from src.models.contrato import Factura
-from src.models.pago import Pago
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Optional
+from sqlalchemy import select, func
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
+from src.models.pago import Pago, FacturaCobro, DistribucionPago
+from src.models.contrato import Factura, Contrato
+from src.models.servicio import FacturaServicio, Etapa, ProyectoServicio
+from src.dto.pago_dto import PagoCreate
 from src.repository.pago_repo import pago_repo
-from src.dto.pago_dto import PagoCreate, PagoRead
+
+
+CENT = Decimal("0.01")
+
+
+def _money(value) -> Decimal:
+    return Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def _normalizar_referencia(value: str) -> str:
+    return value.strip().upper()
 
 
 class PagoService:
     @staticmethod
-    async def create(db: AsyncSession, data: PagoCreate) -> PagoRead:
-        factura = await db.get(Factura, data.id_factura)
+    async def _resolver_factura(db: AsyncSession, cobro: FacturaCobro):
+        if cobro.tipo_origen == "FACTURA":
+            factura = await db.get(Factura, cobro.id_factura)
+            if not factura:
+                raise ValueError("La factura indicada no existe.")
+            contrato = await db.get(Contrato, factura.id_contrato)
+            return factura, contrato.id_cliente, factura.id_moneda if hasattr(factura, "id_moneda") else contrato.id_moneda, _money(factura.monto), _money(factura.pago_actual or 0), factura.codigo_factura
+        factura = await db.get(FacturaServicio, cobro.id_factura_servicio)
         if not factura:
-            raise ValueError("Factura no encontrada")
+            raise ValueError("La factura de servicio indicada no existe.")
+        etapa = await db.get(Etapa, factura.id_etapa) if factura.id_etapa else None
+        proyecto = await db.get(ProyectoServicio, etapa.id_proyecto_servicio) if etapa else None
+        if not proyecto or not proyecto.id_cliente:
+            raise ValueError("No se pudo resolver el cliente de la factura de servicio.")
+        return factura, proyecto.id_cliente, factura.id_moneda, _money(factura.importe), _money(factura.pagado or 0), factura.codigo_factura
 
-        total_pagado = await pago_repo.get_total_pagado(db, data.id_factura)
-        pendiente = factura.monto - total_pagado
+    @staticmethod
+    async def _ensure_cobro(db: AsyncSession, tipo: str, factura_id: int) -> FacturaCobro:
+        if tipo == "FACTURA":
+            stmt = select(FacturaCobro).where(FacturaCobro.id_factura == factura_id)
+            row = (await db.execute(stmt)).scalar_one_or_none()
+            if row:
+                return row
+            row = FacturaCobro(tipo_origen=tipo, id_factura=factura_id)
+        else:
+            stmt = select(FacturaCobro).where(FacturaCobro.id_factura_servicio == factura_id)
+            row = (await db.execute(stmt)).scalar_one_or_none()
+            if row:
+                return row
+            row = FacturaCobro(tipo_origen=tipo, id_factura_servicio=factura_id)
+        db.add(row)
+        await db.flush()
+        return row
 
-        if data.monto > pendiente:
-            raise ValueError(
-                f"El monto ({data.monto}) excede lo pendiente ({pendiente})"
-            )
-
-        if data.monto <= 0:
-            raise ValueError("El monto debe ser mayor que cero")
-
-        pago = await pago_repo.create_pago(db, data)
-
-        factura.pago_actual = total_pagado + data.monto
-
+    @staticmethod
+    async def listar_facturas_pendientes(db: AsyncSession, id_cliente: int, id_moneda: int):
+        resultado = []
+        facturas = (await db.execute(select(Factura).join(Contrato).where(Contrato.id_cliente == id_cliente, Contrato.id_moneda == id_moneda, Factura.tipo == "FACTURA", Factura.estado == "ACTIVA"))).scalars().all()
+        for factura in facturas:
+            cobro = await PagoService._ensure_cobro(db, "FACTURA", factura.id_factura)
+            total = _money(factura.monto)
+            pagado = _money(factura.pago_actual or 0)
+            if total > pagado:
+                resultado.append({"id_factura_cobro": cobro.id_factura_cobro, "tipo_origen": "FACTURA", "codigo_factura": factura.codigo_factura, "importe": total, "pagado": pagado, "saldo": total-pagado})
+        stmt = select(FacturaServicio, Etapa, ProyectoServicio).join(Etapa, FacturaServicio.id_etapa == Etapa.id_etapa).join(ProyectoServicio, Etapa.id_proyecto_servicio == ProyectoServicio.id_proyecto_servicio).where(ProyectoServicio.id_cliente == id_cliente, FacturaServicio.id_moneda == id_moneda, FacturaServicio.estado == "APROBADA", FacturaServicio.tipo == "FACTURA")
+        for factura, etapa, proyecto in (await db.execute(stmt)).all():
+            cobro = await PagoService._ensure_cobro(db, "FACTURA_SERVICIO", factura.id_factura_servicio)
+            total = _money(factura.importe)
+            pagado = _money(factura.pagado or 0)
+            if total > pagado:
+                resultado.append({"id_factura_cobro": cobro.id_factura_cobro, "tipo_origen": "FACTURA_SERVICIO", "codigo_factura": factura.codigo_factura, "importe": total, "pagado": pagado, "saldo": total-pagado})
         await db.commit()
-        await db.refresh(factura)
-
-        return PagoRead(
-            id_pago=pago.id_pago,
-            id_factura=pago.id_factura,
-            fecha=pago.fecha,
-            monto=pago.monto,
-            id_moneda=pago.id_moneda,
-            tipo_pago=pago.tipo_pago,
-            referencia=pago.referencia,
-            observaciones=pago.observaciones,
-        )
+        return resultado
 
     @staticmethod
-    async def get_by_factura(db: AsyncSession, id_factura: int) -> List[PagoRead]:
-        pagos = await pago_repo.get_by_factura(db, id_factura)
-        return [
-            PagoRead(
-                id_pago=p.id_pago,
-                id_factura=p.id_factura,
-                fecha=p.fecha,
-                monto=p.monto,
-                id_moneda=p.id_moneda,
-                tipo_pago=p.tipo_pago,
-                referencia=p.referencia,
-                observaciones=p.observaciones,
-            )
-            for p in pagos
-        ]
-
-    @staticmethod
-    async def delete(db: AsyncSession, id_pago: int) -> bool:
-        pago = await db.get(Pago, id_pago)
-        if not pago:
-            return False
-
-        id_factura = pago.id_factura
-        deleted = await pago_repo.delete_pago(db, id_pago)
-        if not deleted:
-            return False
-
-        factura = await db.get(Factura, id_factura)
-        if factura:
-            total_pagado = await pago_repo.get_total_pagado(db, id_factura)
-            factura.pago_actual = total_pagado
+    async def create(db: AsyncSession, data: PagoCreate, id_usuario: int):
+        referencia_normalizada = _normalizar_referencia(data.referencia)
+        if not referencia_normalizada:
+            raise ValueError("La referencia del pago es obligatoria.")
+        if len(data.aplicaciones) == 0:
+            raise ValueError("El pago debe distribuirse entre al menos una factura.")
+        if len({item.id_factura_cobro for item in data.aplicaciones}) != len(data.aplicaciones):
+            raise ValueError("Una factura no puede repetirse dentro de la distribución.")
+        total_aplicado = sum((_money(item.monto_aplicado) for item in data.aplicaciones), Decimal("0.00"))
+        monto = _money(data.monto)
+        if total_aplicado != monto:
+            raise ValueError("La suma distribuida debe coincidir exactamente con el monto recibido; no se admiten anticipos.")
+        try:
+            async with db.begin_nested():
+                pago = Pago(id_cliente=data.id_cliente, id_moneda=data.id_moneda, fecha=data.fecha, monto=monto, tipo_pago=data.tipo_pago, referencia=data.referencia.strip(), referencia_normalizada=referencia_normalizada, clave_idempotencia=data.clave_idempotencia, observaciones=data.observaciones, id_usuario=id_usuario)
+                db.add(pago)
+                await db.flush()
+                for index, aplicacion in enumerate(data.aplicaciones):
+                    cobro = await pago_repo.get_factura_cobro(db, aplicacion.id_factura_cobro, lock=True)
+                    if not cobro:
+                        raise ValueError(f"La factura cobrable {aplicacion.id_factura_cobro} no existe.")
+                    factura, cliente_id, moneda_id, importe, pagado, codigo = await PagoService._resolver_factura(db, cobro)
+                    if cliente_id != data.id_cliente:
+                        raise ValueError("No se pueden mezclar clientes en un mismo pago.")
+                    if moneda_id != data.id_moneda:
+                        raise ValueError("No se pueden mezclar monedas en un mismo pago.")
+                    monto_item = _money(aplicacion.monto_aplicado)
+                    if monto_item > importe - pagado:
+                        raise ValueError(f"La aplicación a {codigo or cobro.id_factura_cobro} excede el saldo pendiente.")
+                    db.add(DistribucionPago(id_pago=pago.id_pago, id_factura_cobro=cobro.id_factura_cobro, monto_aplicado=monto_item, fecha_aplicacion=data.fecha, clave_idempotencia=f"{data.clave_idempotencia}:{index}", id_usuario=id_usuario))
+                    nuevo_pagado = pagado + monto_item
+                    if cobro.tipo_origen == "FACTURA":
+                        factura.pago_actual = nuevo_pagado
+                    else:
+                        factura.pagado = nuevo_pagado
+                    db.add(factura)
+                await db.flush()
+                await db.refresh(pago)
             await db.commit()
+            return await PagoService.get(db, pago.id_pago)
+        except IntegrityError:
+            await db.rollback()
+            raise ValueError("La referencia o la clave de idempotencia ya fue utilizada.")
 
-        return True
+    @staticmethod
+    async def get(db: AsyncSession, id_pago: int):
+        pago = await pago_repo.get(db, id_pago)
+        if not pago:
+            return None
+        aplicaciones = (await db.execute(select(DistribucionPago, FacturaCobro).join(FacturaCobro).where(DistribucionPago.id_pago == id_pago))).all()
+        total = sum((_money(d.monto_aplicado) for d, c in aplicaciones), Decimal("0.00"))
+        return {"id_pago": pago.id_pago, "id_cliente": pago.id_cliente, "id_moneda": pago.id_moneda, "fecha": pago.fecha, "monto": pago.monto, "tipo_pago": pago.tipo_pago, "referencia": pago.referencia, "referencia_normalizada": pago.referencia_normalizada, "estado": pago.estado, "monto_distribuido": total, "monto_sin_distribuir": _money(pago.monto)-total, "aplicaciones": [{"id_distribucion": d.id_distribucion, "id_factura_cobro": c.id_factura_cobro, "tipo_origen": c.tipo_origen, "monto_aplicado": d.monto_aplicado} for d,c in aplicaciones]}
+
+    @staticmethod
+    async def list(db: AsyncSession, id_cliente: Optional[int] = None):
+        pagos = await pago_repo.list(db, id_cliente)
+        return [await PagoService.get(db, pago.id_pago) for pago in pagos]
