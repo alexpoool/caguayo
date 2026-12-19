@@ -1,31 +1,61 @@
-from typing import Optional
 from datetime import date
 from decimal import Decimal
+from typing import List, Optional
+from pydantic import Field, field_validator
 from sqlmodel import SQLModel
 
 
-class PagoBase(SQLModel):
-    id_factura: int
+class AplicacionPagoInput(SQLModel):
+    id_factura_cobro: int = Field(gt=0)
+    monto_aplicado: Decimal = Field(gt=0, max_digits=15, decimal_places=2)
+
+
+class PagoCreate(SQLModel):
+    id_cliente: int = Field(gt=0)
+    id_moneda: int = Field(gt=0)
     fecha: date
-    monto: Decimal = Decimal("0.00")
-    id_moneda: Optional[int] = None
-    tipo_pago: str = "TRANSFERENCIA"
-    referencia: Optional[str] = None
+    monto: Decimal = Field(gt=0, max_digits=15, decimal_places=2)
+    tipo_pago: str = Field(default="TRANSFERENCIA", max_length=50)
+    referencia: str = Field(min_length=1, max_length=100)
+    clave_idempotencia: str = Field(min_length=1, max_length=100)
     observaciones: Optional[str] = None
+    aplicaciones: List[AplicacionPagoInput] = Field(min_length=1)
+
+    @field_validator("referencia")
+    @classmethod
+    def validar_referencia(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("La referencia del pago es obligatoria.")
+        return value
 
 
-class PagoCreate(PagoBase):
-    pass
-
-
-class PagoRead(PagoBase):
+class PagoRead(SQLModel):
     id_pago: int
+    id_cliente: int
+    id_moneda: int
+    fecha: date
+    monto: Decimal
+    tipo_pago: str
+    referencia: str
+    referencia_normalizada: str
+    estado: str
+    monto_distribuido: Decimal
+    monto_sin_distribuir: Decimal
 
 
-class PagoUpdate(SQLModel):
-    fecha: Optional[date] = None
-    monto: Optional[Decimal] = None
-    id_moneda: Optional[int] = None
-    tipo_pago: Optional[str] = None
-    referencia: Optional[str] = None
-    observaciones: Optional[str] = None
+class FacturaCobroRead(SQLModel):
+    id_factura_cobro: int
+    tipo_origen: str
+    id_factura: Optional[int] = None
+    id_factura_servicio: Optional[int] = None
+    codigo_factura: Optional[str] = None
+    id_cliente: int
+    id_moneda: int
+    importe: Decimal
+    pagado: Decimal
+    saldo: Decimal
+
+
+class PagoDetalleRead(PagoRead):
+    aplicaciones: List[dict] = []
