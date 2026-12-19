@@ -13,6 +13,7 @@ type Pago = {
   referencia: string;
   estado: string;
   aplicaciones: { id_distribucion: number; monto_aplicado: number | string }[];
+  monto_aplicado_factura: number | string;
 };
 
 const fechaHoy = () => {
@@ -100,7 +101,7 @@ export function FacturaPagosModal({
     }
   };
 
-  const totalPagado = pagos.reduce((sum, pago) => sum + pago.aplicaciones.reduce((s, a) => s + numero(a.monto_aplicado), 0), 0);
+  const totalPagado = pagos.reduce((sum, pago) => sum + numero(pago.monto_aplicado_factura), 0);
   const saldo = Math.max(0, numero(importe) - numero(pagado));
 
   return (
@@ -142,7 +143,7 @@ export function FacturaPagosModal({
           </div>
           {cargando ? <p className="py-6 text-center text-sm text-gray-500">Cargando pagos…</p> : pagos.length ? pagos.map(pago => (
             <article key={pago.id_pago} className="rounded-lg border p-3">
-              <div className="flex flex-wrap justify-between gap-2"><b>{moneda} {formato(pago.aplicaciones.reduce((s, a) => s + numero(a.monto_aplicado), 0))}</b><span className="text-sm text-gray-500">{pago.fecha}</span></div>
+              <div className="flex flex-wrap justify-between gap-2"><b>{moneda} {formato(pago.monto_aplicado_factura)}</b><span className="text-sm text-gray-500">{pago.fecha}</span></div>
               <p className="text-sm">{pago.referencia} · {pago.tipo_pago}</p>
               <p className="text-xs text-gray-500">Pago #{pago.id_pago} · {pago.estado}</p>
             </article>
