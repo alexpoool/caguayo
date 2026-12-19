@@ -86,7 +86,10 @@ def upgrade() -> None:
             IF EXISTS (
                 SELECT 1
                 FROM factura_servicio fs
-                LEFT JOIN etapas e ON e.id_etapa = fs.id_etapa
+                LEFT JOIN certificacion c
+                    ON c.id_certificacion = fs.id_certificacion
+                LEFT JOIN etapas e
+                    ON e.id_etapa = COALESCE(fs.id_etapa, c.id_etapa)
                 LEFT JOIN proyectos_servicio ps
                     ON ps.id_proyecto_servicio = e.id_proyecto_servicio
                 WHERE fs.tipo = 'FACTURA'
