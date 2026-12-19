@@ -1,13 +1,13 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, CreditCard, Search } from 'lucide-react';
+import { CheckCircle2, CreditCard, Search, Undo2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
 import { clientesService, monedaService } from '@/services/api';
 import type { Cliente } from '@/types/ventas';
 import type { Moneda } from '@/types/moneda';
 import {
-  Button, Card, CreateButton, FormModal, MobileRecordCard, PageHeader,
+  Button, Card, CreateButton, FormModal, IconButton, MobileRecordCard, PageHeader,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/shared/ui/components';
 
@@ -233,7 +233,9 @@ export function PagosProyectoPage() {
                     { label: 'Método', value: pago.tipo_pago },
                     { label: 'Devoluciones', value: `${pago.devoluciones?.length || 0} movimiento(s)` },
                   ]}
-                  actions={<Button size="sm" variant="outline" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}>Ver detalle</Button>}
+                  onOpen={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}
+                  openLabel={`Abrir detalle del pago ${pago.referencia}`}
+                  actions={<IconButton label="Devoluciones" icon={<Undo2 className="h-4 w-4" />} onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)} />}
                 />
                 {pago.devoluciones?.map(d => <div key={d.id_devolucion} className="ml-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><div className="flex justify-between gap-2"><b>Devolución #{d.id_devolucion} · {nombreMoneda(pago.id_moneda)} {fmt(d.monto)}</b><span>{d.fecha}</span></div><p>{d.razon}</p><p className="text-xs text-gray-600">{d.tipo} · {d.estado} · Entregado {fmt(d.monto_entregado)} · Pendiente {fmt(d.saldo_pendiente)}</p></div>)}
               </Fragment>
@@ -246,7 +248,7 @@ export function PagosProyectoPage() {
           <Table>
             <TableHeader className="bg-gradient-to-r from-brand-50 to-brand-50">
               <TableRow>
-                <TableHead>Fecha</TableHead><TableHead>Cliente / referencia</TableHead><TableHead>Importe</TableHead><TableHead>Distribuido</TableHead><TableHead>Estado</TableHead><TableHead className="text-right">Detalle</TableHead>
+                <TableHead>Fecha</TableHead><TableHead>Cliente / referencia</TableHead><TableHead>Importe</TableHead><TableHead>Distribuido</TableHead><TableHead>Estado</TableHead><TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -259,9 +261,9 @@ export function PagosProyectoPage() {
                       <TableCell className="font-semibold">{nombreMoneda(pago.id_moneda)} {fmt(pago.monto)}</TableCell>
                       <TableCell>{fmt(pago.monto_distribuido)}</TableCell>
                       <TableCell>{estadoPago(pago)}</TableCell>
-                      <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}>Ver detalle</Button></TableCell>
+                      <TableCell className="text-right" onClick={(event) => event.stopPropagation()}><IconButton label="Devoluciones" icon={<Undo2 className="h-4 w-4" />} onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)} /></TableCell>
                     </TableRow>
-                    {pago.devoluciones?.map(d => <TableRow key={`devolucion-${d.id_devolucion}`}><TableCell className="text-amber-800">{d.fecha}</TableCell><TableCell><p className="font-medium">Devolución #{d.id_devolucion} · Pago #{pago.id_pago}</p><p className="text-xs text-gray-500">{d.razon}</p></TableCell><TableCell className="font-semibold text-amber-800">-{nombreMoneda(pago.id_moneda)} {fmt(d.monto)}</TableCell><TableCell>{fmt(d.monto_entregado)} entregado</TableCell><TableCell>{d.estado}</TableCell><TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}>Ver detalle</Button></TableCell></TableRow>)}
+                    {pago.devoluciones?.map(d => <TableRow key={`devolucion-${d.id_devolucion}`}><TableCell className="text-amber-800">{d.fecha}</TableCell><TableCell><p className="font-medium">Devolución #{d.id_devolucion} · Pago #{pago.id_pago}</p><p className="text-xs text-gray-500">{d.razon}</p></TableCell><TableCell className="font-semibold text-amber-800">-{nombreMoneda(pago.id_moneda)} {fmt(d.monto)}</TableCell><TableCell>{fmt(d.monto_entregado)} entregado</TableCell><TableCell>{d.estado}</TableCell><TableCell className="text-right"><IconButton label="Devoluciones" icon={<Undo2 className="h-4 w-4" />} onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)} /></TableCell></TableRow>)}
                   </Fragment>
                 );
               })}
