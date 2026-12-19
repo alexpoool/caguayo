@@ -40,6 +40,7 @@ type Pago = {
   monto_distribuido: number | string;
   monto_sin_distribuir: number | string;
   aplicaciones: AplicacionPago[];
+  devoluciones?: { id_devolucion: number; fecha: string; monto: number | string; razon: string; estado: string; tipo: string; monto_entregado: number | string; saldo_pendiente: number | string }[];
 };
 
 const hoy = () => {
@@ -232,9 +233,11 @@ export function PagosProyectoPage() {
                     { label: 'Aplicado', value: `${nombreMoneda(pago.id_moneda)} ${fmt(pago.monto_distribuido)}` },
                     { label: 'Referencia', value: pago.referencia },
                     { label: 'Método', value: pago.tipo_pago },
+                    { label: 'Devoluciones', value: `${pago.devoluciones?.length || 0} movimiento(s)` },
                   ]}
                   actions={<Button size="sm" variant="outline" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}>Ver detalle</Button>}
                 />
+                {pago.devoluciones?.map(d => <div key={d.id_devolucion} className="ml-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><div className="flex justify-between gap-2"><b>Devolución #{d.id_devolucion} · {nombreMoneda(pago.id_moneda)} {fmt(d.monto)}</b><span>{d.fecha}</span></div><p>{d.razon}</p><p className="text-xs text-gray-600">{d.tipo} · {d.estado} · Entregado {fmt(d.monto_entregado)} · Pendiente {fmt(d.saldo_pendiente)}</p></div>)}
                 {abierto && <div className="rounded-lg bg-gray-50 p-3 text-sm">
                   {pago.aplicaciones.map((aplicacion) => (
                     <div key={aplicacion.id_distribucion} className="flex justify-between gap-3 border-b py-2 last:border-0">
@@ -269,6 +272,7 @@ export function PagosProyectoPage() {
                       <TableCell>{estadoPago(pago)}</TableCell>
                       <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}>Ver detalle</Button></TableCell>
                     </TableRow>
+                    {pago.devoluciones?.map(d => <TableRow key={`devolucion-${d.id_devolucion}`}><TableCell className="text-amber-800">{d.fecha}</TableCell><TableCell><p className="font-medium">Devolución #{d.id_devolucion} · Pago #{pago.id_pago}</p><p className="text-xs text-gray-500">{d.razon}</p></TableCell><TableCell className="font-semibold text-amber-800">-{nombreMoneda(pago.id_moneda)} {fmt(d.monto)}</TableCell><TableCell>{fmt(d.monto_entregado)} entregado</TableCell><TableCell>{d.estado}</TableCell><TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}>Ver detalle</Button></TableCell></TableRow>)}
                     {abierto && <TableRow><TableCell colSpan={6} className="bg-gray-50">
                       <div className="space-y-2">
                         {pago.aplicaciones.map((aplicacion) => (
