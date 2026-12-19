@@ -1454,7 +1454,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
             <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-2">
               <Button
                 variant="outline"
-                onClick={() => navigate(`/proyectos/pagos-factura-servicio?factura=${detailModal.item?.id_factura_servicio}`)}
+                onClick={() => { setFacturaPagos(detailModal.item); setDetailModal({ isOpen: false, item: null }); }}
                 className="gap-2 text-brand-600 border-brand-200 hover:bg-brand-50"
               >
                 <DollarSign className="h-4 w-4" />
