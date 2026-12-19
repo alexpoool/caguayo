@@ -391,26 +391,6 @@ class ConfirmarOfertaRequest(BusinessDecimalDTO):
 
 
 # ==========================================
-# PAGO FACTURA SERVICIO
-# ==========================================
-class PagoFacturaServicioBase(BusinessDecimalDTO):
-    monto: Decimal = Decimal("0.00")
-    monto_disponible: Decimal = Decimal("0.00")
-    id_moneda: Optional[int] = None
-    fecha: Optional[date] = None
-    doc_traza: Optional[str] = None
-
-
-class PagoFacturaServicioCreate(PagoFacturaServicioBase):
-    id_factura_servicio: int
-
-
-class PagoFacturaServicioRead(PagoFacturaServicioBase):
-    id_pago_factura_servicio: int
-    id_factura_servicio: Optional[int] = None
-
-
-# ==========================================
 # PERSONA LIQUIDACION
 # ==========================================
 class PersonaLiquidacionBase(BusinessDecimalDTO):
@@ -440,14 +420,12 @@ class PersonaLiquidacionBase(BusinessDecimalDTO):
     gasto_empresa: Decimal = Decimal("0.00")
     observacion: Optional[str] = None
     confirmado: bool = False
-    id_pago: Optional[int] = None
 
 
 class PersonaLiquidacionCreateInput(BusinessDecimalDTO):
     numero: Optional[str] = None
     id_etapa: int = Field(gt=0)
     id_persona: int = Field(gt=0)
-    id_pago: Optional[int] = None
     importe: Optional[Decimal] = Field(default=None, ge=0)
     fecha_emision: date
     fecha_liquidacion: Optional[date] = None
@@ -499,7 +477,6 @@ class PersonaLiquidacionCreate(PersonaLiquidacionBase):
 class PersonaLiquidacionUpdateInput(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     id_persona: Optional[int] = None
-    id_pago: Optional[int] = None
     importe: Optional[float] = None
     fecha_emision: Optional[date] = None
     fecha_liquidacion: Optional[date] = None
@@ -523,7 +500,6 @@ class PersonaLiquidacionRead(PersonaLiquidacionBase):
 class PersonaLiquidacionUpdate(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     id_persona: Optional[int] = None
-    id_pago: Optional[int] = None
     fecha_emision: Optional[date] = None
     fecha_liquidacion: Optional[date] = None
     descripcion: Optional[str] = None
@@ -558,37 +534,6 @@ class PersonaLiquidacionConfirmar(BusinessDecimalDTO):
     doc_pago_liquidacion: Optional[str] = Field(default=None, max_length=100)
     referencia_bancaria: Optional[str] = Field(default=None, max_length=150)
     factura: Optional[str] = Field(default=None, max_length=100)
-
-
-# ==========================================
-# VALIDACION PAGO FACTURA PARA LIQUIDACION
-# ==========================================
-class PagoDetalleRead(BusinessDecimalDTO):
-    id_pago_factura_servicio: int
-    monto: Decimal
-    monto_disponible: Decimal = Decimal("0.00")
-    id_moneda: Optional[int] = None
-    fecha: Optional[date] = None
-    doc_traza: Optional[str] = None
-    codigo_factura: Optional[str] = None
-
-
-class FacturaPagoValidacion(BusinessDecimalDTO):
-    id_factura_servicio: Optional[int] = None
-    codigo_factura: Optional[str] = None
-    importe: Decimal = Decimal("0.00")
-    pagado: Decimal = Decimal("0.00")
-    saldo: Decimal = Decimal("0.00")
-    esta_pagada: bool = False
-    pagos: List[PagoDetalleRead] = []
-
-
-class PersonaLiquidacionValidacion(BusinessDecimalDTO):
-    puede_liquidar: bool
-    id_etapa: int
-    id_persona: int
-    factura: Optional[FacturaPagoValidacion] = None
-    mensaje: Optional[str] = None
 
 
 # ==========================================
