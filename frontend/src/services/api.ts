@@ -971,17 +971,6 @@ export const personaLiquidacionService = {
   async getLiquidacionesByPersona(idPersona: number): Promise<PersonaLiquidacion[]> {
     return apiClient.get<PersonaLiquidacion[]>(`/persona-liquidacion/persona/${idPersona}`);
   },
-  async getPagosDisponibles(idEtapa: number): Promise<{
-    id_pago_factura_servicio: number;
-    monto: number;
-    monto_disponible: number;
-    id_moneda?: number;
-    fecha: string;
-    doc_traza?: string;
-    codigo_factura?: string;
-  }[]> {
-    return apiClient.get<any[]>(`/persona-liquidacion/pagos/etapa/${idEtapa}`);
-  },
   async getDisponibleLiquidar(idEtapa: number, idPersona: number): Promise<{ disponible: number }> {
     return apiClient.get<{ disponible: number }>(`/persona-liquidacion/disponible?id_etapa=${idEtapa}&id_persona=${idPersona}`);
   }
