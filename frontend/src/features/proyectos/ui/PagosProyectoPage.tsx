@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, ChevronDown, ChevronUp, CreditCard, Search } from 'lucide-react';
+import { CheckCircle2, CreditCard, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
 import { clientesService, monedaService } from '@/services/api';
@@ -57,7 +57,6 @@ export function PagosProyectoPage() {
   const [pagos, setPagos] = useState<Pago[]>([]);
   const [facturas, setFacturas] = useState<FacturaCobrable[]>([]);
   const [filtro, setFiltro] = useState('');
-  const [detalleAbierto, setDetalleAbierto] = useState<number | null>(null);
   const [registroAbierto, setRegistroAbierto] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -220,7 +219,6 @@ export function PagosProyectoPage() {
 
         <div className="space-y-3 p-3 md:hidden">
           {pagosFiltrados.map((pago) => {
-            const abierto = detalleAbierto === pago.id_pago;
             return (
               <Fragment key={pago.id_pago}>
                 <MobileRecordCard
@@ -238,14 +236,6 @@ export function PagosProyectoPage() {
                   actions={<Button size="sm" variant="outline" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}>Ver detalle</Button>}
                 />
                 {pago.devoluciones?.map(d => <div key={d.id_devolucion} className="ml-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><div className="flex justify-between gap-2"><b>Devolución #{d.id_devolucion} · {nombreMoneda(pago.id_moneda)} {fmt(d.monto)}</b><span>{d.fecha}</span></div><p>{d.razon}</p><p className="text-xs text-gray-600">{d.tipo} · {d.estado} · Entregado {fmt(d.monto_entregado)} · Pendiente {fmt(d.saldo_pendiente)}</p></div>)}
-                {abierto && <div className="rounded-lg bg-gray-50 p-3 text-sm">
-                  {pago.aplicaciones.map((aplicacion) => (
-                    <div key={aplicacion.id_distribucion} className="flex justify-between gap-3 border-b py-2 last:border-0">
-                      <span>{aplicacion.tipo_origen === 'FACTURA_SERVICIO' ? 'Factura de servicio' : 'Factura general'} · obligación #{aplicacion.id_factura_cobro}</span>
-                      <b>{nombreMoneda(pago.id_moneda)} {fmt(aplicacion.monto_aplicado)}</b>
-                    </div>
-                  ))}
-                </div>}
               </Fragment>
             );
           })}
@@ -261,7 +251,6 @@ export function PagosProyectoPage() {
             </TableHeader>
             <TableBody>
               {pagosFiltrados.map((pago) => {
-                const abierto = detalleAbierto === pago.id_pago;
                 return (
                   <Fragment key={pago.id_pago}>
                     <TableRow>
@@ -273,16 +262,6 @@ export function PagosProyectoPage() {
                       <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}>Ver detalle</Button></TableCell>
                     </TableRow>
                     {pago.devoluciones?.map(d => <TableRow key={`devolucion-${d.id_devolucion}`}><TableCell className="text-amber-800">{d.fecha}</TableCell><TableCell><p className="font-medium">Devolución #{d.id_devolucion} · Pago #{pago.id_pago}</p><p className="text-xs text-gray-500">{d.razon}</p></TableCell><TableCell className="font-semibold text-amber-800">-{nombreMoneda(pago.id_moneda)} {fmt(d.monto)}</TableCell><TableCell>{fmt(d.monto_entregado)} entregado</TableCell><TableCell>{d.estado}</TableCell><TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}>Ver detalle</Button></TableCell></TableRow>)}
-                    {abierto && <TableRow><TableCell colSpan={6} className="bg-gray-50">
-                      <div className="space-y-2">
-                        {pago.aplicaciones.map((aplicacion) => (
-                          <div key={aplicacion.id_distribucion} className="flex justify-between gap-3 border-b py-2 last:border-0">
-                            <span>{aplicacion.tipo_origen === 'FACTURA_SERVICIO' ? 'Factura de servicio' : 'Factura general'} · obligación #{aplicacion.id_factura_cobro}</span>
-                            <b>{nombreMoneda(pago.id_moneda)} {fmt(aplicacion.monto_aplicado)}</b>
-                          </div>
-                        ))}
-                      </div>
-                    </TableCell></TableRow>}
                   </Fragment>
                 );
               })}
