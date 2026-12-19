@@ -98,16 +98,6 @@ export type {
   Usuario,
 };
 
-export interface PagoDisponible {
-  id_pago_factura_servicio: number;
-  monto: number;
-  monto_disponible: number;
-  id_moneda?: number;
-  fecha: string;
-  doc_traza?: string;
-  codigo_factura?: string;
-}
-
 export interface ConfirmarLiquidacionInput {
   devengado?: number;
   porcentaje_agencia?: number;
@@ -246,7 +236,6 @@ export interface ProyectosRepositorio {
     idEtapa: number,
     idPersona: number,
   ): Promise<PersonaLiquidacionValidacion>;
-  getPagosDisponibles(idEtapa: number): Promise<PagoDisponible[]>;
   getDisponibleLiquidar(
     idEtapa: number,
     idPersona: number,
