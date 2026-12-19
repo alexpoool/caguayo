@@ -255,7 +255,7 @@ export function PagosProyectoPage() {
               {pagosFiltrados.map((pago) => {
                 return (
                   <Fragment key={pago.id_pago}>
-                    <TableRow>
+                    <TableRow className="cursor-pointer hover:bg-gray-50 focus-within:bg-gray-50" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)} tabIndex={0} role="button" aria-label={`Abrir detalle del pago ${pago.referencia}`} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`); } }}>
                       <TableCell className="whitespace-nowrap">{pago.fecha}</TableCell>
                       <TableCell><p className="font-medium">{nombreCliente(pago.id_cliente)}</p><p className="text-xs text-gray-500">{pago.referencia} · {pago.tipo_pago}</p></TableCell>
                       <TableCell className="font-semibold">{nombreMoneda(pago.id_moneda)} {fmt(pago.monto)}</TableCell>
