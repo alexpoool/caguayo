@@ -12,6 +12,7 @@ from src.utils.codigos_entidad import (
     generar_numero_liquidacion_persona,
     siguiente_secuencia_anio,
 )
+from src.models.pago import DistribucionPago, FacturaCobro
 from src.models.cliente import Cliente
 from src.models.contrato import Contrato, Suplemento
 from src.models.cliente_natural import ClienteNatural
@@ -20,6 +21,7 @@ from src.models.servicio import (
     ProyectoServicio,
     TareaEtapa,
     PersonaEtapa,
+    Etapa,
     Certificacion,
     FacturaServicio,
     Oferta,
@@ -1087,33 +1089,52 @@ class FacturaServicioService:
 
 class PersonaLiquidacionService:
     @staticmethod
+    async def _total_cobrado_etapa(db: AsyncSession, id_etapa: int, id_moneda: int) -> Decimal:
+        statement = (
+            select(func.coalesce(func.sum(DistribucionPago.monto_aplicado), 0))
+            .select_from(DistribucionPago)
+            .join(FacturaCobro, FacturaCobro.id_factura_cobro == DistribucionPago.id_factura_cobro)
+            .join(FacturaServicio, FacturaServicio.id_factura_servicio == FacturaCobro.id_factura_servicio)
+            .outerjoin(Certificacion, Certificacion.id_certificacion == FacturaServicio.id_certificacion)
+            .where(
+                FacturaCobro.tipo_origen == "FACTURA_SERVICIO",
+                func.coalesce(FacturaServicio.id_etapa, Certificacion.id_etapa) == id_etapa,
+                FacturaServicio.id_moneda == id_moneda,
+                FacturaServicio.tipo == "FACTURA",
+                FacturaServicio.estado == "APROBADA",
+            )
+        )
+        result = await db.execute(statement)
+        return Decimal(str(result.scalar_one() or 0))
+
+    @staticmethod
+    async def _total_liquidado_etapa(db: AsyncSession, id_etapa: int, id_moneda: int) -> Decimal:
+        statement = select(func.coalesce(func.sum(PersonaLiquidacion.importe), 0)).where(
+            PersonaLiquidacion.id_etapa == id_etapa,
+            PersonaLiquidacion.id_moneda == id_moneda,
+            PersonaLiquidacion.confirmado.is_(True),
+        )
+        result = await db.execute(statement)
+        return Decimal(str(result.scalar_one() or 0))
+
+    @staticmethod
     async def create(
         db: AsyncSession, data: PersonaLiquidacionCreateInput, denominacion: Optional[str] = None
     ) -> PersonaLiquidacionRead:
         validacion = await PersonaLiquidacionService.validar_liquidar(
-            db, data.id_etapa, data.id_persona
+            db, data.id_etapa, data.id_persona, data.id_moneda
         )
-
         if not validacion.puede_liquidar:
+            raise ValueError(validacion.mensaje or "No hay importe disponible para liquidar.")
+        importe_disponible = await PersonaLiquidacionService.get_disponible_liquidar(
+            db, data.id_etapa, data.id_persona, data.id_moneda
+        )
+        importe = Decimal(str(data.importe)) if data.importe is not None else importe_disponible
+        if importe <= 0 or importe > importe_disponible:
             raise ValueError(
-                validacion.mensaje or "No se puede liquidar: no hay pagos registrados"
+                f"El importe solicitado ({importe:.2f}) supera el disponible "
+                f"según cobros recibidos y derecho pendiente ({importe_disponible:.2f})."
             )
-
-        from decimal import Decimal
-
-        importe = Decimal("0")
-
-        if data.importe is not None:
-            importe = Decimal(str(data.importe))
-        else:
-            statement = select(PersonaEtapa).where(
-                PersonaEtapa.id_etapa == data.id_etapa,
-                PersonaEtapa.id_persona == data.id_persona,
-            )
-            result = await db.exec(statement)
-            persona_etapa = result.first()
-            if persona_etapa and persona_etapa.cobro:
-                importe = Decimal(str(persona_etapa.cobro))
 
         porcentaje_agencia = Decimal(str(data.porcentaje_agencia or 10))
         importe_agencia = importe * (porcentaje_agencia / 100)
@@ -1294,6 +1315,12 @@ class PersonaLiquidacionService:
         if liquidacion_obj.confirmado:
             raise ValueError("La liquidación ya está confirmada")
 
+        etapa_result = await db.execute(
+            select(Etapa).where(Etapa.id_etapa == liquidacion_obj.id_etapa).with_for_update()
+        )
+        if etapa_result.scalar_one_or_none() is None:
+            raise ValueError("La etapa asociada a la liquidación no existe.")
+
         validacion = await PersonaLiquidacionService.validar_liquidar(
             db, liquidacion_obj.id_etapa, liquidacion_obj.id_persona,
             liquidacion_obj.id_moneda,
@@ -1305,7 +1332,14 @@ class PersonaLiquidacionService:
             )
 
         importe = liquidacion_obj.importe or Decimal("0")
-
+        disponible_actual = await PersonaLiquidacionService.get_disponible_liquidar(
+            db, liquidacion_obj.id_etapa, liquidacion_obj.id_persona, liquidacion_obj.id_moneda
+        )
+        if importe <= 0 or importe > disponible_actual:
+            raise BusinessLogicError(
+                f"La liquidación ({importe:.2f}) supera el disponible actual "
+                f"según cobros recibidos y derecho pendiente ({disponible_actual:.2f})."
+            )
         total_liquidado = (
             await persona_liquidacion_repo.get_total_liquidado_by_persona_etapa(
                 db, liquidacion_obj.id_etapa, liquidacion_obj.id_persona,
@@ -1389,25 +1423,15 @@ class PersonaLiquidacionService:
         id_moneda: Optional[int] = None,
     ) -> PersonaLiquidacionValidacion:
 
-        mensaje = None
-        puede_liquidar = True
-
-        # La liquidación puede realizarse aunque la etapa no tenga factura
-        # ni pagos asociados. Solo se bloquea si el realizador ya no tiene
-        # importe pendiente por cobrar.
-        from src.models import PersonaEtapa
-        stmt = select(PersonaEtapa).where(
-            PersonaEtapa.id_etapa == id_etapa,
-            PersonaEtapa.id_persona == id_persona
+        disponible = await PersonaLiquidacionService.get_disponible_liquidar(
+            db, id_etapa, id_persona, id_moneda
         )
-        if id_moneda is not None:
-            stmt = stmt.where(PersonaEtapa.id_moneda == id_moneda)
-        result = await db.exec(stmt)
-        pe = result.first()
-        if pe and pe.por_cobrar is not None and pe.por_cobrar <= 0:
-            puede_liquidar = False
-            mensaje = "Este realizador ya tiene todo liquidado (por cobrar = 0)"
-
+        puede_liquidar = disponible > 0
+        mensaje = None if puede_liquidar else (
+            "No hay saldo disponible: el derecho pendiente del realizador "
+            "o los cobros efectivamente recibidos de las facturas de la etapa "
+            "ya están agotados."
+        )
         return PersonaLiquidacionValidacion(
             puede_liquidar=puede_liquidar,
             id_etapa=id_etapa,
@@ -1494,19 +1518,20 @@ class PersonaLiquidacionService:
             statement = statement.where(PersonaEtapa.id_moneda == id_moneda)
         result = await db.exec(statement)
         persona_etapa = result.first()
-
-        if not persona_etapa or not persona_etapa.cobro:
+        if not persona_etapa:
             return Decimal("0")
-
-        cobro = Decimal(str(persona_etapa.cobro))
-        total_liquidado = (
-            await persona_liquidacion_repo.get_total_liquidado_by_persona_etapa(
-                db, id_etapa, id_persona, id_moneda
-            )
+        moneda_id = id_moneda or persona_etapa.id_moneda
+        if not moneda_id:
+            return Decimal("0")
+        derecho = Decimal(str(persona_etapa.cobro or 0))
+        liquidado_persona = await persona_liquidacion_repo.get_total_liquidado_by_persona_etapa(
+            db, id_etapa, id_persona, moneda_id
         )
-
-        disponible = cobro - total_liquidado
-        return disponible if disponible > 0 else Decimal("0")
+        disponible_persona = max(Decimal("0"), derecho - liquidado_persona)
+        cobrado_etapa = await PersonaLiquidacionService._total_cobrado_etapa(db, id_etapa, moneda_id)
+        liquidado_etapa = await PersonaLiquidacionService._total_liquidado_etapa(db, id_etapa, moneda_id)
+        disponible_etapa = max(Decimal("0"), cobrado_etapa - liquidado_etapa)
+        return min(disponible_persona, disponible_etapa)
 
 
 # ==========================================
