@@ -92,3 +92,63 @@ class PagoFacturaCreate(SQLModel):
         if not value:
             raise ValueError("La referencia del pago es obligatoria.")
         return value
+
+
+class ReversionDistribucionInput(SQLModel):
+    id_distribucion: int = Field(gt=0)
+    monto_revertido: Decimal = Field(gt=0, max_digits=15, decimal_places=2)
+
+
+class DevolucionCreate(SQLModel):
+    fecha: date
+    monto: Decimal = Field(gt=0, max_digits=15, decimal_places=2)
+    razon: str = Field(min_length=1, max_length=2000)
+    tipo: str = Field(default="PARCIAL", pattern="^(PARCIAL|ANULACION)$")
+    reversiones: List[ReversionDistribucionInput] = Field(min_length=1)
+
+    @field_validator("razon")
+    @classmethod
+    def validar_razon_devolucion(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("La razón de la devolución es obligatoria.")
+        return value
+
+
+class EntregaDevolucionCreate(SQLModel):
+    fecha: date
+    monto: Decimal = Field(gt=0, max_digits=15, decimal_places=2)
+    tipo_pago: str = Field(default="TRANSFERENCIA", max_length=50)
+    referencia: Optional[str] = Field(default=None, max_length=100)
+    observaciones: Optional[str] = None
+
+    @field_validator("tipo_pago")
+    @classmethod
+    def validar_tipo_entrega(cls, value: str) -> str:
+        value = value.strip().upper()
+        if value not in {"TRANSFERENCIA", "EFECTIVO", "CHEQUE", "OTRO"}:
+            raise ValueError("Método de devolución no válido.")
+        return value
+
+
+class EntregaDevolucionRead(SQLModel):
+    id_entrega: int
+    fecha: date
+    monto: Decimal
+    tipo_pago: str
+    referencia: Optional[str] = None
+    observaciones: Optional[str] = None
+
+
+class DevolucionRead(SQLModel):
+    id_devolucion: int
+    id_pago: int
+    tipo: str
+    fecha: date
+    monto: Decimal
+    razon: str
+    monto_entregado: Decimal
+    saldo_pendiente: Decimal
+    estado: str
+    entregas: List[EntregaDevolucionRead] = []
+    reversiones: List[dict] = []
