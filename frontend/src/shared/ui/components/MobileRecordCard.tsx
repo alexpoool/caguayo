@@ -22,7 +22,7 @@ export interface MobileRecordCardProps {
 /**
  * Tarjeta de registro para listados en móvil.
  * Sustituye a la tabla ancha por debajo de `md`; la tabla sigue visible desde `md`.
- * Si recibe `onOpen`, el título actúa como botón para abrir el detalle.
+ * Si recibe `onOpen`, toda la tarjeta abre el detalle; las acciones internas conservan su propio comportamiento.
  */
 export function MobileRecordCard({
   title,
@@ -38,8 +38,14 @@ export function MobileRecordCard({
 }: MobileRecordCardProps) {
   return (
     <article
+      onClick={onOpen}
+      onKeyDown={onOpen ? (event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onOpen(); } } : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      role={onOpen ? 'link' : undefined}
+      aria-label={onOpen ? openLabel : undefined}
       className={cn(
         'rounded-xl border bg-white p-4 shadow-sm',
+        onOpen && 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
         tone === 'warning' ? 'border-amber-300 bg-amber-50/60' : 'border-gray-200',
         className,
       )}
@@ -84,7 +90,7 @@ export function MobileRecordCard({
         </dl>
       )}
 
-      {actions && <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="mt-3 flex flex-wrap items-center gap-2" onClick={(event) => event.stopPropagation()}>{actions}</div>}
     </article>
   );
 }
