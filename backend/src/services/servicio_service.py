@@ -785,6 +785,9 @@ class FacturaServicioService:
         await db.flush()
         f.codigo_factura = generar_codigo(denominacion or "", datetime.now().year, f.id_factura_servicio)
         db.add(f)
+        if f.estado == "APROBADA" and f.tipo == "FACTURA":
+            from src.services.pago_service import PagoService
+            await PagoService._ensure_cobro(db, "FACTURA_SERVICIO", f.id_factura_servicio)
         await db.commit()
 
         f = await factura_servicio_repo.get(db, f.id_factura_servicio)
@@ -1060,6 +1063,8 @@ class FacturaServicioService:
 
         f.estado = "APROBADA"
         f.tipo = "FACTURA"
+        from src.services.pago_service import PagoService
+        await PagoService._ensure_cobro(db, "FACTURA_SERVICIO", f.id_factura_servicio)
         await db.commit()
         await db.refresh(f)
 
