@@ -374,7 +374,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
 
     if (item.id_etapa && item.id_persona) {
       try {
-        const validacion = await casosUso.validarLiquidar(item.id_etapa, item.id_persona);
+        const validacion = await casosUso.validarLiquidar(item.id_etapa, item.id_persona, item.id_moneda);
         
         if (!validacion.puede_liquidar) {
           setConfirmModal({ isOpen: false, item: null });
@@ -507,7 +507,7 @@ setDisponibleLiquidar(0);
   const cargarDisponibleLiquidar = async (idEtapa: number, idPersona: number) => {
     if (!idEtapa || !idPersona || idEtapa <= 0 || idPersona <= 0) { setDisponibleLiquidar(0); return; }
     try {
-      const result = await casosUso.getDisponibleLiquidar(idEtapa, idPersona);
+      const result = await casosUso.getDisponibleLiquidar(idEtapa, idPersona, formData.id_moneda || undefined);
       const disponible = Math.max(0, Number(result.disponible) || 0);
       setDisponibleLiquidar(disponible);
       setFormData(prev => ({ ...prev, importe: prev.importe > disponible ? disponible : (prev.importe > 0 ? prev.importe : disponible) }));
@@ -568,7 +568,7 @@ setDisponibleLiquidar(0);
     }
 
     try {
-      const validacion = await casosUso.validarLiquidar(selectedEtapa, selectedPersona);
+      const validacion = await casosUso.validarLiquidar(selectedEtapa, selectedPersona, formData.id_moneda);
       
       if (!validacion.puede_liquidar) {
         setValidacionModal({ isOpen: true, validacion });
