@@ -178,7 +178,7 @@ export function PagosProyectoPage() {
       toast.success('Pago registrado y distribuido correctamente.');
       setRegistroAbierto(false);
       limpiarFormulario();
-      await cargarPagos();
+      await cargarDatos();
     } catch (error: any) {
       toast.error(error.message || 'No se pudo registrar el pago.');
     } finally {
