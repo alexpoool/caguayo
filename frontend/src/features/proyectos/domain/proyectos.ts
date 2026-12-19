@@ -235,10 +235,12 @@ export interface ProyectosRepositorio {
   validarLiquidar(
     idEtapa: number,
     idPersona: number,
+    idMoneda?: number,
   ): Promise<PersonaLiquidacionValidacion>;
   getDisponibleLiquidar(
     idEtapa: number,
     idPersona: number,
+    idMoneda?: number,
   ): Promise<{ disponible: number }>;
 
   getContratos(
