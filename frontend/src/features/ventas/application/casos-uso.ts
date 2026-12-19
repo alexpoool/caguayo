@@ -16,8 +16,6 @@ import type {
   OfertaTiendaCreate,
   OfertaTiendaUpdate,
   OfertaTiendaWithDetails,
-  Pago,
-  PagoCreate,
   ProductoConCantidad,
   ProyectoServicio,
   ProyectoServicioUpdate,
@@ -160,12 +158,6 @@ export function crearCasosUsoVentas(repositorio: VentasRepositorio) {
     aprobarFactura: (id: number): Promise<FacturaWithDetails> =>
       repositorio.aprobarFactura(id),
 
-    listarPagosFactura: (facturaId: number): Promise<Pago[]> =>
-      repositorio.listarPagosFactura(facturaId),
-    crearPago: (data: PagoCreate): Promise<Pago> =>
-      repositorio.crearPago(data),
-    eliminarPago: (id: number): Promise<void> =>
-      repositorio.eliminarPago(id),
 
     listarOfertas: (
       skip = 0,
