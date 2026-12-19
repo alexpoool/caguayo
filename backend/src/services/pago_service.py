@@ -144,6 +144,49 @@ class PagoService:
             await db.rollback()
             raise ValueError("La referencia o la clave de idempotencia ya fue utilizada.")
 
+
+    @staticmethod
+    async def listar_pagos_factura(db: AsyncSession, tipo_origen: str, factura_id: int):
+        tipo = tipo_origen.upper()
+        if tipo not in {"FACTURA", "FACTURA_SERVICIO"}:
+            raise ValueError("Tipo de factura no válido.")
+        cobro_stmt = select(FacturaCobro).where(
+            FacturaCobro.id_factura == factura_id if tipo == "FACTURA"
+            else FacturaCobro.id_factura_servicio == factura_id
+        )
+        cobro = (await db.execute(cobro_stmt)).scalar_one_or_none()
+        if not cobro:
+            return []
+        ids = (await db.execute(
+            select(DistribucionPago.id_pago).where(
+                DistribucionPago.id_factura_cobro == cobro.id_factura_cobro
+            )
+        )).scalars().all()
+        return [await PagoService.get(db, id_pago) for id_pago in ids]
+
+    @staticmethod
+    async def crear_pago_factura(db: AsyncSession, tipo_origen: str, factura_id: int, data, id_usuario: int):
+        tipo = tipo_origen.upper()
+        if tipo not in {"FACTURA", "FACTURA_SERVICIO"}:
+            raise ValueError("Tipo de factura no válido.")
+        cobro = await PagoService._ensure_cobro(db, tipo, factura_id)
+        factura, cliente_id, moneda_id, importe, pagado, codigo = await PagoService._resolver_factura(db, cobro)
+        monto = _money(data.monto)
+        if monto > importe - pagado:
+            raise ValueError(f"El pago excede el saldo pendiente de la factura {codigo or factura_id}.")
+        payload = PagoCreate(
+            id_cliente=cliente_id,
+            id_moneda=moneda_id,
+            fecha=data.fecha,
+            monto=monto,
+            tipo_pago=data.tipo_pago,
+            referencia=data.referencia,
+            clave_idempotencia=data.clave_idempotencia,
+            observaciones=data.observaciones,
+            aplicaciones=[{"id_factura_cobro": cobro.id_factura_cobro, "monto_aplicado": monto}],
+        )
+        return await PagoService.create(db, payload, id_usuario)
+
     @staticmethod
     async def get(db: AsyncSession, id_pago: int):
         pago = await pago_repo.get(db, id_pago)
