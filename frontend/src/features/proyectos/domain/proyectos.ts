@@ -14,8 +14,6 @@ import type {
   Oferta,
   OfertaCreate,
   OfertaUpdate,
-  PagoFacturaServicio,
-  PagoFacturaServicioCreate,
   PersonaEtapa,
   PersonaEtapaCreate,
   PersonaEtapaUpdate,
@@ -78,8 +76,6 @@ export type {
   Oferta,
   OfertaCreate,
   OfertaUpdate,
-  PagoFacturaServicio,
-  PagoFacturaServicioCreate,
   PersonaEtapa,
   PersonaEtapaCreate,
   PersonaEtapaUpdate,
@@ -212,10 +208,6 @@ export interface ProyectosRepositorio {
     id: number,
     tipo?: 'FACTURA' | 'PREFACTURA',
   ): Promise<FacturaServicio>;
-
-  getPagosByFactura(facturaId: number): Promise<PagoFacturaServicio[]>;
-  createPago(data: PagoFacturaServicioCreate): Promise<PagoFacturaServicio>;
-  deletePago(id: number): Promise<void>;
 
   getCertificaciones(
     skip?: number,
