@@ -50,7 +50,3 @@ class Moneda(SQLModel, table=True):
         back_populates="moneda"
     )
 
-
-# Importación lateral para registrar las tablas en SQLModel.metadata incluso
-# cuando Alembic prepara una base nueva a partir de la metadata.
-from .pagos_proyecto import PagoProyecto, DistribucionPago  # noqa: E402,F401
