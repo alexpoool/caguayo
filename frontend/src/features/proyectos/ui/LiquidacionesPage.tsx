@@ -423,7 +423,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     setSelectedPersona(null); setSelectedPersonaItem(null);
 
     setDisponibleLiquidar(0);
-    setPorCobrarPersona(0);
   };
 
 
@@ -1428,7 +1427,7 @@ setDisponibleLiquidar(0);
             </div>
           )}
 
-
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <Label>Referencia de pago</Label>
                   <Input value={formData.referencia_bancaria} onChange={(e) => setFormData(prev => ({ ...prev, referencia_bancaria: e.target.value }))} className="mt-1" placeholder="Referencia de la transferencia" />
