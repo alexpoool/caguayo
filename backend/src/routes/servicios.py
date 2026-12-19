@@ -3,7 +3,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from typing import List, Optional
 from sqlalchemy.exc import IntegrityError
 from src.core.exceptions import BusinessLogicError
-from src.database.connection import get_auth_session, get_session
+from src.database.connection import get_session
 from src.utils.auth import verify_auth
 
 import logging
