@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, ChevronDown, ChevronUp, CreditCard, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
@@ -49,6 +50,7 @@ const n = (value: number | string | undefined) => Number(value || 0);
 const fmt = (value: number | string) => n(value).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function PagosProyectoPage() {
+  const navigate = useNavigate();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [monedas, setMonedas] = useState<Moneda[]>([]);
   const [pagos, setPagos] = useState<Pago[]>([]);
@@ -231,7 +233,7 @@ export function PagosProyectoPage() {
                     { label: 'Referencia', value: pago.referencia },
                     { label: 'Método', value: pago.tipo_pago },
                   ]}
-                  actions={<Button size="sm" variant="outline" onClick={() => setDetalleAbierto(abierto ? null : pago.id_pago)}>{abierto ? 'Ocultar detalle' : 'Ver aplicaciones'}</Button>}
+                  actions={<Button size="sm" variant="outline" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}>Ver detalle</Button>}
                 />
                 {abierto && <div className="rounded-lg bg-gray-50 p-3 text-sm">
                   {pago.aplicaciones.map((aplicacion) => (
@@ -265,7 +267,7 @@ export function PagosProyectoPage() {
                       <TableCell className="font-semibold">{nombreMoneda(pago.id_moneda)} {fmt(pago.monto)}</TableCell>
                       <TableCell>{fmt(pago.monto_distribuido)}</TableCell>
                       <TableCell>{estadoPago(pago)}</TableCell>
-                      <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => setDetalleAbierto(abierto ? null : pago.id_pago)}>{abierto ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />} Aplicaciones</Button></TableCell>
+                      <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => navigate(`/proyectos/proyectos?vista=pago&id=${pago.id_pago}`)}>Ver detalle</Button></TableCell>
                     </TableRow>
                     {abierto && <TableRow><TableCell colSpan={6} className="bg-gray-50">
                       <div className="space-y-2">
