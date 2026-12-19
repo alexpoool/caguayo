@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, RefreshCw, ReceiptText } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
@@ -38,7 +38,7 @@ export function HistorialPagosProyectoPage() {
   const [abierto, setAbierto] = useState<number | null>(null);
   const [cargando, setCargando] = useState(false);
 
-  const cargar = async () => {
+  const cargar = useCallback(async () => {
     setCargando(true);
     try {
       const [listaPagos, listaClientes, listaMonedas] = await Promise.all([
@@ -54,9 +54,9 @@ export function HistorialPagosProyectoPage() {
     } finally {
       setCargando(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { void cargar(); }, []);
+  useEffect(() => { void cargar(); }, [cargar]);
 
   const clienteNombre = (id: number) => clientes.find((cliente) => cliente.id_cliente === id)?.nombre || `Cliente #${id}`;
   const monedaNombre = (id: number) => {
