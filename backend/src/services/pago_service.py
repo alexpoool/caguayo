@@ -28,11 +28,15 @@ class PagoService:
             factura = await db.get(Factura, cobro.id_factura)
             if not factura:
                 raise ValueError("La factura indicada no existe.")
+            if factura.tipo != "FACTURA" or factura.estado != "ACTIVA":
+                raise ValueError("Solo se pueden cobrar facturas generales activas y aprobadas.")
             contrato = await db.get(Contrato, factura.id_contrato)
             return factura, contrato.id_cliente, factura.id_moneda if hasattr(factura, "id_moneda") else contrato.id_moneda, _money(factura.monto), _money(factura.pago_actual or 0), factura.codigo_factura
         factura = await db.get(FacturaServicio, cobro.id_factura_servicio)
         if not factura:
             raise ValueError("La factura de servicio indicada no existe.")
+        if factura.tipo != "FACTURA" or factura.estado != "APROBADA":
+            raise ValueError("Solo se pueden cobrar facturas de servicio aprobadas.")
         etapa = await db.get(Etapa, factura.id_etapa) if factura.id_etapa else None
         proyecto = await db.get(ProyectoServicio, etapa.id_proyecto_servicio) if etapa else None
         if not proyecto or not proyecto.id_cliente:
