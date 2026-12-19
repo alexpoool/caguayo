@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 /* eslint-disable react-refresh/only-export-components */
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CasosUsoVentas } from '../../application/casos-uso';
 import type {
@@ -287,7 +287,6 @@ export function FacturasPage({
   casosUso: CasosUsoVentas;
   tipo?: "FACTURA" | "PREFACTURA";
 }) {
-  const navigate = useNavigate();
   const esPreFactura = tipo === "PREFACTURA";
   const etiqueta = esPreFactura ? "Pre-factura" : "Factura";
   const { user } = useAuth();
