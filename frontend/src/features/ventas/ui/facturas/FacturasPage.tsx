@@ -286,6 +286,7 @@ export function FacturasPage({
   casosUso: CasosUsoVentas;
   tipo?: "FACTURA" | "PREFACTURA";
 }) {
+  const navigate = useNavigate();
   const esPreFactura = tipo === "PREFACTURA";
   const etiqueta = esPreFactura ? "Pre-factura" : "Factura";
   const { user } = useAuth();
