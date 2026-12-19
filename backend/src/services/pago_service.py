@@ -157,12 +157,18 @@ class PagoService:
         cobro = (await db.execute(cobro_stmt)).scalar_one_or_none()
         if not cobro:
             return []
-        ids = (await db.execute(
-            select(DistribucionPago.id_pago).where(
+        distribuciones = (await db.execute(
+            select(DistribucionPago.id_pago, DistribucionPago.monto_aplicado).where(
                 DistribucionPago.id_factura_cobro == cobro.id_factura_cobro
-            )
-        )).scalars().all()
-        return [await PagoService.get(db, id_pago) for id_pago in ids]
+            ).order_by(DistribucionPago.fecha_aplicacion, DistribucionPago.id_distribucion)
+        )).all()
+        resultado = []
+        for id_pago, monto_aplicado in distribuciones:
+            pago = await PagoService.get(db, id_pago)
+            if pago:
+                pago["monto_aplicado_factura"] = monto_aplicado
+                resultado.append(pago)
+        return resultado
 
     @staticmethod
     async def crear_pago_factura(db: AsyncSession, tipo_origen: str, factura_id: int, data, id_usuario: int):
