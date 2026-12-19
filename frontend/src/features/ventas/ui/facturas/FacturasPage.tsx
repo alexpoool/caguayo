@@ -13,6 +13,7 @@ import { useDebounce } from "@/shared/ui/hooks/useDebounce";
 import { useAuth } from "@/shared/ui/auth";
 import { Button, FormModal } from "@/shared/ui/components";
 import { Receipt } from "lucide-react";
+import { FacturaPagosModal } from "@/features/pagos/ui/FacturaPagosModal";
 
 // Componentes nuevos
 import { FacturasListView } from "./components/FacturasListView";
@@ -297,6 +298,7 @@ export function FacturasPage({
   // Vista actual (list o form)
   const [view, setView] = useState<View>("list");
   const [isSavingFactura, setIsSavingFactura] = useState(false);
+  const [facturaPagos, setFacturaPagos] = useState<any | null>(null);
 
   // Datos maestros
   const [itemsAnexo, setItemsAnexo] = useState<any[]>([]);
@@ -549,8 +551,9 @@ export function FacturasPage({
     });
   };
 
-  const handleOpenPagoModal = () => {
-    navigate('/proyectos/proyectos?vista=pagos');
+  const handleOpenPagoModal = (factura: any) => {
+    if (esPreFactura) return;
+    setFacturaPagos(factura);
   };
 
   /**
@@ -854,6 +857,19 @@ export function FacturasPage({
           onClose={() => setDetailModal({ isOpen: false, item: null })}
         />
 
+        {facturaPagos && (
+          <FacturaPagosModal
+            isOpen={true}
+            onClose={() => setFacturaPagos(null)}
+            tipoOrigen="FACTURA"
+            facturaId={facturaPagos.id_factura}
+            codigo={facturaPagos.codigo_factura || `Factura #${facturaPagos.id_factura}`}
+            moneda={contratos.find((item) => item.id_contrato === facturaPagos.id_contrato)?.moneda?.simbolo || monedas.find((item: any) => item.id_moneda === facturaPagos.id_moneda)?.simbolo || "$"}
+            importe={facturaPagos.monto}
+            pagado={facturaPagos.pago_actual}
+            onPagoCreado={() => { queryClient.invalidateQueries({ queryKey: ["facturas"] }); }}
+          />
+        )}
         <ConfirmDeleteModal
           isOpen={confirmModal.isOpen}
           title={confirmModal.title}
