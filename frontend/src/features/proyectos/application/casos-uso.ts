@@ -122,12 +122,6 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
       tipo: 'FACTURA' | 'PREFACTURA' = 'FACTURA',
     ) => repositorio.confirmarOferta(id, tipo),
 
-    getPagosByFactura: (facturaId: number) =>
-      repositorio.getPagosByFactura(facturaId),
-    createPago: (data: PagoFacturaServicioCreate) =>
-      repositorio.createPago(data),
-    deletePago: (id: number) => repositorio.deletePago(id),
-
     getCertificaciones: (
       skip = 0,
       limit = 100,
