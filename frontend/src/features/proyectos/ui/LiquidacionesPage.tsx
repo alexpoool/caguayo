@@ -183,7 +183,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     observacion: ''
   });
 
-  const [selectedPago, setSelectedPago] = useState<number | null>(null);
 
   // Moneda del contrato: fija, no se puede cambiar
   const { data: monedaDeEtapa } = useMonedaContratoDeEtapa(casosUso, selectedEtapa);
@@ -197,7 +196,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     }
   }, [monedaContrato]);
 
-  const [pagosDisponibles, setPagosDisponibles] = useState<{id_pago_factura_servicio: number; monto: number; monto_disponible: number; id_moneda?: number; fecha: string; doc_traza?: string; codigo_factura?: string}[]>([]);
   const [disponibleLiquidar, setDisponibleLiquidar] = useState<number>(0);
   const [porCobrarPersona, setPorCobrarPersona] = useState<number>(0);
 
@@ -303,7 +301,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     if (selectedPersona && selectedEtapa) {
       loadPersonaEtapaCobro(selectedEtapa, selectedPersona);
       if (view === 'form') {
-        cargarPagosYDisponible(selectedEtapa, selectedPersona);
+        cargarDisponibleLiquidar(selectedEtapa, selectedPersona);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -426,8 +424,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     setSelectedSolicitud(null); setSelectedSolicitudItem(null);
     setSelectedEtapa(null); setSelectedEtapaItem(null);
     setSelectedPersona(null); setSelectedPersonaItem(null);
-    setSelectedPago(null);
-    setPagosDisponibles([]);
+
     setDisponibleLiquidar(0);
     setPorCobrarPersona(0);
   };
@@ -490,59 +487,34 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     setSelectedSolicitudItem(solicitud);
     setSelectedEtapa(null); setSelectedEtapaItem(null);
     setSelectedPersona(null); setSelectedPersonaItem(null);
-    setSelectedPago(null); setPagosDisponibles([]); setDisponibleLiquidar(0);
+setDisponibleLiquidar(0);
     setFormData(prev => ({ ...prev, importe: 0 }));
   };
 
   const handleEtapaChange = (etapa: Etapa) => {
     setSelectedEtapa(etapa.id_etapa); setSelectedEtapaItem(etapa);
     setSelectedPersona(null); setSelectedPersonaItem(null);
-    setSelectedPago(null); setPagosDisponibles([]); setDisponibleLiquidar(0);
+setDisponibleLiquidar(0);
     setFormData(prev => ({ ...prev, importe: 0, descripcion: etapa.descripcion || '', id_moneda: etapa.id_moneda ?? prev.id_moneda }));
   };
 
   const handlePersonaChange = (persona: Cliente) => {
     setSelectedPersona(persona.id_cliente); setSelectedPersonaItem(persona);
-    setSelectedPago(null); setPagosDisponibles([]); setDisponibleLiquidar(0);
+setDisponibleLiquidar(0);
     setFormData(prev => ({ ...prev, importe: 0 }));
   };
 
-  const cargarPagosYDisponible = async (idEtapa: number, idPersona: number) => {
-    if (!idEtapa || !idPersona || idEtapa <= 0 || idPersona <= 0) {
-      setPagosDisponibles([]);
-      setDisponibleLiquidar(0);
-      return;
-    }
+  const cargarDisponibleLiquidar = async (idEtapa: number, idPersona: number) => {
+    if (!idEtapa || !idPersona || idEtapa <= 0 || idPersona <= 0) { setDisponibleLiquidar(0); return; }
     try {
-      const [pagosData, disponibleData] = await Promise.all([
-        casosUso.getPagosDisponibles(idEtapa),
-        casosUso.getDisponibleLiquidar(idEtapa, idPersona),
-      ]);
-
-      setPagosDisponibles(pagosData);
-      setDisponibleLiquidar(disponibleData.disponible);
-
-      if (!selectedPago && pagosData.length > 0) {
-        const pago = pagosData[0];
-        setSelectedPago(pago.id_pago_factura_servicio);
-        const montoDisponible = Number(pago.monto_disponible);
-        setFormData(prev => ({ ...prev, importe: Math.min(montoDisponible, disponibleData.disponible || montoDisponible), factura: pago.codigo_factura || prev.factura }));
-      }
+      const result = await casosUso.getDisponibleLiquidar(idEtapa, idPersona);
+      const disponible = Math.max(0, Number(result.disponible) || 0);
+      setDisponibleLiquidar(disponible);
+      setFormData(prev => ({ ...prev, importe: prev.importe > disponible ? disponible : (prev.importe > 0 ? prev.importe : disponible) }));
     } catch (error) {
-      console.error('Error cargando pagos disponibles:', error);
-      toast.error('Error al cargar pagos disponibles');
-    }
-  };
-
-  const handlePagoChange = (pagoId: number | null) => {
-    setSelectedPago(pagoId || null);
-    
-    if (pagoId) {
-      const pago = pagosDisponibles.find(p => p.id_pago_factura_servicio === pagoId);
-      if (pago) {
-        const montoDisponible = Number(pago.monto_disponible);
-        setFormData(prev => ({ ...prev, importe: Math.min(montoDisponible, porCobrarPersona || montoDisponible), factura: pago.codigo_factura || '' }));
-      }
+      console.error('Error calculando disponible de liquidación:', error);
+      setDisponibleLiquidar(0);
+      toast.error('No se pudo calcular el importe disponible para liquidar');
     }
   };
 
@@ -569,7 +541,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         setSelectedSolicitud(null); setSelectedSolicitudItem(null);
         setSelectedEtapa(item.id_etapa); setSelectedEtapaItem(null);
         setSelectedPersona(item.id_persona); setSelectedPersonaItem(null);
-        setSelectedPago(item.id_pago ?? null);
       }
     } else {
       resetForm();
@@ -610,7 +581,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     const baseData: any = {
       id_etapa: selectedEtapa,
       id_persona: selectedPersona,
-      id_pago: selectedPago,
       importe: Number(formData.importe) || undefined,
       fecha_emision: formData.fecha_emision || toISODateLocal(),
       fecha_liquidacion: formData.fecha_liquidacion || undefined,
@@ -1476,54 +1446,17 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
               </div>
 
           {selectedPersona && selectedEtapa && (
-          <div className="border border-gray-200 rounded-lg">
-            <div className="px-6 py-4 border-b bg-gray-50/50 flex items-center gap-2 text-brand-600">
-              <DollarSign className="h-5 w-5" />
-              <h3 className="text-lg font-semibold">Pago</h3>
-            </div>
-            <div className="p-4 md:p-6">
-              <div>
-                <Label>Pago de Factura</Label>
-                {pagosDisponibles.length > 0 ? (
-                <div className="mt-1 space-y-2">
-                  <button type="button" onClick={() => { setSelectedPago(null); setFormData(prev => ({ ...prev, factura: '' })); }} className={`w-full text-left p-3 rounded-xl border-2 transition-all ${selectedPago === null ? 'border-brand-500 bg-brand-50' : 'border-gray-200 hover:border-brand-300'}`}>Sin asociar pago (factura manual)</button>
-                  {pagosDisponibles.map((pago) => (
-                    <label key={pago.id_pago_factura_servicio} className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                      selectedPago === pago.id_pago_factura_servicio
-                        ? 'border-brand-500 bg-brand-50 shadow-md'
-                        : 'border-gray-200 hover:border-brand-300 hover:bg-brand-50/50'
-                    }`}>
-                      <input
-                        type="radio"
-                        name="pago"
-                        checked={selectedPago === pago.id_pago_factura_servicio}
-                        onChange={() => handlePagoChange(pago.id_pago_factura_servicio)}
-                        className="h-4 w-4 text-brand-600 border-gray-300 focus:ring-brand-500"
-                      />
-                      <div className="flex-1 flex justify-between items-center">
-                        <span className="text-sm font-medium text-gray-900">{formatFecha(pago.fecha) || 'S/N'}</span>
-                        <span className="text-sm font-bold text-brand-700">{formatCifra(pago.monto_disponible)} {getMonedaSimbolo(pago.id_moneda)}</span>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-                ) : (
-                  <p className="text-sm text-amber-700 bg-amber-50 p-3 rounded-lg mt-1">
-                    No hay pagos registrados para esta etapa. Puede guardar la liquidación sin asociar un pago.
-                  </p>
-                )}
-                {disponibleLiquidar > 0 && (
-                  <div className="flex justify-between text-xs text-brand-600 mt-2 border-t pt-2">
-                    <span>Disponible del pago: <strong>{selectedPago ? formatCifra(pagosDisponibles.find(p => p.id_pago_factura_servicio === selectedPago)?.monto_disponible || 0) : '0'}</strong></span>
-                    <span>Por cobrar de la persona: <strong>{formatCifra(porCobrarPersona)}</strong></span>
-                  </div>
-                )}
+            <div className="border border-gray-200 rounded-lg p-4 md:p-6">
+              <div className="flex items-center gap-2 text-brand-600 mb-3">
+                <DollarSign className="h-5 w-5" />
+                <h3 className="text-lg font-semibold">Fondos disponibles para liquidar</h3>
               </div>
+              <p className="text-sm text-gray-600">Disponible: <strong className="text-brand-700">{formatCifra(disponibleLiquidar)} {getMonedaSimbolo(formData.id_moneda)}</strong></p>
+              <p className="text-xs text-gray-500 mt-1">El límite considera el derecho pendiente del realizador y los cobros efectivamente aplicados a las facturas de esta etapa.</p>
             </div>
-          </div>
           )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
                 <div>
                   <Label>Referencia de pago</Label>
                   <Input value={formData.referencia_bancaria} onChange={(e) => setFormData(prev => ({ ...prev, referencia_bancaria: e.target.value }))} className="mt-1" placeholder="Referencia de la transferencia" />
@@ -1531,7 +1464,6 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
                 <div>
                   <Label>Factura</Label>
                   <Input value={formData.factura} onChange={(e) => setFormData(prev => ({ ...prev, factura: e.target.value }))} className="mt-1" placeholder="Código de factura" />
-                  {selectedPago && <p className="mt-1 text-xs text-gray-500">Se completa con la factura del pago seleccionado</p>}
                 </div>
               </div>
 
@@ -1644,11 +1576,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
                   value={formData.importe || ''}
                   onChange={(e) => {
                     const nuevoValor = e.target.value === '' ? 0 : Number(e.target.value);
-                    const pago = pagosDisponibles.find(p => p.id_pago_factura_servicio === selectedPago);
-                    const maxImporte = Math.min(
-                      pago ? Number(pago.monto_disponible) : Infinity,
-                      porCobrarPersona || Infinity
-                    );
+                    const maxImporte = disponibleLiquidar;
                     if (nuevoValor > maxImporte) {
                       toast.error(`El importe máximo a liquidar es ${formatCifra(maxImporte)}`);
                       return;
