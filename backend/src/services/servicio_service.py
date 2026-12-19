@@ -868,6 +868,11 @@ class FacturaServicioService:
         f = await factura_servicio_repo.get(db, id)
         if not f:
             return None
+        pagado_actual = f.pagado or Decimal("0")
+        if data.importe is not None and data.importe < pagado_actual:
+            raise BusinessLogicError("El importe de la factura no puede quedar por debajo de lo ya cobrado.")
+        if ((data.id_etapa is not None and data.id_etapa != f.id_etapa) or (data.id_moneda is not None and data.id_moneda != f.id_moneda)) and pagado_actual > 0:
+            raise BusinessLogicError("No se puede cambiar la etapa, el cliente de origen o la moneda de una factura con cobros aplicados.")
 
         tareas_seleccionadas = data.tareas_seleccionadas
         delattr(data, "tareas_seleccionadas")
