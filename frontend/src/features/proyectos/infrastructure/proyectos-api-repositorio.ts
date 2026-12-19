@@ -8,7 +8,6 @@ import {
   facturasServicioService,
   monedaService,
   ofertasService,
-  pagosFacturaServicioService,
   personaEtapaService,
   personaLiquidacionService,
   serviciosProyectoService,
@@ -86,11 +85,6 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
   getItemsByOferta: (ofertaId) =>
     ofertasService.getItemsByOferta(ofertaId),
   confirmarOferta: (id, tipo) => ofertasService.confirmarOferta(id, tipo),
-
-  getPagosByFactura: (facturaId) =>
-    pagosFacturaServicioService.getPagosByFactura(facturaId),
-  createPago: (data) => pagosFacturaServicioService.createPago(data),
-  deletePago: (id) => pagosFacturaServicioService.deletePago(id),
 
   getCertificaciones: (...args) =>
     certificacionesService.getCertificaciones(...args),
