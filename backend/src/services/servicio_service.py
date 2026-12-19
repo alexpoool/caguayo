@@ -965,6 +965,8 @@ class FacturaServicioService:
                 await db.commit()
                 await db.refresh(cert)
 
+        if data.importe is not None and data.importe < pagado_actual:
+            raise BusinessLogicError("Los nuevos conceptos no pueden dejar el importe por debajo de lo ya cobrado.")
         await db.refresh(f)
         updated = await factura_servicio_repo.update(db, db_obj=f, obj_in=data)
         return FacturaServicioRead(**updated.model_dump())
