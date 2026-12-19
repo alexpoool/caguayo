@@ -962,8 +962,9 @@ export const personaLiquidacionService = {
   }): Promise<PersonaLiquidacion> {
     return apiClient.post<PersonaLiquidacion>(`/persona-liquidacion/${id}/confirmar`, data);
   },
-  async validarLiquidar(idEtapa: number, idPersona: number): Promise<PersonaLiquidacionValidacion> {
-    return apiClient.get<PersonaLiquidacionValidacion>(`/persona-liquidacion/validar/${idEtapa}/${idPersona}`);
+  async validarLiquidar(idEtapa: number, idPersona: number, idMoneda?: number): Promise<PersonaLiquidacionValidacion> {
+    const query = idMoneda ? `?id_moneda=${idMoneda}` : '';
+    return apiClient.get<PersonaLiquidacionValidacion>(`/persona-liquidacion/validar/${idEtapa}/${idPersona}${query}`);
   },
   async getLiquidacionesByEtapaPersona(idEtapa: number, idPersona: number): Promise<PersonaLiquidacion[]> {
     return apiClient.get<PersonaLiquidacion[]>(`/persona-liquidacion/etapa/${idEtapa}/persona/${idPersona}`);
@@ -971,8 +972,10 @@ export const personaLiquidacionService = {
   async getLiquidacionesByPersona(idPersona: number): Promise<PersonaLiquidacion[]> {
     return apiClient.get<PersonaLiquidacion[]>(`/persona-liquidacion/persona/${idPersona}`);
   },
-  async getDisponibleLiquidar(idEtapa: number, idPersona: number): Promise<{ disponible: number }> {
-    return apiClient.get<{ disponible: number }>(`/persona-liquidacion/disponible?id_etapa=${idEtapa}&id_persona=${idPersona}`);
+  async getDisponibleLiquidar(idEtapa: number, idPersona: number, idMoneda?: number): Promise<{ disponible: number }> {
+    const params = new URLSearchParams({ id_etapa: String(idEtapa), id_persona: String(idPersona) });
+    if (idMoneda) params.set('id_moneda', String(idMoneda));
+    return apiClient.get<{ disponible: number }>(`/persona-liquidacion/disponible?${params.toString()}`);
   }
 };
 
