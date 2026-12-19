@@ -8,7 +8,7 @@ from src.core.rounding import round_to_two_decimals
 
 BUSINESS_DECIMAL_FIELDS = {
     "precio", "valor", "cantidad", "precio_ajustado", "cobro", "por_cobrar",
-    "importe", "pagado", "monto", "monto_disponible", "porcentaje_agencia",
+    "importe", "pagado", "monto", "porcentaje_agencia",
     "importe_agencia", "porciento_gestion", "caguayo_monto", "porciento_empresa", "devengado",
     "tributario", "tributario_monto", "comision_bancaria", "neto_pagar",
     "gasto_empresa", "a_cobrar", "impuesto_venta_onat", "ajuste_porciento",
@@ -534,6 +534,13 @@ class PersonaLiquidacionConfirmar(BusinessDecimalDTO):
     doc_pago_liquidacion: Optional[str] = Field(default=None, max_length=100)
     referencia_bancaria: Optional[str] = Field(default=None, max_length=150)
     factura: Optional[str] = Field(default=None, max_length=100)
+
+
+class PersonaLiquidacionValidacion(SQLModel):
+    puede_liquidar: bool
+    id_etapa: int
+    id_persona: int
+    mensaje: Optional[str] = None
 
 
 # ==========================================
