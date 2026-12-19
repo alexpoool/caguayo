@@ -16,7 +16,6 @@ from src.services.servicio_service import (
     TareaEtapaService,
     PersonaEtapaService,
     FacturaServicioService,
-    PagoFacturaServicioService,
     PersonaLiquidacionService,
     certificacion_service,
     OfertaServicioService,
@@ -47,17 +46,13 @@ from src.dto.servicio_dto import (
     FacturaServicioCreate,
     FacturaServicioRead,
     FacturaServicioUpdate,
-    PagoFacturaServicioCreate,
-    PagoFacturaServicioRead,
     PersonaLiquidacionCreateInput,
     PersonaLiquidacionRead,
     ItemFacturaServicioRead,
     FacturaServicioWithItems,
     PersonaLiquidacionUpdateInput,
     PersonaLiquidacionConfirmar,
-    FacturaPagoValidacion,
     PersonaLiquidacionValidacion,
-    PagoDetalleRead,
     CertificacionCreate,
     CertificacionRead,
     CertificacionUpdate,
@@ -725,60 +720,6 @@ async def confirmar_oferta(
 
 
 # ==========================================
-# PAGOS FACTURA SERVICIO
-# ==========================================
-pagos_factura_servicio_router = APIRouter(
-    prefix="/pagos-factura-servicio",
-    tags=["pagos-factura-servicio"],
-    redirect_slashes=False,
-)
-
-
-@pagos_factura_servicio_router.get(
-    "/factura/{factura_id}", response_model=List[PagoFacturaServicioRead]
-)
-async def get_pagos_by_factura(
-    factura_id: int, db: AsyncSession = Depends(get_session)
-):
-    return await PagoFacturaServicioService.get_by_factura(db, factura_id)
-
-
-@pagos_factura_servicio_router.post(
-    "", response_model=PagoFacturaServicioRead, status_code=201
-)
-async def create_pago_factura(
-    data: PagoFacturaServicioCreate, db: AsyncSession = Depends(get_session)
-):
-    return await PagoFacturaServicioService.create(db, data)
-
-
-@pagos_factura_servicio_router.delete("/{id}", status_code=204)
-async def delete_pago_factura(
-    id: int,
-    db: AsyncSession = Depends(get_session),
-    authorization: Optional[str] = Header(None),
-):
-    try:
-        await verify_auth(authorization, db)
-        if not await PagoFacturaServicioService.delete(db, id):
-            raise HTTPException(status_code=404, detail="Pago no encontrado")
-    except HTTPException:
-        raise
-    except BusinessLogicError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail="No se puede eliminar: el pago tiene liquidaciones de persona asociadas",
-        )
-    except Exception:
-        await db.rollback()
-        logger.error("Error interno al eliminar", exc_info=True)
-        raise HTTPException(status_code=500, detail="Error interno del servidor")
-
-
-# ==========================================
 # PERSONA LIQUIDACION
 # ==========================================
 persona_liquidacion_router = APIRouter(
@@ -795,17 +736,6 @@ async def get_liquidaciones(
 ):
     response.headers["X-Total-Count"] = str(await persona_liquidacion_repo.count(db))
     return await PersonaLiquidacionService.get_all(db, skip, limit)
-
-
-@persona_liquidacion_router.get(
-    "/pagos/etapa/{id_etapa}",
-    response_model=List[PagoDetalleRead],
-)
-async def get_pagos_disponibles_etapa(
-    id_etapa: int, db: AsyncSession = Depends(get_session)
-):
-    """Obtiene los pagos disponibles de una etapa para liquidar."""
-    return await PersonaLiquidacionService.get_pagos_disponibles_etapa(db, id_etapa)
 
 
 @persona_liquidacion_router.get(
