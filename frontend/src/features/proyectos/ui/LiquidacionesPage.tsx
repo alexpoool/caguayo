@@ -305,7 +305,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPersona, selectedEtapa, view]);
+  }, [selectedPersona, selectedEtapa, view, formData.id_moneda]);
 
   const createMutation = useMutation({
     mutationFn: (data: PersonaLiquidacionInput) => casosUso.createLiquidacion(data),
