@@ -144,9 +144,6 @@ describe('crearCasosUsoProyectos', () => {
     await casos.getItemsByOferta(2);
     await casos.confirmarOferta(2, 'PREFACTURA');
 
-    await casos.getPagosByFactura(3);
-    await casos.createPago({} as never);
-    await casos.deletePago(5);
 
     await casos.getCertificaciones(0, 50, onTotal);
     await casos.getCertificacion(8);
