@@ -157,10 +157,10 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
       id: number,
       data: ConfirmarLiquidacionInput,
     ) => repositorio.confirmarLiquidacion(id, data),
-    validarLiquidar: (idEtapa: number, idPersona: number) =>
-      repositorio.validarLiquidar(idEtapa, idPersona),
-    getDisponibleLiquidar: (idEtapa: number, idPersona: number) =>
-      repositorio.getDisponibleLiquidar(idEtapa, idPersona),
+    validarLiquidar: (idEtapa: number, idPersona: number, idMoneda?: number) =>
+      repositorio.validarLiquidar(idEtapa, idPersona, idMoneda),
+    getDisponibleLiquidar: (idEtapa: number, idPersona: number, idMoneda?: number) =>
+      repositorio.getDisponibleLiquidar(idEtapa, idPersona, idMoneda),
 
     getContratos: (
       skip = 0,
