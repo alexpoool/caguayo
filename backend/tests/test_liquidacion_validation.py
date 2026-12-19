@@ -541,80 +541,89 @@ class TestConfirmarLiquidacionTipoCompraValidation:
 # ══════════════════════════════════════════════════════════════════
 
 
-class TestValidarLiquidarFacturaImpaga:
-    """La liquidación de personas no debe exigir pagos registrados."""
+class TestDisponibilidadLiquidacionConCobrosUnificados:
+    """La liquidación solo puede consumir fondos aplicados a facturas de la etapa."""
 
-    @staticmethod
-    def _db_con_por_cobrar(por_cobrar):
+    @pytest.mark.asyncio
+    async def test_sin_cobros_no_hay_disponible(self):
+        from src.services.servicio_service import PersonaLiquidacionService
         db = MagicMock()
-        persona_etapa = MagicMock()
-        persona_etapa.por_cobrar = por_cobrar
-        resultado = MagicMock()
-        resultado.first.return_value = persona_etapa
-        db.exec = AsyncMock(return_value=resultado)
-        return db
+        pe = MagicMock(cobro=Decimal("100.00"), id_moneda=3)
+        result = MagicMock()
+        result.first.return_value = pe
+        db.exec = AsyncMock(return_value=result)
+        with patch(
+            "src.services.servicio_service.persona_liquidacion_repo.get_total_liquidado_by_persona_etapa",
+            new=AsyncMock(return_value=Decimal("0.00")),
+        ), patch.object(
+            PersonaLiquidacionService, "_total_cobrado_etapa",
+            new=AsyncMock(return_value=Decimal("0.00")),
+        ), patch.object(
+            PersonaLiquidacionService, "_total_liquidado_etapa",
+            new=AsyncMock(return_value=Decimal("0.00")),
+        ):
+            disponible = await PersonaLiquidacionService.get_disponible_liquidar(db, 1, 2, 3)
+        assert disponible == Decimal("0.00")
 
     @pytest.mark.asyncio
-    async def test_factura_sin_pagos_permite_liquidar(self):
-        """Con factura asociada e importe pagado = 0, la validación debe permitir liquidar."""
+    async def test_pago_parcial_solo_habilita_lo_cobrado(self):
         from src.services.servicio_service import PersonaLiquidacionService
-        from src.dto.servicio_dto import FacturaPagoValidacion
-
-        factura = FacturaPagoValidacion(
-            id_factura_servicio=10,
-            codigo_factura="F-001",
-            importe=Decimal("100.00"),
-            pagado=Decimal("0.00"),
-            saldo=Decimal("100.00"),
-            esta_pagada=False,
-        )
-        db = self._db_con_por_cobrar(Decimal("100.00"))
-
+        db = MagicMock()
+        pe = MagicMock(cobro=Decimal("100.00"), id_moneda=3)
+        result = MagicMock()
+        result.first.return_value = pe
+        db.exec = AsyncMock(return_value=result)
         with patch(
-            "src.services.servicio_service.FacturaServicioService.validar_pago_etapa",
-            new=AsyncMock(return_value=factura),
+            "src.services.servicio_service.persona_liquidacion_repo.get_total_liquidado_by_persona_etapa",
+            new=AsyncMock(return_value=Decimal("0.00")),
+        ), patch.object(
+            PersonaLiquidacionService, "_total_cobrado_etapa",
+            new=AsyncMock(return_value=Decimal("40.00")),
+        ), patch.object(
+            PersonaLiquidacionService, "_total_liquidado_etapa",
+            new=AsyncMock(return_value=Decimal("0.00")),
         ):
-            validacion = await PersonaLiquidacionService.validar_liquidar(db, 1, 2)
-
-        assert validacion.puede_liquidar is True
-        assert validacion.mensaje is None
+            disponible = await PersonaLiquidacionService.get_disponible_liquidar(db, 1, 2, 3)
+        assert disponible == Decimal("40.00")
 
     @pytest.mark.asyncio
-    async def test_sin_factura_sigue_bloqueando(self):
-        """Sin factura asociada la validación debe seguir bloqueando."""
+    async def test_limita_por_saldo_compartido_de_etapa(self):
         from src.services.servicio_service import PersonaLiquidacionService
-        from src.dto.servicio_dto import FacturaPagoValidacion
-
-        factura = FacturaPagoValidacion(id_factura_servicio=None)
-        db = self._db_con_por_cobrar(Decimal("100.00"))
-
+        db = MagicMock()
+        pe = MagicMock(cobro=Decimal("100.00"), id_moneda=3)
+        result = MagicMock()
+        result.first.return_value = pe
+        db.exec = AsyncMock(return_value=result)
         with patch(
-            "src.services.servicio_service.FacturaServicioService.validar_pago_etapa",
-            new=AsyncMock(return_value=factura),
+            "src.services.servicio_service.persona_liquidacion_repo.get_total_liquidado_by_persona_etapa",
+            new=AsyncMock(return_value=Decimal("10.00")),
+        ), patch.object(
+            PersonaLiquidacionService, "_total_cobrado_etapa",
+            new=AsyncMock(return_value=Decimal("100.00")),
+        ), patch.object(
+            PersonaLiquidacionService, "_total_liquidado_etapa",
+            new=AsyncMock(return_value=Decimal("85.00")),
         ):
-            validacion = await PersonaLiquidacionService.validar_liquidar(db, 1, 2)
-
-        assert validacion.puede_liquidar is False
-        assert validacion.mensaje == "No existe factura para esta etapa"
+            disponible = await PersonaLiquidacionService.get_disponible_liquidar(db, 1, 2, 3)
+        assert disponible == Decimal("15.00")
 
     @pytest.mark.asyncio
-    async def test_por_cobrar_cero_sigue_bloqueando(self):
-        """Un realizador con por cobrar = 0 sigue sin poder liquidarse."""
+    async def test_factura_totalmente_cobrada_habilita_hasta_derecho_pendiente(self):
         from src.services.servicio_service import PersonaLiquidacionService
-        from src.dto.servicio_dto import FacturaPagoValidacion
-
-        factura = FacturaPagoValidacion(
-            id_factura_servicio=10,
-            importe=Decimal("100.00"),
-            pagado=Decimal("0.00"),
-        )
-        db = self._db_con_por_cobrar(Decimal("0.00"))
-
+        db = MagicMock()
+        pe = MagicMock(cobro=Decimal("100.00"), id_moneda=3)
+        result = MagicMock()
+        result.first.return_value = pe
+        db.exec = AsyncMock(return_value=result)
         with patch(
-            "src.services.servicio_service.FacturaServicioService.validar_pago_etapa",
-            new=AsyncMock(return_value=factura),
+            "src.services.servicio_service.persona_liquidacion_repo.get_total_liquidado_by_persona_etapa",
+            new=AsyncMock(return_value=Decimal("20.00")),
+        ), patch.object(
+            PersonaLiquidacionService, "_total_cobrado_etapa",
+            new=AsyncMock(return_value=Decimal("100.00")),
+        ), patch.object(
+            PersonaLiquidacionService, "_total_liquidado_etapa",
+            new=AsyncMock(return_value=Decimal("20.00")),
         ):
-            validacion = await PersonaLiquidacionService.validar_liquidar(db, 1, 2)
-
-        assert validacion.puede_liquidar is False
-        assert "por cobrar = 0" in (validacion.mensaje or "")
+            disponible = await PersonaLiquidacionService.get_disponible_liquidar(db, 1, 2, 3)
+        assert disponible == Decimal("80.00")
