@@ -20,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { fetchCatalogInBatches } from './utils/paginated-cache';
 import { useMonedaContratoDeEtapa } from './hooks/useMonedaContrato';
 import { formatFecha, toISODateLocal} from '@/utils/fecha';
+import { FacturaPagosModal } from '@/features/pagos/ui/FacturaPagosModal';
 
 type View = 'list' | 'form';
 
@@ -168,6 +169,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
 
   const [filtroEtapa] = useState<number | null>(etapaParam ? Number(etapaParam) : null);
   const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: FacturaServicio | null }>({ isOpen: false, item: null });
+  const [facturaPagos, setFacturaPagos] = useState<FacturaServicio | null>(null);
 
   useEffect(() => {
     if (searchParams.has('_')) {
@@ -761,7 +763,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
                     <IconButton
                       label="Ver pagos"
                       icon={<DollarSign className="h-4 w-4" />}
-                      onClick={() => navigate(`/proyectos/pagos-factura-servicio?factura=${item.id_factura_servicio}`)}
+                      onClick={() => setFacturaPagos(item)}
                     />
                     <IconButton
                       label="Ver documento"
@@ -1365,6 +1367,19 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
         onConfirm={() => confirmModal.onConfirm()}
         onClose={() => setConfirmModal({ ...confirmModal, isOpen: false })}
       />
+      {facturaPagos && (
+        <FacturaPagosModal
+          isOpen={true}
+          onClose={() => setFacturaPagos(null)}
+          tipoOrigen="FACTURA_SERVICIO"
+          facturaId={facturaPagos.id_factura_servicio}
+          codigo={facturaPagos.codigo_factura || `Factura #${facturaPagos.id_factura_servicio}`}
+          moneda={getMonedaSymbol(facturaPagos.id_moneda)}
+          importe={facturaPagos.importe}
+          pagado={facturaPagos.pagado || 0}
+          onPagoCreado={refreshAll}
+        />
+      )}
       {detailModal.isOpen && detailModal.item && (
         <ModalOverlay
           isOpen={true}
