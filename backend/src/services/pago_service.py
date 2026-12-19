@@ -62,19 +62,22 @@ class PagoService:
         resultado = []
         facturas = (await db.execute(select(Factura).join(Contrato).where(Contrato.id_cliente == id_cliente, Contrato.id_moneda == id_moneda, Factura.tipo == "FACTURA", Factura.estado == "ACTIVA"))).scalars().all()
         for factura in facturas:
-            cobro = await PagoService._ensure_cobro(db, "FACTURA", factura.id_factura)
+            cobro = (await db.execute(select(FacturaCobro).where(FacturaCobro.id_factura == factura.id_factura))).scalar_one_or_none()
+            if not cobro:
+                continue
             total = _money(factura.monto)
             pagado = _money(factura.pago_actual or 0)
             if total > pagado:
                 resultado.append({"id_factura_cobro": cobro.id_factura_cobro, "tipo_origen": "FACTURA", "codigo_factura": factura.codigo_factura, "importe": total, "pagado": pagado, "saldo": total-pagado})
         stmt = select(FacturaServicio, Etapa, ProyectoServicio).join(Etapa, FacturaServicio.id_etapa == Etapa.id_etapa).join(ProyectoServicio, Etapa.id_proyecto_servicio == ProyectoServicio.id_proyecto_servicio).where(ProyectoServicio.id_cliente == id_cliente, FacturaServicio.id_moneda == id_moneda, FacturaServicio.estado == "APROBADA", FacturaServicio.tipo == "FACTURA")
         for factura, etapa, proyecto in (await db.execute(stmt)).all():
-            cobro = await PagoService._ensure_cobro(db, "FACTURA_SERVICIO", factura.id_factura_servicio)
+            cobro = (await db.execute(select(FacturaCobro).where(FacturaCobro.id_factura_servicio == factura.id_factura_servicio))).scalar_one_or_none()
+            if not cobro:
+                continue
             total = _money(factura.importe)
             pagado = _money(factura.pagado or 0)
             if total > pagado:
                 resultado.append({"id_factura_cobro": cobro.id_factura_cobro, "tipo_origen": "FACTURA_SERVICIO", "codigo_factura": factura.codigo_factura, "importe": total, "pagado": pagado, "saldo": total-pagado})
-        await db.commit()
         return resultado
 
     @staticmethod
