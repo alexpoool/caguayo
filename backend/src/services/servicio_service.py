@@ -719,7 +719,8 @@ class FacturaServicioService:
 
         # Verificar si ya existe una factura para esta etapa que esté completamente pagada
         if data.id_etapa:
-            existing = await factura_servicio_repo.get_by_etapa_with_pagos(db, data.id_etapa)
+            facturas_existentes = await factura_servicio_repo.get_by_etapa(db, data.id_etapa)
+            existing = next((f for f in facturas_existentes if f.estado == "APROBADA" and f.tipo == "FACTURA"), None)
             if existing:
                 pagado = existing.pagado or Decimal("0")
                 importe = existing.importe or Decimal("0")
