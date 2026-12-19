@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import text
 from sqlmodel.ext.asyncio.session import AsyncSession
 from src.database.connection import get_session
-from src.dto.pago_dto import PagoCreate
+from src.dto.pago_dto import PagoCreate, PagoFacturaCreate
 from src.services.pago_service import PagoService
 from src.services.auth_service import get_current_user
 from src.dto.auth_dto import UsuarioInfo
@@ -33,6 +33,31 @@ async def _exigir_funcionalidad(db: AsyncSession, user: UsuarioInfo, nombre: str
     """), {"id_grupo": id_grupo, "nombre": nombre})).scalar_one_or_none()
     if not allowed:
         raise HTTPException(status_code=403, detail=f"No tiene autorización para {nombre}.")
+
+
+
+@router.get("/factura/{tipo_origen}/{factura_id}/pagos")
+async def listar_pagos_factura(tipo_origen: str, factura_id: int, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_consultar")
+    try:
+        return await PagoService.listar_pagos_factura(db, tipo_origen, factura_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@router.post("/factura/{tipo_origen}/{factura_id}/pagos", status_code=201)
+async def crear_pago_factura(tipo_origen: str, factura_id: int, data: PagoFacturaCreate, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_registrar")
+    try:
+        return await PagoService.crear_pago_factura(db, tipo_origen, factura_id, data, user.id_usuario)
+    except ValueError as error:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(error))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Conflicto de integridad al registrar el pago.")
 
 
 @router.get("/facturas-pendientes")
