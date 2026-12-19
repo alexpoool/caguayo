@@ -1284,8 +1284,6 @@ export type {
   FacturaServicio,
   FacturaServicioCreate,
   FacturaServicioUpdate,
-  PagoFacturaServicio,
-  PagoFacturaServicioCreate,
   PersonaLiquidacion,
   PersonaLiquidacionCreate,
   PersonaLiquidacionUpdate,
