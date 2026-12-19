@@ -1810,7 +1810,7 @@ setDisponibleLiquidar(0);
                   </div>
                   <div>
                     <h3 className="text-2xl font-bold text-gray-900">No se puede liquidar</h3>
-                    <p className="text-sm text-gray-500">Factura no pagada</p>
+                    <p className="text-sm text-gray-500">Fondos cobrados disponibles agotados</p>
                   </div>
                 </div>
                 <button onClick={() => setValidacionModal({ isOpen: false, validacion: null })} className="p-2 hover:bg-gray-200 rounded-full">
@@ -1834,7 +1834,7 @@ setDisponibleLiquidar(0);
                       <div>
                         <p className="text-xs text-gray-500 uppercase">Estado</p>
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                          Pendiente de pago
+                          Sin saldo disponible
                         </span>
                       </div>
                       <div>
@@ -1882,7 +1882,7 @@ setDisponibleLiquidar(0);
 
               <div className="bg-red-50 rounded-xl p-4 border border-red-200">
                 <p className="text-sm text-red-800 font-medium">
-                  {validacionModal.validacion?.mensaje || 'No hay pagos registrados para liquidar.'}
+                  {validacionModal.validacion?.mensaje || 'No hay saldo cobrado disponible para liquidar.'}
                 </p>
               </div>
             </div>
