@@ -1216,6 +1216,27 @@ class PersonaLiquidacionService:
             else (liq.importe or Decimal("0"))
         )
 
+        delta_solicitado = importe - old_importe
+        if liq.confirmado:
+            if data.id_etapa is not None and data.id_etapa != liq.id_etapa:
+                raise ValueError("No se puede cambiar la etapa de una liquidación confirmada.")
+            if data.id_persona is not None and data.id_persona != liq.id_persona:
+                raise ValueError("No se puede cambiar el realizador de una liquidación confirmada.")
+            if data.id_moneda is not None and data.id_moneda != liq.id_moneda:
+                raise ValueError("No se puede cambiar la moneda de una liquidación confirmada.")
+            if delta_solicitado > 0:
+                await db.execute(
+                    select(Etapa).where(Etapa.id_etapa == liq.id_etapa).with_for_update()
+                )
+                disponible_incremento = await PersonaLiquidacionService.get_disponible_liquidar(
+                    db, liq.id_etapa, liq.id_persona, liq.id_moneda
+                )
+                if delta_solicitado > disponible_incremento:
+                    raise BusinessLogicError(
+                        f"El incremento ({delta_solicitado:.2f}) supera el saldo "
+                        f"cobrado disponible ({disponible_incremento:.2f})."
+                    )
+
         porcentaje_agencia = (
             Decimal(str(data.porcentaje_agencia))
             if data.porcentaje_agencia is not None
