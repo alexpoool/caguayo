@@ -47,7 +47,7 @@ from .oferta_tienda import OfertaTienda, ItemOfertaTienda
 from .item_venta_efectivo import ItemVentaEfectivo
 from .cuenta_dependencia import CuentaDependencia
 from .log import LogEntry
-from .pago import Pago
+from .pago import Pago, FacturaCobro, DistribucionPago
 from .rrhh_catalogos import (
     RrhhTipoContrato,
     RrhhTipoDeduccion,
