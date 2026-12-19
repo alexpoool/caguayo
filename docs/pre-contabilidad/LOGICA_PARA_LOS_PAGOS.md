@@ -549,3 +549,23 @@ Esta decisión concreta la cardinalidad de los pagos dentro de la separación es
 8. La validación de cliente, tipo de factura, moneda, elegibilidad y saldo pendiente se realizará en backend para cada factura y dentro de una transacción atómica. Si una aplicación de la distribución falla, la operación completa debe revertirse.
 9. La separación funcional de los circuitos debe mantenerse en el diseño de datos y en las relaciones de aplicación. La solución técnica concreta (tablas de aplicaciones independientes u otra estructura con integridad referencial equivalente) queda pendiente del diseño; no se autoriza una relación polimórfica que permita asociar incorrectamente pagos y facturas de ámbitos distintos.
 10. Se mantienen los límites aprobados: cada aplicación debe ser positiva y no superar el saldo de su factura; la suma aplicada no puede superar la parte válida del importe recibido. Cualquier exceso se trata como pago indebido conforme a la sección 10.7, no como anticipo ni saldo disponible.
+
+### 10.9. Devoluciones parciales, anulación y registro de entregas (decisión aprobada; sustituye las reglas incompatibles de 10.7.C.7-8)
+
+1. Un pago registrado nunca se elimina físicamente. Toda devolución conserva el vínculo con el pago original y la razón obligatoria.
+2. Se distinguen dos operaciones: devolución parcial y anulación completa. La anulación revierte la totalidad del importe del pago que todavía no haya sido devuelto; no se puede anular dos veces.
+3. Al registrar una devolución parcial, el usuario selecciona las aplicaciones/facturas afectadas y el importe que se revierte de cada aplicación. La suma de las reversiones debe coincidir exactamente con el importe de la devolución.
+4. Ninguna reversión puede superar el importe de la aplicación original que todavía no haya sido revertido. El backend bloquea el pago y las aplicaciones durante la operación y ejecuta todas las reversiones en una única transacción.
+5. Las aplicaciones originales no se eliminan ni se modifican. Cada reversión se conserva como un registro independiente, vinculado a la devolución y a la aplicación original. El saldo pagado de cada factura se reduce por el importe revertido correspondiente.
+6. La anulación completa debe revertir todas las aplicaciones que todavía permanezcan vigentes y devolver el importe pendiente completo del pago.
+7. Registrar una devolución crea la obligación de devolver el importe indicado. La devolución puede tener una o varias entregas parciales.
+8. Registrar una entrega significa que el dinero ya fue devuelto correctamente al cliente. No existe una confirmación posterior, estado de intento fallido ni registro de intentos fallidos. Cada entrega registrada se suma inmediatamente al importe efectivamente devuelto.
+9. El estado de la devolución se calcula automáticamente a partir de las entregas:
+   - PENDIENTE: no existe ninguna entrega.
+   - PARCIALMENTE_EJECUTADA: existen entregas, pero queda importe pendiente.
+   - EJECUTADA: las entregas cubren exactamente el importe total de la devolución.
+10. El importe pendiente es el total de la devolución menos la suma de sus entregas. El sistema impide registrar una entrega superior a ese saldo.
+11. Los registros de devolución y sus entregas deben aparecer en la página general de pagos como movimientos vinculados al pago original. Se muestran importe, razón, fecha y estado, y se puede consultar el detalle completo.
+12. En el historial de pagos de cada factura aparecen las devoluciones que afectan a esa factura. El importe mostrado en ese historial es únicamente el revertido de esa factura, aunque la devolución afecte a varias facturas. Se identifica el pago original, la razón, la fecha, el estado y las entregas.
+13. Las acciones de distribución, devolución parcial y anulación se gestionan desde la vista detalle del pago. En la lista general, seleccionar un pago abre su detalle.
+14. No se permite borrar ni modificar silenciosamente una devolución o entrega ya registrada. Cualquier corrección posterior debe conservar el registro original y dejar una traza de auditoría.
