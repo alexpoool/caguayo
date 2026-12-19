@@ -202,7 +202,16 @@ class PagoService:
         total = sum((_money(d.monto_aplicado) for d, c in aplicaciones), Decimal("0.00"))
         detalle_aplicaciones = []
         for distribucion, cobro in aplicaciones:
-            factura, cliente_id, moneda_id, importe, pagado, codigo = await PagoService._resolver_factura(db, cobro)
+            if cobro.tipo_origen == "FACTURA":
+                factura = await db.get(Factura, cobro.id_factura)
+                codigo = factura.codigo_factura if factura else None
+                importe = _money(factura.monto) if factura else Decimal("0.00")
+                pagado = _money(factura.pago_actual or 0) if factura else Decimal("0.00")
+            else:
+                factura = await db.get(FacturaServicio, cobro.id_factura_servicio)
+                codigo = factura.codigo_factura if factura else None
+                importe = _money(factura.importe) if factura else Decimal("0.00")
+                pagado = _money(factura.pagado or 0) if factura else Decimal("0.00")
             detalle_aplicaciones.append({
                 "id_distribucion": distribucion.id_distribucion,
                 "id_factura_cobro": cobro.id_factura_cobro,
@@ -214,7 +223,7 @@ class PagoService:
                 "monto_aplicado": distribucion.monto_aplicado,
                 "importe_factura": importe,
                 "pagado_actual_factura": pagado,
-                "saldo_actual_factura": _money(importe) - _money(pagado),
+                "saldo_actual_factura": importe - pagado,
             })
         devoluciones = (await db.execute(
             select(DevolucionPago)
