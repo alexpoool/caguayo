@@ -346,7 +346,7 @@ class PagoService:
                 pago.estado = "ANULADO"
                 db.add(pago)
             else:
-                pago.estado = "DEVOLUCION_PARCIAL"
+                pago.estado = "DEVUELTO" if total_devuelto + monto == _money(pago.monto) else "DEVOLUCION_PARCIAL"
                 db.add(pago)
             await db.flush()
         await db.commit()
