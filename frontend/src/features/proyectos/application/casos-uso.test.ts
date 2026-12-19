@@ -58,7 +58,6 @@ function repoFalso(
     deleteLiquidacion: vi.fn().mockResolvedValue(undefined),
     confirmarLiquidacion: vi.fn().mockResolvedValue({}),
     validarLiquidar: vi.fn().mockResolvedValue({ valido: true, errores: [] }),
-    getPagosDisponibles: vi.fn().mockResolvedValue([]),
     getDisponibleLiquidar: vi.fn().mockResolvedValue({ disponible: 0 }),
     getContratos: vi.fn().mockResolvedValue([]),
     getContrato: vi.fn().mockResolvedValue({}),
@@ -182,7 +181,6 @@ describe('crearCasosUsoProyectos', () => {
     await casos.deleteLiquidacion(6);
     await casos.confirmarLiquidacion(6, { devengado: 100 });
     await casos.validarLiquidar(4, 7);
-    await casos.getPagosDisponibles(4);
     await casos.getDisponibleLiquidar(4, 7);
 
     await casos.getContratos(0, 20, 3, 'c', onTotal);
