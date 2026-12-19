@@ -59,9 +59,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("idx_entrega_devolucion_devolucion", table_name="entrega_devolucion")
-    op.drop_table("entrega_devolucion")
-    op.drop_index("idx_reversion_distribucion", table_name="reversion_distribucion_pago")
-    op.drop_table("reversion_distribucion_pago")
-    op.drop_index("idx_devolucion_pago_pago", table_name="devolucion_pago")
-    op.drop_table("devolucion_pago")
+    raise RuntimeError(
+        "No se permite eliminar las devoluciones ni sus entregas; "
+        "la trazabilidad financiera debe conservarse."
+    )
