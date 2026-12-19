@@ -242,6 +242,7 @@ class PagoService:
             "observaciones": pago.observaciones,
             "creado_en": pago.creado_en,
             "estado": pago.estado,
+            "id_usuario": pago.id_usuario,
             "monto_distribuido": total,
             "monto_sin_distribuir": _money(pago.monto) - total,
             "aplicaciones": detalle_aplicaciones,
