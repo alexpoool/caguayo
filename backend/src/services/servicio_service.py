@@ -779,8 +779,6 @@ class FacturaServicioService:
                     f"Ya existen facturas por {total_existente:.2f}."
                 )
 
-        data.pagado = Decimal("0")
-
         f = await factura_servicio_repo.create(db, obj_in=data)
         await db.flush()
         f.codigo_factura = generar_codigo(denominacion or "", datetime.now().year, f.id_factura_servicio)
