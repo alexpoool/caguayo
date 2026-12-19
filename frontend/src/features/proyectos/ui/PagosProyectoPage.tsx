@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CheckCircle2, ChevronDown, ChevronUp, CreditCard, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiClient } from '@/shared/infrastructure/http/api';
@@ -88,7 +88,7 @@ export function PagosProyectoPage() {
     setPagos(await apiClient.get<Pago[]>('/pagos'));
   };
 
-  const cargarDatos = async () => {
+  const cargarDatos = useCallback(async () => {
     setCargando(true);
     try {
       const [listaClientes, listaMonedas, listaPagos] = await Promise.all([
@@ -104,9 +104,9 @@ export function PagosProyectoPage() {
     } finally {
       setCargando(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { void cargarDatos(); }, []);
+  useEffect(() => { void cargarDatos(); }, [cargarDatos]);
 
   const cargarFacturasPendientes = async (clienteId: string, monedaId: string) => {
     setAplicaciones({});
