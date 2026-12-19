@@ -345,6 +345,9 @@ class PagoService:
             if data.tipo == "ANULACION":
                 pago.estado = "ANULADO"
                 db.add(pago)
+            else:
+                pago.estado = "DEVOLUCION_PARCIAL"
+                db.add(pago)
             await db.flush()
         await db.commit()
         return await PagoService._devolucion_read(db, devolucion)
