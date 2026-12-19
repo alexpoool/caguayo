@@ -549,7 +549,7 @@ export function FacturasPage({
     });
   };
 
-  const handleOpenPagoModal = (_factura: any) => {
+  const handleOpenPagoModal = () => {
     navigate('/proyectos/proyectos?vista=pagos');
   };
 
