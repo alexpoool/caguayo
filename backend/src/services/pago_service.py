@@ -31,6 +31,24 @@ class PagoReferenciaDuplicadaError(ValueError):
 
 class PagoService:
     @staticmethod
+    async def _cobro_servicio_por_documento(db: AsyncSession, factura_id: int):
+        documento = await db.get(FacturaServicio, factura_id)
+        if not documento:
+            return None
+        cobro = (await db.execute(
+            select(FacturaCobro).where(
+                FacturaCobro.id_factura_servicio == factura_id
+            )
+        )).scalar_one_or_none()
+        if cobro or not documento.id_prefactura_origen:
+            return cobro
+        return (await db.execute(
+            select(FacturaCobro).where(
+                FacturaCobro.id_factura_servicio == documento.id_prefactura_origen
+            )
+        )).scalar_one_or_none()
+
+    @staticmethod
     async def _resolver_factura(db: AsyncSession, cobro: FacturaCobro):
         if cobro.tipo_origen == "FACTURA":
             factura = await db.get(Factura, cobro.id_factura)
@@ -43,8 +61,8 @@ class PagoService:
         factura = await db.get(FacturaServicio, cobro.id_factura_servicio)
         if not factura:
             raise ValueError("La factura de servicio indicada no existe.")
-        if factura.tipo != "FACTURA" or factura.estado != "APROBADA":
-            raise ValueError("Solo se pueden cobrar facturas de servicio aprobadas.")
+        if factura.tipo not in {"FACTURA", "PREFACTURA"} or factura.estado not in {"APROBADA", "EMITIDA", "PENDIENTE", "CONVERTIDA"}:
+            raise ValueError("Solo se pueden cobrar documentos de servicio emitidos y vigentes.")
         etapa_id = factura.id_etapa
         if not etapa_id and factura.id_certificacion:
             certificacion = await db.get(Certificacion, factura.id_certificacion)
@@ -93,8 +111,9 @@ class PagoService:
             .where(
                 ProyectoServicio.id_cliente == id_cliente,
                 FacturaServicio.id_moneda == id_moneda,
-                FacturaServicio.estado == "APROBADA",
-                FacturaServicio.tipo == "FACTURA",
+                FacturaServicio.estado.in_(["APROBADA", "EMITIDA", "CONVERTIDA"]),
+                FacturaServicio.tipo.in_(["FACTURA", "PREFACTURA"]),
+                FacturaServicio.id_prefactura_origen.is_(None),
             )
         )
         for factura, etapa, proyecto in (await db.execute(stmt)).all():
@@ -251,11 +270,12 @@ class PagoService:
         tipo = tipo_origen.upper()
         if tipo not in {"FACTURA", "FACTURA_SERVICIO"}:
             raise ValueError("Tipo de factura no válido.")
-        cobro_stmt = select(FacturaCobro).where(
-            FacturaCobro.id_factura == factura_id if tipo == "FACTURA"
-            else FacturaCobro.id_factura_servicio == factura_id
-        )
-        cobro = (await db.execute(cobro_stmt)).scalar_one_or_none()
+        if tipo == "FACTURA":
+            cobro = (await db.execute(
+                select(FacturaCobro).where(FacturaCobro.id_factura == factura_id)
+            )).scalar_one_or_none()
+        else:
+            cobro = await PagoService._cobro_servicio_por_documento(db, factura_id)
         if not cobro:
             return []
         distribuciones = (await db.execute(
@@ -531,11 +551,12 @@ class PagoService:
         tipo = tipo_origen.upper()
         if tipo not in {"FACTURA", "FACTURA_SERVICIO"}:
             raise ValueError("Tipo de factura no válido.")
-        cobro_stmt = select(FacturaCobro).where(
-            FacturaCobro.id_factura == factura_id if tipo == "FACTURA"
-            else FacturaCobro.id_factura_servicio == factura_id
-        )
-        cobro = (await db.execute(cobro_stmt)).scalar_one_or_none()
+        if tipo == "FACTURA":
+            cobro = (await db.execute(
+                select(FacturaCobro).where(FacturaCobro.id_factura == factura_id)
+            )).scalar_one_or_none()
+        else:
+            cobro = await PagoService._cobro_servicio_por_documento(db, factura_id)
         if not cobro:
             return []
         ids = (await db.execute(
