@@ -2238,6 +2238,14 @@ class OfertaServicioService:
                 )).first()
                 if etapa and oferta.importe > etapa.valor:
                     raise BusinessLogicError("El importe de la oferta supera el valor de la etapa.")
+                if etapa:
+                    total_documentado = await factura_servicio_repo.get_total_importe_by_etapa(
+                        db, etapa.id_etapa
+                    )
+                    if total_documentado + oferta.importe > etapa.valor:
+                        raise BusinessLogicError(
+                            "La emisión superaría el valor disponible de la etapa considerando los documentos ya emitidos."
+                        )
             factura = FacturaServicio(
                 id_etapa=oferta.id_etapa,
                 id_certificacion=oferta.id_certificacion,
