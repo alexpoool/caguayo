@@ -89,7 +89,7 @@ import type {
   PersonaEtapa, PersonaEtapaCreate,
   FacturaServicio, FacturaServicioCreate, FacturaServicioUpdate,
   ItemFacturaServicio,
-  Oferta, OfertaCreate, OfertaUpdate,
+  Oferta, OfertaCreate, OfertaUpdate, AuditoriaDocumental,
   ItemOferta,
   PersonaLiquidacion, PersonaLiquidacionCreate, PersonaLiquidacionUpdate,
   PersonaLiquidacionInput, PersonaLiquidacionInputUpdate,
