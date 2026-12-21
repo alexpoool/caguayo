@@ -2,7 +2,7 @@ from typing import Optional, List
 from datetime import date
 from decimal import Decimal
 from sqlmodel import Field, SQLModel, Relationship
-from sqlalchemy import Column, ForeignKey, Index
+from sqlalchemy import Column, ForeignKey, Index, UniqueConstraint, text
 
 
 class Servicio(SQLModel, table=True):
@@ -172,6 +172,10 @@ class PersonaEtapa(SQLModel, table=True):
 
 class FacturaServicio(SQLModel, table=True):
     __tablename__ = "factura_servicio"
+    __table_args__ = (
+        UniqueConstraint("id_prefactura_origen", name="uq_factura_servicio_prefactura_origen"),
+        Index("uq_factura_servicio_oferta_emitida", "id_oferta", unique=True, postgresql_where=text("id_oferta IS NOT NULL")),
+    )
 
     id_factura_servicio: Optional[int] = Field(
         default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
@@ -180,6 +184,9 @@ class FacturaServicio(SQLModel, table=True):
     id_certificacion: Optional[int] = Field(
         default=None, foreign_key="certificacion.id_certificacion"
     )
+    id_oferta: Optional[int] = Field(default=None, foreign_key="oferta.id_oferta")
+    id_oferta_version: Optional[int] = Field(default=None, foreign_key="oferta_version.id_oferta_version")
+    id_prefactura_origen: Optional[int] = Field(default=None, foreign_key="factura_servicio.id_factura_servicio")
     alcance: Optional[str] = Field(default=None, max_length=20)
     codigo_factura: Optional[str] = Field(default=None, max_length=50)
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
