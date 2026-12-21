@@ -276,6 +276,7 @@ export interface OfertaCreate {
 }
 
 export interface OfertaUpdate {
+  motivo?: string;
   id_etapa?: number;
   id_certificacion?: number;
   alcance?: string;
