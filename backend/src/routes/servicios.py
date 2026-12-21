@@ -599,10 +599,16 @@ async def get_factura_servicio_with_items(
     "/{id}/aprobar", response_model=FacturaServicioRead
 )
 async def aprobar_factura_servicio(
-    id: int, db: AsyncSession = Depends(get_session)
+    id: int,
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
 ):
     try:
-        result = await FacturaServicioService.aprobar_prefactura(db, id)
+        usuario = await verify_auth(authorization, db)
+        denominacion = await _get_denominacion_from_token(authorization)
+        result = await FacturaServicioService.aprobar_prefactura(
+            db, id, denominacion=denominacion, id_usuario=usuario["id_usuario"]
+        )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not result:
