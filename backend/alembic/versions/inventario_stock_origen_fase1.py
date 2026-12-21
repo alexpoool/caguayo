@@ -1,4 +1,4 @@
-"""Create stock balances partitioned by dependency and annex origin.
+""""Create stock balances partitioned by dependency and annex origin.
 
 Revision ID: inventario_stock_origen_fase1
 Revises: rrhh_perfil_puesto_sin_versiones
@@ -20,12 +20,22 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Claves candidatas para validar que un item pertenece al producto y anexo.
-    op.create_unique_constraint(
-        "uq_item_anexo_id_producto_anexo",
-        "item_anexo",
-        ["id_item_anexo", "id_producto", "id_anexo"],
-    )
+    # Fresh-schema bootstrap creates tables from SQLModel.metadata and may
+    # already have this key. Existing databases upgraded through Alembic do not.
+    # Reuse it when present; otherwise add the candidate key required by the
+    # composite FK from stock.
+    bind = op.get_bind()
+    existing_constraints = {
+        constraint["name"]
+        for constraint in sa.inspect(bind).get_unique_constraints("item_anexo")
+    }
+    if "uq_item_anexo_id_producto_anexo" not in existing_constraints:
+        op.create_unique_constraint(
+            "uq_item_anexo_id_producto_anexo",
+            "item_anexo",
+            ["id_item_anexo", "id_producto", "id_anexo"],
+        )
+
     op.create_table(
         "stock",
         sa.Column("id_stock", sa.Integer(), primary_key=True, autoincrement=True),
