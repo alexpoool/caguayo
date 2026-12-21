@@ -802,9 +802,11 @@ class FacturaServicioService:
         data.codigo_factura = None
         if data.estado is None:
             data.estado = "APROBADA"
-        es_prefactura = data.estado == "PENDIENTE"
+        es_prefactura = data.estado == "PENDIENTE" or data.tipo == "PREFACTURA"
         if data.tipo is None:
             data.tipo = "PREFACTURA" if es_prefactura else "FACTURA"
+        if data.tipo == "PREFACTURA":
+            data.estado = "EMITIDA"
         tareas_seleccionadas = data.tareas_seleccionadas or []
         data.tareas_seleccionadas = None
         tarea_modifiers = data.tarea_modifiers or {}
@@ -852,7 +854,7 @@ class FacturaServicioService:
         await db.flush()
         f.codigo_factura = generar_codigo(denominacion or "", datetime.now().year, f.id_factura_servicio)
         db.add(f)
-        if f.estado == "APROBADA" and f.tipo == "FACTURA":
+        if (f.estado == "APROBADA" and f.tipo == "FACTURA") or (f.estado == "EMITIDA" and f.tipo == "PREFACTURA"):
             from src.services.pago_service import PagoService
             await PagoService._ensure_cobro(db, "FACTURA_SERVICIO", f.id_factura_servicio)
         await db.commit()
@@ -937,7 +939,7 @@ class FacturaServicioService:
         f = await factura_servicio_repo.get(db, id)
         if not f:
             return None
-        if f.estado not in {"EN_PREPARACION", "PENDIENTE"}:
+        if f.estado != "EN_PREPARACION":
             raise BusinessLogicError(
                 "Un documento emitido no se puede modificar. Debe corregirse mediante un procedimiento documental formal."
             )
@@ -1212,8 +1214,9 @@ class FacturaServicioService:
                 FacturaCobro.tipo_origen == "FACTURA_SERVICIO",
                 func.coalesce(FacturaServicio.id_etapa, Certificacion.id_etapa) == id_etapa,
                 FacturaServicio.id_moneda == id_moneda,
-                FacturaServicio.tipo == "FACTURA",
-                FacturaServicio.estado == "APROBADA",
+                FacturaServicio.tipo.in_(["FACTURA", "PREFACTURA"]),
+                FacturaServicio.estado.in_(["APROBADA", "EMITIDA", "CONVERTIDA"]),
+                FacturaServicio.id_prefactura_origen.is_(None),
             )
         )
         result = await db.execute(statement)
