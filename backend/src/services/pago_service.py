@@ -270,7 +270,7 @@ class PagoService:
         if tipo not in {"FACTURA", "FACTURA_SERVICIO"}:
             raise ValueError("Tipo de factura no válido.")
         cobro = await PagoService._ensure_cobro(db, tipo, factura_id)
-        factura, cliente_id, moneda_id, importe, pagado, codigo = await PagoService._resolver_factura(db, cobro)
+        _, cliente_id, moneda_id, _, _, _ = await PagoService._resolver_factura(db, cobro)
         monto = _money(data.monto)
         # La comprobación de saldo se realiza dentro de create(), después de
         # resolver una posible repetición idempotente. Así, un reintento válido
