@@ -12,7 +12,10 @@ from src.utils.codigos_entidad import (
     generar_numero_liquidacion_persona,
     siguiente_secuencia_anio,
 )
-from src.models.pago import DistribucionPago, FacturaCobro
+from src.models.pago import (
+    DistribucionPago, FacturaCobro, ReversionDistribucionPago,
+    DevolucionPago, EntregaDevolucion,
+)
 from src.models.facturacion_documental import OfertaVersion, ItemOfertaVersion, AuditoriaDocumental
 from src.models.cliente import Cliente
 from src.models.contrato import Contrato, Suplemento
@@ -1090,14 +1093,37 @@ class FacturaServicioService:
                     )
                 )).first()
                 if cobro:
-                    movimientos = (await db.exec(
-                        select(func.count()).select_from(DistribucionPago)
-                        .where(DistribucionPago.id_factura_cobro == cobro.id_factura_cobro)
-                    )).one()
-                    if movimientos:
-                        raise BusinessLogicError(
-                            "No se puede anular el documento mientras existan distribuciones de pagos; primero deben resolverse formalmente sus efectos financieros."
+                    distribuciones = (await db.exec(
+                        select(DistribucionPago).where(
+                            DistribucionPago.id_factura_cobro == cobro.id_factura_cobro
                         )
+                    )).all()
+                    pagos_con_distribucion = set()
+                    for distribucion in distribuciones:
+                        pagos_con_distribucion.add(distribucion.id_pago)
+                        revertido = (await db.exec(
+                            select(func.coalesce(func.sum(ReversionDistribucionPago.monto_revertido), 0))
+                            .where(ReversionDistribucionPago.id_distribucion == distribucion.id_distribucion)
+                        )).one()
+                        if Decimal(str(distribucion.monto_aplicado or 0)) - Decimal(str(revertido or 0)) > 0:
+                            raise BusinessLogicError(
+                                "No se puede anular: aún queda importe aplicado a la obligación. Revierta primero la distribución."
+                            )
+                    if pagos_con_distribucion:
+                        devoluciones = (await db.exec(
+                            select(DevolucionPago).where(
+                                DevolucionPago.id_pago.in_(list(pagos_con_distribucion))
+                            )
+                        )).all()
+                        for devolucion in devoluciones:
+                            entregado = (await db.exec(
+                                select(func.coalesce(func.sum(EntregaDevolucion.monto), 0))
+                                .where(EntregaDevolucion.id_devolucion == devolucion.id_devolucion)
+                            )).one()
+                            if Decimal(str(entregado or 0)) < Decimal(str(devolucion.monto or 0)):
+                                raise BusinessLogicError(
+                                    "No se puede anular: existe una devolución pendiente de entrega."
+                                )
                 estado_anterior = factura.estado
                 factura.estado = "CANCELADA" if factura.tipo == "PREFACTURA" else "ANULADA"
                 if factura.id_prefactura_origen:
