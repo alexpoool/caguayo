@@ -83,6 +83,19 @@ from src.repository.servicio_repo import (
 
 
 
+async def listar_auditoria_documental(
+    db: AsyncSession, entidad_tipo: str, entidad_id: int,
+) -> List[AuditoriaDocumental]:
+    return (await db.exec(
+        select(AuditoriaDocumental)
+        .where(
+            AuditoriaDocumental.entidad_tipo == entidad_tipo.upper(),
+            AuditoriaDocumental.entidad_id == entidad_id,
+        )
+        .order_by(AuditoriaDocumental.creado_en, AuditoriaDocumental.id_auditoria)
+    )).all()
+
+
 def _json_documental(value):
     if isinstance(value, Decimal):
         return str(value)
