@@ -707,12 +707,14 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     icon={<Printer className="h-4 w-4" />}
                     onClick={() => openDocument(item, true)}
                   />
-                  <IconButton
-                    label="Cancelar prefactura"
-                    icon={<Trash2 className="h-4 w-4" />}
-                    variant="danger"
-                    onClick={() => handleDelete(item)}
-                  />
+                  {item.estado !== 'CONVERTIDA' && (
+                    <IconButton
+                      label="Cancelar prefactura"
+                      icon={<Trash2 className="h-4 w-4" />}
+                      variant="danger"
+                      onClick={() => handleDelete(item)}
+                    />
+                  )}
                 </>
               }
             />
@@ -822,15 +824,17 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           >
                             <Printer className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(item)}
-                            className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
-                            title="Cancelar prefactura"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {item.estado !== 'CONVERTIDA' && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(item)}
+                              className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
+                              title="Cancelar prefactura"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
