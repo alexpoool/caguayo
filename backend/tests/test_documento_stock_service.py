@@ -54,6 +54,9 @@ async def test_compra_registra_una_entrada_por_linea_y_respeta_origen(monkeypatc
         ("Dependencia", 20): SimpleNamespace(id_dependencia=20),
         ("Anexo", 1): SimpleNamespace(id_anexo=1),
         ("Anexo", 7): SimpleNamespace(id_anexo=7),
+        ("ItemAnexo", 909): SimpleNamespace(
+            id_item_anexo=909, id_producto=202, id_anexo=7
+        ),
     }
     db = _Session(tipo, records)
     applied = []
