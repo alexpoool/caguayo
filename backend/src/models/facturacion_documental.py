@@ -60,26 +60,27 @@ class AuditoriaDocumental(SQLModel, table=True):
     valores_nuevos: Optional[dict] = Field(default=None, sa_column=Column(JSON))
     creado_en: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), sa_column=Column(DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")))
 
-def _proteger_auditoria_append_only(target, connection, **kwargs):
+def _proteger_tabla_historial_append_only(target, connection, **kwargs):
     if connection.dialect.name != "postgresql":
         return
     connection.execute(text("""
-        CREATE OR REPLACE FUNCTION impedir_mutacion_auditoria_documental()
+        CREATE OR REPLACE FUNCTION impedir_mutacion_historial_documental()
         RETURNS trigger AS $$
         BEGIN
-            RAISE EXCEPTION 'auditoria_documental es append-only';
+            RAISE EXCEPTION 'El historial documental es append-only';
         END;
         $$ LANGUAGE plpgsql
     """))
-    connection.execute(text("""
-        DROP TRIGGER IF EXISTS trg_auditoria_documental_append_only
-        ON auditoria_documental
-    """))
-    connection.execute(text("""
-        CREATE TRIGGER trg_auditoria_documental_append_only
-        BEFORE UPDATE OR DELETE ON auditoria_documental
-        FOR EACH ROW EXECUTE FUNCTION impedir_mutacion_auditoria_documental()
-    """))
+    trigger_name = f"trg_{target.name}_append_only"
+    connection.execute(text(
+        f"DROP TRIGGER IF EXISTS {trigger_name} ON {target.name}"
+    ))
+    connection.execute(text(
+        f"CREATE TRIGGER {trigger_name} BEFORE UPDATE OR DELETE ON {target.name} "
+        "FOR EACH ROW EXECUTE FUNCTION impedir_mutacion_historial_documental()"
+    ))
 
 
-event.listen(AuditoriaDocumental.__table__, "after_create", _proteger_auditoria_append_only)
+event.listen(OfertaVersion.__table__, "after_create", _proteger_tabla_historial_append_only)
+event.listen(ItemOfertaVersion.__table__, "after_create", _proteger_tabla_historial_append_only)
+event.listen(AuditoriaDocumental.__table__, "after_create", _proteger_tabla_historial_append_only)
