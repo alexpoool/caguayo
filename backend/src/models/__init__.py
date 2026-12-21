@@ -48,6 +48,7 @@ from .item_venta_efectivo import ItemVentaEfectivo
 from .cuenta_dependencia import CuentaDependencia
 from .log import LogEntry
 from .pago import (Pago, FacturaCobro, DistribucionPago, DevolucionPago, ReversionDistribucionPago, EntregaDevolucion)
+from .movimiento_monetario_cliente import MovimientoMonetarioCliente
 from .rrhh_catalogos import (
     RrhhTipoContrato,
     RrhhTipoDeduccion,
@@ -166,6 +167,7 @@ __all__ = [
     "DevolucionPago",
     "ReversionDistribucionPago",
     "EntregaDevolucion",
+    "MovimientoMonetarioCliente",
     "Servicio",
     "ProyectoServicio",
     "Etapa",
