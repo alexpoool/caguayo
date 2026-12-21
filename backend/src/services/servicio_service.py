@@ -1076,6 +1076,23 @@ class FacturaServicioService:
                         )
                 estado_anterior = factura.estado
                 factura.estado = "CANCELADA" if factura.tipo == "PREFACTURA" else "ANULADA"
+                if factura.id_prefactura_origen:
+                    prefactura_origen = (await db.exec(
+                        select(FacturaServicio)
+                        .where(FacturaServicio.id_factura_servicio == factura.id_prefactura_origen)
+                        .with_for_update()
+                    )).first()
+                    if prefactura_origen:
+                        estado_prefactura = prefactura_origen.estado
+                        prefactura_origen.estado = "CANCELADA"
+                        _auditar_documento(
+                            db, "PREFACTURA", prefactura_origen.id_factura_servicio,
+                            "PREFACTURA_CANCELADA_POR_ANULACION_FACTURA",
+                            id_usuario or factura.id_usuario,
+                            "Se cancela la obligación documental de origen al anular la factura definitiva",
+                            {"estado": estado_prefactura},
+                            {"estado": prefactura_origen.estado},
+                        )
                 _auditar_documento(
                     db, "FACTURA_SERVICIO", id, "DOCUMENTO_ANULADO",
                     id_usuario or factura.id_usuario, "Anulación formal sin borrar el documento",
