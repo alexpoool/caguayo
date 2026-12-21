@@ -129,6 +129,8 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
       repositorio.crearNuevaVersionOferta(id, data),
     rechazarOferta: (id: number, motivo: string) =>
       repositorio.rechazarOferta(id, motivo),
+    obtenerAuditoriaDocumental: (entidadTipo: string, entidadId: number) =>
+      repositorio.obtenerAuditoriaDocumental(entidadTipo, entidadId),
 
     getCertificaciones: (
       skip = 0,
