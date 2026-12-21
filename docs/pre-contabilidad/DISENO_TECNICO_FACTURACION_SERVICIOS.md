@@ -201,3 +201,13 @@ Las pruebas que usan `DATABASE_URL` deben ejecutarse únicamente con una base ai
 - El estado histórico `APROBADA` puede significar algo distinto a `EMITIDA`; requiere inventario y mapeo explícito.
 - No hay señal inequívoca actual de conclusión del trabajo; la operación explícita debe incorporarse.
 - No hay evidencia todavía de datos reales inspeccionados. La compatibilidad histórica no puede darse por demostrada.
+
+
+## Detalles incorporados durante la implementación
+
+- La etapa tiene el indicador explícito `trabajo_concluido`, que solo cambia mediante una operación autenticada y auditada. No se infiere la conclusión a partir de pagos, fechas o indicadores de cobro.
+- La emisión de una prefactura exige que el trabajo siga en ejecución; la factura definitiva y la conversión de prefactura exigen que la etapa haya sido declarada concluida.
+- Las partidas de factura conservan `id_tarea_etapa_origen` sin FK destructiva. La referencia operativa `id_tarea_etapa` admite `NULL` y usa `ON DELETE SET NULL`, por lo que eliminar una tarea no elimina el snapshot documental.
+- La auditoría documental dispone de consulta ordenada por entidad y de snapshots anteriores/nuevos; la tabla está protegida contra UPDATE y DELETE en PostgreSQL.
+- Las emisiones desde oferta y las emisiones directas crean partidas, obligación de cobro y auditoría dentro de una transacción. La conversión crea otra fila documental, pero conserva la obligación en la prefactura.
+- La migración documental se encadena después de `devoluciones_pagos_20261218`.
