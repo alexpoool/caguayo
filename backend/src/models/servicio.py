@@ -327,12 +327,14 @@ class ItemFacturaServicio(SQLModel, table=True):
             nullable=False,
         )
     )
-    id_tarea_etapa: int = Field(
+    id_tarea_etapa: Optional[int] = Field(
+        default=None,
         sa_column=Column(
-            ForeignKey("tareas_etapa.id_tarea_etapa", ondelete="CASCADE"),
-            nullable=False,
-        )
+            ForeignKey("tareas_etapa.id_tarea_etapa", ondelete="SET NULL"),
+            nullable=True,
+        ),
     )
+    id_tarea_etapa_origen: Optional[int] = Field(default=None)
     codigo_extendido: Optional[str] = Field(default=None, max_length=100)
     concepto: Optional[str] = None
     unidad_medida: Optional[str] = Field(default=None, max_length=20)
