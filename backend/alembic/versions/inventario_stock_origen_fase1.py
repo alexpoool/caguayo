@@ -23,6 +23,12 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    # Referencia compuesta para garantizar que el origen pertenece al producto.
+    op.create_unique_constraint(
+        "uq_item_anexo_id_producto",
+        "item_anexo",
+        ["id_item_anexo", "id_producto"],
+    )
     op.create_table(
         "stock",
         sa.Column("id_stock", sa.Integer(), primary_key=True, autoincrement=True),
@@ -50,8 +56,9 @@ def upgrade() -> None:
             name="fk_stock_dependencia",
         ),
         sa.ForeignKeyConstraint(
-            ["id_item_anexo"], ["item_anexo.id_item_anexo"],
-            name="fk_stock_item_anexo",
+            ["id_item_anexo", "id_producto"],
+            ["item_anexo.id_item_anexo", "item_anexo.id_producto"],
+            name="fk_stock_item_anexo_producto",
             ondelete="RESTRICT",
         ),
         sa.UniqueConstraint(
@@ -74,3 +81,6 @@ def downgrade() -> None:
     op.drop_index("ix_stock_item_anexo", table_name="stock")
     op.drop_index("ix_stock_producto_dependencia", table_name="stock")
     op.drop_table("stock")
+    op.drop_constraint(
+        "uq_item_anexo_id_producto", "item_anexo", type_="unique"
+    )
