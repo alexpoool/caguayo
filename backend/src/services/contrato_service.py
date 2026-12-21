@@ -938,20 +938,6 @@ class FacturaService:
         if not factura:
             return False
         from src.models import ProductosEnLiquidacion
-        from src.models.item_anexo import ItemAnexo
-
-        # 1) Revertir item_anexo.vendido usando los items de la factura.
-        #    En una pre-factura nunca se vendió: no se tocó `vendido`.
-        if (factura.tipo or "FACTURA").upper() != "PREFACTURA":
-            items = await item_factura_repo.get_by_factura(db, id)
-            for if_item in items:
-                if if_item.id_producto:
-                    stmt_ia = select(ItemAnexo).where(
-                        ItemAnexo.id_producto == if_item.id_producto
-                    )
-                    for ia in (await db.exec(stmt_ia)).all():
-                        ia.vendido = max(0, ia.vendido - if_item.cantidad)
-                        db.add(ia)
 
         # 2) Desvincular productos_en_liquidacion (columna nullable)
         stmt_liq = select(ProductosEnLiquidacion).where(
@@ -968,6 +954,9 @@ class FacturaService:
         pares_saldo: set[tuple[int, int]] = set()
         for mov in result.all():
             if mov.estado == "confirmado":
+                tipo_mov = await db.get(TipoMovimiento, mov.id_tipo_movimiento)
+                mov.tipo_movimiento = tipo_mov
+                await StockService.aplicar_movimiento(db, mov, reverso=True)
                 pares_saldo.add((mov.id_producto, mov.id_dependencia))
             if mov.estado != "cancelado":
                 mov.estado = "cancelado"
