@@ -1171,7 +1171,7 @@ class FacturaServicioService:
                 pagado=prefactura.pagado or Decimal("0.00"),
                 observaciones=prefactura.observaciones,
                 cuenta_factura=prefactura.cuenta_factura,
-                id_usuario=prefactura.id_usuario,
+                id_usuario=id_usuario or prefactura.id_usuario,
                 estado="EMITIDA",
                 tipo="FACTURA",
             )
@@ -2251,7 +2251,7 @@ class OfertaServicioService:
                 pagado=Decimal("0.00"),
                 observaciones=oferta.observaciones,
                 cuenta_factura=oferta.cuenta_factura,
-                id_usuario=oferta.id_usuario,
+                id_usuario=id_usuario or oferta.id_usuario,
                 estado="EMITIDA",
                 tipo=tipo,
             )
