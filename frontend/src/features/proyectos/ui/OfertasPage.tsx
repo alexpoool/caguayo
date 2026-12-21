@@ -774,7 +774,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 openLabel={`Ver detalle de la oferta ${item.codigo_oferta || item.id_oferta}`}
                 actions={
                   <>
-                    {!confirmada && (
+                    {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
                       <IconButton
                         label="Aceptar oferta"
                         icon={<CheckCircle2 className="h-4 w-4" />}
@@ -801,18 +801,22 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       icon={<Printer className="h-4 w-4" />}
                       onClick={() => openDocument(item, true)}
                     />
-                    <IconButton
-                      label="Editar oferta"
-                      icon={<Edit className="h-4 w-4" />}
-                      className="text-green-600"
-                      onClick={() => openForm(item)}
-                    />
-                    <IconButton
-                      label="Eliminar oferta"
-                      icon={<Trash2 className="h-4 w-4" />}
-                      variant="danger"
-                      onClick={() => handleDelete(item)}
-                    />
+                    {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                      <IconButton
+                        label="Editar oferta"
+                        icon={<Edit className="h-4 w-4" />}
+                        className="text-green-600"
+                        onClick={() => openForm(item)}
+                      />
+                    )}
+                    {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                      <IconButton
+                        label="Cancelar oferta"
+                        icon={<Trash2 className="h-4 w-4" />}
+                        variant="danger"
+                        onClick={() => handleDelete(item)}
+                      />
+                    )}
                   </>
                 }
               />
@@ -884,7 +888,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       </TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end gap-2">
-                          {!confirmada && (
+                          {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
                             <Button
                               variant="ghost"
                               size="icon"
@@ -924,24 +928,28 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           >
                             <Printer className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openForm(item)}
-                            className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
-                            title="Editar"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(item)}
-                            className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
-                            title="Eliminar"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openForm(item)}
+                              className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
+                              title="Editar"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(item)}
+                              className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
+                              title="Cancelar oferta"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -1448,9 +1456,9 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   <p className="text-xs text-amber-600 uppercase tracking-wider mb-1">Importe Total</p>
                   <p className="font-bold text-amber-900 text-xl">{getMonedaSymbol(detailModal.item.id_moneda)} {formatCifra(detailModal.item.importe)}</p>
                 </div>
-                <div className={`p-4 rounded-xl border ${detailModal.item.estado === 'CONFIRMADA' ? 'bg-green-50 border-green-100' : 'bg-amber-50 border-amber-100'}`}>
-                  <p className={`text-xs uppercase tracking-wider mb-1 ${detailModal.item.estado === 'CONFIRMADA' ? 'text-green-600' : 'text-amber-600'}`}>Estado</p>
-                  <p className={`font-bold text-xl ${detailModal.item.estado === 'CONFIRMADA' ? 'text-green-700' : 'text-amber-700'}`}>{detailModal.item.estado === 'CONFIRMADA' ? 'Confirmada' : 'Pendiente'}</p>
+                <div className={`p-4 rounded-xl border ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado) ? 'bg-green-50 border-green-100' : 'bg-amber-50 border-amber-100'}`}>
+                  <p className={`text-xs uppercase tracking-wider mb-1 ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado) ? 'text-green-600' : 'text-amber-600'}`}>Estado</p>
+                  <p className={`font-bold text-xl ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado) ? 'text-green-700' : 'text-amber-700'}`}>{['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado) ? 'Confirmada' : 'Pendiente'}</p>
                 </div>
               </div>
             </div>
