@@ -142,25 +142,70 @@ def init_office(db_name: str, admin_password_hash: str | None = None) -> tuple[l
             except Exception as e:
                 raise RuntimeError("convenio: " + type(e).__name__) from e
 
-        # 5. Anexo base recepción
-        if _table_count(conn, "anexo") == 0:
-            try:
+        # 5. Anexo interno de la empresa (ID estable = 1).
+        # El código identifica el registro; el nombre proviene del .env.
+        try:
+            nombre_empresa = os.getenv("EMPRESA_NOMBRE", "Caguayo").strip() or "Caguayo"
+            cur.execute("""
+                SELECT id_anexo FROM anexo
+                WHERE codigo_anexo = 'ANEXO-BASE-REC'
+                LIMIT 1
+            """)
+            anexo_base = cur.fetchone()
+
+            cur.execute("SELECT id_anexo, codigo_anexo FROM anexo WHERE id_anexo = 1")
+            anexo_id_1 = cur.fetchone()
+
+            if anexo_base and anexo_base[0] != 1:
+                raise RuntimeError(
+                    "El anexo ANEXO-BASE-REC existe con ID distinto de 1. "
+                    "Se requiere conciliación explícita de referencias antes de reasignarlo."
+                )
+            if anexo_id_1 and anexo_id_1[1] != "ANEXO-BASE-REC":
+                raise RuntimeError(
+                    "El ID 1 de anexo ya pertenece a otro registro; no se reasignarán IDs automáticamente."
+                )
+
+            if anexo_base:
+                cur.execute("""
+                    UPDATE anexo
+                    SET nombre_anexo = %s
+                    WHERE id_anexo = 1
+                      AND nombre_anexo IS DISTINCT FROM %s
+                """, (nombre_empresa, nombre_empresa))
+                if cur.rowcount:
+                    inserted.append("anexo_nombre_actualizado")
+            else:
+                if anexo_id_1:
+                    raise RuntimeError(
+                        "No se puede crear el anexo interno con ID 1: el ID ya está ocupado."
+                    )
                 cur.execute("""
                     INSERT INTO anexo (
-                        id_convenio, nombre_anexo, fecha, codigo_anexo,
+                        id_anexo, id_convenio, nombre_anexo, fecha, codigo_anexo,
                         id_dependencia, comision
                     ) VALUES (
+                        1,
                         (SELECT id_convenio FROM convenio WHERE codigo = 'BASE-REC'),
-                        'Anexo Base Recepción',
+                        %s,
                         CURRENT_DATE,
                         'ANEXO-BASE-REC',
                         (SELECT id_dependencia FROM dependencia WHERE nombre = 'Caguayo S.A' LIMIT 1),
                         0
                     )
+                """, (nombre_empresa,))
+                cur.execute("""
+                    SELECT setval(
+                        pg_get_serial_sequence('anexo', 'id_anexo'),
+                        GREATEST((SELECT COALESCE(MAX(id_anexo), 1) FROM anexo), 1),
+                        true
+                    )
                 """)
                 inserted.append("anexo")
-            except Exception as e:
-                raise RuntimeError("anexo: " + type(e).__name__) from e
+        except RuntimeError:
+            raise
+        except Exception as e:
+            raise RuntimeError("anexo: " + type(e).__name__) from e
 
         conn.commit()
     except Exception as exc:
