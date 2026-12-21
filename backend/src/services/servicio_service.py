@@ -1228,6 +1228,7 @@ class FacturaServicioService:
             await db.rollback()
             raise
 
+class PersonaLiquidacionService:
     @staticmethod
     async def _total_cobrado_etapa(db: AsyncSession, id_etapa: int, id_moneda: int) -> Decimal:
         monto_revertido = (
