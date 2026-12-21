@@ -650,6 +650,8 @@ async def aprobar_factura_servicio(
         result = await FacturaServicioService.aprobar_prefactura(
             db, id, denominacion=denominacion, id_usuario=usuario["id_usuario"]
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not result:
