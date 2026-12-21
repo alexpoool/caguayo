@@ -929,7 +929,6 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </TableRow>
               ) : (
                 filteredOfertas.map((item) => {
-                  const confirmada = item.estado === 'ACEPTADA' || item.estado === 'CONFIRMADA';
                   return (
                     <TableRow key={item.id_oferta} className="hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => setDetailModal({ isOpen: true, item })}>
                       <TableCell>
