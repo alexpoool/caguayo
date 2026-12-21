@@ -234,9 +234,16 @@ class PagoService:
             existente = await PagoService._resolver_reintento_idempotente(db, data, id_usuario)
             if existente is not None:
                 return existente
-            raise PagoReferenciaDuplicadaError(
-                "La referencia del pago ya está registrada o existe un conflicto de integridad."
-            )
+            referencia_existente = (await db.execute(
+                select(Pago.id_pago).where(
+                    Pago.referencia_normalizada == referencia_normalizada
+                )
+            )).scalar_one_or_none()
+            if referencia_existente is not None:
+                raise PagoReferenciaDuplicadaError(
+                    "La referencia normalizada ya pertenece a otro pago. No se puede reutilizar."
+                )
+            raise
 
 
     @staticmethod
