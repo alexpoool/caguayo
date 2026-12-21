@@ -1117,6 +1117,42 @@ class FacturaServicioService:
                             {"estado": estado_prefactura},
                             {"estado": prefactura_origen.estado},
                         )
+                if factura.tipo == "FACTURA":
+                    items_anulados = await item_factura_servicio_repo.get_by_factura(db, id)
+                    for item in items_anulados:
+                        if item.id_tarea_etapa is None:
+                            continue
+                        otros_documentos = (await db.exec(
+                            select(func.count())
+                            .select_from(ItemFacturaServicio)
+                            .join(
+                                FacturaServicio,
+                                FacturaServicio.id_factura_servicio == ItemFacturaServicio.id_factura_servicio,
+                            )
+                            .where(
+                                ItemFacturaServicio.id_tarea_etapa == item.id_tarea_etapa,
+                                FacturaServicio.id_factura_servicio != id,
+                                FacturaServicio.estado.notin_(["CANCELADA", "ANULADA"]),
+                            )
+                        )).one()
+                        if not otros_documentos:
+                            tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa)
+                            if tarea:
+                                tarea.facturada = False
+                                db.add(tarea)
+                    if factura.id_certificacion:
+                        otras_facturas_cert = (await db.exec(
+                            select(func.count()).select_from(FacturaServicio).where(
+                                FacturaServicio.id_certificacion == factura.id_certificacion,
+                                FacturaServicio.id_factura_servicio != id,
+                                FacturaServicio.estado.notin_(["CANCELADA", "ANULADA"]),
+                            )
+                        )).one()
+                        if not otras_facturas_cert:
+                            certificacion = await db.get(Certificacion, factura.id_certificacion)
+                            if certificacion:
+                                certificacion.facturado = False
+                                db.add(certificacion)
                 _auditar_documento(
                     db, "FACTURA_SERVICIO", id, "DOCUMENTO_ANULADO",
                     id_usuario or factura.id_usuario, "Anulación formal sin borrar el documento",
