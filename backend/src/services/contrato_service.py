@@ -1205,24 +1205,6 @@ class VentaEfectivoService:
                     "movimientos confirmados. Elimine la venta para volver a crearla."
                 )
 
-            # 2) Validar existencias excluyendo los movimientos propios de la venta
-            if items_data:
-                productos_validar = [
-                    {"id_producto": i["id_producto"], "cantidad": i["cantidad"]}
-                    for i in items_data
-                ]
-                resultado_validacion = await ExistenciaService.validar_multiple(
-                    db, productos_validar, venta.id_dependencia,
-                    id_venta_efectivo=id,
-                )
-                if not resultado_validacion["valido"]:
-                    errores = resultado_validacion["errores"]
-                    mensaje = "\n".join(
-                        f"Producto {e['id_producto']}: {e['mensaje']}"
-                        for e in errores
-                    )
-                    raise BusinessLogicError(f"Stock insuficiente:\n{mensaje}")
-
             # 3) Cancelar los movimientos pendientes propios (se recrean abajo)
             for mov in movs:
                 if mov.estado == "pendiente":
@@ -1241,10 +1223,10 @@ class VentaEfectivoService:
                     db, id, items_data
                 )
 
-            # 5) Recalcular monto
+            # 6) Recalcular monto
             data_dict["monto"] = _calcular_monto_items(items_data)
 
-            # 6) Recrear movimientos pendientes con los nuevos items
+            # 7) Recrear movimientos pendientes con los nuevos items
             if created_items:
                 stmt_tipo_mov = select(TipoMovimiento).where(
                     TipoMovimiento.tipo == "venta"
