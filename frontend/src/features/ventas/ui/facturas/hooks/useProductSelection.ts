@@ -10,6 +10,7 @@ export interface SelectedProduct {
   id_moneda?: number;
   id_anexo?: number;
   id_item_anexo?: number;
+  nombre_anexo?: string;
   stock_disponible?: number;
   precios?: { id_moneda: number; precio_venta: number; precio_compra?: number }[];
 }
@@ -77,6 +78,7 @@ export function useProductSelection() {
           id_moneda: itemMoneda,
           id_anexo: (producto as any)?.id_anexo ?? 1,
           id_item_anexo: (producto as any)?.id_item_anexo,
+          nombre_anexo: (producto as any)?.nombre_anexo,
           stock_disponible: Number((producto as any)?.cantidad ?? 0),
         },
       ]);
@@ -153,6 +155,7 @@ export function useProductSelection() {
         id_moneda: p.id_moneda,
         id_anexo: p.id_anexo ?? 1,
         id_item_anexo: p.id_item_anexo ?? undefined,
+        nombre_anexo: p.nombre_anexo,
         precios: p.precios || [],
       }))
     );
