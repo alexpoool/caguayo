@@ -59,8 +59,6 @@ export function VentasEfectivoPage({ casosUso }: { casosUso: CasosUsoVentas }) {
   const {
     items,
     isFetchingMore,
-    hasMore,
-    loadMore,
     searchTerm,
     setSearch,
     refresh,
@@ -77,7 +75,6 @@ export function VentasEfectivoPage({ casosUso }: { casosUso: CasosUsoVentas }) {
   const [monedas, setMonedas] = useState<any[]>([]);
   const { user: sesion } = useAuth();
   const user = (sesion ?? {}) as NonNullable<typeof sesion>;
-  const currentDependenciaId = user.dependencia?.id_dependencia ?? null;
   const hoy = toISODateLocal();
   const nombreCajero = [user.nombre, user.primer_apellido, user.segundo_apellido]
     .filter(Boolean)
