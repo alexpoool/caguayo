@@ -448,7 +448,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     setConfirmModal({
       isOpen: true,
       title: '¿Cancelar oferta?',
-      message: `¿Está seguro de eliminar la oferta "${item.codigo_oferta || 'Sin código'}"?`,
+      message: `¿Está seguro de cancelar la oferta "${item.codigo_oferta || 'Sin código'}"?`,
       onConfirm: async () => {
         try {
           await casosUso.deleteOferta(item.id_oferta);
@@ -902,7 +902,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </TableRow>
               ) : (
                 filteredOfertas.map((item) => {
-                  const confirmada = item.estado === 'CONFIRMADA';
+                  const confirmada = item.estado === 'ACEPTADA' || item.estado === 'CONFIRMADA';
                   return (
                     <TableRow key={item.id_oferta} className="hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => setDetailModal({ isOpen: true, item })}>
                       <TableCell>
@@ -1517,7 +1517,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </div>
                 <div className={`p-4 rounded-xl border ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'bg-green-50 border-green-100' : 'bg-amber-50 border-amber-100'}`}>
                   <p className={`text-xs uppercase tracking-wider mb-1 ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'text-green-600' : 'text-amber-600'}`}>Estado</p>
-                  <p className={`font-bold text-xl ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'text-green-700' : 'text-amber-700'}`}>{['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'Confirmada' : 'Pendiente'}</p>
+                  <p className={`font-bold text-xl ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'text-green-700' : 'text-amber-700'}`}>{['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'Aceptada' : 'Pendiente de aceptación'}</p>
                 </div>
               </div>
             </div>
