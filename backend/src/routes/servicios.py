@@ -690,6 +690,27 @@ async def get_oferta_with_items(id: int, db: AsyncSession = Depends(get_session)
     return result
 
 
+@ofertas_router.post("/{id}/aceptar", response_model=OfertaRead)
+async def aceptar_oferta(
+    id: int,
+    motivo: Optional[str] = Query(default=None),
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    try:
+        usuario = await verify_auth(authorization, db)
+        result = await OfertaServicioService.aceptar(
+            db, id, id_usuario=usuario["id_usuario"], motivo=motivo
+        )
+    except HTTPException:
+        raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not result:
+        raise HTTPException(status_code=404, detail="Oferta no encontrada")
+    return result
+
+
 @ofertas_router.post("/{id}/confirmar", response_model=FacturaServicioRead)
 async def confirmar_oferta(
     id: int,
