@@ -15,6 +15,10 @@ class ItemAnexo(SQLModel, table=True):
     __table_args__ = (
         Index("idx_item_anexo_anexo", "id_anexo"),
         Index("idx_item_anexo_producto", "id_producto"),
+        UniqueConstraint(
+            "id_item_anexo", "id_producto", "id_anexo",
+            name="uq_item_anexo_id_producto_anexo",
+        ),
     )
 
     id_item_anexo: Optional[int] = Field(
