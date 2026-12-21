@@ -395,12 +395,12 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
   const handleDelete = async (item: FacturaServicio) => {
     setConfirmModal({
       isOpen: true,
-      title: '¿Eliminar factura?',
+      title: '¿Anular factura?',
       message: `¿Está seguro de eliminar la factura "${item.codigo_factura || 'Sin código'}"?`,
       onConfirm: async () => {
         try {
           await casosUso.deleteFacturaServicio(item.id_factura_servicio);
-          toast.success('Eliminado');
+          toast.success('Factura anulada');
           refreshAll();
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
@@ -781,7 +781,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
                       onClick={() => openForm(item)}
                     />
                     <IconButton
-                      label="Eliminar factura"
+                      label="Anular factura"
                       icon={<Trash2 className="h-4 w-4" />}
                       variant="danger"
                       onClick={() => handleDelete(item)}
@@ -930,7 +930,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
                             size="icon"
                             onClick={() => handleDelete(item)}
                             className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
-                            title="Eliminar"
+                            title="Anular"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
