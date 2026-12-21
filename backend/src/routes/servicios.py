@@ -562,17 +562,23 @@ async def create_factura_servicio(
 
 @facturas_servicio_router.put("/{id}", response_model=FacturaServicioRead)
 async def update_factura_servicio(
-    id: int, data: FacturaServicioUpdate, db: AsyncSession = Depends(get_session)
+    id: int, data: FacturaServicioUpdate, db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
 ):
-    result = await FacturaServicioService.update(db, id, data)
+    usuario = await verify_auth(authorization, db)
+    result = await FacturaServicioService.update(db, id, data, id_usuario=usuario["id_usuario"])
     if not result:
         raise HTTPException(status_code=404, detail="Factura no encontrada")
     return result
 
 
 @facturas_servicio_router.delete("/{id}", status_code=204)
-async def delete_factura_servicio(id: int, db: AsyncSession = Depends(get_session)):
-    if not await FacturaServicioService.delete(db, id):
+async def delete_factura_servicio(
+    id: int, db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    usuario = await verify_auth(authorization, db)
+    if not await FacturaServicioService.delete(db, id, id_usuario=usuario["id_usuario"]):
         raise HTTPException(status_code=404, detail="Factura no encontrada")
 
 
@@ -666,10 +672,12 @@ async def create_oferta(
 
 @ofertas_router.put("/{id}", response_model=OfertaRead)
 async def update_oferta(
-    id: int, data: OfertaUpdate, db: AsyncSession = Depends(get_session)
+    id: int, data: OfertaUpdate, db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
 ):
     try:
-        result = await OfertaServicioService.update(db, id, data)
+        usuario = await verify_auth(authorization, db)
+        result = await OfertaServicioService.update(db, id, data, id_usuario=usuario["id_usuario"])
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not result:
@@ -678,8 +686,12 @@ async def update_oferta(
 
 
 @ofertas_router.delete("/{id}", status_code=204)
-async def delete_oferta(id: int, db: AsyncSession = Depends(get_session)):
-    if not await OfertaServicioService.delete(db, id):
+async def delete_oferta(
+    id: int, db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    usuario = await verify_auth(authorization, db)
+    if not await OfertaServicioService.delete(db, id, id_usuario=usuario["id_usuario"]):
         raise HTTPException(status_code=404, detail="Oferta no encontrada")
 
 
