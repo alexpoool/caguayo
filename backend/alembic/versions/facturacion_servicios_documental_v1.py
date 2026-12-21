@@ -128,6 +128,12 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_index("uq_factura_servicio_oferta_emitida", table_name="factura_servicio")
     op.drop_constraint("fk_items_factura_servicio_tarea_etapa", "items_factura_servicio", type_="foreignkey")
+    op.alter_column("items_factura_servicio", "id_tarea_etapa", nullable=False)
+    op.create_foreign_key(
+        "items_factura_servicio_id_tarea_etapa_fkey",
+        "items_factura_servicio", "tareas_etapa",
+        ["id_tarea_etapa"], ["id_tarea_etapa"], ondelete="CASCADE",
+    )
     op.drop_column("items_factura_servicio", "id_tarea_etapa_origen")
     op.drop_constraint("uq_factura_servicio_prefactura_origen", "factura_servicio", type_="unique")
     op.drop_constraint("fk_factura_servicio_prefactura_origen", "factura_servicio", type_="foreignkey")
