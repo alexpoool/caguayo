@@ -84,6 +84,25 @@ def upgrade() -> None:
         sa.Column("trabajo_concluido", sa.Boolean(), nullable=False, server_default=sa.false()),
     )
 
+    # Las partidas de oferta también sobreviven a la eliminación de tareas.
+    op.add_column("items_oferta", sa.Column("id_tarea_etapa_origen", sa.Integer(), nullable=True))
+    op.execute("""
+        UPDATE items_oferta
+        SET id_tarea_etapa_origen = id_tarea_etapa
+        WHERE id_tarea_etapa_origen IS NULL
+    """)
+    op.drop_constraint(
+        "items_oferta_id_tarea_etapa_fkey",
+        "items_oferta",
+        type_="foreignkey",
+    )
+    op.alter_column("items_oferta", "id_tarea_etapa", nullable=True)
+    op.create_foreign_key(
+        "fk_items_oferta_tarea_etapa",
+        "items_oferta", "tareas_etapa",
+        ["id_tarea_etapa"], ["id_tarea_etapa"], ondelete="SET NULL",
+    )
+
     # Las partidas emitidas conservan su snapshot aunque se elimine la tarea de origen.
     op.add_column("items_factura_servicio", sa.Column("id_tarea_etapa_origen", sa.Integer(), nullable=True))
     op.execute("""
@@ -133,6 +152,21 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_column("etapas", "trabajo_concluido")
+    op.drop_constraint("fk_items_oferta_tarea_etapa", "items_oferta", type_="foreignkey")
+    bind = op.get_bind()
+    existen_ofertas_sin_tarea = bind.execute(sa.text(
+        "SELECT EXISTS (SELECT 1 FROM items_oferta WHERE id_tarea_etapa IS NULL)"
+    )).scalar()
+    if existen_ofertas_sin_tarea:
+        raise RuntimeError(
+            "No se puede revertir: existen partidas de oferta cuyo vínculo con la tarea fue eliminado."
+        )
+    op.alter_column("items_oferta", "id_tarea_etapa", nullable=False)
+    op.create_foreign_key(
+        "items_oferta_id_tarea_etapa_fkey",
+        "items_oferta", "tareas_etapa",
+        ["id_tarea_etapa"], ["id_tarea_etapa"], ondelete="CASCADE",
+    )
     op.drop_index("uq_factura_servicio_oferta_emitida", table_name="factura_servicio")
     op.drop_constraint("fk_items_factura_servicio_tarea_etapa", "items_factura_servicio", type_="foreignkey")
     bind = op.get_bind()
