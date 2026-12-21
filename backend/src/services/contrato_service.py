@@ -959,6 +959,8 @@ class FacturaService:
                         None,
                     )
 
+            # La dependencia pertenece a los movimientos, no a la cabecera Factura.
+            data_dict.pop("id_dependencia", None)
             factura = await factura_repo.update(
                 db, id, FacturaUpdate(**data_dict)
             )
