@@ -998,9 +998,11 @@ class FacturaService:
         pares_saldo: set[tuple[int, int]] = set()
         for mov in result.all():
             if mov.estado == "confirmado":
-                tipo_mov = await db.get(TipoMovimiento, mov.id_tipo_movimiento)
-                mov.tipo_movimiento = tipo_mov
-                await StockService.aplicar_movimiento(db, mov, reverso=True)
+                if mov.stock_aplicado:
+                    tipo_mov = await db.get(TipoMovimiento, mov.id_tipo_movimiento)
+                    mov.tipo_movimiento = tipo_mov
+                    await StockService.aplicar_movimiento(db, mov, reverso=True)
+                    mov.stock_aplicado = False
                 pares_saldo.add((mov.id_producto, mov.id_dependencia))
             if mov.estado != "cancelado":
                 mov.estado = "cancelado"
@@ -1363,9 +1365,11 @@ class VentaEfectivoService:
         pares_saldo: set[tuple[int, int]] = set()
         for mov in movimientos:
             if mov.estado == "confirmado":
-                tipo_mov = await db.get(TipoMovimiento, mov.id_tipo_movimiento)
-                mov.tipo_movimiento = tipo_mov
-                await StockService.aplicar_movimiento(db, mov, reverso=True)
+                if mov.stock_aplicado:
+                    tipo_mov = await db.get(TipoMovimiento, mov.id_tipo_movimiento)
+                    mov.tipo_movimiento = tipo_mov
+                    await StockService.aplicar_movimiento(db, mov, reverso=True)
+                    mov.stock_aplicado = False
                 pares_saldo.add((mov.id_producto, mov.id_dependencia))
             if mov.estado != "cancelado":
                 mov.estado = "cancelado"
