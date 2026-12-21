@@ -98,6 +98,7 @@ set -e
 
 # Pytest devuelve 0 incluso si todos los casos fueron omitidos. No permitir
 # que una ejecución sin pruebas reales se interprete como aprobada.
+set +e
 SUMMARY="$("$BACKEND/.venv/bin/python" - "$REPORT" <<'PY'
 import re
 import sys
@@ -126,6 +127,7 @@ if counts["failed"] or counts["error"] or counts["errors"] or counts["xpassed"]:
 PY
 )"
 PARSE_RESULT=$?
+set -e
 
 {
   echo
