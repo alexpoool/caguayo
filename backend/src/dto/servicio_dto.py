@@ -1,5 +1,5 @@
 from typing import Optional, List
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from sqlmodel import SQLModel, Field
 from pydantic import field_validator, model_validator
@@ -321,7 +321,7 @@ class FacturaServicioWithItems(FacturaServicioRead):
 # ==========================================
 # OFERTA SERVICIO
 # ==========================================
-class AuditoriaDocumentalRead(BaseModel):
+class AuditoriaDocumentalRead(SQLModel):
     id_auditoria: int
     entidad_tipo: str
     entidad_id: int
