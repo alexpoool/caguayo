@@ -164,7 +164,10 @@ class VentaService:
     ) -> VentaRead:
         """Actualizar los campos de una venta existente."""
         try:
-            venta = await ventas_repo.get(db, id_venta)
+            statement = select(Ventas).where(Ventas.id_venta == id_venta)
+            if db.get_bind().dialect.name != "sqlite":
+                statement = statement.with_for_update()
+            venta = (await db.exec(statement)).first()
             if not venta:
                 raise ValueError(f"Venta con ID {id_venta} no encontrada")
 
