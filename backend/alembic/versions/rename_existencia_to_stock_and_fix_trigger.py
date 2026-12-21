@@ -1,4 +1,4 @@
-"""rename existencia to stock and fix trigger function
+""""rename existencia to stock and fix trigger function
 
 Revision ID: rename_existencia_stock_v2
 Revises: remove_id_moneda_from_anexo
@@ -9,6 +9,7 @@ Create Date: 2026-06-17
 from typing import Sequence, Union
 
 from alembic import op
+import sqlalchemy as sa
 
 
 revision: str = "rename_existencia_stock_v2"
@@ -59,9 +60,21 @@ $function$;
 
 
 def upgrade() -> None:
-    op.alter_column("productos", "existencia", new_column_name="stock")
+    inspector = sa.inspect(op.get_bind())
+    columns = {column["name"] for column in inspector.get_columns("productos")}
+
+    # cdaa5f831ee2 ya realiza el renombrado en la cadena de migraciones.
+    # Esta revisión posterior solo debe cubrir instalaciones donde aún exista
+    # la columna antigua, sin repetir el renombrado.
+    if "existencia" in columns and "stock" not in columns:
+        op.alter_column("productos", "existencia", new_column_name="stock")
+
     op.execute(TRIGGER_FUNCTION)
 
 
 def downgrade() -> None:
-    op.alter_column("productos", "stock", new_column_name="existencia")
+    inspector = sa.inspect(op.get_bind())
+    columns = {column["name"] for column in inspector.get_columns("productos")}
+
+    if "stock" in columns and "existencia" not in columns:
+        op.alter_column("productos", "stock", new_column_name="existencia")
