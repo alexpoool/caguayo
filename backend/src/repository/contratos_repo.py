@@ -503,6 +503,7 @@ class ItemFacturaRepository(CRUDBase[ItemFactura, ItemFacturaCreate, dict]):
                     "precio_venta": item["precio_venta"],
                     "id_moneda": item["id_moneda"],
                     "id_anexo": item.get("id_anexo"),
+                    "id_item_anexo": item.get("id_item_anexo"),
                 }
                 db_item = ItemFactura(**item_dict)
                 db.add(db_item)
