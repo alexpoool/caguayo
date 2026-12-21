@@ -86,6 +86,7 @@ export interface Etapa {
   valor: number;
   id_moneda?: number;
   pagada: boolean;
+  trabajo_concluido?: boolean;
   tipo_etapa?: 'TAREAS' | 'CERTIFICACIONES';
 }
 
