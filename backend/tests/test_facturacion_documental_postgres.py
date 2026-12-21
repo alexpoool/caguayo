@@ -89,3 +89,18 @@ def test_auditoria_documental_rechaza_update_y_delete(engine):
                 SET motivo = 'No debe permitirse'
                 WHERE id_auditoria = :id
             """), {"id": audit_id})
+
+
+def test_auditoria_documental_rechaza_delete(engine):
+    with pytest.raises(DBAPIError):
+        with engine.begin() as connection:
+            audit_id = connection.execute(sa.text("""
+                INSERT INTO auditoria_documental
+                    (entidad_tipo, entidad_id, evento, motivo)
+                VALUES ('TEST', -2, 'PRUEBA_APPEND_ONLY_DELETE', 'Prueba transaccional')
+                RETURNING id_auditoria
+            """)).scalar_one()
+            connection.execute(sa.text("""
+                DELETE FROM auditoria_documental
+                WHERE id_auditoria = :id
+            """), {"id": audit_id})
