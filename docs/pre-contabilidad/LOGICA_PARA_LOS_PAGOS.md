@@ -569,3 +569,20 @@ Esta decisión concreta la cardinalidad de los pagos dentro de la separación es
 12. En el historial de pagos de cada factura aparecen las devoluciones que afectan a esa factura. El importe mostrado en ese historial es únicamente el revertido de esa factura, aunque la devolución afecte a varias facturas. Se identifica el pago original, la razón, la fecha, el estado y las entregas.
 13. Las acciones de distribución, devolución parcial y anulación se gestionan desde la vista detalle del pago. En la lista general, seleccionar un pago abre su detalle.
 14. No se permite borrar ni modificar silenciosamente una devolución o entrega ya registrada. Cualquier corrección posterior debe conservar el registro original y dejar una traza de auditoría.
+
+
+## Estado técnico de la idempotencia de pagos y distribuciones
+
+La implementación en `pre-contabilidad` aplica las siguientes reglas:
+
+1. El frontend genera una clave UUID por cada operación lógica de registro y conserva esa clave mientras el formulario permanece abierto, incluidos los reintentos tras un error de comunicación. Al limpiar el formulario para iniciar una operación nueva, genera otra clave.
+2. El backend busca primero la clave de idempotencia antes de comprobar nuevamente los saldos. Si encuentra un pago creado por el mismo usuario y todos los datos del encabezado y de sus distribuciones coinciden, devuelve el pago existente sin repetir movimientos ni actualizar otra vez los saldos.
+3. Si la clave ya existe, pero el usuario o cualquier dato del pago/distribución difiere, la solicitud se rechaza con HTTP 409. La clave no puede reutilizarse para modificar una operación.
+4. Las claves de las distribuciones se derivan de la clave del pago y del identificador estable de la obligación cobrable (`clave_pago:id_factura_cobro`). No dependen del orden en que el frontend envíe las facturas.
+5. La creación del pago y todas sus distribuciones continúa siendo una única transacción. Las restricciones únicas existentes en PostgreSQL para `pago.clave_idempotencia` y `distribucion_pago.clave_idempotencia` protegen también frente a solicitudes simultáneas.
+6. Los endpoints de registro general y registro desde una factura utilizan el mismo comportamiento. El endpoint desde factura no debe rechazar un reintento por saldo agotado antes de consultar la clave: el primer intento pudo haber aplicado ya ese saldo.
+7. La referencia normalizada conserva su unicidad independiente. Una clave nueva no permite repetir una referencia de pago ya utilizada.
+
+Las distribuciones no tienen actualmente un endpoint independiente: se crean atómicamente junto con el pago. Por tanto, su idempotencia queda subordinada a la clave de la operación de pago, con una clave derivada individual para cada factura cobrable.
+
+Esta mejora utiliza las restricciones de unicidad ya existentes y no requiere una migración de base de datos.
