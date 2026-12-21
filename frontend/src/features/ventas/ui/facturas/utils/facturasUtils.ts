@@ -10,6 +10,7 @@ export interface SelectedProduct {
   precio_venta: number;
   id_moneda?: number;
   id_anexo?: number;
+  id_item_anexo?: number;
 }
 
 /**
@@ -114,6 +115,7 @@ export function prepararFacturaParaAPI(
       precio_venta: p.precio_venta,
       id_moneda: moneda,
       id_anexo: p.id_anexo,
+      id_item_anexo: p.id_item_anexo,
     })),
   };
 }
