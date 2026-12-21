@@ -211,6 +211,7 @@ def database_diagnostics(raw_url: str) -> list[str]:
             for table in sorted(KEY_TABLES):
                 lines.append(f"  {'PRESENTE' if table in table_set else 'FALTA'}: {table}")
 
+            columns_by_table = {}
             for table in sorted(KEY_TABLES & table_set):
                 cur.execute("""
                     SELECT column_name, data_type, is_nullable
@@ -219,10 +220,31 @@ def database_diagnostics(raw_url: str) -> list[str]:
                     ORDER BY ordinal_position
                 """, (table,))
                 cols = cur.fetchall()
+                columns_by_table[table] = {row[0] for row in cols}
                 lines.append(f"Columnas {table}: " + ", ".join(
                     f"{name}:{dtype}{' NULL' if nullable == 'YES' else ''}"
                     for name, dtype, nullable in cols
                 ))
+
+            required_columns = {
+                "etapas": {"trabajo_concluido"},
+                "factura_servicio": {"id_oferta", "id_oferta_version", "id_prefactura_origen"},
+                "items_oferta": {"id_tarea_etapa_origen"},
+                "items_factura_servicio": {"id_tarea_etapa_origen"},
+                "oferta_version": {"id_oferta", "numero_version"},
+                "items_oferta_version": {"id_oferta_version"},
+                "auditoria_documental": {"entidad_tipo", "entidad_id", "evento", "motivo"},
+            }
+            lines.append("Comprobación de columnas requeridas:")
+            for table, required in required_columns.items():
+                if table not in table_set:
+                    lines.append(f"  NO VERIFICABLE: falta la tabla {table}")
+                    continue
+                missing = sorted(required - columns_by_table.get(table, set()))
+                lines.append(
+                    f"  {'OK' if not missing else 'FALTA'}: {table}"
+                    + (f" — columnas ausentes: {', '.join(missing)}" if missing else "")
+                )
 
             if "alembic_version" in table_set:
                 cur.execute("SELECT version_num FROM alembic_version ORDER BY version_num")
@@ -236,7 +258,15 @@ def database_diagnostics(raw_url: str) -> list[str]:
                 lines.append("Heads detectadas en el código local: " + (", ".join(heads) if heads else "(no calculadas)"))
                 lines.append(f"Revisiones locales detectadas: {len(graph)}")
                 unknown = sorted(set(applied) - set(graph))
+                unapplied = sorted(set(graph) - set(applied))
                 lines.append("Revisiones en BD no presentes en el código: " + (", ".join(unknown) if unknown else "ninguna"))
+                lines.append(f"Revisiones del código aún no aplicadas: {len(unapplied)}")
+                if unapplied:
+                    lines.append("Primeras revisiones pendientes: " + ", ".join(unapplied[:30]))
+                if heads and set(heads).issubset(set(applied)):
+                    lines.append("ESTADO ALEMBIC: la BD contiene todas las heads locales.")
+                else:
+                    lines.append("ESTADO ALEMBIC: la BD no está en todas las heads locales o la tabla está incompleta.")
                 if parse_errors:
                     lines.append("Avisos leyendo revisiones: " + " | ".join(parse_errors))
             else:
@@ -258,6 +288,9 @@ def database_diagnostics(raw_url: str) -> list[str]:
             indexes = cur.fetchall()
             lines.append("Índices de tablas documentales:")
             lines.extend(f"  {table}.{name}: {definition}" for table, name, definition in indexes)
+            index_names = {row[1] for row in indexes}
+            for expected in ("uq_factura_servicio_oferta_emitida",):
+                lines.append(f"  {'OK' if expected in index_names else 'FALTA'} índice requerido: {expected}")
 
             cur.execute("""
                 SELECT c.relname AS table_name, t.tgname
@@ -268,10 +301,17 @@ def database_diagnostics(raw_url: str) -> list[str]:
                 ORDER BY c.relname, t.tgname
             """)
             triggers = cur.fetchall()
+            trigger_names = {row[1] for row in triggers}
             lines.append("Triggers de usuario: " + (
                 ", ".join(f"{table}.{trigger}" for table, trigger in triggers)
                 if triggers else "(ninguno)"
             ))
+            for expected in (
+                "trg_oferta_version_append_only",
+                "trg_items_oferta_version_append_only",
+                "trg_auditoria_documental_append_only",
+            ):
+                lines.append(f"  {'OK' if expected in trigger_names else 'FALTA'} trigger requerido: {expected}")
     except Exception as exc:
         lines.append(f"ERROR consultando el catálogo PostgreSQL: {type(exc).__name__}: {exc}")
     finally:
