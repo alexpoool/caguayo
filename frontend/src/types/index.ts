@@ -36,6 +36,8 @@ export interface Productos {
   stock?: number;
   id_anexo?: number;
   id_item_anexo?: number;
+  id_dependencia?: number;
+  nombre_dependencia?: string;
   nombre_anexo?: string;
 
   subcategoria?: Subcategorias;
