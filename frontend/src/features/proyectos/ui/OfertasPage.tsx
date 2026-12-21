@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { CasosUsoProyectos } from '../application/casos-uso';
+import type { AuditoriaDocumental } from '@/types/servicio';
 import { useAuth } from '@/shared/ui/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label, DateInput, Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, ConfirmModal, ModalOverlay, FormModal,
