@@ -811,7 +811,10 @@ class FacturaService:
         movimientos de venta pendientes con la dependencia del usuario que
         aprueba. La fila, sus items y sus pagos se conservan.
         """
-        factura = await factura_repo.get_by_id_with_details(db, id)
+        stmt_factura = select(Factura).where(Factura.id_factura == id)
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_factura = stmt_factura.with_for_update()
+        factura = (await db.exec(stmt_factura)).first()
         if not factura:
             return None
         if factura.estado == "ANULADA":
@@ -902,7 +905,10 @@ class FacturaService:
         db: AsyncSession, id: int, data: FacturaUpdate
     ) -> FacturaReadWithDetails:
         data_dict = data.model_dump(exclude_none=True)
-        factura = await factura_repo.get(db, id)
+        stmt_factura = select(Factura).where(Factura.id_factura == id)
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_factura = stmt_factura.with_for_update()
+        factura = (await db.exec(stmt_factura)).first()
         if not factura:
             return None
 
@@ -983,7 +989,10 @@ class FacturaService:
         revierten (igual que el borrado físico anterior) para que no queden
         vendidos productos de una factura eliminada.
         """
-        factura = await factura_repo.get(db, id)
+        stmt_factura = select(Factura).where(Factura.id_factura == id)
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_factura = stmt_factura.with_for_update()
+        factura = (await db.exec(stmt_factura)).first()
         if not factura:
             return False
         from src.models import ProductosEnLiquidacion
@@ -1358,7 +1367,12 @@ class VentaEfectivoService:
 
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
-        venta = await venta_efectivo_repo.get(db, id)
+        stmt_venta = select(VentaEfectivo).where(
+            VentaEfectivo.id_venta_efectivo == id
+        )
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_venta = stmt_venta.with_for_update()
+        venta = (await db.exec(stmt_venta)).first()
         if not venta:
             return False
 
