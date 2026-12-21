@@ -12,7 +12,7 @@ export interface SelectedProduct {
   id_item_anexo?: number;
   nombre_anexo?: string;
   stock_disponible?: number;
-  precios?: { id_moneda: number; precio_venta: number; precio_compra?: number }[];
+  precios?: { id_moneda: number; precio_venta: number | null; precio_compra: number | null }[];
 }
 
 export function useProductSelection() {
