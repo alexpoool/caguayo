@@ -87,7 +87,8 @@ async def actualizar_compra(
         await verify_auth(authorization, db)
         return await CompraService.update(db, id_compra, update_data)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        status_code = 404 if "no encontrada" in str(e).lower() else 409
+        raise HTTPException(status_code=status_code, detail=str(e))
     except HTTPException:
         raise
     except Exception:
@@ -107,8 +108,7 @@ async def eliminar_compra(
         await CompraService.delete(db, id_compra)
         return None
     except ValueError as e:
-        status_code = 404 if "no encontrada" in str(e).lower() else 409
-        raise HTTPException(status_code=status_code, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e))
     except HTTPException:
         raise
     except IntegrityError:
