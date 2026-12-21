@@ -17,11 +17,24 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "dependencia",
-        sa.Column("denominacion", sa.String(length=3), nullable=False, server_default=""),
-    )
+    inspector = sa.inspect(op.get_bind())
+    if "denominacion" not in {
+        column["name"] for column in inspector.get_columns("dependencia")
+    }:
+        op.add_column(
+            "dependencia",
+            sa.Column(
+                "denominacion",
+                sa.String(length=3),
+                nullable=False,
+                server_default="",
+            ),
+        )
 
 
 def downgrade() -> None:
-    op.drop_column("dependencia", "denominacion")
+    inspector = sa.inspect(op.get_bind())
+    if "denominacion" in {
+        column["name"] for column in inspector.get_columns("dependencia")
+    }:
+        op.drop_column("dependencia", "denominacion")
