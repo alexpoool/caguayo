@@ -6,7 +6,7 @@ from src.models.facturacion_documental import (
     AuditoriaDocumental,
     ItemOfertaVersion,
 )
-from src.models.servicio import FacturaServicio, ItemFacturaServicio
+from src.models.servicio import FacturaServicio, ItemFacturaServicio, ItemOferta
 
 
 def test_modelos_documentales_registrados_en_metadata():
@@ -40,6 +40,16 @@ def test_factura_servicio_tiene_vinculos_documentales_y_unicidad():
     )
     assert indice.unique
     assert "id_oferta" in [column.name for column in indice.columns]
+
+
+def test_partida_oferta_conserva_referencia_historica_sin_fk_destructiva():
+    tabla = ItemOferta.__table__
+    assert tabla.c.id_tarea_etapa.nullable
+    assert "id_tarea_etapa_origen" in tabla.c
+    assert not any(
+        fk.parent.name == "id_tarea_etapa_origen"
+        for fk in tabla.foreign_keys
+    )
 
 
 def test_partida_factura_no_depende_de_la_tarea_para_conservarse():
