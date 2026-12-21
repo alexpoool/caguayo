@@ -17,6 +17,7 @@ from src.dto.ventas_dto import (
 )
 from src.repository.ventas_clientes_repo import ventas_repo, detalle_venta_repo
 from src.core.exceptions import BusinessLogicError
+from src.services.documento_stock_service import registrar_lineas_en_stock
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +79,9 @@ class VentaService:
                     id_venta=venta.id_venta,
                     id_producto=detalle_data.id_producto,
                     cantidad=detalle_data.cantidad,
+                    id_dependencia=detalle_data.id_dependencia,
+                    id_anexo=detalle_data.id_anexo,
+                    id_item_anexo=detalle_data.id_item_anexo,
                     precio_unitario=detalle_data.precio_unitario,
                     subtotal=subtotal,
                 )
@@ -165,6 +169,7 @@ class VentaService:
                 raise ValueError(f"Venta con ID {id_venta} no encontrada")
 
             # Validar transiciones de estado
+            estado_anterior = venta.estado
             new_estado = update_data.estado if hasattr(update_data, "estado") and update_data.estado else None
             if new_estado and new_estado != venta.estado:
                 permitidos = TRANSICIONES_VENTA_VALIDAS.get(venta.estado, [])
@@ -178,6 +183,19 @@ class VentaService:
             for field, value in update_dict.items():
                 if value is not None and hasattr(venta, field):
                     setattr(venta, field, value)
+
+            # Al completar la venta, cada línea descuenta exclusivamente
+            # del origen y dependencia seleccionados, sin FIFO.
+            if estado_anterior != "COMPLETADA" and venta.estado == "COMPLETADA":
+                detalles = await detalle_venta_repo.get_by_venta(db, id_venta)
+                await registrar_lineas_en_stock(
+                    db,
+                    detalles=detalles,
+                    tipo="venta",
+                    id_cliente=venta.id_cliente,
+                    fecha=venta.fecha,
+                    codigo_documento=f"VENTA-{venta.id_venta}",
+                )
 
             venta.fecha_actualizacion = datetime.now(timezone.utc).replace(tzinfo=None)
             db.add(venta)
