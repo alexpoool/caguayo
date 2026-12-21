@@ -1773,147 +1773,112 @@ certificacion_service = CertificacionService()
 class OfertaServicioService:
     @staticmethod
     async def create(
-        db: AsyncSession, data: OfertaCreate, denominacion: Optional[str] = None
+        db: AsyncSession, data: OfertaCreate, denominacion: Optional[str] = None,
+        id_usuario: Optional[int] = None,
     ) -> OfertaRead:
-        etapa = None
-        if data.id_etapa:
-            etapa = await etapa_repo.get(db, data.id_etapa)
-            if etapa and etapa.tipo_etapa == "CERTIFICACIONES":
-                stmt = select(Certificacion).where(
-                    Certificacion.id_etapa == etapa.id_etapa
-                )
-                result = await db.exec(stmt)
-                existing_certs = result.all()
-                if not existing_certs:
-                    raise Exception(
-                        "No hay certificaciones registradas para esta etapa"
-                    )
-                if not data.id_certificacion:
-                    raise Exception(
-                        "Para ofertas de etapas de certificaciones debe seleccionar una certificación"
-                    )
-            elif etapa:
-                tareas = await tarea_etapa_repo.get_by_etapa(db, etapa.id_etapa)
-                if not tareas:
-                    raise Exception("No hay tareas registradas para esta etapa")
-
-        if data.id_certificacion:
-            stmt = select(Certificacion).where(
-                Certificacion.id_certificacion == data.id_certificacion
-            )
-            result = await db.exec(stmt)
-            certificacion = result.first()
-
-            if not certificacion:
-                raise Exception("La certificación seleccionada no existe")
-
-            if certificacion.facturado:
-                raise Exception("La certificación ya está facturada")
-
-        data.codigo_oferta = None
-        if data.estado is None:
-            data.estado = "PENDIENTE"
-        tareas_seleccionadas = data.tareas_seleccionadas or []
-        data.tareas_seleccionadas = None
-        tarea_modifiers = data.tarea_modifiers or {}
-        data.tarea_modifiers = None
-        certificacion_ajuste_porciento = data.ajuste_porciento
-        data.ajuste_porciento = None
-        certificacion_ajuste_valor = data.ajuste_valor
-        data.ajuste_valor = None
-
-        if data.id_certificacion:
-            data.importe = certificacion.a_cobrar
-        else:
-            importe_total = Decimal("0")
-            if tareas_seleccionadas:
+        try:
+            etapa = None
+            if data.id_etapa:
+                etapa = await etapa_repo.get(db, data.id_etapa)
+                if not etapa:
+                    raise BusinessLogicError("La etapa seleccionada no existe.")
+                if etapa.tipo_etapa == "CERTIFICACIONES":
+                    certificaciones = (await db.exec(
+                        select(Certificacion).where(Certificacion.id_etapa == etapa.id_etapa)
+                    )).all()
+                    if not certificaciones:
+                        raise BusinessLogicError("No hay certificaciones registradas para esta etapa.")
+                    if not data.id_certificacion:
+                        raise BusinessLogicError("Debe seleccionar una certificación para esta etapa.")
+                else:
+                    tareas = await tarea_etapa_repo.get_by_etapa(db, etapa.id_etapa)
+                    if not tareas:
+                        raise BusinessLogicError("No hay tareas registradas para esta etapa.")
+            certificacion = None
+            if data.id_certificacion:
+                certificacion = await db.get(Certificacion, data.id_certificacion)
+                if not certificacion:
+                    raise BusinessLogicError("La certificación seleccionada no existe.")
+                if certificacion.facturado:
+                    raise BusinessLogicError("La certificación ya está facturada.")
+            tareas_seleccionadas = data.tareas_seleccionadas or []
+            modificadores = data.tarea_modifiers or {}
+            if data.id_certificacion:
+                importe = Decimal(str(certificacion.a_cobrar or 0))
+            else:
+                importe = Decimal("0.00")
                 for tarea_id in tareas_seleccionadas:
                     tarea = await tarea_etapa_repo.get(db, tarea_id)
-                    if tarea:
-                        modifier = tarea_modifiers.get(str(tarea_id))
-                        if modifier:
-                            cant = Decimal(str(modifier.get("cantidad", 0)))
-                            prec = Decimal(str(modifier.get("precio", 0)))
-                        else:
-                            cant = tarea.cantidad or Decimal("0")
-                            prec = tarea.precio_ajustado or Decimal("0")
-                        importe_total += cant * prec
-            data.importe = importe_total
-
-        if etapa and data.importe > etapa.valor:
-            raise BusinessLogicError(
-                f"El importe de la oferta ({data.importe:.2f}) no puede ser mayor al valor de la etapa ({etapa.valor:.2f})"
+                    if not tarea:
+                        raise BusinessLogicError(f"La tarea {tarea_id} no existe.")
+                    if data.id_etapa and tarea.id_etapa != data.id_etapa:
+                        raise BusinessLogicError("Todas las partidas deben pertenecer a la etapa de la oferta.")
+                    modifier = modificadores.get(str(tarea_id)) or {}
+                    cantidad = Decimal(str(modifier.get("cantidad", tarea.cantidad or 0)))
+                    precio = Decimal(str(modifier.get("precio", tarea.precio_ajustado or 0)))
+                    importe += cantidad * precio
+            if etapa and importe > etapa.valor:
+                raise BusinessLogicError("El importe de la oferta supera el valor de la etapa.")
+            if etapa and not data.id_certificacion:
+                total_ofertas = await oferta_repo.get_total_importe_by_etapa(db, etapa.id_etapa)
+                if total_ofertas + importe > etapa.valor:
+                    raise BusinessLogicError(
+                        f"El total de ofertas ({total_ofertas + importe:.2f}) excedería el valor de la etapa ({etapa.valor:.2f})."
+                    )
+            valores = data.model_dump(exclude={
+                "tareas_seleccionadas", "tarea_modifiers",
+                "ajuste_porciento", "ajuste_valor",
+            })
+            valores["codigo_oferta"] = None
+            valores["importe"] = importe
+            valores["estado"] = valores.get("estado") or "PENDIENTE"
+            if id_usuario is not None:
+                valores["id_usuario"] = id_usuario
+            oferta = Oferta(**valores)
+            db.add(oferta)
+            await db.flush()
+            oferta.codigo_oferta = generar_codigo(
+                denominacion or "", datetime.now().year, oferta.id_oferta
             )
-
-        if etapa and not data.id_certificacion:
-            total_ofertas = await oferta_repo.get_total_importe_by_etapa(
-                db, etapa.id_etapa
-            )
-            if total_ofertas + data.importe > etapa.valor:
-                raise BusinessLogicError(
-                    f"El total de ofertas en la etapa ({total_ofertas + data.importe:.2f}) "
-                    f"excedería el valor de la etapa ({etapa.valor:.2f}). "
-                    f"Ya existen ofertas por {total_ofertas:.2f}."
-                )
-
-        oferta = await oferta_repo.create(db, obj_in=data)
-        await db.flush()
-        oferta.codigo_oferta = generar_codigo(
-            denominacion or "", datetime.now().year, oferta.id_oferta
-        )
-        db.add(oferta)
-        await db.commit()
-
-        oferta = await oferta_repo.get(db, oferta.id_oferta)
-
-        if data.id_certificacion and (
-            certificacion_ajuste_porciento is not None
-            or certificacion_ajuste_valor is not None
-        ):
-            stmt = select(Certificacion).where(
-                Certificacion.id_certificacion == data.id_certificacion
-            )
-            result = await db.exec(stmt)
-            cert = result.first()
-            if cert:
-                if certificacion_ajuste_porciento is not None:
-                    cert.ajuste_porciento = certificacion_ajuste_porciento
-                if certificacion_ajuste_valor is not None:
-                    cert.ajuste_valor = certificacion_ajuste_valor
-                await db.commit()
-                await db.refresh(cert)
-
-        if tareas_seleccionadas:
             for tarea_id in tareas_seleccionadas:
                 tarea = await tarea_etapa_repo.get(db, tarea_id)
-                if tarea:
-                    modifier = tarea_modifiers.get(str(tarea_id))
-                    if modifier:
-                        cant = Decimal(str(modifier.get("cantidad", 0)))
-                        prec = Decimal(str(modifier.get("precio", 0)))
-                        ajuste_pct = Decimal(str(modifier.get("ajuste_porciento", 0)))
-                        ajuste_val = Decimal(str(modifier.get("ajuste_valor", 0)))
-                    else:
-                        cant = tarea.cantidad or Decimal("0")
-                        prec = tarea.precio_ajustado or Decimal("0")
-                        ajuste_pct = Decimal("0.00")
-                        ajuste_val = Decimal("0.00")
-                    item_data = ItemOfertaCreate(
-                        id_oferta=oferta.id_oferta,
-                        id_tarea_etapa=tarea_id,
-                        codigo_extendido=tarea.codigo_extendido,
-                        concepto=tarea.concepto_modificado,
-                        unidad_medida=tarea.unidad_medida,
-                        cantidad=cant,
-                        precio=prec,
-                        ajuste_porciento=ajuste_pct,
-                        ajuste_valor=ajuste_val,
-                    )
-                    await item_oferta_repo.create(db, obj_in=item_data)
-
+                modifier = modificadores.get(str(tarea_id)) or {}
+                cantidad = Decimal(str(modifier.get("cantidad", tarea.cantidad or 0)))
+                precio = Decimal(str(modifier.get("precio", tarea.precio_ajustado or 0)))
+                db.add(ItemOferta(
+                    id_oferta=oferta.id_oferta,
+                    id_tarea_etapa=tarea_id,
+                    codigo_extendido=tarea.codigo_extendido,
+                    concepto=tarea.concepto_modificado,
+                    unidad_medida=tarea.unidad_medida,
+                    cantidad=cantidad,
+                    precio=precio,
+                    ajuste_porciento=Decimal(str(modifier.get("ajuste_porciento", 0))),
+                    ajuste_valor=Decimal(str(modifier.get("ajuste_valor", 0))),
+                ))
+            if certificacion and (
+                data.ajuste_porciento is not None or data.ajuste_valor is not None
+            ):
+                if data.ajuste_porciento is not None:
+                    certificacion.ajuste_porciento = data.ajuste_porciento
+                if data.ajuste_valor is not None:
+                    certificacion.ajuste_valor = data.ajuste_valor
+                db.add(certificacion)
+            await db.flush()
+            items = await item_oferta_repo.get_by_oferta(db, oferta.id_oferta)
+            _auditar_documento(
+                db, "OFERTA", oferta.id_oferta, "OFERTA_CREADA",
+                id_usuario or oferta.id_usuario, "Creación de oferta",
+                None,
+                {"documento": oferta.model_dump(),
+                 "items": [item.model_dump() for item in items]},
+            )
             await db.commit()
-
-        return OfertaRead(**oferta.model_dump())
+            await db.refresh(oferta)
+            return OfertaRead(**oferta.model_dump())
+        except Exception:
+            await db.rollback()
+            raise
 
     @staticmethod
     async def get_all(
