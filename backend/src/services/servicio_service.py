@@ -1051,6 +1051,8 @@ class FacturaServicioService:
             )).first()
             if not factura:
                 return False
+            if factura.estado in {"CANCELADA", "ANULADA"}:
+                raise BusinessLogicError("El documento ya está cancelado o anulado.")
             if factura.estado in {"EMITIDA", "APROBADA", "CONVERTIDA", "PENDIENTE"}:
                 if factura.tipo == "PREFACTURA":
                     convertida = (await db.exec(
