@@ -775,11 +775,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
                       icon={<Printer className="h-4 w-4" />}
                       onClick={() => handlePrintDirect(item)}
                     />
-                    <IconButton
-                      label="Editar factura"
-                      icon={<Edit className="h-4 w-4" />}
-                      onClick={() => openForm(item)}
-                    />
+
                     <IconButton
                       label="Anular factura"
                       icon={<Trash2 className="h-4 w-4" />}
@@ -916,15 +912,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
                           >
                             <Printer className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openForm(item)}
-                            className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
-                            title="Editar"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
+
                           <Button
                             variant="ghost"
                             size="icon"
