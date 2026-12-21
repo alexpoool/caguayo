@@ -640,59 +640,66 @@ class MovimientoService:
         return [p for p in productos_dict.values() if p["cantidad"] > 0]
 
     @staticmethod
+    @staticmethod
     async def get_productos_con_stock_item_anexo(db: AsyncSession) -> List[dict]:
-        """Obtener productos con stock desde item_anexo.
-        Retorna cada item_anexo como opción individual con stock > 0,
-        incluyendo precios, moneda y origen (anexo/convenio).
+        """List each positive stock origin as a selectable sale line.
+
+        Quantities come only from unified stock. Commercial item metadata is
+        optional; internal-company stock rows have no item_anexo.
         """
         from sqlalchemy import text
 
         query = text("""
             SELECT
-                ia.id_item_anexo,
-                ia.id_producto,
+                s.id_item_anexo,
+                s.id_producto,
                 p.nombre,
-                ia.codigo,
+                COALESCE(ia.codigo, p.codigo) AS codigo,
                 p.descripcion,
-                (ia.entrada - ia.vendido) AS stock,
-                ia.precio_compra,
-                ia.precio_venta,
-                ia.id_moneda,
+                s.cantidad AS stock,
+                COALESCE(ia.precio_compra, p.precio_compra) AS precio_compra,
+                COALESCE(ia.precio_venta, p.precio_venta) AS precio_venta,
+                COALESCE(ia.id_moneda, p.moneda_venta) AS id_moneda,
                 m.simbolo AS moneda_simbolo,
                 m.denominacion AS moneda_nombre,
-                ia.id_anexo,
+                s.id_anexo,
+                a.nombre_anexo,
                 a.id_convenio,
                 ia.entrada,
                 ia.vendido
-            FROM item_anexo ia
-            JOIN productos p ON ia.id_producto = p.id_producto
-            JOIN anexo a ON ia.id_anexo = a.id_anexo
-            JOIN moneda m ON ia.id_moneda = m.id_moneda
-            WHERE (ia.entrada - ia.vendido) > 0
-              AND ia.a_vender = TRUE
-            ORDER BY p.nombre
+            FROM stock s
+            JOIN productos p ON p.id_producto = s.id_producto
+            JOIN anexo a ON a.id_anexo = s.id_anexo
+            LEFT JOIN item_anexo ia
+              ON ia.id_item_anexo = s.id_item_anexo
+             AND ia.id_producto = s.id_producto
+             AND ia.id_anexo = s.id_anexo
+            LEFT JOIN moneda m
+              ON m.id_moneda = COALESCE(ia.id_moneda, p.moneda_venta)
+            WHERE s.cantidad > 0
+              AND (s.id_item_anexo IS NULL OR ia.a_vender = TRUE)
+            ORDER BY p.nombre, a.id_anexo, s.id_item_anexo
         """)
         result = await db.exec(query)
         rows = result.mappings().all()
 
-        # Load alternative prices for all items
-        precios_query = text("""
-            SELECT id_item_anexo, id_moneda, precio_venta, precio_compra
-            FROM precio_item_anexo
-        """)
-        precios_result = await db.exec(precios_query)
-        precios_rows = precios_result.mappings().all()
-
         precios_by_item: Dict[int, List[dict]] = {}
-        for pr in precios_rows:
-            item_id = pr.id_item_anexo
-            if item_id not in precios_by_item:
-                precios_by_item[item_id] = []
-            precios_by_item[item_id].append({
-                "id_moneda": pr.id_moneda,
-                "precio_venta": float(pr.precio_venta) if pr.precio_venta else None,
-                "precio_compra": float(pr.precio_compra) if pr.precio_compra else None,
-            })
+        item_ids = [r.id_item_anexo for r in rows if r.id_item_anexo is not None]
+        if item_ids:
+            precios_query = text("""
+                SELECT id_item_anexo, id_moneda, precio_venta, precio_compra
+                FROM precio_item_anexo
+                WHERE id_item_anexo = ANY(:item_ids)
+            """)
+            precios_result = await db.exec(
+                precios_query, params={"item_ids": item_ids}
+            )
+            for pr in precios_result.mappings().all():
+                precios_by_item.setdefault(pr.id_item_anexo, []).append({
+                    "id_moneda": pr.id_moneda,
+                    "precio_venta": float(pr.precio_venta) if pr.precio_venta is not None else None,
+                    "precio_compra": float(pr.precio_compra) if pr.precio_compra is not None else None,
+                })
 
         return [
             {
@@ -701,13 +708,14 @@ class MovimientoService:
                 "nombre": r.nombre,
                 "codigo": r.codigo,
                 "descripcion": r.descripcion,
-                "cantidad": r.stock,
-                "precio_compra": float(r.precio_compra) if r.precio_compra else None,
-                "precio_venta": float(r.precio_venta) if r.precio_venta else None,
+                "cantidad": float(r.stock),
+                "precio_compra": float(r.precio_compra) if r.precio_compra is not None else None,
+                "precio_venta": float(r.precio_venta) if r.precio_venta is not None else None,
                 "id_moneda": r.id_moneda,
                 "moneda_simbolo": r.moneda_simbolo,
                 "moneda_nombre": r.moneda_nombre,
                 "id_anexo": r.id_anexo,
+                "nombre_anexo": r.nombre_anexo,
                 "id_convenio": r.id_convenio,
                 "precios": precios_by_item.get(r.id_item_anexo, []),
             }
