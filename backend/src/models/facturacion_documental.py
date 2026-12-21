@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, JSON, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, JSON, Numeric, String, Text, UniqueConstraint, event, text
 from sqlmodel import Field, SQLModel
 
 
@@ -59,3 +59,27 @@ class AuditoriaDocumental(SQLModel, table=True):
     valores_anteriores: Optional[dict] = Field(default=None, sa_column=Column(JSON))
     valores_nuevos: Optional[dict] = Field(default=None, sa_column=Column(JSON))
     creado_en: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), sa_column=Column(DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")))
+
+def _proteger_auditoria_append_only(target, connection, **kwargs):
+    if connection.dialect.name != "postgresql":
+        return
+    connection.execute(text("""
+        CREATE OR REPLACE FUNCTION impedir_mutacion_auditoria_documental()
+        RETURNS trigger AS $$
+        BEGIN
+            RAISE EXCEPTION 'auditoria_documental es append-only';
+        END;
+        $$ LANGUAGE plpgsql
+    """))
+    connection.execute(text("""
+        DROP TRIGGER IF EXISTS trg_auditoria_documental_append_only
+        ON auditoria_documental
+    """))
+    connection.execute(text("""
+        CREATE TRIGGER trg_auditoria_documental_append_only
+        BEFORE UPDATE OR DELETE ON auditoria_documental
+        FOR EACH ROW EXECUTE FUNCTION impedir_mutacion_auditoria_documental()
+    """))
+
+
+event.listen(AuditoriaDocumental.__table__, "after_create", _proteger_auditoria_append_only)
