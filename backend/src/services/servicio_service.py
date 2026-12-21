@@ -573,13 +573,6 @@ class TareaEtapaService:
                 .where(ItemFacturaServicio.id_tarea_etapa == id)
             )
         ).one() or 0
-        en_ofertas = (
-            await db.exec(
-                select(func.count())
-                .select_from(ItemOferta)
-                .where(ItemOferta.id_tarea_etapa == id)
-            )
-        ).one() or 0
         if tarea.facturada and not en_facturas:
             raise BusinessLogicError(
                 "No se puede eliminar: la tarea está marcada como facturada, "
