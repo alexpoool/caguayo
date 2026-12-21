@@ -298,7 +298,8 @@ export interface OfertaUpdate {
 export interface ItemOferta {
   id_item_oferta: number;
   id_oferta: number;
-  id_tarea_etapa: number;
+  id_tarea_etapa?: number | null;
+  id_tarea_etapa_origen?: number | null;
   codigo_extendido?: string;
   concepto?: string;
   unidad_medida?: string;
