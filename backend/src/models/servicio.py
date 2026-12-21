@@ -80,6 +80,7 @@ class Etapa(SQLModel, table=True):
     valor: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     pagada: bool = Field(default=False)
+    trabajo_concluido: bool = Field(default=False)
     tipo_etapa: Optional[str] = Field(default="TAREAS", max_length=20)
 
     proyecto: "ProyectoServicio" = Relationship(back_populates="etapas")
