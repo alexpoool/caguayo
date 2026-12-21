@@ -698,6 +698,8 @@ class MovimientoService:
                 m.simbolo AS moneda_simbolo,
                 m.denominacion AS moneda_nombre,
                 s.id_anexo,
+                s.id_dependencia,
+                d.nombre AS nombre_dependencia,
                 a.nombre_anexo,
                 a.id_convenio,
                 ia.entrada,
@@ -705,6 +707,7 @@ class MovimientoService:
             FROM stock s
             JOIN productos p ON p.id_producto = s.id_producto
             JOIN anexo a ON a.id_anexo = s.id_anexo
+            JOIN dependencia d ON d.id_dependencia = s.id_dependencia
             LEFT JOIN item_anexo ia
               ON ia.id_item_anexo = s.id_item_anexo
              AND ia.id_producto = s.id_producto
@@ -750,6 +753,8 @@ class MovimientoService:
                 "moneda_simbolo": r.moneda_simbolo,
                 "moneda_nombre": r.moneda_nombre,
                 "id_anexo": r.id_anexo,
+                "id_dependencia": r.id_dependencia,
+                "nombre_dependencia": r.nombre_dependencia,
                 "nombre_anexo": r.nombre_anexo,
                 "id_convenio": r.id_convenio,
                 "precios": precios_by_item.get(r.id_item_anexo, []),
