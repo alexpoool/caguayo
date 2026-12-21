@@ -66,9 +66,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # El downgrade elimina únicamente los elementos que esta revisión pudo
-    # haber incorporado; en esquemas que ya traían columnas desde una revisión
-    # anterior no debe borrar esas columnas compartidas.
+    # host, puerto y base_datos también forman parte del esquema creado por
+    # 26bae45686ea; no se eliminan aquí porque no pertenecen exclusivamente
+    # a esta revisión. La tabla sesion sí se revierte junto con sus campos
+    # auxiliares cuando se hace downgrade de esta revisión.
     if sa.inspect(op.get_bind()).has_table("sesion"):
         op.drop_table("sesion")
 
@@ -76,6 +77,6 @@ def downgrade() -> None:
         columna["name"]
         for columna in sa.inspect(op.get_bind()).get_columns("dependencia")
     }
-    for nombre in ("base_datos", "contrasenia", "usuario", "puerto", "host"):
+    for nombre in ("contrasenia", "usuario"):
         if nombre in columnas:
             op.drop_column("dependencia", nombre)
