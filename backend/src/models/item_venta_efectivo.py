@@ -30,6 +30,7 @@ class ItemVentaEfectivo(SQLModel, table=True):
     id_anexo: Optional[int] = Field(
         default=None, foreign_key="anexo.id_anexo", nullable=True
     )
+    id_item_anexo: Optional[int] = Field(default=None)
 
     venta_efectivo: "VentaEfectivo" = Relationship(
         back_populates="items_venta_efectivo"
