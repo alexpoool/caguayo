@@ -171,6 +171,7 @@ def downgrade() -> None:
         "items_oferta", "tareas_etapa",
         ["id_tarea_etapa"], ["id_tarea_etapa"], ondelete="CASCADE",
     )
+    op.drop_column("items_oferta", "id_tarea_etapa_origen")
     op.drop_index("uq_factura_servicio_oferta_emitida", table_name="factura_servicio")
     op.drop_constraint("fk_items_factura_servicio_tarea_etapa", "items_factura_servicio", type_="foreignkey")
     bind = op.get_bind()
