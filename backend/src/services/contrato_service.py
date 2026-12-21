@@ -992,6 +992,7 @@ async def map_venta_efectivo_to_read(
                 id_moneda=item.id_moneda,
                 codigo=item.codigo,
                 id_anexo=item.id_anexo,
+                id_item_anexo=item.id_item_anexo,
                 producto=ProductoSimpleRead(
                     id_producto=item.producto.id_producto,
                     codigo=item.producto.codigo,
