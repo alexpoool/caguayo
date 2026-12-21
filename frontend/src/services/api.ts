@@ -905,7 +905,7 @@ export const ofertasService = {
   },
   async confirmarOferta(id: number, tipo: 'FACTURA' | 'PREFACTURA' = 'FACTURA'): Promise<FacturaServicio> {
     return apiClient.post<FacturaServicio>(`/ofertas/${id}/confirmar`, { tipo });
-  }
+  },
   async aceptarOferta(id: number, motivo?: string): Promise<Oferta> {
     const query = motivo ? `?motivo=${encodeURIComponent(motivo)}` : '';
     return apiClient.post<Oferta>(`/ofertas/${id}/aceptar${query}`, {});
