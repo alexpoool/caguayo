@@ -2000,9 +2000,9 @@ class OfertaServicioService:
         )).first()
         if not oferta:
             return False
-        if oferta.estado in {"ACEPTADA", "CONFIRMADA", "FACTURADA", "RECHAZADA"}:
+        if oferta.estado in {"CONFIRMADA", "FACTURADA", "RECHAZADA"}:
             raise BusinessLogicError(
-                "Una oferta aceptada o facturada no se puede eliminar ni cancelar desde esta operación; requiere un procedimiento documental formal."
+                "Una oferta confirmada, facturada o rechazada no se puede cancelar desde esta operación."
             )
         documentos = (await db.exec(
             select(func.count()).select_from(FacturaServicio)
