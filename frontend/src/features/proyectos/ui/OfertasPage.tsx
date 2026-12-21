@@ -1515,9 +1515,9 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   <p className="text-xs text-amber-600 uppercase tracking-wider mb-1">Importe Total</p>
                   <p className="font-bold text-amber-900 text-xl">{getMonedaSymbol(detailModal.item.id_moneda)} {formatCifra(detailModal.item.importe)}</p>
                 </div>
-                <div className={`p-4 rounded-xl border ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado) ? 'bg-green-50 border-green-100' : 'bg-amber-50 border-amber-100'}`}>
-                  <p className={`text-xs uppercase tracking-wider mb-1 ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado) ? 'text-green-600' : 'text-amber-600'}`}>Estado</p>
-                  <p className={`font-bold text-xl ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado) ? 'text-green-700' : 'text-amber-700'}`}>{['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado) ? 'Confirmada' : 'Pendiente'}</p>
+                <div className={`p-4 rounded-xl border ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'bg-green-50 border-green-100' : 'bg-amber-50 border-amber-100'}`}>
+                  <p className={`text-xs uppercase tracking-wider mb-1 ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'text-green-600' : 'text-amber-600'}`}>Estado</p>
+                  <p className={`font-bold text-xl ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'text-green-700' : 'text-amber-700'}`}>{['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'Confirmada' : 'Pendiente'}</p>
                 </div>
               </div>
             </div>
