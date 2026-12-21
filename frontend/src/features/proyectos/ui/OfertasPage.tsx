@@ -533,17 +533,26 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         motivo: '',
         cuenta_factura: item.cuenta_factura || ''
       });
+      setSelectedCertificacion(item.id_certificacion ?? null);
       if (item.id_etapa) {
         setSelectedEtapaId(item.id_etapa);
         try {
-          const [tareas, ofertaItems] = await Promise.all([
-            casosUso.getTareasByEtapa(item.id_etapa),
-            casosUso.getItemsByOferta(item.id_oferta)
-          ]);
-          setTareasDeEtapa(tareas);
-          setSelectedTareas(ofertaItems.map((fi: ItemOferta) => fi.id_tarea_etapa));
+          const etapaOferta = etapas.find(e => e.id_etapa === item.id_etapa);
+          if (etapaOferta?.tipo_etapa === 'CERTIFICACIONES') {
+            const certificaciones = await casosUso.getCertificacionesByEtapa(item.id_etapa);
+            setCertificacionesDeEtapa(certificaciones);
+            setTareasDeEtapa([]);
+            setSelectedTareas([]);
+          } else {
+            const [tareas, ofertaItems] = await Promise.all([
+              casosUso.getTareasByEtapa(item.id_etapa),
+              casosUso.getItemsByOferta(item.id_oferta)
+            ]);
+            setTareasDeEtapa(tareas);
+            setSelectedTareas(ofertaItems.map((fi: ItemOferta) => fi.id_tarea_etapa));
+          }
         } catch (e) {
-          console.error('Error loading items:', e);
+          console.error('Error loading offer details:', e);
         }
       }
     } else {
