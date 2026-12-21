@@ -60,13 +60,11 @@ from src.dto.servicio_dto import (
     CertificacionCreate,
     CertificacionRead,
     CertificacionUpdate,
-    ItemFacturaServicioCreate,
     ItemFacturaServicioRead,
     FacturaServicioWithItems,
     OfertaCreate,
     OfertaRead,
     OfertaUpdate,
-    ItemOfertaCreate,
     ItemOfertaRead,
     OfertaWithItems,
 )
