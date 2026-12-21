@@ -1,0 +1,108 @@
+"""Añade versionado de ofertas y trazabilidad documental de facturación de servicios.
+
+Revision ID: facturacion_servicios_documental_v1
+Revises: unificar_pagos_clientes_20261218
+"""
+
+from typing import Sequence, Union
+
+from alembic import op
+import sqlalchemy as sa
+
+
+revision: str = "facturacion_servicios_documental_v1"
+down_revision: Union[str, Sequence[str], None] = "unificar_pagos_clientes_20261218"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    op.create_table(
+        "oferta_version",
+        sa.Column("id_oferta_version", sa.Integer(), primary_key=True, autoincrement=True),
+        sa.Column("id_oferta", sa.Integer(), sa.ForeignKey("oferta.id_oferta", ondelete="RESTRICT"), nullable=False),
+        sa.Column("numero_version", sa.Integer(), nullable=False),
+        sa.Column("snapshot", sa.JSON(), nullable=False),
+        sa.Column("motivo", sa.Text(), nullable=True),
+        sa.Column("id_usuario", sa.Integer(), sa.ForeignKey("usuarios.id_usuario"), nullable=True),
+        sa.Column("creado_en", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.UniqueConstraint("id_oferta", "numero_version", name="uq_oferta_version_numero"),
+    )
+    op.create_index("idx_oferta_version_oferta", "oferta_version", ["id_oferta"])
+
+    op.create_table(
+        "items_oferta_version",
+        sa.Column("id_item_oferta_version", sa.Integer(), primary_key=True, autoincrement=True),
+        sa.Column("id_oferta_version", sa.Integer(), sa.ForeignKey("oferta_version.id_oferta_version", ondelete="CASCADE"), nullable=False),
+        sa.Column("numero_partida", sa.Integer(), nullable=False),
+        sa.Column("id_tarea_etapa_origen", sa.Integer(), nullable=True),
+        sa.Column("codigo_extendido", sa.String(100), nullable=True),
+        sa.Column("concepto", sa.Text(), nullable=True),
+        sa.Column("unidad_medida", sa.String(20), nullable=True),
+        sa.Column("cantidad", sa.Numeric(38, 2), nullable=False, server_default="0"),
+        sa.Column("precio", sa.Numeric(38, 2), nullable=False, server_default="0"),
+        sa.Column("ajuste_porciento", sa.Numeric(38, 2), nullable=False, server_default="0"),
+        sa.Column("ajuste_valor", sa.Numeric(38, 2), nullable=False, server_default="0"),
+        sa.UniqueConstraint("id_oferta_version", "numero_partida", name="uq_item_oferta_version_numero"),
+    )
+
+    op.create_table(
+        "auditoria_documental",
+        sa.Column("id_auditoria", sa.Integer(), primary_key=True, autoincrement=True),
+        sa.Column("entidad_tipo", sa.String(40), nullable=False),
+        sa.Column("entidad_id", sa.Integer(), nullable=False),
+        sa.Column("evento", sa.String(60), nullable=False),
+        sa.Column("id_usuario", sa.Integer(), sa.ForeignKey("usuarios.id_usuario"), nullable=True),
+        sa.Column("motivo", sa.Text(), nullable=True),
+        sa.Column("valores_anteriores", sa.JSON(), nullable=True),
+        sa.Column("valores_nuevos", sa.JSON(), nullable=True),
+        sa.Column("creado_en", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+    )
+    op.create_index(
+        "idx_auditoria_documental_entidad",
+        "auditoria_documental",
+        ["entidad_tipo", "entidad_id", "creado_en"],
+    )
+
+    op.add_column("factura_servicio", sa.Column("id_oferta", sa.Integer(), nullable=True))
+    op.add_column("factura_servicio", sa.Column("id_oferta_version", sa.Integer(), nullable=True))
+    op.add_column("factura_servicio", sa.Column("id_prefactura_origen", sa.Integer(), nullable=True))
+    op.create_foreign_key(
+        "fk_factura_servicio_oferta", "factura_servicio", "oferta",
+        ["id_oferta"], ["id_oferta"], ondelete="RESTRICT",
+    )
+    op.create_foreign_key(
+        "fk_factura_servicio_oferta_version", "factura_servicio", "oferta_version",
+        ["id_oferta_version"], ["id_oferta_version"], ondelete="RESTRICT",
+    )
+    op.create_foreign_key(
+        "fk_factura_servicio_prefactura_origen", "factura_servicio", "factura_servicio",
+        ["id_prefactura_origen"], ["id_factura_servicio"], ondelete="RESTRICT",
+    )
+    op.create_unique_constraint(
+        "uq_factura_servicio_prefactura_origen", "factura_servicio",
+        ["id_prefactura_origen"],
+    )
+    op.create_index(
+        "uq_factura_servicio_oferta_emitida",
+        "factura_servicio",
+        ["id_oferta"],
+        unique=True,
+        postgresql_where=sa.text("id_oferta IS NOT NULL"),
+    )
+
+
+def downgrade() -> None:
+    op.drop_index("uq_factura_servicio_oferta_emitida", table_name="factura_servicio")
+    op.drop_constraint("uq_factura_servicio_prefactura_origen", "factura_servicio", type_="unique")
+    op.drop_constraint("fk_factura_servicio_prefactura_origen", "factura_servicio", type_="foreignkey")
+    op.drop_constraint("fk_factura_servicio_oferta_version", "factura_servicio", type_="foreignkey")
+    op.drop_constraint("fk_factura_servicio_oferta", "factura_servicio", type_="foreignkey")
+    op.drop_column("factura_servicio", "id_prefactura_origen")
+    op.drop_column("factura_servicio", "id_oferta_version")
+    op.drop_column("factura_servicio", "id_oferta")
+    op.drop_index("idx_auditoria_documental_entidad", table_name="auditoria_documental")
+    op.drop_table("auditoria_documental")
+    op.drop_table("items_oferta_version")
+    op.drop_index("idx_oferta_version_oferta", table_name="oferta_version")
+    op.drop_table("oferta_version")
