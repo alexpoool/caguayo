@@ -49,10 +49,13 @@ export function useProductSelection() {
     productos: Productos[],
     idMoneda?: number,
     idItemAnexo?: number,
+    idAnexo?: number,
   ) => {
     const producto = productos.find((p: any) =>
       p.id_producto === id &&
-      (idItemAnexo == null || p.id_item_anexo === idItemAnexo)
+      (idItemAnexo != null
+        ? p.id_item_anexo === idItemAnexo
+        : (p.id_item_anexo == null && (p.id_anexo ?? 1) === (idAnexo ?? 1)))
     );
     const yaSeleccionado = selectedProducts.some((p) =>
       producto?.id_item_anexo != null
