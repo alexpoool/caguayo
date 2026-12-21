@@ -255,6 +255,8 @@ export interface AuditoriaDocumental {
 
 export interface Oferta {
   id_oferta: number;
+  documento_emitido?: boolean;
+  id_factura_servicio_emitida?: number | null;
   id_etapa?: number;
   id_certificacion?: number;
   alcance?: string;
