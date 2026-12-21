@@ -502,7 +502,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const handleConfirm = (item: Oferta) => {
-    if (item.estado !== 'ACEPTADA') return;
+    if (item.estado !== 'ACEPTADA' || item.documento_emitido) return;
     setConfirmarOfertaModal({ isOpen: true, item });
   };
 
@@ -837,7 +837,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                         onClick={() => handleReject(item)}
                       />
                     )}
-                    {item.estado === 'ACEPTADA' && (
+                    {item.estado === 'ACEPTADA' && !item.documento_emitido && (
                       <IconButton
                         label="Generar factura o prefactura"
                         icon={<FileText className="h-4 w-4" />}
@@ -845,7 +845,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                         onClick={() => handleConfirm(item)}
                       />
                     )}
-                    {item.estado === 'ACEPTADA' && (
+                    {item.estado === 'ACEPTADA' && !item.documento_emitido && (
                       <IconButton
                         label="Proponer nueva versión"
                         icon={<Edit className="h-4 w-4" />}
@@ -853,7 +853,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                         onClick={() => openForm(item, true)}
                       />
                     )}
-                    {item.estado === 'ACEPTADA' && (
+                    {item.estado === 'ACEPTADA' && !item.documento_emitido && (
                       <IconButton
                         label="Cancelar oferta aceptada"
                         icon={<Trash2 className="h-4 w-4" />}
@@ -980,7 +980,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                               <XCircle className="h-4 w-4" />
                             </Button>
                           )}
-                          {item.estado === 'ACEPTADA' && (
+                          {item.estado === 'ACEPTADA' && !item.documento_emitido && (
                             <Button
                               variant="ghost"
                               size="icon"
@@ -991,7 +991,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                               <FileText className="h-4 w-4" />
                             </Button>
                           )}
-                          {item.estado === 'ACEPTADA' && (
+                          {item.estado === 'ACEPTADA' && !item.documento_emitido && (
                             <Button
                               variant="ghost"
                               size="icon"
@@ -1002,7 +1002,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                               <Edit className="h-4 w-4" />
                             </Button>
                           )}
-                          {item.estado === 'ACEPTADA' && (
+                          {item.estado === 'ACEPTADA' && !item.documento_emitido && (
                             <Button
                               variant="ghost"
                               size="icon"
@@ -1567,7 +1567,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </div>
                 <div className={`p-4 rounded-xl border ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'bg-green-50 border-green-100' : 'bg-amber-50 border-amber-100'}`}>
                   <p className={`text-xs uppercase tracking-wider mb-1 ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'text-green-600' : 'text-amber-600'}`}>Estado</p>
-                  <p className={`font-bold text-xl ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'text-green-700' : 'text-amber-700'}`}>{['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'Aceptada' : 'Pendiente de aceptación'}</p>
+                  <p className={`font-bold text-xl ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'text-green-700' : 'text-amber-700'}`}>{detailModal.item.documento_emitido ? 'Documento emitido' : ['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'Aceptada' : 'Pendiente de aceptación'}</p>
                 </div>
               </div>
             </div>
