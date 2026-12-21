@@ -413,6 +413,7 @@ class MovimientoService:
 
         # Aplicar el delta al saldo por producto + dependencia + origen.
         await StockService.aplicar_movimiento(db, db_movimiento)
+        db_movimiento.stock_aplicado = True
 
         # Cambiar el estado a confirmado
         db_movimiento.estado = "confirmado"
@@ -489,8 +490,13 @@ class MovimientoService:
             for pel in result_pel.all():
                 await db.delete(pel)
 
-        # Revertir el movimiento en el mismo origen y dependencia.
-        await StockService.aplicar_movimiento(db, db_movimiento, reverso=True)
+        # Solo revertir movimientos que ya fueron aplicados al motor nuevo.
+        # Los confirmados históricos quedan pendientes de conciliación/backfill.
+        if db_movimiento.stock_aplicado:
+            await StockService.aplicar_movimiento(
+                db, db_movimiento, reverso=True
+            )
+            db_movimiento.stock_aplicado = False
 
         # Cambiar el estado a cancelado
         db_movimiento.estado = "cancelado"
