@@ -1837,6 +1837,10 @@ class OfertaServicioService:
                     raise BusinessLogicError("La certificación ya está facturada.")
                 if data.id_etapa and certificacion.id_etapa != data.id_etapa:
                     raise BusinessLogicError("La certificación no pertenece a la etapa indicada.")
+                if etapa is None:
+                    etapa = await etapa_repo.get(db, certificacion.id_etapa)
+            if not etapa:
+                raise BusinessLogicError("La oferta debe estar asociada a una etapa.")
             tareas_seleccionadas = data.tareas_seleccionadas or []
             modificadores = data.tarea_modifiers or {}
             if not data.id_certificacion and not tareas_seleccionadas:
@@ -1868,6 +1872,7 @@ class OfertaServicioService:
                 "ajuste_porciento", "ajuste_valor",
             })
             valores["codigo_oferta"] = None
+            valores["id_etapa"] = etapa.id_etapa
             valores["importe"] = importe
             valores["estado"] = valores.get("estado") or "PENDIENTE"
             if valores["estado"] not in {"PENDIENTE", "BORRADOR"}:
