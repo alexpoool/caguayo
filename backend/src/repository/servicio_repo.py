@@ -320,7 +320,9 @@ class FacturaServicioRepository(
             func.coalesce(func.sum(FacturaServicio.importe), Decimal("0"))
         ).where(
             FacturaServicio.id_etapa == id_etapa,
-            FacturaServicio.estado != "CANCELADA",
+            FacturaServicio.estado.notin_(["CANCELADA", "ANULADA"]),
+            # La factura definitiva convertida no representa una segunda operación.
+            FacturaServicio.id_prefactura_origen.is_(None),
         )
         if exclude_id is not None:
             stmt = stmt.where(FacturaServicio.id_factura_servicio != exclude_id)
