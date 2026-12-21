@@ -103,6 +103,9 @@ from .dj08 import (
 
 __all__ = [
     "SQLModel",
+    "OfertaVersion",
+    "ItemOfertaVersion",
+    "AuditoriaDocumental",
     "Moneda",
     "Categorias",
     "Subcategorias",
