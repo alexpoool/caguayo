@@ -935,117 +935,105 @@ class FacturaServicioService:
 
     @staticmethod
     async def update(
-        db: AsyncSession, id: int, data: FacturaServicioUpdate
+        db: AsyncSession, id: int, data: FacturaServicioUpdate,
+        id_usuario: Optional[int] = None,
     ) -> FacturaServicioRead:
-        f = await factura_servicio_repo.get(db, id)
-        if not f:
-            return None
-        if f.estado != "EN_PREPARACION":
-            raise BusinessLogicError(
-                "Un documento emitido no se puede modificar. Debe corregirse mediante un procedimiento documental formal."
-            )
-        pagado_actual = f.pagado or Decimal("0")
-        if data.importe is not None and data.importe < pagado_actual:
-            raise BusinessLogicError("El importe de la factura no puede quedar por debajo de lo ya cobrado.")
-        if ((data.id_etapa is not None and data.id_etapa != f.id_etapa) or (data.id_moneda is not None and data.id_moneda != f.id_moneda)) and pagado_actual > 0:
-            raise BusinessLogicError("No se puede cambiar la etapa, el cliente de origen o la moneda de una factura con cobros aplicados.")
-
-        tareas_seleccionadas = data.tareas_seleccionadas
-        delattr(data, "tareas_seleccionadas")
-        tarea_modifiers = data.tarea_modifiers or {}
-        delattr(data, "tarea_modifiers")
-        update_ajuste_porciento = data.ajuste_porciento
-        delattr(data, "ajuste_porciento")
-        update_ajuste_valor = data.ajuste_valor
-        delattr(data, "ajuste_valor")
-
-        if tareas_seleccionadas is not None:
-            existing_items = await item_factura_servicio_repo.get_by_factura(db, id)
-            for item in existing_items:
-                tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa)
-                if tarea:
-                    tarea.facturada = False
-                    await db.commit()
-                    await db.refresh(tarea)
-                await db.delete(item)
-            await db.commit()
-
-            importe_total = Decimal("0")
-            for tarea_id in tareas_seleccionadas:
-                tarea = await tarea_etapa_repo.get(db, tarea_id)
-                if tarea:
-                    modifier = tarea_modifiers.get(str(tarea_id))
-                    if modifier:
-                        cant = Decimal(str(modifier.get("cantidad", 0)))
-                        prec = Decimal(str(modifier.get("precio", 0)))
-                        ajuste_pct = Decimal(str(modifier.get("ajuste_porciento", 0)))
-                        ajuste_val = Decimal(str(modifier.get("ajuste_valor", 0)))
-                    else:
-                        cant = tarea.cantidad or Decimal("0")
-                        prec = tarea.precio_ajustado or Decimal("0")
-                        ajuste_pct = Decimal("0.00")
-                        ajuste_val = Decimal("0.00")
-                    item_data = ItemFacturaServicioCreate(
+        try:
+            factura = (await db.exec(
+                select(FacturaServicio)
+                .where(FacturaServicio.id_factura_servicio == id)
+                .with_for_update()
+            )).first()
+            if not factura:
+                return None
+            if factura.estado != "EN_PREPARACION":
+                raise BusinessLogicError(
+                    "Un documento emitido no se puede modificar; debe corregirse mediante un procedimiento documental formal."
+                )
+            cambios = data.model_dump(exclude_unset=True)
+            if cambios.get("estado") is not None or cambios.get("tipo") is not None:
+                raise BusinessLogicError("El estado y el tipo documental no se modifican mediante edición.")
+            tareas_seleccionadas = cambios.pop("tareas_seleccionadas", None)
+            modificadores = cambios.pop("tarea_modifiers", None) or {}
+            ajuste_pct = cambios.pop("ajuste_porciento", None)
+            ajuste_valor = cambios.pop("ajuste_valor", None)
+            cambios.pop("estado", None)
+            cambios.pop("tipo", None)
+            anteriores = {
+                "documento": factura.model_dump(),
+                "items": [item.model_dump() for item in await item_factura_servicio_repo.get_by_factura(db, id)],
+            }
+            if tareas_seleccionadas is not None:
+                existentes = await item_factura_servicio_repo.get_by_factura(db, id)
+                for item in existentes:
+                    await db.delete(item)
+                await db.flush()
+                etapa_id = cambios.get("id_etapa", factura.id_etapa)
+                importe_total = Decimal("0.00")
+                for tarea_id in tareas_seleccionadas:
+                    tarea = await tarea_etapa_repo.get(db, tarea_id)
+                    if not tarea:
+                        raise BusinessLogicError(f"La tarea {tarea_id} no existe.")
+                    if etapa_id is not None and tarea.id_etapa != etapa_id:
+                        raise BusinessLogicError("Todas las partidas deben pertenecer a la etapa del documento.")
+                    modifier = modificadores.get(str(tarea_id)) or {}
+                    cantidad = Decimal(str(modifier.get("cantidad", tarea.cantidad or 0)))
+                    precio = Decimal(str(modifier.get("precio", tarea.precio_ajustado or 0)))
+                    partida_ajuste_pct = Decimal(str(modifier.get("ajuste_porciento", 0)))
+                    partida_ajuste_valor = Decimal(str(modifier.get("ajuste_valor", 0)))
+                    db.add(ItemFacturaServicio(
                         id_factura_servicio=id,
                         id_tarea_etapa=tarea_id,
                         codigo_extendido=tarea.codigo_extendido,
                         concepto=tarea.concepto_modificado,
                         unidad_medida=tarea.unidad_medida,
-                        cantidad=cant,
-                        precio=prec,
-                        ajuste_porciento=ajuste_pct,
-                        ajuste_valor=ajuste_val,
-                    )
-                    await item_factura_servicio_repo.create(db, obj_in=item_data)
-
-                    estado_efectivo = getattr(data, "estado", None) or f.estado or "APROBADA"
-                    if estado_efectivo != "PENDIENTE":
-                        tarea.facturada = True
-                    await db.commit()
-                    await db.refresh(tarea)
-
-                    importe_total += cant * prec
-
-            data.importe = importe_total
-
-            if f.id_etapa:
-                etapa = await etapa_repo.get(db, f.id_etapa)
-                if etapa and data.importe > etapa.valor:
-                    raise BusinessLogicError(
-                        f"El importe de la factura ({data.importe:.2f}) no puede ser mayor al valor de la etapa ({etapa.valor:.2f})"
-                    )
-                if etapa and not f.id_certificacion:
+                        cantidad=cantidad,
+                        precio=precio,
+                        ajuste_porciento=partida_ajuste_pct,
+                        ajuste_valor=partida_ajuste_valor,
+                    ))
+                    importe_total += cantidad * precio
+                cambios["importe"] = importe_total
+            if factura.id_certificacion and (ajuste_pct is not None or ajuste_valor is not None):
+                cert = await db.get(Certificacion, factura.id_certificacion)
+                if cert:
+                    if ajuste_pct is not None:
+                        cert.ajuste_porciento = ajuste_pct
+                    if ajuste_valor is not None:
+                        cert.ajuste_valor = ajuste_valor
+                    db.add(cert)
+            for key, value in cambios.items():
+                setattr(factura, key, value)
+            importe_final = Decimal(str(factura.importe or 0))
+            if importe_final < Decimal(str(factura.pagado or 0)):
+                raise BusinessLogicError("El importe no puede quedar por debajo de lo ya cobrado.")
+            if factura.id_etapa:
+                etapa = await etapa_repo.get(db, factura.id_etapa)
+                if etapa and importe_final > etapa.valor:
+                    raise BusinessLogicError("El importe del documento supera el valor de la etapa.")
+                if etapa and not factura.id_certificacion:
                     total_existente = await factura_servicio_repo.get_total_importe_by_etapa(
-                        db, f.id_etapa, exclude_id=id
+                        db, factura.id_etapa, exclude_id=id
                     )
-                    if total_existente + data.importe > etapa.valor:
+                    if total_existente + importe_final > etapa.valor:
                         raise BusinessLogicError(
-                            f"El total facturado en la etapa ({total_existente + data.importe:.2f}) "
-                            f"excedería el valor de la etapa ({etapa.valor:.2f}). "
-                            f"Ya existen facturas por {total_existente:.2f}."
+                            f"El total de documentos ({total_existente + importe_final:.2f}) excedería el valor de la etapa ({etapa.valor:.2f})."
                         )
-
-        if f.id_certificacion and (
-            update_ajuste_porciento is not None or update_ajuste_valor is not None
-        ):
-            stmt = select(Certificacion).where(
-                Certificacion.id_certificacion == f.id_certificacion
+            await db.flush()
+            nuevos_items = await item_factura_servicio_repo.get_by_factura(db, id)
+            _auditar_documento(
+                db, "FACTURA_SERVICIO", id, "DOCUMENTO_EN_PREPARACION_MODIFICADO",
+                id_usuario or factura.id_usuario, "Edición de documento no emitido",
+                anteriores,
+                {"documento": factura.model_dump(),
+                 "items": [item.model_dump() for item in nuevos_items]},
             )
-            result = await db.exec(stmt)
-            cert = result.first()
-            if cert:
-                if update_ajuste_porciento is not None:
-                    cert.ajuste_porciento = update_ajuste_porciento
-                if update_ajuste_valor is not None:
-                    cert.ajuste_valor = update_ajuste_valor
-                await db.commit()
-                await db.refresh(cert)
-
-        if data.importe is not None and data.importe < pagado_actual:
-            raise BusinessLogicError("Los nuevos conceptos no pueden dejar el importe por debajo de lo ya cobrado.")
-        await db.refresh(f)
-        updated = await factura_servicio_repo.update(db, db_obj=f, obj_in=data)
-        return FacturaServicioRead(**updated.model_dump())
+            await db.commit()
+            await db.refresh(factura)
+            return FacturaServicioRead(**factura.model_dump())
+        except Exception:
+            await db.rollback()
+            raise
 
     @staticmethod
     async def delete(
