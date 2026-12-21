@@ -321,6 +321,18 @@ class FacturaServicioWithItems(FacturaServicioRead):
 # ==========================================
 # OFERTA SERVICIO
 # ==========================================
+class AuditoriaDocumentalRead(BaseModel):
+    id_auditoria: int
+    entidad_tipo: str
+    entidad_id: int
+    evento: str
+    id_usuario: Optional[int] = None
+    motivo: Optional[str] = None
+    valores_anteriores: Optional[dict] = None
+    valores_nuevos: Optional[dict] = None
+    creado_en: datetime
+
+
 class OfertaBase(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     id_certificacion: Optional[int] = None
