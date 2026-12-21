@@ -1,6 +1,6 @@
 """Contracts for the unified stock table model (no database required)."""
 
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint, UniqueConstraint
+from sqlalchemy import CheckConstraint
 
 from src.models import Stock
 
