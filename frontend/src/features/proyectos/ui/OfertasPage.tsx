@@ -10,7 +10,7 @@ import { SignToggle } from '@/shared/ui/components/SignToggle';
 import type { Etapa, TareaEtapa, ItemFacturaServicio, Certificacion, Oferta, OfertaCreate, OfertaUpdate, ItemOferta, FacturaServicio } from '../domain/proyectos';
 import type { Cuenta, Cliente } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';
-import { Trash2, Edit, ArrowLeft, Search, FileText, X, Eye, DollarSign, Hash, ChevronDown, Printer, ListChecks, Loader2, CheckCircle2 } from 'lucide-react';
+import { Trash2, Edit, ArrowLeft, Search, FileText, X, Eye, DollarSign, Hash, ChevronDown, Printer, ListChecks, Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { getFacturaServicioDocument } from './facturaDocumento';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
