@@ -121,6 +121,12 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
       id: number,
       tipo: 'FACTURA' | 'PREFACTURA' = 'FACTURA',
     ) => repositorio.confirmarOferta(id, tipo),
+    aceptarOferta: (id: number, motivo?: string) =>
+      repositorio.aceptarOferta(id, motivo),
+    crearNuevaVersionOferta: (id: number, data: OfertaUpdate) =>
+      repositorio.crearNuevaVersionOferta(id, data),
+    rechazarOferta: (id: number, motivo: string) =>
+      repositorio.rechazarOferta(id, motivo),
 
     getCertificaciones: (
       skip = 0,
