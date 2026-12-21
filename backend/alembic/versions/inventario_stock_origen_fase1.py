@@ -22,11 +22,6 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     # Claves candidatas para validar que un item pertenece al producto y anexo.
     op.create_unique_constraint(
-        "uq_item_anexo_id_producto",
-        "item_anexo",
-        ["id_item_anexo", "id_producto"],
-    )
-    op.create_unique_constraint(
         "uq_item_anexo_id_producto_anexo",
         "item_anexo",
         ["id_item_anexo", "id_producto", "id_anexo"],
@@ -112,7 +107,4 @@ def downgrade() -> None:
     op.drop_table("stock")
     op.drop_constraint(
         "uq_item_anexo_id_producto_anexo", "item_anexo", type_="unique"
-    )
-    op.drop_constraint(
-        "uq_item_anexo_id_producto", "item_anexo", type_="unique"
     )
