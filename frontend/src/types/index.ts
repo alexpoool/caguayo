@@ -333,6 +333,9 @@ export interface ProductoConCantidad {
   moneda_simbolo?: string;
   moneda_nombre?: string;
   id_anexo?: number;
+  id_dependencia?: number;
+  nombre_dependencia?: string;
+  nombre_anexo?: string;
   id_convenio?: number;
   id_item_anexo?: number;
   precios?: { id_moneda: number; precio_venta: number | null; precio_compra: number | null }[];
