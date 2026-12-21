@@ -481,7 +481,7 @@ export function FacturasPage({
       // La pre-factura no toca stock: el backend lo valida al aprobarla.
       if (!esPreFactura) {
         const stockErrors = productSelectionHook.selectedProducts.filter((p) => {
-          const stock = stockMap.get(p.id_producto) ?? 0;
+          const stock = p.stock_disponible ?? 0;
           return p.cantidad > stock;
         });
         if (stockErrors.length > 0) {
@@ -824,16 +824,21 @@ export function FacturasPage({
       onProductSearchChange={(search: string) =>
         productSelectionHook.setProductSearch(search)
       }
-      onAddProduct={(id: number) => {
-        if (!esPreFactura) {
-          const stock = stockMap.get(id) ?? 0;
-          if (stock < 1) {
-            const pr = productosSource.find((p: any) => p.id_producto === id);
-            toast.error(`"${pr?.nombre || pr?.nombre || `ID ${id}`}" no tiene stock disponible`);
-            return;
-          }
+      onAddProduct={(id: number, idItemAnexo?: number) => {
+        const origen = productosSource.find((p: any) =>
+          p.id_producto === id &&
+          (idItemAnexo == null || p.id_item_anexo === idItemAnexo)
+        ) as any;
+        if (!esPreFactura && Number(origen?.cantidad ?? 0) < 1) {
+          toast.error(`"${origen?.nombre || `ID ${id}`}" no tiene stock disponible en el origen seleccionado`);
+          return;
         }
-        productSelectionHook.addProduct(id, productosSource as Productos[]);
+        productSelectionHook.addProduct(
+          id,
+          productosSource as Productos[],
+          undefined,
+          idItemAnexo,
+        );
       }}
       onUpdateCantidad={(id: number, cant: number) =>
         productSelectionHook.updateCantidad(id, cant)
