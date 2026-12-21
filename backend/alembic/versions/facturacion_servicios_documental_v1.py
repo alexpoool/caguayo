@@ -65,18 +65,19 @@ def upgrade() -> None:
     )
 
     op.execute("""
-        CREATE OR REPLACE FUNCTION impedir_mutacion_auditoria_documental()
-        RETURNS trigger AS $$
+        CREATE OR REPLACE FUNCTION impedir_mutacion_historial_documental()
+        RETURNS trigger AS $
         BEGIN
-            RAISE EXCEPTION 'auditoria_documental es append-only';
+            RAISE EXCEPTION 'El historial documental es append-only';
         END;
-        $$ LANGUAGE plpgsql
+        $ LANGUAGE plpgsql
     """)
-    op.execute("""
-        CREATE TRIGGER trg_auditoria_documental_append_only
-        BEFORE UPDATE OR DELETE ON auditoria_documental
-        FOR EACH ROW EXECUTE FUNCTION impedir_mutacion_auditoria_documental()
-    """)
+    for tabla in ("oferta_version", "items_oferta_version", "auditoria_documental"):
+        op.execute(f"""
+            CREATE TRIGGER trg_{tabla}_append_only
+            BEFORE UPDATE OR DELETE ON {tabla}
+            FOR EACH ROW EXECUTE FUNCTION impedir_mutacion_historial_documental()
+        """)
 
     op.add_column(
         "etapas",
@@ -157,9 +158,10 @@ def downgrade() -> None:
     op.drop_column("factura_servicio", "id_oferta_version")
     op.drop_column("factura_servicio", "id_oferta")
     op.drop_index("idx_auditoria_documental_entidad", table_name="auditoria_documental")
-    op.execute("DROP TRIGGER IF EXISTS trg_auditoria_documental_append_only ON auditoria_documental")
+    for tabla in ("oferta_version", "items_oferta_version", "auditoria_documental"):
+        op.execute(f"DROP TRIGGER IF EXISTS trg_{tabla}_append_only ON {tabla}")
     op.drop_table("auditoria_documental")
-    op.execute("DROP FUNCTION IF EXISTS impedir_mutacion_auditoria_documental()")
+    op.execute("DROP FUNCTION IF EXISTS impedir_mutacion_historial_documental()")
     op.drop_table("items_oferta_version")
     op.drop_index("idx_oferta_version_oferta", table_name="oferta_version")
     op.drop_table("oferta_version")
