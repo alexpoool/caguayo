@@ -803,10 +803,11 @@ class FacturaServicioService:
         if data.estado is None:
             data.estado = "APROBADA"
         es_prefactura = data.estado == "PENDIENTE" or data.tipo == "PREFACTURA"
-        if data.tipo is None:
-            data.tipo = "PREFACTURA" if es_prefactura else "FACTURA"
-        if data.tipo == "PREFACTURA":
+        if es_prefactura:
+            data.tipo = "PREFACTURA"
             data.estado = "EMITIDA"
+        elif data.tipo is None:
+            data.tipo = "FACTURA"
         tareas_seleccionadas = data.tareas_seleccionadas or []
         data.tareas_seleccionadas = None
         tarea_modifiers = data.tarea_modifiers or {}
