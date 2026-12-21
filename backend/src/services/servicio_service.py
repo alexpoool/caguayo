@@ -2074,6 +2074,7 @@ class OfertaServicioService:
         id: int,
         denominacion: Optional[str] = None,
         tipo: str = "FACTURA",
+        id_usuario: Optional[int] = None,
     ) -> FacturaServicioRead:
         tipo = (tipo or "FACTURA").upper()
         if tipo not in {"FACTURA", "PREFACTURA"}:
@@ -2167,7 +2168,7 @@ class OfertaServicioService:
                     if cert:
                         cert.facturado = True
             _auditar_documento(
-                db, "OFERTA", id, "DOCUMENTO_EMITIDO", oferta.id_usuario,
+                db, "OFERTA", id, "DOCUMENTO_EMITIDO", id_usuario or oferta.id_usuario,
                 "Emisión completa desde oferta aceptada", {"estado": oferta.estado},
                 {"tipo_documento": tipo, "id_factura_servicio": factura.id_factura_servicio,
                  "id_oferta_version": version.id_oferta_version,
