@@ -88,7 +88,7 @@ export function VentasEfectivoPage({ casosUso }: { casosUso: CasosUsoVentas }) {
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState<
-    { id_producto: number; cantidad: number; precio_venta: number; id_moneda?: number; id_anexo?: number; id_item_anexo?: number; stock_disponible?: number; precios?: { id_moneda: number; precio_venta: number }[] }[]
+    { id_producto: number; cantidad: number; precio_venta: number; id_moneda?: number; id_anexo?: number; id_item_anexo?: number; stock_disponible?: number; precios?: { id_moneda: number; precio_venta: number; precio_compra?: number }[] }[]
   >([]);
   const [productSearch, setProductSearch] = useState("");
   const [detailModal, setDetailModal] = useState<{
@@ -153,24 +153,7 @@ const loadInitialData = async () => {
         return;
       }
 
-      if (!editingId && selectedProducts.length > 0) {
-        const idDependencia = formData.id_dependencia;
-        const validacion = await casosUso.validarExistencias(
-          selectedProducts.map((p) => ({
-            id_producto: p.id_producto,
-            cantidad: p.cantidad,
-          })),
-          idDependencia ? Number(idDependencia) : undefined
-        );
-        if (!validacion.valido) {
-          const erroresMsg = validacion.errores
-            .map((e: any) => `• ${e.mensaje}`)
-            .join('\n');
-          toast.error(`Stock insuficiente:\n${erroresMsg}`);
-          return;
-        }
-      }
-
+      // La API valida cada línea contra su origen y dependencia exactos.
       const data = {
         slip: formData.slip || "",
         fecha: formData.fecha || hoy,
