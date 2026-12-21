@@ -915,13 +915,16 @@ class FacturaServicioService:
             await PagoService._ensure_cobro(
                 db, "FACTURA_SERVICIO", factura.id_factura_servicio
             )
+            items_emitidos = await item_factura_servicio_repo.get_by_factura(
+                db, factura.id_factura_servicio
+            )
             _auditar_documento(
                 db, "FACTURA_SERVICIO", factura.id_factura_servicio,
                 "DOCUMENTO_SERVICIO_CREADO", id_usuario or factura.id_usuario,
                 "Emisión directa de documento de servicio",
                 None,
-                {"tipo": factura.tipo, "estado": factura.estado,
-                 "id_etapa": factura.id_etapa, "importe": factura.importe},
+                {"documento": factura.model_dump(),
+                 "items": [item.model_dump() for item in items_emitidos]},
             )
             await db.commit()
             await db.refresh(factura)
@@ -1227,11 +1230,15 @@ class FacturaServicioService:
                 if tarea:
                     tarea.facturada = True
             prefactura.estado = "CONVERTIDA"
+            items_convertidos = await item_factura_servicio_repo.get_by_factura(
+                db, factura.id_factura_servicio
+            )
             _auditar_documento(
                 db, "PREFACTURA", id, "PREFACTURA_CONVERTIDA", id_usuario or prefactura.id_usuario,
                 "Conversión documental completa; la obligación financiera permanece en la prefactura",
-                {"estado": "EMITIDA", "pagado": prefactura.pagado},
-                {"estado": "CONVERTIDA", "id_factura_servicio": factura.id_factura_servicio,
+                {"documento": prefactura.model_dump(), "pagado": prefactura.pagado},
+                {"documento": factura.model_dump(),
+                 "items": [item.model_dump() for item in items_convertidos],
                  "id_prefactura_origen": prefactura.id_factura_servicio},
             )
             await db.commit()
@@ -2364,12 +2371,15 @@ class OfertaServicioService:
                     cert = await db.get(Certificacion, oferta.id_certificacion)
                     if cert:
                         cert.facturado = True
+            items_emitidos = await item_factura_servicio_repo.get_by_factura(
+                db, factura.id_factura_servicio
+            )
             _auditar_documento(
                 db, "OFERTA", id, "DOCUMENTO_EMITIDO", id_usuario or oferta.id_usuario,
                 "Emisión completa desde oferta aceptada", {"estado": oferta.estado},
-                {"tipo_documento": tipo, "id_factura_servicio": factura.id_factura_servicio,
-                 "id_oferta_version": version.id_oferta_version,
-                 "importe": factura.importe},
+                {"documento": factura.model_dump(),
+                 "items": [item.model_dump() for item in items_emitidos],
+                 "id_oferta_version": version.id_oferta_version},
             )
             await db.commit()
             await db.refresh(factura)
