@@ -897,6 +897,7 @@ class FacturaServicioService:
                     item_data = ItemFacturaServicioCreate(
                         id_factura_servicio=f.id_factura_servicio,
                         id_tarea_etapa=tarea_id,
+                        id_tarea_etapa_origen=tarea_id,
                         codigo_extendido=tarea.codigo_extendido,
                         concepto=tarea.concepto_modificado,
                         unidad_medida=tarea.unidad_medida,
@@ -1184,6 +1185,7 @@ class FacturaServicioService:
                 db.add(ItemFacturaServicio(
                     id_factura_servicio=factura.id_factura_servicio,
                     id_tarea_etapa=item.id_tarea_etapa,
+                    id_tarea_etapa_origen=item.id_tarea_etapa_origen or item.id_tarea_etapa,
                     codigo_extendido=item.codigo_extendido,
                     concepto=item.concepto,
                     unidad_medida=item.unidad_medida,
@@ -1192,7 +1194,7 @@ class FacturaServicioService:
                     ajuste_porciento=item.ajuste_porciento,
                     ajuste_valor=item.ajuste_valor,
                 ))
-                tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa)
+                tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa) if item.id_tarea_etapa else None
                 if tarea:
                     tarea.facturada = True
             prefactura.estado = "CONVERTIDA"
@@ -2269,11 +2271,14 @@ class OfertaServicioService:
                 denominacion or "", datetime.now().year, factura.id_factura_servicio
             )
             for item in items_version:
-                if item.id_tarea_etapa_origen is None:
-                    raise BusinessLogicError("Una partida de la versión no tiene tarea de origen.")
+                tarea_origen = (
+                    await tarea_etapa_repo.get(db, item.id_tarea_etapa_origen)
+                    if item.id_tarea_etapa_origen is not None else None
+                )
                 db.add(ItemFacturaServicio(
                     id_factura_servicio=factura.id_factura_servicio,
-                    id_tarea_etapa=item.id_tarea_etapa_origen,
+                    id_tarea_etapa=item.id_tarea_etapa_origen if tarea_origen else None,
+                    id_tarea_etapa_origen=item.id_tarea_etapa_origen,
                     codigo_extendido=item.codigo_extendido,
                     concepto=item.concepto,
                     unidad_medida=item.unidad_medida,
