@@ -570,6 +570,7 @@ class ItemVentaEfectivoRepository(
                     "precio_venta": item["precio_venta"],
                     "id_moneda": item["id_moneda"],
                     "id_anexo": id_anexo,
+                    "id_item_anexo": id_item_anexo,
                 }
                 db_item = ItemVentaEfectivo(**item_dict)
                 db.add(db_item)
