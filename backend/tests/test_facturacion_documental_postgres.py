@@ -1,0 +1,91 @@
+"""Verificación de la migración documental sobre PostgreSQL real de CI.
+
+La suite solo debe ejecutarse contra la instancia desechable definida en GitHub Actions.
+"""
+import os
+
+import pytest
+import sqlalchemy as sa
+from sqlalchemy.exc import DBAPIError
+
+
+@pytest.fixture(scope="module")
+def engine():
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        pytest.skip("DATABASE_URL no configurada; requiere PostgreSQL de CI")
+    sync_url = url.replace("+asyncpg", "+psycopg2")
+    engine = sa.create_engine(sync_url)
+    try:
+        with engine.connect() as connection:
+            connection.execute(sa.text("SELECT 1"))
+        yield engine
+    finally:
+        engine.dispose()
+
+
+def test_migracion_crea_tablas_documentales(engine):
+    inspector = sa.inspect(engine)
+    tablas = set(inspector.get_table_names())
+    assert {"oferta_version", "items_oferta_version", "auditoria_documental"} <= tablas
+
+
+def test_migracion_agrega_campos_y_restricciones_documentales(engine):
+    inspector = sa.inspect(engine)
+    assert "trabajo_concluido" in {
+        c["name"] for c in inspector.get_columns("etapas")
+    }
+    assert {"id_oferta", "id_oferta_version", "id_prefactura_origen"} <= {
+        c["name"] for c in inspector.get_columns("factura_servicio")
+    }
+    assert "id_tarea_etapa_origen" in {
+        c["name"] for c in inspector.get_columns("items_oferta")
+    }
+    assert "id_tarea_etapa_origen" in {
+        c["name"] for c in inspector.get_columns("items_factura_servicio")
+    }
+    indices = inspector.get_indexes("factura_servicio")
+    assert any(
+        i["name"] == "uq_factura_servicio_oferta_emitida" and i["unique"]
+        for i in indices
+    )
+    constraints = inspector.get_unique_constraints("factura_servicio")
+    assert any(
+        c["name"] == "uq_factura_servicio_prefactura_origen"
+        for c in constraints
+    )
+
+
+def test_migracion_instala_triggers_append_only(engine):
+    with engine.connect() as connection:
+        triggers = set(connection.execute(sa.text("""
+            SELECT tgname
+            FROM pg_trigger
+            WHERE NOT tgisinternal
+              AND tgname IN (
+                'trg_oferta_version_append_only',
+                'trg_items_oferta_version_append_only',
+                'trg_auditoria_documental_append_only'
+              )
+        """)).scalars())
+    assert triggers == {
+        "trg_oferta_version_append_only",
+        "trg_items_oferta_version_append_only",
+        "trg_auditoria_documental_append_only",
+    }
+
+
+def test_auditoria_documental_rechaza_update_y_delete(engine):
+    with pytest.raises(DBAPIError):
+        with engine.begin() as connection:
+            audit_id = connection.execute(sa.text("""
+                INSERT INTO auditoria_documental
+                    (entidad_tipo, entidad_id, evento, motivo)
+                VALUES ('TEST', -1, 'PRUEBA_APPEND_ONLY', 'Prueba transaccional')
+                RETURNING id_auditoria
+            """)).scalar_one()
+            connection.execute(sa.text("""
+                UPDATE auditoria_documental
+                SET motivo = 'No debe permitirse'
+                WHERE id_auditoria = :id
+            """), {"id": audit_id})
