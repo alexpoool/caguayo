@@ -418,7 +418,8 @@ class VentaEfectivoRepository(
 
         venta = VentaEfectivo(**venta_dict)
         db.add(venta)
-        await db.commit()
+        # El servicio crea items y movimientos dentro de esta misma transacción.
+        await db.flush()
         await db.refresh(venta)
         return venta
 
