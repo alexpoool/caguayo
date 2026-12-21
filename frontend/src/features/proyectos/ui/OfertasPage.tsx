@@ -478,6 +478,16 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     });
   };
 
+  const handleReject = async (item: Oferta) => {
+    const motivo = window.prompt('Indique el motivo del rechazo de la oferta:');
+    if (!motivo?.trim()) return;
+    try {
+      await casosUso.rechazarOferta(item.id_oferta, motivo.trim());
+      toast.success('Oferta rechazada y motivo registrado');
+      refresh();
+    } catch (error: any) { toast.error(error.message || 'Error'); }
+  };
+
   const handleConfirm = (item: Oferta) => {
     if (item.estado !== 'ACEPTADA') return;
     setConfirmarOfertaModal({ isOpen: true, item });
@@ -797,6 +807,14 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                         onClick={() => handleAccept(item)}
                       />
                     )}
+                    {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                      <IconButton
+                        label="Rechazar oferta"
+                        icon={<XCircle className="h-4 w-4" />}
+                        className="text-red-600"
+                        onClick={() => handleReject(item)}
+                      />
+                    )}
                     {item.estado === 'ACEPTADA' && (
                       <IconButton
                         label="Generar factura o prefactura"
@@ -928,6 +946,17 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                               title="Aceptar oferta"
                             >
                               <CheckCircle2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleReject(item)}
+                              className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
+                              title="Rechazar oferta"
+                            >
+                              <XCircle className="h-4 w-4" />
                             </Button>
                           )}
                           {item.estado === 'ACEPTADA' && (
