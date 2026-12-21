@@ -438,7 +438,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
             loadItemsForDoc(item)
           ]);
           setTareasDeEtapa(tareas);
-          setSelectedTareas(facturaItems.map((fi: ItemFacturaServicio) => fi.id_tarea_etapa));
+          setSelectedTareas(facturaItems.map((fi: ItemFacturaServicio) => fi.id_tarea_etapa).filter((id): id is number => id != null));
         } catch (e) {
           console.error('Error loading items:', e);
         }
