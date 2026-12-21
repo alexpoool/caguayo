@@ -348,6 +348,7 @@ class OfertaRead(OfertaBase):
 class OfertaUpdate(BusinessDecimalDTO):
     motivo: Optional[str] = None
     id_etapa: Optional[int] = None
+    id_certificacion: Optional[int] = None
     alcance: Optional[str] = None
     codigo_oferta: Optional[str] = None
     id_moneda: Optional[int] = None
