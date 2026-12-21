@@ -779,171 +779,145 @@ class PersonaEtapaService:
 class FacturaServicioService:
     @staticmethod
     async def create(
-        db: AsyncSession, data: FacturaServicioCreate, denominacion: Optional[str] = None
+        db: AsyncSession, data: FacturaServicioCreate,
+        denominacion: Optional[str] = None,
+        id_usuario: Optional[int] = None,
     ) -> FacturaServicioRead:
-        etapa = None
-        if data.id_etapa:
-            etapa = await etapa_repo.get(db, data.id_etapa)
-            if etapa and etapa.tipo_etapa == "CERTIFICACIONES":
-                stmt = select(Certificacion).where(
-                    Certificacion.id_etapa == etapa.id_etapa
+        try:
+            if data.estado is None:
+                data.estado = "APROBADA"
+            es_prefactura = data.estado == "PENDIENTE" or data.tipo == "PREFACTURA"
+            if es_prefactura:
+                data.tipo = "PREFACTURA"
+                data.estado = "EMITIDA"
+            elif data.tipo is None:
+                data.tipo = "FACTURA"
+            if data.tipo not in {"FACTURA", "PREFACTURA"}:
+                raise BusinessLogicError("Tipo documental no válido.")
+
+            certificacion = None
+            etapa_id = data.id_etapa
+            if data.id_certificacion:
+                certificacion = await db.get(Certificacion, data.id_certificacion)
+                if not certificacion:
+                    raise BusinessLogicError("La certificación seleccionada no existe.")
+                if certificacion.facturado:
+                    raise BusinessLogicError("La certificación ya está facturada.")
+                etapa_id = etapa_id or certificacion.id_etapa
+                if certificacion.id_etapa != etapa_id:
+                    raise BusinessLogicError("La certificación no pertenece a la etapa indicada.")
+
+            etapa = None
+            if etapa_id:
+                etapa = (await db.exec(
+                    select(Etapa).where(Etapa.id_etapa == etapa_id).with_for_update()
+                )).first()
+            if not etapa:
+                raise BusinessLogicError("El documento debe estar asociado a una etapa existente.")
+            if data.tipo == "FACTURA" and not etapa.trabajo_concluido:
+                raise BusinessLogicError(
+                    "Solo se puede emitir factura definitiva cuando el trabajo de la etapa haya sido declarado concluido."
                 )
-                result = await db.exec(stmt)
-                existing_certs = result.all()
-                if not existing_certs:
-                    raise Exception(
-                        "No hay certificaciones registradas para esta etapa"
-                    )
-                if not data.id_certificacion:
-                    raise Exception(
-                        "Para facturas de etapas de certificaciones debe seleccionar una certificación"
-                    )
-            elif etapa:
-                tareas = await tarea_etapa_repo.get_by_etapa(db, etapa.id_etapa)
-                if not tareas:
-                    raise Exception("No hay tareas registradas para esta etapa")
+            if data.tipo == "PREFACTURA" and etapa.trabajo_concluido:
+                raise BusinessLogicError(
+                    "El trabajo ya está concluido; corresponde emitir factura definitiva, no prefactura."
+                )
 
-        if data.id_certificacion:
-            stmt = select(Certificacion).where(
-                Certificacion.id_certificacion == data.id_certificacion
-            )
-            result = await db.exec(stmt)
-            certificacion = result.first()
-
-            if not certificacion:
-                raise Exception("La certificación seleccionada no existe")
-
-            if certificacion.facturado:
-                raise Exception("La certificación ya está facturada")
-
-        # Verificar si ya existe una factura para esta etapa que esté completamente pagada
-        if data.id_etapa:
-            facturas_existentes = await factura_servicio_repo.get_by_etapa(db, data.id_etapa)
-            existing = next((f for f in facturas_existentes if f.estado == "APROBADA" and f.tipo == "FACTURA"), None)
-            if existing:
-                pagado = existing.pagado or Decimal("0")
-                importe = existing.importe or Decimal("0")
-                if importe > 0 and pagado >= importe:
-                    raise Exception(
-                        f"La factura {existing.codigo_factura} de esta etapa ya está completamente pagada "
-                        f"(pagado: {pagado}, importe: {importe}). No se puede crear otra factura."
-                    )
-
-        data.codigo_factura = None
-        if data.estado is None:
-            data.estado = "APROBADA"
-        es_prefactura = data.estado == "PENDIENTE" or data.tipo == "PREFACTURA"
-        if es_prefactura:
-            data.tipo = "PREFACTURA"
-            data.estado = "EMITIDA"
-        elif data.tipo is None:
-            data.tipo = "FACTURA"
-        tareas_seleccionadas = data.tareas_seleccionadas or []
-        data.tareas_seleccionadas = None
-        tarea_modifiers = data.tarea_modifiers or {}
-        data.tarea_modifiers = None
-        certificacion_ajuste_porciento = data.ajuste_porciento
-        data.ajuste_porciento = None
-        certificacion_ajuste_valor = data.ajuste_valor
-        data.ajuste_valor = None
-
-        if data.id_certificacion:
-            data.importe = certificacion.a_cobrar
-        else:
-            importe_total = Decimal("0")
-            if tareas_seleccionadas:
+            tareas_seleccionadas = data.tareas_seleccionadas or []
+            modificadores = data.tarea_modifiers or {}
+            if certificacion:
+                if etapa.tipo_etapa != "CERTIFICACIONES":
+                    raise BusinessLogicError("La certificación no corresponde al tipo de etapa.")
+                certificaciones = (await db.exec(
+                    select(Certificacion).where(Certificacion.id_etapa == etapa.id_etapa)
+                )).all()
+                if not certificaciones:
+                    raise BusinessLogicError("No hay certificaciones registradas para esta etapa.")
+                importe = Decimal(str(certificacion.a_cobrar or 0))
+            else:
+                if etapa.tipo_etapa == "CERTIFICACIONES":
+                    raise BusinessLogicError("Debe seleccionar una certificación para esta etapa.")
+                if not tareas_seleccionadas:
+                    raise BusinessLogicError("Debe seleccionar al menos una tarea para el documento.")
+                importe = Decimal("0.00")
                 for tarea_id in tareas_seleccionadas:
                     tarea = await tarea_etapa_repo.get(db, tarea_id)
-                    if tarea:
-                        modifier = tarea_modifiers.get(str(tarea_id))
-                        if modifier:
-                            cant = Decimal(str(modifier.get("cantidad", 0)))
-                            prec = Decimal(str(modifier.get("precio", 0)))
-                        else:
-                            cant = tarea.cantidad or Decimal("0")
-                            prec = tarea.precio_ajustado or Decimal("0")
-                        importe_total += cant * prec
-            data.importe = importe_total
-
-        if etapa and data.importe > etapa.valor:
-            raise BusinessLogicError(
-                f"El importe de la factura ({data.importe:.2f}) no puede ser mayor al valor de la etapa ({etapa.valor:.2f})"
-            )
-
-        if etapa and not data.id_certificacion:
+                    if not tarea or tarea.id_etapa != etapa.id_etapa:
+                        raise BusinessLogicError(f"La tarea {tarea_id} no pertenece a la etapa.")
+                    modifier = modificadores.get(str(tarea_id)) or {}
+                    cantidad = Decimal(str(modifier.get("cantidad", tarea.cantidad or 0)))
+                    precio = Decimal(str(modifier.get("precio", tarea.precio_ajustado or 0)))
+                    importe += cantidad * precio
+            if importe > etapa.valor:
+                raise BusinessLogicError("El importe del documento supera el valor de la etapa.")
             total_existente = await factura_servicio_repo.get_total_importe_by_etapa(
                 db, etapa.id_etapa
             )
-            if total_existente + data.importe > etapa.valor:
+            if total_existente + importe > etapa.valor:
                 raise BusinessLogicError(
-                    f"El total facturado en la etapa ({total_existente + data.importe:.2f}) "
-                    f"excedería el valor de la etapa ({etapa.valor:.2f}). "
-                    f"Ya existen facturas por {total_existente:.2f}."
+                    "El total de documentos emitidos superaría el valor de la etapa."
                 )
 
-        f = await factura_servicio_repo.create(db, obj_in=data)
-        await db.flush()
-        f.codigo_factura = generar_codigo(denominacion or "", datetime.now().year, f.id_factura_servicio)
-        db.add(f)
-        if (f.estado == "APROBADA" and f.tipo == "FACTURA") or (f.estado == "EMITIDA" and f.tipo == "PREFACTURA"):
-            from src.services.pago_service import PagoService
-            await PagoService._ensure_cobro(db, "FACTURA_SERVICIO", f.id_factura_servicio)
-        await db.commit()
-
-        f = await factura_servicio_repo.get(db, f.id_factura_servicio)
-
-        if data.id_certificacion and (
-            certificacion_ajuste_porciento is not None
-            or certificacion_ajuste_valor is not None
-        ):
-            stmt = select(Certificacion).where(
-                Certificacion.id_certificacion == data.id_certificacion
+            valores = data.model_dump(exclude={
+                "tareas_seleccionadas", "tarea_modifiers",
+                "ajuste_porciento", "ajuste_valor",
+            })
+            valores["id_etapa"] = etapa.id_etapa
+            valores["importe"] = importe
+            valores["codigo_factura"] = None
+            if id_usuario is not None:
+                valores["id_usuario"] = id_usuario
+            factura = FacturaServicio(**valores)
+            db.add(factura)
+            await db.flush()
+            factura.codigo_factura = generar_codigo(
+                denominacion or "", datetime.now().year, factura.id_factura_servicio
             )
-            result = await db.exec(stmt)
-            cert = result.first()
-            if cert:
-                if certificacion_ajuste_porciento is not None:
-                    cert.ajuste_porciento = certificacion_ajuste_porciento
-                if certificacion_ajuste_valor is not None:
-                    cert.ajuste_valor = certificacion_ajuste_valor
-                await db.commit()
-                await db.refresh(cert)
-
-        if tareas_seleccionadas:
             for tarea_id in tareas_seleccionadas:
                 tarea = await tarea_etapa_repo.get(db, tarea_id)
-                if tarea:
-                    modifier = tarea_modifiers.get(str(tarea_id))
-                    if modifier:
-                        cant = Decimal(str(modifier.get("cantidad", 0)))
-                        prec = Decimal(str(modifier.get("precio", 0)))
-                        ajuste_pct = Decimal(str(modifier.get("ajuste_porciento", 0)))
-                        ajuste_val = Decimal(str(modifier.get("ajuste_valor", 0)))
-                    else:
-                        cant = tarea.cantidad or Decimal("0")
-                        prec = tarea.precio_ajustado or Decimal("0")
-                        ajuste_pct = Decimal("0.00")
-                        ajuste_val = Decimal("0.00")
-                    item_data = ItemFacturaServicioCreate(
-                        id_factura_servicio=f.id_factura_servicio,
-                        id_tarea_etapa=tarea_id,
-                        id_tarea_etapa_origen=tarea_id,
-                        codigo_extendido=tarea.codigo_extendido,
-                        concepto=tarea.concepto_modificado,
-                        unidad_medida=tarea.unidad_medida,
-                        cantidad=cant,
-                        precio=prec,
-                        ajuste_porciento=ajuste_pct,
-                        ajuste_valor=ajuste_val,
-                    )
-                    await item_factura_servicio_repo.create(db, obj_in=item_data)
-
-                    if not es_prefactura:
-                        tarea.facturada = True
-
+                modifier = modificadores.get(str(tarea_id)) or {}
+                cantidad = Decimal(str(modifier.get("cantidad", tarea.cantidad or 0)))
+                precio = Decimal(str(modifier.get("precio", tarea.precio_ajustado or 0)))
+                db.add(ItemFacturaServicio(
+                    id_factura_servicio=factura.id_factura_servicio,
+                    id_tarea_etapa=tarea_id,
+                    id_tarea_etapa_origen=tarea_id,
+                    codigo_extendido=tarea.codigo_extendido,
+                    concepto=tarea.concepto_modificado,
+                    unidad_medida=tarea.unidad_medida,
+                    cantidad=cantidad,
+                    precio=precio,
+                    ajuste_porciento=Decimal(str(modifier.get("ajuste_porciento", 0))),
+                    ajuste_valor=Decimal(str(modifier.get("ajuste_valor", 0))),
+                ))
+                if data.tipo == "FACTURA":
+                    tarea.facturada = True
+            if certificacion:
+                if data.ajuste_porciento is not None:
+                    certificacion.ajuste_porciento = data.ajuste_porciento
+                if data.ajuste_valor is not None:
+                    certificacion.ajuste_valor = data.ajuste_valor
+                if data.tipo == "FACTURA":
+                    certificacion.facturado = True
+                db.add(certificacion)
+            from src.services.pago_service import PagoService
+            await PagoService._ensure_cobro(
+                db, "FACTURA_SERVICIO", factura.id_factura_servicio
+            )
+            _auditar_documento(
+                db, "FACTURA_SERVICIO", factura.id_factura_servicio,
+                "DOCUMENTO_SERVICIO_CREADO", id_usuario or factura.id_usuario,
+                "Emisión directa de documento de servicio",
+                None,
+                {"tipo": factura.tipo, "estado": factura.estado,
+                 "id_etapa": factura.id_etapa, "importe": factura.importe},
+            )
             await db.commit()
-
-        return FacturaServicioRead(**f.model_dump())
+            await db.refresh(factura)
+            return FacturaServicioRead(**factura.model_dump())
+        except Exception:
+            await db.rollback()
+            raise
 
     @staticmethod
     async def get_all(
