@@ -13,6 +13,7 @@ from src.models.detalle_compra import DetalleCompra
 from src.dto.compras_dto import CompraCreate, CompraRead, CompraUpdate
 from src.repository.compras_repo import compras_repo, detalle_compra_repo
 from src.core.exceptions import BusinessLogicError
+from src.services.documento_stock_service import registrar_lineas_en_stock
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,9 @@ class CompraService:
                     id_compra=compra.id_compra,
                     id_producto=detalle_data.id_producto,
                     cantidad=detalle_data.cantidad,
+                    id_dependencia=detalle_data.id_dependencia,
+                    id_anexo=detalle_data.id_anexo,
+                    id_item_anexo=detalle_data.id_item_anexo,
                     precio_unitario=detalle_data.precio_unitario,
                     subtotal=subtotal,
                 )
@@ -188,6 +192,19 @@ class CompraService:
             for field, value in update_dict.items():
                 if value is not None and hasattr(compra, field):
                     setattr(compra, field, value)
+
+            # Al completar la compra, registrar cada línea como entrada
+            # confirmada en el origen y dependencia elegidos por el usuario.
+            if new_estado == "COMPLETADA" and compra.estado == "COMPLETADA":
+                detalles = await detalle_compra_repo.get_by_compra(db, id_compra)
+                await registrar_lineas_en_stock(
+                    db,
+                    detalles=detalles,
+                    tipo="compra",
+                    id_cliente=compra.id_cliente,
+                    fecha=compra.fecha,
+                    codigo_documento=f"COMPRA-{compra.id_compra}",
+                )
 
             compra.fecha_actualizacion = datetime.now(timezone.utc).replace(tzinfo=None)
             db.add(compra)
