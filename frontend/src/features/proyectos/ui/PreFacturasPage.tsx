@@ -388,12 +388,12 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const handleDelete = async (item: FacturaServicio) => {
     setConfirmModal({
       isOpen: true,
-      title: '¿Eliminar pre-factura?',
-      message: `¿Está seguro de eliminar la pre-factura "${item.codigo_factura || 'Sin código'}"?`,
+      title: '¿Cancelar prefactura?',
+      message: `¿Está seguro de cancelar la prefactura "${item.codigo_factura || 'Sin código'}"?`,
       onConfirm: async () => {
         try {
           await casosUso.deleteFacturaServicio(item.id_factura_servicio);
-          toast.success('Eliminado');
+          toast.success('Prefactura cancelada');
           refresh();
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
@@ -688,12 +688,14 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               openLabel={`Ver detalle de la pre-factura ${item.codigo_factura || item.id_factura_servicio}`}
               actions={
                 <>
-                  <IconButton
-                    label="Aprobar pre-factura"
-                    icon={<CheckCircle2 className="h-4 w-4" />}
-                    className="text-green-600"
-                    onClick={() => handleConfirm(item)}
-                  />
+                  {item.estado !== 'CONVERTIDA' && (
+                    <IconButton
+                      label="Convertir en factura"
+                      icon={<CheckCircle2 className="h-4 w-4" />}
+                      className="text-green-600"
+                      onClick={() => handleConfirm(item)}
+                    />
+                  )}
                   <IconButton
                     label="Ver documento"
                     icon={<Eye className="h-4 w-4" />}
@@ -704,12 +706,6 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     label="Imprimir pre-factura"
                     icon={<Printer className="h-4 w-4" />}
                     onClick={() => openDocument(item, true)}
-                  />
-                  <IconButton
-                    label="Editar pre-factura"
-                    icon={<Edit className="h-4 w-4" />}
-                    className="text-green-600"
-                    onClick={() => openForm(item)}
                   />
                   <IconButton
                     label="Eliminar pre-factura"
@@ -797,15 +793,17 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       </TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleConfirm(item)}
-                            className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
-                            title="Aprobar pre-factura"
-                          >
-                            <CheckCircle2 className="h-4 w-4" />
-                          </Button>
+                          {item.estado !== 'CONVERTIDA' && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleConfirm(item)}
+                              className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
+                              title="Convertir en factura"
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="icon"
@@ -823,15 +821,6 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                             title="Imprimir"
                           >
                             <Printer className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openForm(item)}
-                            className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
-                            title="Editar"
-                          >
-                            <Edit className="h-4 w-4" />
                           </Button>
                           <Button
                             variant="ghost"
