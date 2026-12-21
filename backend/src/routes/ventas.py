@@ -86,7 +86,8 @@ async def actualizar_venta(
         await verify_auth(authorization, db)
         return await VentaService.update(db, id_venta, update_data)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        status_code = 404 if "no encontrada" in str(e).lower() else 409
+        raise HTTPException(status_code=status_code, detail=str(e))
     except HTTPException:
         raise
     except Exception:
@@ -106,8 +107,7 @@ async def eliminar_venta(
         await VentaService.delete(db, id_venta)
         return None
     except ValueError as e:
-        status_code = 404 if "no encontrada" in str(e).lower() else 409
-        raise HTTPException(status_code=status_code, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e))
     except HTTPException:
         raise
     except Exception:
