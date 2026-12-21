@@ -55,8 +55,8 @@ def upgrade() -> None:
             ondelete="RESTRICT",
         ),
         sa.UniqueConstraint(
-            "id_dependencia", "id_item_anexo",
-            name="uq_stock_dependencia_item_anexo",
+            "id_producto", "id_dependencia", "id_item_anexo",
+            name="uq_stock_producto_dependencia_origen",
         ),
         sa.CheckConstraint(
             "cantidad >= 0", name="ck_stock_cantidad_no_negativa"
