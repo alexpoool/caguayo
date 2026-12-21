@@ -1,0 +1,52 @@
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import UniqueConstraint
+from sqlmodel import SQLModel
+
+# Importa los modelos para registrar todas las tablas en el metadata.
+from src.models.facturacion_documental import (
+    AuditoriaDocumental,
+    ItemOfertaVersion,
+    OfertaVersion,
+)
+from src.models.servicio import FacturaServicio
+
+
+def test_modelos_documentales_registrados_en_metadata():
+    tablas = SQLModel.metadata.tables
+    assert "oferta_version" in tablas
+    assert "items_oferta_version" in tablas
+    assert "auditoria_documental" in tablas
+
+
+def test_version_de_oferta_conserva_partidas_sin_fk_a_tareas():
+    tabla = ItemOfertaVersion.__table__
+    assert tabla.c.id_tarea_etapa_origen.nullable
+    assert "tareas_etapa" not in {
+        fk.column.table.name for fk in tabla.foreign_keys
+    }
+
+
+def test_factura_servicio_tiene_vinculos_documentales_y_unicidad():
+    tabla = FacturaServicio.__table__
+    assert "id_oferta" in tabla.c
+    assert "id_oferta_version" in tabla.c
+    assert "id_prefactura_origen" in tabla.c
+    assert any(
+        isinstance(constraint, UniqueConstraint)
+        and constraint.name == "uq_factura_servicio_prefactura_origen"
+        for constraint in tabla.constraints
+    )
+    indice = next(
+        index for index in tabla.indexes
+        if index.name == "uq_factura_servicio_oferta_emitida"
+    )
+    assert indice.unique
+    assert "id_oferta" in [column.name for column in indice.columns]
+
+
+def test_auditoria_documental_contiene_responsable_y_snapshots():
+    tabla = AuditoriaDocumental.__table__
+    assert {"entidad_tipo", "entidad_id", "evento", "id_usuario",
+            "motivo", "valores_anteriores", "valores_nuevos", "creado_en"} <= set(tabla.c.keys())
