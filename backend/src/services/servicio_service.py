@@ -937,6 +937,10 @@ class FacturaServicioService:
         f = await factura_servicio_repo.get(db, id)
         if not f:
             return None
+        if f.estado not in {"EN_PREPARACION", "PENDIENTE"}:
+            raise BusinessLogicError(
+                "Un documento emitido no se puede modificar. Debe corregirse mediante un procedimiento documental formal."
+            )
         pagado_actual = f.pagado or Decimal("0")
         if data.importe is not None and data.importe < pagado_actual:
             raise BusinessLogicError("El importe de la factura no puede quedar por debajo de lo ya cobrado.")
@@ -1042,55 +1046,62 @@ class FacturaServicioService:
 
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
-        """Anular una factura de servicio (borrado lógico).
-
-        La factura queda en estado CANCELADA conservando items y pagos.
-        Las tareas dejan de estar marcadas como facturadas para poder volver
-        a facturarse. Prefacturas sin pagos sí se borran físicamente.
-        """
-        factura = await factura_servicio_repo.get(db, id)
-        if not factura:
-            return False
-
-        pagos = factura.pagado or Decimal("0")
-
-        async def _desmarcar_tareas():
-            items = await item_factura_servicio_repo.get_by_factura(db, id)
-            for item in items:
-                other_refs = await item_factura_servicio_repo.count_other_references_by_tarea(
-                    db, item.id_tarea_etapa, exclude_factura_id=id
+        try:
+            factura = (await db.exec(
+                select(FacturaServicio)
+                .where(FacturaServicio.id_factura_servicio == id)
+                .with_for_update()
+            )).first()
+            if not factura:
+                return False
+            if factura.estado in {"EMITIDA", "APROBADA", "CONVERTIDA", "PENDIENTE"}:
+                if factura.tipo == "PREFACTURA":
+                    convertida = (await db.exec(
+                        select(func.count()).select_from(FacturaServicio)
+                        .where(FacturaServicio.id_prefactura_origen == id)
+                    )).one()
+                    if convertida:
+                        raise BusinessLogicError(
+                            "La prefactura ya fue convertida; no puede cancelarse por separado de su factura definitiva."
+                        )
+                cobro_id = factura.id_factura_servicio
+                if factura.id_prefactura_origen:
+                    cobro_id = factura.id_prefactura_origen
+                cobro = (await db.exec(
+                    select(FacturaCobro).where(
+                        FacturaCobro.id_factura_servicio == cobro_id
+                    )
+                )).first()
+                if cobro:
+                    movimientos = (await db.exec(
+                        select(func.count()).select_from(DistribucionPago)
+                        .where(DistribucionPago.id_factura_cobro == cobro.id_factura_cobro)
+                    )).one()
+                    if movimientos:
+                        raise BusinessLogicError(
+                            "No se puede anular el documento mientras existan distribuciones de pagos; primero deben resolverse formalmente sus efectos financieros."
+                        )
+                estado_anterior = factura.estado
+                factura.estado = "CANCELADA" if factura.tipo == "PREFACTURA" else "ANULADA"
+                _auditar_documento(
+                    db, "FACTURA_SERVICIO", id, "DOCUMENTO_ANULADO",
+                    factura.id_usuario, "Anulación formal sin borrar el documento",
+                    {"estado": estado_anterior}, {"estado": factura.estado},
                 )
-                if other_refs == 0:
-                    tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa)
-                    if tarea:
-                        tarea.facturada = False
-                        await db.commit()
-                        await db.refresh(tarea)
-
-        if pagos or factura.estado == "CANCELADA":
-            # Con pagos no se borra físicamente: se anula y queda el historial.
+                await db.commit()
+                return True
+            estado_anterior = factura.estado
             factura.estado = "CANCELADA"
-            await _desmarcar_tareas()
+            _auditar_documento(
+                db, "FACTURA_SERVICIO", id, "DOCUMENTO_CANCELADO",
+                factura.id_usuario, "Cancelación de documento en preparación",
+                {"estado": estado_anterior}, {"estado": factura.estado},
+            )
             await db.commit()
             return True
-
-        existing_items = await item_factura_servicio_repo.get_by_factura(db, id)
-        for item in existing_items:
-            other_refs = await item_factura_servicio_repo.count_other_references_by_tarea(
-                db, item.id_tarea_etapa, exclude_factura_id=id
-            )
-            if other_refs == 0:
-                tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa)
-                if tarea:
-                    tarea.facturada = False
-                    await db.commit()
-                    await db.refresh(tarea)
-            await db.delete(item)
-        await db.commit()
-
-        obj = await factura_servicio_repo.remove(db, id=id)
-        return obj is not None
-
+        except Exception:
+            await db.rollback()
+            raise
     @staticmethod
     async def get_items(
         db: AsyncSession, id_factura: int
