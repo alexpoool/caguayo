@@ -523,7 +523,7 @@ class OfertaRepository(
             func.coalesce(func.sum(Oferta.importe), Decimal("0"))
         ).where(
             Oferta.id_etapa == id_etapa,
-            Oferta.estado != "RECHAZADA",
+            Oferta.estado.notin_(["RECHAZADA", "CANCELADA"]),
         )
         if exclude_id is not None:
             stmt = stmt.where(Oferta.id_oferta != exclude_id)
