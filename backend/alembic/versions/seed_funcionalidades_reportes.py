@@ -36,6 +36,27 @@ NUEVAS_FUNCIONALIDADES = [
 
 def upgrade() -> None:
     conn = op.get_bind()
+
+    # No asumir que ADMINISTRADOR tiene id_grupo=1: los IDs pueden variar
+    # según el historial de migraciones o los datos ya existentes.
+    grupo = conn.execute(
+        sa.text("SELECT id_grupo FROM grupo WHERE nombre = :nombre"),
+        {"nombre": "ADMINISTRADOR"},
+    ).fetchone()
+    if grupo is None:
+        grupo_id = conn.execute(
+            sa.text(
+                "INSERT INTO grupo (nombre, descripcion) "
+                "VALUES (:nombre, :descripcion) RETURNING id_grupo"
+            ),
+            {
+                "nombre": "ADMINISTRADOR",
+                "descripcion": "Grupo con acceso total al sistema",
+            },
+        ).scalar_one()
+    else:
+        grupo_id = grupo[0]
+
     for nombre in NUEVAS_FUNCIONALIDADES:
         result = conn.execute(
             sa.text(
@@ -59,16 +80,16 @@ def upgrade() -> None:
         func_id = row[0]
         exists = conn.execute(
             sa.text(
-                "SELECT 1 FROM grupo_funcionalidad WHERE id_grupo = 1 AND id_funcionalidad = :fid"
+                "SELECT 1 FROM grupo_funcionalidad WHERE id_grupo = :gid AND id_funcionalidad = :fid"
             ),
-            {"fid": func_id},
+            {"gid": grupo_id, "fid": func_id},
         )
         if exists.fetchone() is None:
             conn.execute(
                 sa.text(
-                    "INSERT INTO grupo_funcionalidad (id_grupo, id_funcionalidad) VALUES (1, :fid)"
+                    "INSERT INTO grupo_funcionalidad (id_grupo, id_funcionalidad) VALUES (:gid, :fid)"
                 ),
-                {"fid": func_id},
+                {"gid": grupo_id, "fid": func_id},
             )
 
 
