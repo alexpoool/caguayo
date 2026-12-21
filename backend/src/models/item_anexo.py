@@ -19,6 +19,10 @@ class ItemAnexo(SQLModel, table=True):
             "id_item_anexo", "id_producto",
             name="uq_item_anexo_id_producto",
         ),
+        UniqueConstraint(
+            "id_item_anexo", "id_producto", "id_anexo",
+            name="uq_item_anexo_id_producto_anexo",
+        ),
     )
 
     id_item_anexo: Optional[int] = Field(
