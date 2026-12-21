@@ -293,7 +293,8 @@ class FacturaServicioUpdate(BusinessDecimalDTO):
 # ==========================================
 class ItemFacturaServicioBase(BusinessDecimalDTO):
     id_factura_servicio: int
-    id_tarea_etapa: int
+    id_tarea_etapa: Optional[int] = None
+    id_tarea_etapa_origen: Optional[int] = None
     codigo_extendido: Optional[str] = None
     concepto: Optional[str] = None
     unidad_medida: Optional[str] = None
