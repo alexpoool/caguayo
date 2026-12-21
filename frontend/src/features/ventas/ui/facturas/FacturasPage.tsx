@@ -479,7 +479,7 @@ export function FacturasPage({
     setIsSavingFactura(true);
     try {
       // La pre-factura no toca stock: el backend lo valida al aprobarla.
-      if (!esPreFactura) {
+      if (!esPreFactura && !facturasHook.editingId) {
         const stockErrors = productSelectionHook.selectedProducts.filter((p) => {
           const stock = p.stock_disponible ?? 0;
           return p.cantidad > stock;
