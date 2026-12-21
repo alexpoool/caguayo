@@ -797,6 +797,8 @@ class FacturaServicioService:
         try:
             if data.estado is None:
                 data.estado = "APROBADA"
+            if data.estado not in {"APROBADA", "EMITIDA", "PENDIENTE"}:
+                raise BusinessLogicError("El documento debe emitirse con un estado documental válido.")
             es_prefactura = data.estado == "PENDIENTE" or data.tipo == "PREFACTURA"
             if es_prefactura:
                 data.tipo = "PREFACTURA"
