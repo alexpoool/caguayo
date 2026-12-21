@@ -83,16 +83,33 @@ def main() -> int:
 
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     started = datetime.now().astimezone()
-    command = [sys.executable, "-m", "pytest", "-v", "-ra", str(TESTS_DIR)]
+
+    # -q evita imprimir el nombre y resultado individual de cada prueba aprobada.
+    # pytest conserva los errores/fallos y sus tracebacks para poder diagnosticarlos.
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "-r",
+        "fE",
+        str(TESTS_DIR),
+    ]
     print()
     print("Comando:", " ".join(command))
-    print("Iniciando ejecución...\n")
+    print("Iniciando ejecución...")
+    print("Las pruebas aprobadas no mostrarán detalle; se conservarán los fallos.\n")
 
     with REPORT_FILE.open("w", encoding="utf-8") as report:
         report.write(f"Inicio: {started.isoformat()}\n")
         report.write(f"Directorio: {BACKEND_DIR}\n")
         report.write(f"{database_description()}\n")
-        report.write("Comando: " + " ".join(command) + "\n\n")
+        report.write("Comando: " + " ".join(command) + "\n")
+        report.write(
+            "Formato: salida silenciosa para pruebas aprobadas; "
+            "fallos y errores con traceback corto.\n\n"
+        )
         process = subprocess.Popen(
             command,
             cwd=BACKEND_DIR,
