@@ -1190,6 +1190,7 @@ class FacturaServicioService:
             items = await item_factura_servicio_repo.get_by_factura(db, id)
             if not items and not prefactura.id_certificacion:
                 raise BusinessLogicError("La prefactura no contiene partidas.")
+            prefactura_antes = prefactura.model_dump()
             factura = FacturaServicio(
                 id_etapa=prefactura.id_etapa,
                 id_certificacion=prefactura.id_certificacion,
@@ -1236,7 +1237,7 @@ class FacturaServicioService:
             _auditar_documento(
                 db, "PREFACTURA", id, "PREFACTURA_CONVERTIDA", id_usuario or prefactura.id_usuario,
                 "Conversión documental completa; la obligación financiera permanece en la prefactura",
-                {"documento": prefactura.model_dump(), "pagado": prefactura.pagado},
+                {"documento": prefactura_antes, "pagado": prefactura.pagado},
                 {"documento": factura.model_dump(),
                  "items": [item.model_dump() for item in items_convertidos],
                  "id_prefactura_origen": prefactura.id_factura_servicio},
