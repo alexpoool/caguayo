@@ -43,7 +43,7 @@ def _stamp_to_head(connection):
     # Create alembic_version table if it doesn't exist
     connection.execute(text(
         "CREATE TABLE IF NOT EXISTS alembic_version ("
-        "version_num VARCHAR(32) NOT NULL)"
+        "version_num VARCHAR(255) NOT NULL)"
     ))
     # Delete any stale rows
     connection.execute(text("DELETE FROM alembic_version"))
