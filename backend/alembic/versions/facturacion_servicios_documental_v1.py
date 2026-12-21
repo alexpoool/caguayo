@@ -64,6 +64,20 @@ def upgrade() -> None:
         ["entidad_tipo", "entidad_id", "creado_en"],
     )
 
+    op.execute("""
+        CREATE OR REPLACE FUNCTION impedir_mutacion_auditoria_documental()
+        RETURNS trigger AS $$
+        BEGIN
+            RAISE EXCEPTION 'auditoria_documental es append-only';
+        END;
+        $$ LANGUAGE plpgsql
+    """)
+    op.execute("""
+        CREATE TRIGGER trg_auditoria_documental_append_only
+        BEFORE UPDATE OR DELETE ON auditoria_documental
+        FOR EACH ROW EXECUTE FUNCTION impedir_mutacion_auditoria_documental()
+    """)
+
     op.add_column("factura_servicio", sa.Column("id_oferta", sa.Integer(), nullable=True))
     op.add_column("factura_servicio", sa.Column("id_oferta_version", sa.Integer(), nullable=True))
     op.add_column("factura_servicio", sa.Column("id_prefactura_origen", sa.Integer(), nullable=True))
@@ -102,7 +116,9 @@ def downgrade() -> None:
     op.drop_column("factura_servicio", "id_oferta_version")
     op.drop_column("factura_servicio", "id_oferta")
     op.drop_index("idx_auditoria_documental_entidad", table_name="auditoria_documental")
+    op.execute("DROP TRIGGER IF EXISTS trg_auditoria_documental_append_only ON auditoria_documental")
     op.drop_table("auditoria_documental")
+    op.execute("DROP FUNCTION IF EXISTS impedir_mutacion_auditoria_documental()")
     op.drop_table("items_oferta_version")
     op.drop_index("idx_oferta_version_oferta", table_name="oferta_version")
     op.drop_table("oferta_version")
