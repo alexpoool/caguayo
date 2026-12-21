@@ -1983,8 +1983,8 @@ class OfertaServicioService:
         tarea_modifiers = update_data.pop("tarea_modifiers", None) or {}
         update_data.pop("ajuste_porciento", None)
         update_data.pop("ajuste_valor", None)
-        if update_data.get("estado") == "ACEPTADA":
-            raise BusinessLogicError("La aceptación debe realizarse mediante la operación formal de aceptación.")
+        if "estado" in update_data:
+            raise BusinessLogicError("Los cambios de estado deben realizarse mediante las operaciones documentales formales.")
         anteriores = {
             "campos": {k: getattr(oferta, k) for k in update_data.keys()},
             "items": [x.model_dump() for x in await item_oferta_repo.get_by_oferta(db, id)],
@@ -2036,7 +2036,7 @@ class OfertaServicioService:
         )).first()
         if not oferta:
             return False
-        if oferta.estado in {"ACEPTADA", "CONFIRMADA", "FACTURADA"}:
+        if oferta.estado in {"ACEPTADA", "CONFIRMADA", "FACTURADA", "RECHAZADA"}:
             raise BusinessLogicError(
                 "Una oferta aceptada o facturada no se puede eliminar ni cancelar desde esta operación; requiere un procedimiento documental formal."
             )
@@ -2056,6 +2056,30 @@ class OfertaServicioService:
         return True
 
 
+
+    @staticmethod
+    async def rechazar(
+        db: AsyncSession, id: int, motivo: str, id_usuario: Optional[int] = None,
+    ) -> OfertaRead:
+        motivo = (motivo or "").strip()
+        if not motivo:
+            raise BusinessLogicError("Debe indicar el motivo del rechazo.")
+        oferta = (await db.exec(
+            select(Oferta).where(Oferta.id_oferta == id).with_for_update()
+        )).first()
+        if not oferta:
+            return None
+        if oferta.estado not in {"BORRADOR", "PENDIENTE"}:
+            raise BusinessLogicError("Solo se puede rechazar una oferta en borrador o pendiente.")
+        anterior = {"estado": oferta.estado}
+        oferta.estado = "RECHAZADA"
+        _auditar_documento(
+            db, "OFERTA", id, "OFERTA_RECHAZADA", id_usuario or oferta.id_usuario,
+            motivo, anterior, {"estado": oferta.estado},
+        )
+        await db.commit()
+        await db.refresh(oferta)
+        return OfertaRead(**oferta.model_dump())
 
     @staticmethod
     async def crear_nueva_version(
