@@ -10,7 +10,7 @@ import { SignToggle } from '@/shared/ui/components/SignToggle';
 import type { Etapa, TareaEtapa, ItemFacturaServicio, Certificacion, Oferta, OfertaCreate, OfertaUpdate, ItemOferta, FacturaServicio } from '../domain/proyectos';
 import type { Cuenta, Cliente } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';
-import { Trash2, Edit, ArrowLeft, Search, FileText, X, Eye, DollarSign, Hash, ChevronDown, Printer, ListChecks, Loader2, CheckCircle2, XCircle } from 'lucide-react';
+import { Trash2, Edit, ArrowLeft, Search, FileText, X, Eye, DollarSign, Hash, ChevronDown, Printer, ListChecks, Loader2, CheckCircle2, XCircle, History } from 'lucide-react';
 import { getFacturaServicioDocument } from './facturaDocumento';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
@@ -206,6 +206,8 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const [filtroEtapa] = useState<number | null>(etapaParam ? Number(etapaParam) : null);
   const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: Oferta | null }>({ isOpen: false, item: null });
+  const [auditEntries, setAuditEntries] = useState<AuditoriaDocumental[]>([]);
+  const [auditModalOpen, setAuditModalOpen] = useState(false);
 
   useEffect(() => {
     if (searchParams.has('_')) {
@@ -476,6 +478,16 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
     });
+  };
+
+  const handleViewAudit = async (item: Oferta) => {
+    try {
+      const entries = await casosUso.obtenerAuditoriaDocumental('OFERTA', item.id_oferta);
+      setAuditEntries(entries);
+      setAuditModalOpen(true);
+    } catch (error: any) {
+      toast.error(error.message || 'No se pudo cargar el historial');
+    }
   };
 
   const handleReject = async (item: Oferta) => {
@@ -1584,7 +1596,15 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </div>
               )}
             </div>
-            <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-2">
+            <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-2 flex-wrap">
+              <Button
+                variant="outline"
+                onClick={() => handleViewAudit(detailModal.item!)}
+                className="gap-2"
+              >
+                <History className="h-4 w-4" />
+                Historial
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => openDocument(detailModal.item!, false)}
@@ -1602,6 +1622,43 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 Imprimir
               </Button>
               <button onClick={() => setDetailModal({ isOpen: false, item: null })} className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium">Cerrar</button>
+            </div>
+          </div>
+        </ModalOverlay>
+      )}
+
+      {auditModalOpen && (
+        <ModalOverlay isOpen={true} onClose={() => setAuditModalOpen(false)}>
+          <div className="bg-white shadow-2xl max-w-3xl w-full max-h-[90dvh] overflow-auto rounded-2xl">
+            <div className="p-5 border-b border-gray-200 flex items-center justify-between">
+              <div>
+                <h3 className="text-xl font-bold text-gray-900">Historial de la oferta</h3>
+                <p className="text-sm text-gray-500">Eventos documentales registrados</p>
+              </div>
+              <button onClick={() => setAuditModalOpen(false)} className="p-2 hover:bg-gray-100 rounded-full">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              {auditEntries.length === 0 ? (
+                <p className="text-sm text-gray-500">No hay eventos de auditoría registrados.</p>
+              ) : auditEntries.map((entry) => (
+                <div key={entry.id_auditoria} className="border border-gray-200 rounded-xl p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-gray-900">{entry.evento}</p>
+                    <span className="text-xs text-gray-500">{new Date(entry.creado_en).toLocaleString()}</span>
+                  </div>
+                  <p className="text-sm text-gray-600">Responsable: {entry.id_usuario ?? 'No identificado'}</p>
+                  {entry.motivo && <p className="text-sm text-gray-700">Motivo: {entry.motivo}</p>}
+                  <details className="text-xs">
+                    <summary className="cursor-pointer font-medium text-gray-600">Ver valores anteriores y nuevos</summary>
+                    <pre className="mt-2 p-3 bg-gray-50 rounded-lg overflow-auto whitespace-pre-wrap">{JSON.stringify({ anteriores: entry.valores_anteriores, nuevos: entry.valores_nuevos }, null, 2)}</pre>
+                  </details>
+                </div>
+              ))}
+            </div>
+            <div className="p-4 border-t border-gray-200 flex justify-end">
+              <Button variant="outline" onClick={() => setAuditModalOpen(false)}>Cerrar</Button>
             </div>
           </div>
         </ModalOverlay>
