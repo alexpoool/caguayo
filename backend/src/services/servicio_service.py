@@ -2263,22 +2263,36 @@ class OfertaServicioService:
             )).all()
             if not items_version and not oferta.id_certificacion:
                 raise BusinessLogicError("La oferta aceptada no tiene partidas congeladas.")
-            if oferta.id_etapa:
-                etapa = (await db.exec(
-                    select(Etapa).where(Etapa.id_etapa == oferta.id_etapa).with_for_update()
-                )).first()
-                if etapa and oferta.importe > etapa.valor:
-                    raise BusinessLogicError("El importe de la oferta supera el valor de la etapa.")
-                if etapa:
-                    total_documentado = await factura_servicio_repo.get_total_importe_by_etapa(
-                        db, etapa.id_etapa
-                    )
-                    if total_documentado + oferta.importe > etapa.valor:
-                        raise BusinessLogicError(
-                            "La emisión superaría el valor disponible de la etapa considerando los documentos ya emitidos."
-                        )
+            etapa_id = oferta.id_etapa
+            if not etapa_id and oferta.id_certificacion:
+                certificacion_origen = await db.get(Certificacion, oferta.id_certificacion)
+                etapa_id = certificacion_origen.id_etapa if certificacion_origen else None
+            if not etapa_id:
+                raise BusinessLogicError("La oferta debe estar asociada a una etapa para emitir su documento.")
+            etapa = (await db.exec(
+                select(Etapa).where(Etapa.id_etapa == etapa_id).with_for_update()
+            )).first()
+            if not etapa:
+                raise BusinessLogicError("No existe la etapa asociada a la oferta.")
+            if tipo == "FACTURA" and not etapa.trabajo_concluido:
+                raise BusinessLogicError(
+                    "Solo se puede emitir factura definitiva cuando el trabajo de la etapa haya sido declarado concluido."
+                )
+            if tipo == "PREFACTURA" and etapa.trabajo_concluido:
+                raise BusinessLogicError(
+                    "El trabajo ya está concluido; corresponde emitir factura definitiva, no prefactura."
+                )
+            if oferta.importe > etapa.valor:
+                raise BusinessLogicError("El importe de la oferta supera el valor de la etapa.")
+            total_documentado = await factura_servicio_repo.get_total_importe_by_etapa(
+                db, etapa.id_etapa
+            )
+            if total_documentado + oferta.importe > etapa.valor:
+                raise BusinessLogicError(
+                    "La emisión superaría el valor disponible de la etapa considerando los documentos ya emitidos."
+                )
             factura = FacturaServicio(
-                id_etapa=oferta.id_etapa,
+                id_etapa=etapa_id,
                 id_certificacion=oferta.id_certificacion,
                 id_oferta=oferta.id_oferta,
                 id_oferta_version=version.id_oferta_version,
