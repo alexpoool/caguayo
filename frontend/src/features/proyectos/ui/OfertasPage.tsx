@@ -549,7 +549,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               casosUso.getItemsByOferta(item.id_oferta)
             ]);
             setTareasDeEtapa(tareas);
-            setSelectedTareas(ofertaItems.map((fi: ItemOferta) => fi.id_tarea_etapa));
+            setSelectedTareas(ofertaItems.map((fi: ItemOferta) => fi.id_tarea_etapa).filter((id): id is number => id != null));
           }
         } catch (e) {
           console.error('Error loading offer details:', e);
