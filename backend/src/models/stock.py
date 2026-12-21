@@ -7,6 +7,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -28,6 +29,12 @@ class Stock(SQLModel, table=True):
             "id_item_anexo",
             name="uq_stock_producto_dependencia_origen",
         ),
+        ForeignKeyConstraint(
+            ["id_item_anexo", "id_producto"],
+            ["item_anexo.id_item_anexo", "item_anexo.id_producto"],
+            name="fk_stock_item_anexo_producto",
+            ondelete="RESTRICT",
+        ),
         CheckConstraint("cantidad >= 0", name="ck_stock_cantidad_no_negativa"),
         Index("ix_stock_producto_dependencia", "id_producto", "id_dependencia"),
         Index("ix_stock_item_anexo", "id_item_anexo"),
@@ -48,17 +55,7 @@ class Stock(SQLModel, table=True):
             nullable=False,
         )
     )
-    id_item_anexo: int = Field(
-        sa_column=Column(
-            Integer,
-            ForeignKey(
-                "item_anexo.id_item_anexo",
-                name="fk_stock_item_anexo",
-                ondelete="RESTRICT",
-            ),
-            nullable=False,
-        )
-    )
+    id_item_anexo: int = Field(nullable=False)
     cantidad: Decimal = Field(
         default=Decimal("0.00"),
         sa_column=Column(
