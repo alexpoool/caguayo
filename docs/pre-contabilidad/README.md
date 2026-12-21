@@ -2,7 +2,12 @@
 
 Esta carpeta contiene el plan de trabajo previo al desarrollo del módulo de contabilidad del ERP Caguayo.
 
-## Documento principal
+## Facturación de servicios
+
+- [Reglas funcionales de facturación](ARQUITECTURA_FACTURACION_SERVICIOS.md): decisiones aprobadas para ofertas, prefacturas, facturas, pagos, conversión completa, versionado, trazabilidad y acumulados.
+- [Diseño técnico de facturación](DISENO_TECNICO_FACTURACION_SERVICIOS.md): arquitectura de datos, obligación financiera única, auditoría, transacciones, migración y pruebas.
+
+## Documento principal de precontabilidad
 
 - [Plan maestro de preparación](PLAN_MAESTRO_PRECONTABILIDAD.md): diagnóstico, áreas funcionales que deben fortalecerse, regulación cubana que debe verificarse, arquitectura, integraciones, pruebas, fases y criterios de preparación.
 - [Diagnóstico inicial](DIAGNOSTICO_INICIAL.md): hallazgos preliminares del código, riesgos, estado de CI y pruebas pendientes.
