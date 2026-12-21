@@ -19,6 +19,7 @@ from src.services.servicio_service import (
     PersonaLiquidacionService,
     certificacion_service,
     OfertaServicioService,
+    listar_auditoria_documental,
 )
 from src.repository.servicio_repo import (
     factura_servicio_repo,
@@ -62,6 +63,7 @@ from src.dto.servicio_dto import (
     ItemOfertaRead,
     OfertaWithItems,
     ConfirmarOfertaRequest,
+    AuditoriaDocumentalRead,
 )
 from src.utils import _get_denominacion_from_token
 
@@ -661,6 +663,20 @@ async def aprobar_factura_servicio(
 ofertas_router = APIRouter(
     prefix="/ofertas", tags=["ofertas"], redirect_slashes=False
 )
+
+
+@ofertas_router.get(
+    "/auditoria/{entidad_tipo}/{entidad_id}",
+    response_model=List[AuditoriaDocumentalRead],
+)
+async def obtener_auditoria_documental(
+    entidad_tipo: str,
+    entidad_id: int,
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    await verify_auth(authorization, db)
+    return await listar_auditoria_documental(db, entidad_tipo, entidad_id)
 
 
 @ofertas_router.get("", response_model=List[OfertaRead])
