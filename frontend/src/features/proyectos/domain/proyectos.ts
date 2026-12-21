@@ -202,6 +202,7 @@ export interface ProyectosRepositorio {
   aceptarOferta(id: number, motivo?: string): Promise<Oferta>;
   crearNuevaVersionOferta(id: number, data: OfertaUpdate): Promise<Oferta>;
   rechazarOferta(id: number, motivo: string): Promise<Oferta>;
+  obtenerAuditoriaDocumental(entidadTipo: string, entidadId: number): Promise<AuditoriaDocumental[]>;
 
   getCertificaciones(
     skip?: number,
