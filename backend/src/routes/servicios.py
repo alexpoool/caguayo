@@ -566,7 +566,10 @@ async def update_factura_servicio(
     authorization: Optional[str] = Header(None),
 ):
     usuario = await verify_auth(authorization, db)
-    result = await FacturaServicioService.update(db, id, data, id_usuario=usuario["id_usuario"])
+    try:
+        result = await FacturaServicioService.update(db, id, data, id_usuario=usuario["id_usuario"])
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     if not result:
         raise HTTPException(status_code=404, detail="Factura no encontrada")
     return result
@@ -578,8 +581,11 @@ async def delete_factura_servicio(
     authorization: Optional[str] = Header(None),
 ):
     usuario = await verify_auth(authorization, db)
-    if not await FacturaServicioService.delete(db, id, id_usuario=usuario["id_usuario"]):
-        raise HTTPException(status_code=404, detail="Factura no encontrada")
+    try:
+        if not await FacturaServicioService.delete(db, id, id_usuario=usuario["id_usuario"]):
+            raise HTTPException(status_code=404, detail="Factura no encontrada")
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=409, detail=str(e))
 
 
 @facturas_servicio_router.get(
@@ -681,6 +687,8 @@ async def update_oferta(
     try:
         usuario = await verify_auth(authorization, db)
         result = await OfertaServicioService.update(db, id, data, id_usuario=usuario["id_usuario"])
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not result:
@@ -694,8 +702,11 @@ async def delete_oferta(
     authorization: Optional[str] = Header(None),
 ):
     usuario = await verify_auth(authorization, db)
-    if not await OfertaServicioService.delete(db, id, id_usuario=usuario["id_usuario"]):
-        raise HTTPException(status_code=404, detail="Oferta no encontrada")
+    try:
+        if not await OfertaServicioService.delete(db, id, id_usuario=usuario["id_usuario"]):
+            raise HTTPException(status_code=404, detail="Oferta no encontrada")
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=409, detail=str(e))
 
 
 @ofertas_router.get("/{id}/items", response_model=List[ItemOfertaRead])
