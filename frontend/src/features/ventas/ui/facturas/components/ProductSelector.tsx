@@ -16,7 +16,7 @@ interface ProductSelectorProps {
   productSearch: string;
   onProductSearchChange: (search: string) => void;
   productosFiltrados: Productos[];
-  onAddProduct: (id: number, idItemAnexo?: number) => void;
+  onAddProduct: (id: number, idItemAnexo?: number, idAnexo?: number) => void;
   onUpdateCantidad: (id: number, cantidad: number) => void;
   onUpdatePrecio: (id: number, precio: number) => void;
   onUpdatePrecioCompra?: (id: number, precio: number) => void;
@@ -270,7 +270,7 @@ export function ProductSelector({
                 <button
                   key={p.id_item_anexo ?? `${p.id_producto}-${p.id_anexo ?? 1}`}
                   onClick={() => {
-                    onAddProduct(p.id_producto, p.id_item_anexo);
+                    onAddProduct(p.id_producto, p.id_item_anexo, p.id_anexo);
                     onProductSearchChange('');
                   }}
                   className="w-full px-3 py-2 text-left text-sm hover:bg-brand-50 flex items-center gap-3 transition-colors"
