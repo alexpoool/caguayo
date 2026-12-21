@@ -1,4 +1,4 @@
-""""Create stock balances partitioned by dependency and annex origin.
+"""Create stock balances partitioned by dependency and annex origin.
 
 Revision ID: inventario_stock_origen_fase1
 Revises: rrhh_perfil_puesto_sin_versiones
