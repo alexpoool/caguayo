@@ -950,7 +950,11 @@ class FacturaService:
                         factura,
                         contrato,
                         items_data,
-                        data_dict.get("id_dependencia", factura.id_dependencia),
+                        data_dict.get("id_dependencia")
+                        or next(
+                            (mov.id_dependencia for mov in movimientos if mov.id_dependencia),
+                            None,
+                        ),
                         None,
                     )
 
