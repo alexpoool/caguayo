@@ -214,6 +214,7 @@ class CompraService:
 
             return await CompraService.get(db, compra.id_compra)
         except ValueError:
+            await db.rollback()
             raise
         except Exception:
             await db.rollback()
