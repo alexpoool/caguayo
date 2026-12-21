@@ -1187,59 +1187,89 @@ class VentaEfectivoService:
         data_dict = data.model_dump(exclude_none=True)
         items_data = data_dict.pop("items", None)
 
-        venta = await db.get(VentaEfectivo, id)
+        statement = select(VentaEfectivo).where(
+            VentaEfectivo.id_venta_efectivo == id
+        )
+        if db.get_bind().dialect.name != "sqlite":
+            statement = statement.with_for_update()
+        venta = (await db.exec(statement)).first()
         if not venta:
             return None
 
-        if items_data is not None:
-            # 1) No permitir editar productos si ya hay movimientos confirmados
-            #    (el stock físico ya los aplicó; recrearlos duplicaría el efecto)
-            stmt_movs = select(Movimiento).where(
-                Movimiento.id_venta_efectivo == id
-            )
-            movs = (await db.exec(stmt_movs)).all()
-            n_confirmados = sum(1 for m in movs if m.estado == "confirmado")
-            if n_confirmados:
-                raise BusinessLogicError(
-                    "No se pueden modificar los productos: la venta tiene "
-                    "movimientos confirmados. Elimine la venta para volver a crearla."
+        try:
+            if items_data is not None:
+                stmt_movs = select(Movimiento).where(
+                    Movimiento.id_venta_efectivo == id
                 )
+                movs = (await db.exec(stmt_movs)).all()
+                if any(m.estado == "confirmado" for m in movs):
+                    raise BusinessLogicError(
+                        "No se pueden modificar los productos: la venta tiene "
+                        "movimientos confirmados. Anule la venta para rectificarla."
+                    )
 
-            # 3) Cancelar los movimientos pendientes propios (se recrean abajo)
-            for mov in movs:
-                if mov.estado == "pendiente":
-                    mov.estado = "cancelado"
-                    db.add(mov)
+                for mov in movs:
+                    if mov.estado == "pendiente":
+                        mov.estado = "cancelado"
+                        db.add(mov)
 
-            # 4) Reemplazar items
-            existing_items = await item_venta_efectivo_repo.get_by_venta(db, id)
-            for old_item in existing_items:
-                await db.delete(old_item)
-            await db.flush()
+                dependencia_mov = data_dict.get("id_dependencia", venta.id_dependencia)
+                from src.models.item_anexo import ItemAnexo
 
-            created_items = []
-            if items_data:
-                created_items = await item_venta_efectivo_repo.create_items(
-                    db, id, items_data
-                )
+                for item in items_data or []:
+                    id_item_anexo = item.get("id_item_anexo")
+                    id_anexo = item.get("id_anexo")
+                    if id_item_anexo is not None:
+                        item_anexo = await db.get(ItemAnexo, id_item_anexo)
+                        if (
+                            item_anexo is None
+                            or item_anexo.id_producto != item["id_producto"]
+                            or (
+                                id_anexo is not None
+                                and item_anexo.id_anexo != id_anexo
+                            )
+                        ):
+                            raise BusinessLogicError(
+                                "El artículo de origen seleccionado no corresponde "
+                                "al producto y anexo."
+                            )
+                        item["id_anexo"] = item_anexo.id_anexo
+                    else:
+                        item["id_anexo"] = id_anexo or 1
 
-            # 6) Recalcular monto
-            data_dict["monto"] = _calcular_monto_items(items_data)
+                existing_items = await item_venta_efectivo_repo.get_by_venta(db, id)
+                for old_item in existing_items:
+                    await db.delete(old_item)
+                await db.flush()
 
-            # 7) Recrear movimientos pendientes con los nuevos items
-            if created_items:
-                stmt_tipo_mov = select(TipoMovimiento).where(
-                    TipoMovimiento.tipo == "venta"
-                )
-                tipo_mov = (await db.exec(stmt_tipo_mov)).first()
-                if tipo_mov:
+                created_items = []
+                if items_data:
+                    created_items = await item_venta_efectivo_repo.create_items(
+                        db, id, items_data
+                    )
+
+                data_dict["monto"] = _calcular_monto_items(items_data or [])
+
+                if created_items:
+                    stmt_tipo_mov = select(TipoMovimiento).where(
+                        TipoMovimiento.tipo == "venta"
+                    )
+                    tipo_mov = (await db.exec(stmt_tipo_mov)).first()
+                    if not tipo_mov:
+                        raise BusinessLogicError(
+                            "No está configurado el tipo de movimiento venta."
+                        )
+
                     for db_item in created_items:
                         producto = await db.get(Productos, db_item.id_producto)
                         if not producto:
-                            continue
+                            raise BusinessLogicError(
+                                f"El producto {db_item.id_producto} no existe."
+                            )
                         db_movimiento = Movimiento(
                             id_tipo_movimiento=tipo_mov.id_tipo_movimiento,
-                            id_dependencia=venta.id_dependencia,
+                            tipo_movimiento=tipo_mov,
+                            id_dependencia=dependencia_mov,
                             id_venta_efectivo=id,
                             id_producto=db_item.id_producto,
                             cantidad=db_item.cantidad,
@@ -1249,10 +1279,23 @@ class VentaEfectivoService:
                             precio_venta=db_item.precio_venta,
                             moneda_venta=db_item.id_moneda,
                             id_anexo=db_item.id_anexo,
+                            id_item_anexo=db_item.id_item_anexo,
                             estado="pendiente",
                         )
                         db.add(db_movimiento)
                         await db.flush()
+
+                        disponible = await StockService.validar_salida(
+                            db, db_movimiento
+                        )
+                        if disponible < Decimal(db_movimiento.cantidad):
+                            raise BusinessLogicError(
+                                f"Stock insuficiente para el producto {db_item.id_producto} "
+                                f"en la dependencia {dependencia_mov}, "
+                                f"anexo {db_item.id_anexo}. Disponible: {disponible}; "
+                                f"solicitado: {db_movimiento.cantidad}."
+                            )
+
                         if db_movimiento.id_movimiento:
                             anio = datetime.now(timezone.utc).year
                             db_movimiento.codigo = (
@@ -1260,11 +1303,15 @@ class VentaEfectivoService:
                                 f".VE{id}.{db_item.id_producto}"
                             )
 
-        # 7) Actualizar cabecera (el repo hace commit de todo el flujo)
-        venta = await venta_efectivo_repo.update(db, id, VentaEfectivoUpdate(**data_dict))
-        if not venta:
-            return None
-        return await map_venta_efectivo_to_read(db, venta)
+            venta = await venta_efectivo_repo.update(
+                db, id, VentaEfectivoUpdate(**data_dict)
+            )
+            if not venta:
+                return None
+            return await map_venta_efectivo_to_read(db, venta)
+        except Exception:
+            await db.rollback()
+            raise
 
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
