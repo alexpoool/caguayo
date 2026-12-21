@@ -241,6 +241,9 @@ class PersonaEtapaUpdate(BusinessDecimalDTO):
 class FacturaServicioBase(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     id_certificacion: Optional[int] = None
+    id_oferta: Optional[int] = None
+    id_oferta_version: Optional[int] = None
+    id_prefactura_origen: Optional[int] = None
     alcance: Optional[str] = None
     codigo_factura: Optional[str] = None
     id_moneda: Optional[int] = None
@@ -343,6 +346,7 @@ class OfertaRead(OfertaBase):
 
 
 class OfertaUpdate(BusinessDecimalDTO):
+    motivo: Optional[str] = None
     id_etapa: Optional[int] = None
     alcance: Optional[str] = None
     codigo_oferta: Optional[str] = None
