@@ -30,6 +30,7 @@ class ItemFactura(SQLModel, table=True):
     id_anexo: Optional[int] = Field(
         default=None, foreign_key="anexo.id_anexo", nullable=True
     )
+    id_item_anexo: Optional[int] = Field(default=None)
 
     factura: "Factura" = Relationship(back_populates="items_factura")
     producto: "Productos" = Relationship(back_populates="items_factura")
