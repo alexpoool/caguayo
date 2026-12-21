@@ -1244,7 +1244,7 @@ class FacturaServicioService:
                 raise BusinessLogicError("La prefactura no contiene partidas.")
             prefactura_antes = prefactura.model_dump()
             factura = FacturaServicio(
-                id_etapa=prefactura.id_etapa,
+                id_etapa=etapa.id_etapa,
                 id_certificacion=prefactura.id_certificacion,
                 id_oferta=None,
                 id_oferta_version=prefactura.id_oferta_version,
