@@ -55,10 +55,6 @@ class StockService:
             id_anexo=id_anexo,
             id_item_anexo=id_item_anexo,
         )
-        pendiente_stmt = (
-            select(Stock)  # La consulta agregada se ejecuta abajo con SQL.
-        )
-        del pendiente_stmt
         params = {
             "producto": movimiento.id_producto,
             "dependencia": movimiento.id_dependencia,
@@ -76,7 +72,10 @@ class StockService:
                 WHERE m.id_producto = :producto
                   AND m.id_dependencia = :dependencia
                   AND COALESCE(m.id_anexo, 1) = :anexo
-                  AND m.id_item_anexo IS NOT DISTINCT FROM :item
+                  AND (
+                    (:item IS NULL AND m.id_item_anexo IS NULL)
+                    OR m.id_item_anexo = :item
+                  )
                   AND m.estado = 'pendiente'
                   AND tm.factor < 0
                   AND m.id_movimiento != :movimiento
