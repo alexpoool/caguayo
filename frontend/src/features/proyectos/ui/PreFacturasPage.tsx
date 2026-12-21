@@ -402,17 +402,17 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const handleConfirm = (item: FacturaServicio) => {
-    if (item.estado === 'APROBADA') return;
+    if (item.estado === 'CONVERTIDA') return;
     setConfirmModal({
       isOpen: true,
-      title: '¿Aprobar pre-factura?',
-      message: 'Al aprobar la pre-factura las tareas pasarán a estado facturado. ¿Desea continuar?',
-      confirmText: 'Aprobar',
+      title: '¿Convertir prefactura en factura?',
+      message: 'Se creará una factura independiente. Los pagos y devoluciones permanecerán vinculados a la obligación de la prefactura. ¿Desea continuar?',
+      confirmText: 'Convertir',
       type: 'info',
       onConfirm: async () => {
         try {
           await casosUso.aprobarFacturaServicio(item.id_factura_servicio);
-          toast.success('Pre-factura aprobada');
+          toast.success('Prefactura convertida en factura');
           refresh();
         } catch (error: any) { toast.error(error.message || 'Error'); }
       }
@@ -505,7 +505,7 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const filteredDocs = useMemo(() => {
-    let result: FacturaServicio[] = facturasInfinitas.filter(f => f.estado === 'PENDIENTE' && f.tipo === 'PREFACTURA');
+    let result: FacturaServicio[] = facturasInfinitas.filter(f => ['EMITIDA', 'CONVERTIDA', 'PENDIENTE'].includes(f.estado) && f.tipo === 'PREFACTURA');
 
     if (filtroEtapa) {
       result = result.filter(f => f.id_etapa === filtroEtapa);
