@@ -65,9 +65,12 @@ if [[ ! -x "$BACKEND/.venv/bin/python" ]]; then
 fi
 
 cd "$BACKEND"
+# Sobrescribe explícitamente la configuración cargada desde backend/.env.
+# Los tests y las sesiones de autenticación apuntan a la misma BD aislada.
+export DATABASE_URL="$CAGUAYO_TEST_DATABASE_URL"
+export AUTH_DATABASE="$(python -c 'from urllib.parse import urlparse; import os; print(urlparse(os.environ["DATABASE_URL"]).path.lstrip("/"))')"
 set +e
-CAGUAYO_TEST_DATABASE_URL="$CAGUAYO_TEST_DATABASE_URL" \
-  .venv/bin/python -m pytest "$TEST_FILE" -v --tb=short 2>&1 | tee -a "$REPORT"
+.venv/bin/python -m pytest "$TEST_FILE" -v --tb=short 2>&1 | tee -a "$REPORT"
 RESULT=${PIPESTATUS[0]}
 set -e
 
