@@ -70,11 +70,11 @@ def upgrade() -> None:
 
     op.execute("""
         CREATE OR REPLACE FUNCTION impedir_mutacion_historial_documental()
-        RETURNS trigger AS $
+        RETURNS trigger AS $function$
         BEGIN
             RAISE EXCEPTION 'El historial documental es append-only';
         END;
-        $ LANGUAGE plpgsql
+        $function$ LANGUAGE plpgsql
     """)
     for tabla in ("oferta_version", "items_oferta_version", "auditoria_documental"):
         op.execute(f"""
