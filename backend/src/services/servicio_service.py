@@ -1124,7 +1124,10 @@ class FacturaServicioService:
 
 
     @staticmethod
-    async def aprobar_prefactura(db: AsyncSession, id: int) -> FacturaServicioRead:
+    async def aprobar_prefactura(
+        db: AsyncSession, id: int, denominacion: Optional[str] = None,
+        id_usuario: Optional[int] = None,
+    ) -> FacturaServicioRead:
         try:
             prefactura = (await db.exec(
                 select(FacturaServicio)
@@ -1165,7 +1168,7 @@ class FacturaServicioService:
             db.add(factura)
             await db.flush()
             factura.codigo_factura = generar_codigo(
-                "", datetime.now().year, factura.id_factura_servicio
+                denominacion or "", datetime.now().year, factura.id_factura_servicio
             )
             for item in items:
                 db.add(ItemFacturaServicio(
@@ -1184,7 +1187,7 @@ class FacturaServicioService:
                     tarea.facturada = True
             prefactura.estado = "CONVERTIDA"
             _auditar_documento(
-                db, "PREFACTURA", id, "PREFACTURA_CONVERTIDA", prefactura.id_usuario,
+                db, "PREFACTURA", id, "PREFACTURA_CONVERTIDA", id_usuario or prefactura.id_usuario,
                 "Conversión documental completa; la obligación financiera permanece en la prefactura",
                 {"estado": "EMITIDA", "pagado": prefactura.pagado},
                 {"estado": "CONVERTIDA", "id_factura_servicio": factura.id_factura_servicio,
