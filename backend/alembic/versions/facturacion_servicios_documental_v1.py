@@ -78,6 +78,11 @@ def upgrade() -> None:
         FOR EACH ROW EXECUTE FUNCTION impedir_mutacion_auditoria_documental()
     """)
 
+    op.add_column(
+        "etapas",
+        sa.Column("trabajo_concluido", sa.Boolean(), nullable=False, server_default=sa.false()),
+    )
+
     # Las partidas emitidas conservan su snapshot aunque se elimine la tarea de origen.
     op.add_column("items_factura_servicio", sa.Column("id_tarea_etapa_origen", sa.Integer(), nullable=True))
     op.execute("""
@@ -126,6 +131,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_column("etapas", "trabajo_concluido")
     op.drop_index("uq_factura_servicio_oferta_emitida", table_name="factura_servicio")
     op.drop_constraint("fk_items_factura_servicio_tarea_etapa", "items_factura_servicio", type_="foreignkey")
     op.alter_column("items_factura_servicio", "id_tarea_etapa", nullable=False)
