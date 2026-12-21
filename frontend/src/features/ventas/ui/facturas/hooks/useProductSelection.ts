@@ -150,7 +150,6 @@ export function useProductSelection() {
         id_moneda: p.id_moneda,
         id_anexo: p.id_anexo ?? 1,
         id_item_anexo: p.id_item_anexo ?? undefined,
-        stock_disponible: Number(p.cantidad ?? 0),
         precios: p.precios || [],
       }))
     );
