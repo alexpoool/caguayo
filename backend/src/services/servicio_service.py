@@ -1232,6 +1232,11 @@ class FacturaServicioService:
                 tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa) if item.id_tarea_etapa is not None else None
                 if tarea:
                     tarea.facturada = True
+            if prefactura.id_certificacion:
+                certificacion = await db.get(Certificacion, prefactura.id_certificacion)
+                if certificacion:
+                    certificacion.facturado = True
+                    db.add(certificacion)
             prefactura.estado = "CONVERTIDA"
             items_convertidos = await item_factura_servicio_repo.get_by_factura(
                 db, factura.id_factura_servicio
