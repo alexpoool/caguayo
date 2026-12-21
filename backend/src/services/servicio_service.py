@@ -1884,6 +1884,17 @@ class CertificacionService:
 certificacion_service = CertificacionService()
 
 
+async def _oferta_read_con_documento(db: AsyncSession, oferta: Oferta) -> OfertaRead:
+    documento = (await db.exec(
+        select(FacturaServicio.id_factura_servicio)
+        .where(FacturaServicio.id_oferta == oferta.id_oferta)
+    )).first()
+    datos = oferta.model_dump()
+    datos["documento_emitido"] = documento is not None
+    datos["id_factura_servicio_emitida"] = documento
+    return OfertaRead(**datos)
+
+
 class OfertaServicioService:
     @staticmethod
     async def create(
@@ -2014,7 +2025,7 @@ class OfertaServicioService:
         estado: Optional[str] = None,
     ) -> List[OfertaRead]:
         items = await oferta_repo.get_all_with_details(db, skip, limit, estado=estado)
-        return [OfertaRead(**i.model_dump()) for i in items]
+        return [await _oferta_read_con_documento(db, i) for i in items]
 
     @staticmethod
     async def count_all(db: AsyncSession, estado: Optional[str] = None) -> int:
@@ -2023,12 +2034,12 @@ class OfertaServicioService:
     @staticmethod
     async def get(db: AsyncSession, id: int) -> OfertaRead:
         oferta = await oferta_repo.get(db, id)
-        return OfertaRead(**oferta.model_dump()) if oferta else None
+        return await _oferta_read_con_documento(db, oferta) if oferta else None
 
     @staticmethod
     async def get_by_etapa(db: AsyncSession, id_etapa: int) -> List[OfertaRead]:
         items = await oferta_repo.get_by_etapa(db, id_etapa)
-        return [OfertaRead(**i.model_dump()) for i in items]
+        return [await _oferta_read_con_documento(db, i) for i in items]
 
     @staticmethod
     async def get_items(db: AsyncSession, id_oferta: int) -> List[ItemOfertaRead]:
