@@ -8,7 +8,7 @@ Cubre:
   - Wiring real: confirmar_movimiento escribe snapshot y cancelar lo recalcula.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -109,10 +109,17 @@ async def _snapshots(db, pid=1):
     return [(s.fecha, s.saldo) for s in result.scalars().all()]
 
 
+def _fecha_utc(fecha):
+    """Normaliza las fechas de movimientos de prueba a UTC consciente."""
+    if fecha.tzinfo is None or fecha.utcoffset() is None:
+        return fecha.replace(tzinfo=timezone.utc)
+    return fecha.astimezone(timezone.utc)
+
+
 def _mov(db, tipo_ids, tipo, cantidad, fecha, estado="confirmado", pid=1):
     mov = Movimiento(
         id_tipo_movimiento=tipo_ids[tipo], id_dependencia=1,
-        id_producto=pid, cantidad=cantidad, fecha=fecha, estado=estado,
+        id_producto=pid, cantidad=cantidad, fecha=_fecha_utc(fecha), estado=estado,
     )
     db.add(mov)
     return mov
@@ -275,7 +282,7 @@ async def test_delete_venta_efectivo_reconstruye_snapshots(db_full):
     # Confirmado vinculado a la venta → tiene snapshot que debe reconstruirse
     mov_venta = Movimiento(
         id_tipo_movimiento=1, id_dependencia=1, id_producto=1,
-        cantidad=7, fecha=base, estado="confirmado",
+        cantidad=7, fecha=_fecha_utc(base), estado="confirmado",
         id_venta_efectivo=venta.id_venta_efectivo,
     )
     db_full.add(mov_venta)
