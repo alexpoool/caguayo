@@ -1,7 +1,7 @@
 """Añade versionado de ofertas y trazabilidad documental de facturación de servicios.
 
 Revision ID: facturacion_servicios_documental_v1
-Revises: unificar_pagos_clientes_20261218
+Revises: devoluciones_pagos_20261218
 """
 
 from typing import Sequence, Union
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 
 revision: str = "facturacion_servicios_documental_v1"
-down_revision: Union[str, Sequence[str], None] = "unificar_pagos_clientes_20261218"
+down_revision: Union[str, Sequence[str], None] = "devoluciones_pagos_20261218"
 branch_labels = None
 depends_on = None
 
