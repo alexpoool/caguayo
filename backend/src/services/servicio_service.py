@@ -2054,6 +2054,97 @@ class OfertaServicioService:
 
 
     @staticmethod
+    async def crear_nueva_version(
+        db: AsyncSession, id: int, data: OfertaUpdate,
+        id_usuario: Optional[int] = None,
+    ) -> OfertaRead:
+        motivo = (data.motivo or "").strip()
+        if not motivo:
+            raise BusinessLogicError("Debe indicar el motivo de la nueva versión.")
+        try:
+            oferta = (await db.exec(
+                select(Oferta).where(Oferta.id_oferta == id).with_for_update()
+            )).first()
+            if not oferta:
+                return None
+            if oferta.estado != "ACEPTADA":
+                raise BusinessLogicError("Solo se puede versionar una oferta aceptada.")
+            emitidos = (await db.exec(
+                select(func.count()).select_from(FacturaServicio)
+                .where(FacturaServicio.id_oferta == id)
+            )).one()
+            if emitidos:
+                raise BusinessLogicError(
+                    "La oferta ya generó su documento de facturación; no admite nuevas versiones."
+                )
+            version_actual = (await db.exec(
+                select(OfertaVersion).where(OfertaVersion.id_oferta == id)
+                .order_by(OfertaVersion.numero_version.desc()).limit(1)
+            )).first()
+            if not version_actual:
+                items_actuales = await item_oferta_repo.get_by_oferta(db, id)
+                version_actual = await _crear_version_oferta(
+                    db, oferta, items_actuales, motivo="Snapshot previo a nueva versión",
+                    id_usuario=id_usuario,
+                )
+            anteriores = {
+                "estado": oferta.estado,
+                "version_aceptada": version_actual.numero_version,
+                "snapshot": version_actual.snapshot,
+            }
+            cambios = data.model_dump(exclude_unset=True)
+            cambios.pop("motivo", None)
+            tareas_seleccionadas = cambios.pop("tareas_seleccionadas", None)
+            modificadores = cambios.pop("tarea_modifiers", None) or {}
+            cambios.pop("ajuste_porciento", None)
+            cambios.pop("ajuste_valor", None)
+            if "estado" in cambios:
+                raise BusinessLogicError("El estado de la nueva versión se controla mediante aprobación.")
+            if tareas_seleccionadas is not None:
+                existentes = await item_oferta_repo.get_by_oferta(db, id)
+                for item in existentes:
+                    await db.delete(item)
+                await db.flush()
+                importe_total = Decimal("0.00")
+                for tarea_id in tareas_seleccionadas:
+                    tarea = await tarea_etapa_repo.get(db, tarea_id)
+                    if not tarea:
+                        raise BusinessLogicError(f"La tarea {tarea_id} no existe.")
+                    modifier = modificadores.get(str(tarea_id)) or {}
+                    cantidad = Decimal(str(modifier.get("cantidad", tarea.cantidad or 0)))
+                    precio = Decimal(str(modifier.get("precio", tarea.precio_ajustado or 0)))
+                    ajuste_pct = Decimal(str(modifier.get("ajuste_porciento", 0)))
+                    ajuste_val = Decimal(str(modifier.get("ajuste_valor", 0)))
+                    db.add(ItemOferta(
+                        id_oferta=id, id_tarea_etapa=tarea_id,
+                        codigo_extendido=tarea.codigo_extendido,
+                        concepto=tarea.concepto_modificado,
+                        unidad_medida=tarea.unidad_medida,
+                        cantidad=cantidad, precio=precio,
+                        ajuste_porciento=ajuste_pct, ajuste_valor=ajuste_val,
+                    ))
+                    importe_total += cantidad * precio
+                cambios["importe"] = importe_total
+            for key, value in cambios.items():
+                setattr(oferta, key, value)
+            oferta.estado = "PENDIENTE"
+            await db.flush()
+            nuevos_items = await item_oferta_repo.get_by_oferta(db, id)
+            _auditar_documento(
+                db, "OFERTA", id, "NUEVA_VERSION_PROPUESTA",
+                id_usuario or oferta.id_usuario, motivo, anteriores,
+                {"estado": oferta.estado,
+                 "campos": {k: getattr(oferta, k) for k in cambios.keys()},
+                 "items": [item.model_dump() for item in nuevos_items]},
+            )
+            await db.commit()
+            await db.refresh(oferta)
+            return OfertaRead(**oferta.model_dump())
+        except Exception:
+            await db.rollback()
+            raise
+
+    @staticmethod
     async def aceptar(db: AsyncSession, id: int, id_usuario: Optional[int] = None,
                       motivo: Optional[str] = None) -> OfertaRead:
         oferta = (await db.exec(
