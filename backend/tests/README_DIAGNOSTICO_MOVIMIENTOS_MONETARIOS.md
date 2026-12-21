@@ -45,3 +45,45 @@ Comparte el contenido completo del archivo:
 Si el diagnóstico termina con error, comparte también el texto de error que aparece al final. El informe no debe contener credenciales; aun así, revísalo antes de compartirlo.
 
 **Importante:** no ejecutes `alembic upgrade`, no cambies la base de datos y no crees datos de prueba para este diagnóstico. Las pruebas de escritura y concurrencia se prepararán sobre una base de pruebas aislada cuando el backend de esta funcionalidad esté implementado.
+
+
+## Informes automáticos de TODAS las ejecuciones de pytest
+
+La suite ahora genera automáticamente un informe Markdown al finalizar cualquier ejecución de pytest que cargue `backend/tests/conftest.py`, tanto si se ejecuta toda la suite como si se ejecuta un archivo o una prueba individual.
+
+El archivo se crea o reemplaza en:
+
+`backend/tests/resultados/resultado_ultima_ejecucion.md`
+
+Incluye:
+- Fecha, comando y código de salida.
+- Cantidad de pruebas recogidas.
+- Resumen de correctas, fallidas, errores y omitidas.
+- Identificador y duración de cada prueba.
+- Detalle de los fallos y errores (limitado para evitar informes excesivamente grandes).
+
+### Ejecución recomendada
+
+Desde `backend/`, para ejecutar la suite completa con confirmación de seguridad:
+
+```fish
+python tests/ejecutar_todos_los_tests.py
+```
+
+Este lanzador conserva además la salida completa de pytest en:
+
+`backend/tests/resultados/resultado_ultima_ejecucion.txt`
+
+Para una ejecución directa de pytest, por ejemplo:
+
+```fish
+python -m pytest tests/test_decimal.py -v
+```
+
+también se genera el informe Markdown automáticamente.
+
+El diagnóstico de movimientos monetarios, que es un script independiente y de solo lectura (no pytest), continúa generando su propio archivo:
+
+`backend/tests/informe_diagnostico_movimientos_monetarios_cliente.txt`
+
+**Para analizar una ejecución, comparte primero `resultado_ultima_ejecucion.md`; si hubo fallos, adjunta también el TXT completo.** Los informes generados no se incorporan automáticamente al historial de Git: quedan en la carpeta `resultados` para que puedas revisarlos y adjuntarlos cuando quieras.
