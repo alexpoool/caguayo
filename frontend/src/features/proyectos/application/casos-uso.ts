@@ -63,6 +63,8 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
     createEtapa: (data: EtapaCreate) => repositorio.createEtapa(data),
     updateEtapa: (id: number, data: EtapaUpdate) =>
       repositorio.updateEtapa(id, data),
+    concluirTrabajoEtapa: (id: number, motivo: string) =>
+      repositorio.concluirTrabajoEtapa(id, motivo),
     deleteEtapa: (id: number) => repositorio.deleteEtapa(id),
 
     getTareasByEtapa: (etapaId: number) =>
