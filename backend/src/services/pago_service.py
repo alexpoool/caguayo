@@ -21,6 +21,14 @@ def _normalizar_referencia(value: str) -> str:
     return value.strip().upper()
 
 
+class IdempotencyConflictError(ValueError):
+    """La misma clave técnica fue reutilizada con datos distintos."""
+
+
+class PagoReferenciaDuplicadaError(ValueError):
+    """La referencia de negocio ya pertenece a otro pago."""
+
+
 class PagoService:
     @staticmethod
     async def _resolver_factura(db: AsyncSession, cobro: FacturaCobro):
@@ -100,6 +108,53 @@ class PagoService:
         return resultado
 
     @staticmethod
+    async def _pago_coincide_con_solicitud(
+        db: AsyncSession, pago: Pago, data: PagoCreate, id_usuario: int
+    ) -> bool:
+        """Compara el contenido de la solicitud con el pago y sus distribuciones persistidas."""
+        if (
+            pago.id_usuario != id_usuario
+            or pago.id_cliente != data.id_cliente
+            or pago.id_moneda != data.id_moneda
+            or pago.fecha != data.fecha
+            or _money(pago.monto) != _money(data.monto)
+            or pago.tipo_pago != data.tipo_pago
+            or pago.referencia_normalizada != _normalizar_referencia(data.referencia)
+            or (pago.observaciones or None) != (data.observaciones or None)
+        ):
+            return False
+
+        existentes = (await db.execute(
+            select(DistribucionPago.id_factura_cobro, DistribucionPago.monto_aplicado)
+            .where(DistribucionPago.id_pago == pago.id_pago)
+        )).all()
+        guardadas = {
+            int(id_cobro): _money(importe)
+            for id_cobro, importe in existentes
+        }
+        solicitadas = {
+            int(item.id_factura_cobro): _money(item.monto_aplicado)
+            for item in data.aplicaciones
+        }
+        return guardadas == solicitadas
+
+    @staticmethod
+    async def _resolver_reintento_idempotente(
+        db: AsyncSession, data: PagoCreate, id_usuario: int
+    ):
+        pago = (await db.execute(
+            select(Pago).where(Pago.clave_idempotencia == data.clave_idempotencia)
+        )).scalar_one_or_none()
+        if not pago:
+            return None
+        if not await PagoService._pago_coincide_con_solicitud(db, pago, data, id_usuario):
+            raise IdempotencyConflictError(
+                "La clave de idempotencia ya fue utilizada con datos diferentes. "
+                "No se creó un nuevo pago; revisa el registro original."
+            )
+        return await PagoService.get(db, pago.id_pago)
+
+    @staticmethod
     async def create(db: AsyncSession, data: PagoCreate, id_usuario: int):
         referencia_normalizada = _normalizar_referencia(data.referencia)
         if not referencia_normalizada:
@@ -108,16 +163,38 @@ class PagoService:
             raise ValueError("El pago debe distribuirse entre al menos una factura.")
         if len({item.id_factura_cobro for item in data.aplicaciones}) != len(data.aplicaciones):
             raise ValueError("Una factura no puede repetirse dentro de la distribución.")
+
+        # Primero resolver reintentos: es esencial hacerlo antes de validar saldos,
+        # porque el primer intento ya pudo haber actualizado las facturas.
+        existente = await PagoService._resolver_reintento_idempotente(db, data, id_usuario)
+        if existente is not None:
+            return existente
+
         total_aplicado = sum((_money(item.monto_aplicado) for item in data.aplicaciones), Decimal("0.00"))
         monto = _money(data.monto)
         if total_aplicado != monto:
             raise ValueError("La suma distribuida debe coincidir exactamente con el monto recibido; no se admiten anticipos.")
+
         try:
             async with db.begin_nested():
-                pago = Pago(id_cliente=data.id_cliente, id_moneda=data.id_moneda, fecha=data.fecha, monto=monto, tipo_pago=data.tipo_pago, referencia=data.referencia.strip(), referencia_normalizada=referencia_normalizada, clave_idempotencia=data.clave_idempotencia, observaciones=data.observaciones, id_usuario=id_usuario)
+                pago = Pago(
+                    id_cliente=data.id_cliente,
+                    id_moneda=data.id_moneda,
+                    fecha=data.fecha,
+                    monto=monto,
+                    tipo_pago=data.tipo_pago,
+                    referencia=data.referencia.strip(),
+                    referencia_normalizada=referencia_normalizada,
+                    clave_idempotencia=data.clave_idempotencia,
+                    observaciones=data.observaciones,
+                    id_usuario=id_usuario,
+                )
                 db.add(pago)
                 await db.flush()
-                for index, aplicacion in enumerate(data.aplicaciones):
+
+                # Las claves de las distribuciones se derivan de la clave del pago
+                # y del ID estable de la obligación, nunca de la posición en la lista.
+                for aplicacion in data.aplicaciones:
                     cobro = await pago_repo.get_factura_cobro(db, aplicacion.id_factura_cobro, lock=True)
                     if not cobro:
                         raise ValueError(f"La factura cobrable {aplicacion.id_factura_cobro} no existe.")
@@ -129,20 +206,37 @@ class PagoService:
                     monto_item = _money(aplicacion.monto_aplicado)
                     if monto_item > importe - pagado:
                         raise ValueError(f"La aplicación a {codigo or cobro.id_factura_cobro} excede el saldo pendiente.")
-                    db.add(DistribucionPago(id_pago=pago.id_pago, id_factura_cobro=cobro.id_factura_cobro, monto_aplicado=monto_item, fecha_aplicacion=data.fecha, clave_idempotencia=f"{data.clave_idempotencia}:{index}", id_usuario=id_usuario))
+
+                    clave_distribucion = f"{data.clave_idempotencia}:{cobro.id_factura_cobro}"
+                    db.add(DistribucionPago(
+                        id_pago=pago.id_pago,
+                        id_factura_cobro=cobro.id_factura_cobro,
+                        monto_aplicado=monto_item,
+                        fecha_aplicacion=data.fecha,
+                        clave_idempotencia=clave_distribucion,
+                        id_usuario=id_usuario,
+                    ))
                     nuevo_pagado = pagado + monto_item
                     if cobro.tipo_origen == "FACTURA":
                         factura.pago_actual = nuevo_pagado
                     else:
                         factura.pagado = nuevo_pagado
                     db.add(factura)
+
                 await db.flush()
                 await db.refresh(pago)
             await db.commit()
             return await PagoService.get(db, pago.id_pago)
         except IntegrityError:
+            # Puede ser una carrera: otra solicitud con la misma clave ganó el INSERT.
+            # Tras rollback, PostgreSQL permite recuperar el resultado confirmado.
             await db.rollback()
-            raise ValueError("La referencia o la clave de idempotencia ya fue utilizada.")
+            existente = await PagoService._resolver_reintento_idempotente(db, data, id_usuario)
+            if existente is not None:
+                return existente
+            raise PagoReferenciaDuplicadaError(
+                "La referencia del pago ya está registrada o existe un conflicto de integridad."
+            )
 
 
     @staticmethod
