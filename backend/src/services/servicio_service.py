@@ -1160,6 +1160,17 @@ class FacturaServicioService:
                 raise BusinessLogicError("Solo se puede convertir una prefactura emitida.")
             if prefactura.id_prefactura_origen is not None:
                 raise BusinessLogicError("Una factura definitiva no puede convertirse nuevamente.")
+            etapa_id = prefactura.id_etapa
+            if not etapa_id and prefactura.id_certificacion:
+                certificacion = await db.get(Certificacion, prefactura.id_certificacion)
+                etapa_id = certificacion.id_etapa if certificacion else None
+            etapa = (await db.exec(
+                select(Etapa).where(Etapa.id_etapa == etapa_id).with_for_update()
+            )).first() if etapa_id else None
+            if not etapa or not etapa.trabajo_concluido:
+                raise BusinessLogicError(
+                    "La prefactura solo puede convertirse cuando el trabajo de la etapa haya sido declarado concluido."
+                )
             items = await item_factura_servicio_repo.get_by_factura(db, id)
             if not items and not prefactura.id_certificacion:
                 raise BusinessLogicError("La prefactura no contiene partidas.")
