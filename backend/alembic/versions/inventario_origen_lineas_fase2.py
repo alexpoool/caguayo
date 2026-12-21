@@ -20,7 +20,7 @@ def upgrade() -> None:
         op.add_column(table, sa.Column("id_dependencia", sa.Integer(), nullable=True))
         op.add_column(
             table,
-            sa.Column("id_anexo", sa.Integer(), nullable=False, server_default=sa.text("1")),
+            sa.Column("id_anexo", sa.Integer(), nullable=True),
         )
         op.add_column(table, sa.Column("id_item_anexo", sa.Integer(), nullable=True))
         op.create_foreign_key(
