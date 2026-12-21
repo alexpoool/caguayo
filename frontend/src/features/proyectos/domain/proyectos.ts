@@ -198,6 +198,9 @@ export interface ProyectosRepositorio {
     id: number,
     tipo?: 'FACTURA' | 'PREFACTURA',
   ): Promise<FacturaServicio>;
+  aceptarOferta(id: number, motivo?: string): Promise<Oferta>;
+  crearNuevaVersionOferta(id: number, data: OfertaUpdate): Promise<Oferta>;
+  rechazarOferta(id: number, motivo: string): Promise<Oferta>;
 
   getCertificaciones(
     skip?: number,
