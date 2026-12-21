@@ -179,6 +179,7 @@ class CompraService:
                 raise ValueError(f"Compra con ID {id_compra} no encontrada")
 
             # Validar transiciones de estado
+            estado_anterior = compra.estado
             new_estado = update_data.estado
             if new_estado and new_estado != compra.estado:
                 permitidos = TRANSICIONES_COMPRA.get(compra.estado, [])
@@ -195,7 +196,7 @@ class CompraService:
 
             # Al completar la compra, registrar cada línea como entrada
             # confirmada en el origen y dependencia elegidos por el usuario.
-            if new_estado == "COMPLETADA" and compra.estado == "COMPLETADA":
+            if estado_anterior != "COMPLETADA" and compra.estado == "COMPLETADA":
                 detalles = await detalle_compra_repo.get_by_compra(db, id_compra)
                 await registrar_lineas_en_stock(
                     db,
