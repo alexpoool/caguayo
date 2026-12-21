@@ -35,3 +35,48 @@ Comprobar que reintentos, dobles pulsaciones y solicitudes simultáneas no creen
 ## Estado
 
 Los escenarios están documentados. La automatización de los escenarios de integración queda pendiente de preparar fixtures aislados y datos de prueba controlados. El ejecutor valida el destino antes de iniciar pytest y archiva cada ejecución.
+
+---
+
+## Diagnóstico previo de facturación documental
+
+Se incorpora `diagnostico_facturacion_documental.py` para recopilar información del entorno real antes de continuar las pruebas. Está pensado para ejecutarse en Termux con los servicios habituales de Caguayo levantados.
+
+### Qué recopila
+
+- Sistema, versión de Python y ruta del intérprete.
+- Disponibilidad local de PostgreSQL, backend, frontend, Kafka y servidor LLM.
+- Respuesta HTTP de solo lectura del backend (`GET /health` y `GET /`).
+- Conexión a PostgreSQL, versión del servidor, base y esquema actuales.
+- Listado de tablas y columnas de las tablas relevantes para ofertas, prefacturas, facturas, pagos y auditoría.
+- Revisiones Alembic aplicadas en la base frente a las revisiones encontradas en el código local.
+- Índices y triggers de las tablas documentales.
+- Detección explícita de tablas que faltan, incluida `certificacion`, relacionada con el último error de CI.
+
+### Seguridad
+
+- Es un diagnóstico estrictamente de solo lectura.
+- No ejecuta Alembic, `create_all`, scripts de inicialización ni pruebas que creen datos.
+- No inserta, actualiza ni elimina registros.
+- La conexión PostgreSQL se establece en modo `readonly`.
+- La contraseña de `DATABASE_URL` se enmascara; no se guarda en el informe.
+- El informe no consulta ni exporta datos de negocio: solo metadatos del esquema y del servidor.
+- Si no encuentra la URL, informa de ello y no intenta conectarse.
+
+### Ejecución en Termux
+
+Desde la raíz del repositorio:
+
+```bash
+python3 "tests a realizar/diagnostico_facturacion_documental.py"
+```
+
+Si las dependencias están instaladas en el entorno virtual del backend, también puede ejecutarse con:
+
+```bash
+backend/.venv/bin/python "tests a realizar/diagnostico_facturacion_documental.py"
+```
+
+El script busca `DATABASE_URL` en el entorno, `backend/.env` y `.env` de la raíz. Para indicar una URL distinta sin modificar archivos, define antes `CAGUAYO_DIAGNOSTIC_DATABASE_URL`. No es necesario compartir credenciales.
+
+El resultado se imprime en pantalla y se guarda automáticamente en `tests a realizar/resultados/diagnostico_facturacion_documental_FECHA_HORA.txt`. Envíame ese informe completo para analizar el esquema y preparar las siguientes pruebas. No ejecutes migraciones todavía.
