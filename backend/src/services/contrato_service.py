@@ -1319,45 +1319,30 @@ class VentaEfectivoService:
         if not venta:
             return False
 
-        from src.models.item_anexo import ItemAnexo
-
-        # 1) Revertir item_anexo.vendido usando los items de la venta
         stmt_items = select(ItemVentaEfectivo).where(
             ItemVentaEfectivo.id_venta_efectivo == id
         )
         items_venta = (await db.exec(stmt_items)).all()
-        for iv in items_venta:
-            if iv.id_producto:
-                # Buscar item_anexo correspondiente
-                stmt_ia = select(ItemAnexo).where(
-                    ItemAnexo.id_producto == iv.id_producto
-                )
-                for ia in (await db.exec(stmt_ia)).all():
-                    ia.vendido = max(0, ia.vendido - iv.cantidad)
-                    db.add(ia)
 
-        # 2) Eliminar items de la venta
-        for iv in items_venta:
-            await db.delete(iv)
-
-        # 3) Cancelar y desvincular movimientos asociados: si se dejan con
-        #    id_venta_efectivo la FK bloquea el DELETE de la venta.
-        #    Los confirmados dejaban snapshots obsoletos en `saldos`: se
-        #    reconstruyen abajo.
         stmt = select(Movimiento).where(Movimiento.id_venta_efectivo == id)
-        result = await db.exec(stmt)
+        movimientos = (await db.exec(stmt)).all()
         pares_saldo: set[tuple[int, int]] = set()
-        for mov in result.all():
+        for mov in movimientos:
             if mov.estado == "confirmado":
+                tipo_mov = await db.get(TipoMovimiento, mov.id_tipo_movimiento)
+                mov.tipo_movimiento = tipo_mov
+                await StockService.aplicar_movimiento(db, mov, reverso=True)
                 pares_saldo.add((mov.id_producto, mov.id_dependencia))
             if mov.estado != "cancelado":
                 mov.estado = "cancelado"
-            if mov.id_venta_efectivo is not None:
-                mov.id_venta_efectivo = None
+            mov.id_venta_efectivo = None
             db.add(mov)
+
+        for item in items_venta:
+            await db.delete(item)
+
         for id_producto, id_dep in pares_saldo:
             await SaldoService.recalcular_cadena(db, id_producto, id_dep)
 
-        # 4) Eliminar la venta
         await venta_efectivo_repo.remove(db, id=id)
         return True
