@@ -5,7 +5,7 @@ from sqlalchemy import text
 from sqlmodel.ext.asyncio.session import AsyncSession
 from src.database.connection import get_session
 from src.dto.pago_dto import PagoCreate, PagoFacturaCreate, DevolucionCreate, EntregaDevolucionCreate
-from src.services.pago_service import PagoService
+from src.services.pago_service import PagoService, IdempotencyConflictError, PagoReferenciaDuplicadaError
 from src.services.auth_service import get_current_user
 from src.dto.auth_dto import UsuarioInfo
 from fastapi import Header
@@ -52,6 +52,12 @@ async def crear_pago_factura(tipo_origen: str, factura_id: int, data: PagoFactur
     await _exigir_funcionalidad(db, user, "pagos_registrar")
     try:
         return await PagoService.crear_pago_factura(db, tipo_origen, factura_id, data, user.id_usuario)
+    except IdempotencyConflictError as error:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=str(error))
+    except PagoReferenciaDuplicadaError as error:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=str(error))
     except ValueError as error:
         await db.rollback()
         raise HTTPException(status_code=400, detail=str(error))
