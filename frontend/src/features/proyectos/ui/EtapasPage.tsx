@@ -224,6 +224,17 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     });
   };
 
+  const handleConcluirTrabajo = async (item: Etapa) => {
+    const motivo = window.prompt('Indique el motivo o referencia de la conclusión del trabajo:');
+    if (!motivo?.trim()) return;
+    try {
+      const actualizada = await casosUso.concluirTrabajoEtapa(item.id_etapa, motivo.trim());
+      toast.success('Trabajo declarado concluido y registrado en auditoría');
+      await loadEtapas();
+      setDetailModal({ isOpen: true, item: actualizada });
+    } catch (error: any) { toast.error(error.message || 'Error'); }
+  };
+
   const resetForm = () => { setFormData({}); setEditingId(null); };
 
   const openForm = (item?: Etapa) => {
@@ -692,7 +703,15 @@ export function EtapasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               )}
             </div>
             <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-3 flex-wrap">
-              {detailModal.item.tipo_etapa === 'CERTIFICACIONES' ? (
+ {!detailModal.item.trabajo_concluido && (
+                <button
+                  onClick={() => handleConcluirTrabajo(detailModal.item!)}
+                  className="px-4 py-2 text-white bg-gradient-to-r from-green-600 to-emerald-600 rounded-xl hover:from-green-700 hover:to-emerald-700 transition-all font-medium text-sm"
+                >
+                  Declarar trabajo concluido
+                </button>
+              )}
+                           {detailModal.item.tipo_etapa === 'CERTIFICACIONES' ? (
                 <button onClick={() => navigate(`/proyectos/certificaciones?etapa=${detailModal.item!.id_etapa}`)} className="px-4 py-2 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 transition-all font-medium text-sm">Certificaciones</button>
               ) : (
                 <button onClick={() => navigate(`/proyectos/tareas-etapa?etapa=${detailModal.item!.id_etapa}`)} className="px-4 py-2 text-white bg-gradient-to-r from-brand-500 to-brand-600 rounded-xl hover:from-brand-600 hover:to-brand-700 transition-all font-medium text-sm">Tareas</button>
