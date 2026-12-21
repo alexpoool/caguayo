@@ -795,6 +795,9 @@ export const etapasProyectoService = {
   async updateEtapa(id: number, data: EtapaUpdate): Promise<Etapa> {
     return apiClient.put<Etapa>(`/etapas/${id}`, data);
   },
+  async concluirTrabajo(id: number, motivo: string): Promise<Etapa> {
+    return apiClient.post<Etapa>(`/etapas/${id}/concluir-trabajo?motivo=${encodeURIComponent(motivo)}`, {});
+  },
   async deleteEtapa(id: number): Promise<void> {
     return apiClient.delete<void>(`/etapas/${id}`);
   }
