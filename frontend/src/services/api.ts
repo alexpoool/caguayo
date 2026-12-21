@@ -919,6 +919,9 @@ export const ofertasService = {
   async rechazarOferta(id: number, motivo: string): Promise<Oferta> {
     return apiClient.post<Oferta>(`/ofertas/${id}/rechazar?motivo=${encodeURIComponent(motivo)}`, {});
   }
+  async obtenerAuditoriaDocumental(entidadTipo: string, entidadId: number): Promise<AuditoriaDocumental[]> {
+    return apiClient.get<AuditoriaDocumental[]>(`/ofertas/auditoria/${encodeURIComponent(entidadTipo)}/${entidadId}`);
+  }
 };
 
 
