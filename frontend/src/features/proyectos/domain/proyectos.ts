@@ -151,6 +151,7 @@ export interface ProyectosRepositorio {
   getEtapa(id: number): Promise<Etapa>;
   createEtapa(data: EtapaCreate): Promise<Etapa>;
   updateEtapa(id: number, data: EtapaUpdate): Promise<Etapa>;
+  concluirTrabajoEtapa(id: number, motivo: string): Promise<Etapa>;
   deleteEtapa(id: number): Promise<void>;
 
   getTareasByEtapa(etapaId: number): Promise<TareaEtapa[]>;
