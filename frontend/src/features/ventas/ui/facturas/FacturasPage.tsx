@@ -417,11 +417,15 @@ export function FacturasPage({
 
   // Cargar datos iniciales y facturas cuando cambian
   const productosSource = useMemo(() => {
-    if (!facturasHook.selectedContratoId) return itemsAnexo;
+    const idDependencia = user?.dependencia?.id_dependencia;
+    const itemsDeDependencia = idDependencia
+      ? itemsAnexo.filter((item: any) => item.id_dependencia === idDependencia)
+      : itemsAnexo;
+    if (!facturasHook.selectedContratoId) return itemsDeDependencia;
     const contrato = contratos.find(c => c.id_contrato === facturasHook.selectedContratoId);
-    if (!contrato) return itemsAnexo;
+    if (!contrato) return itemsDeDependencia;
     const monedaContrato = contrato.id_moneda;
-    return itemsAnexo
+    return itemsDeDependencia
       .filter((item: any) => {
         if (item.id_moneda === monedaContrato) return true;
         return item.precios?.some((p: any) => p.id_moneda === monedaContrato);
@@ -437,7 +441,7 @@ export function FacturasPage({
           id_moneda: monedaContrato,
         };
       });
-  }, [itemsAnexo, facturasHook.selectedContratoId, contratos]);
+  }, [itemsAnexo, facturasHook.selectedContratoId, contratos, user?.dependencia?.id_dependencia]);
 
 	useEffect(() => {
     loadInitialData();
