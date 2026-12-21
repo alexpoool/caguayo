@@ -272,8 +272,32 @@ class MovimientoService:
                 "No se puede confirmar un movimiento que ha sido cancelado"
             )
 
-        # Validar las salidas contra el origen exacto del stock unificado.
+        # Resolver y validar el origen comercial antes de consultar disponibilidad.
         tipo = db_movimiento.tipo_movimiento
+        if db_movimiento.id_item_anexo is not None:
+            item_origen = await db.get(ItemAnexo, db_movimiento.id_item_anexo)
+            if (
+                item_origen is None
+                or item_origen.id_producto != db_movimiento.id_producto
+                or (
+                    db_movimiento.id_anexo is not None
+                    and item_origen.id_anexo != db_movimiento.id_anexo
+                )
+            ):
+                raise ValueError(
+                    "El artículo de origen no corresponde al producto y anexo del movimiento."
+                )
+            db_movimiento.id_anexo = item_origen.id_anexo
+        elif db_movimiento.id_anexo and db_movimiento.id_anexo != 1:
+            stmt_origen = select(ItemAnexo).where(
+                ItemAnexo.id_anexo == db_movimiento.id_anexo,
+                ItemAnexo.id_producto == db_movimiento.id_producto,
+            )
+            item_origen = (await db.exec(stmt_origen)).first()
+            if item_origen is not None:
+                db_movimiento.id_item_anexo = item_origen.id_item_anexo
+
+        # Validar las salidas contra el origen exacto del stock unificado.
         if tipo.factor < 0:
             disponible = await StockService.validar_salida(db, db_movimiento)
             if disponible < Decimal(db_movimiento.cantidad):
@@ -350,6 +374,11 @@ class MovimientoService:
                 )
                 db.add(item_anexo)
             if item_anexo is not None:
+                # El saldo se registra bajo el artículo comercial concreto,
+                # no bajo un origen genérico del anexo.
+                db_movimiento.id_item_anexo = item_anexo.id_item_anexo
+                await db.flush()
+
                 # Determinar si el convenio es COMPRA_VENTA
                 es_compra_venta = False
                 proveedor_id_compra = None
