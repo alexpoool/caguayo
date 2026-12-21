@@ -17,6 +17,7 @@ from src.repository.contratos_repo import (
 from src.services.existencia_service import ExistenciaService
 from src.utils.nombres import nombres_completos_por_cliente
 from src.services.saldo_service import SaldoService
+from src.services.stock_service import StockService
 from src.models import (
     TipoContrato,
     EstadoContrato,
@@ -628,25 +629,42 @@ async def crear_movimientos_venta_factura(
     id_dependencia: Optional[int],
     denominacion: Optional[str],
 ) -> None:
-    """Crea los movimientos de venta pendientes de una factura.
-
-    Al confirmarse descuentan stock. Se usa al crear una factura y al aprobar
-    una pre-factura (momento en que recién se reserva el stock).
-    """
+    """Create one pending sale movement per invoice line and validate its exact source."""
     stmt_tipo_mov = select(TipoMovimiento).where(TipoMovimiento.tipo == "venta")
-    result_tipo = await db.exec(stmt_tipo_mov)
-    tipo_mov = result_tipo.first()
-
-    if not items_data or not tipo_mov:
+    tipo_mov = (await db.exec(stmt_tipo_mov)).first()
+    if not items_data:
         return
+    if not tipo_mov:
+        raise BusinessLogicError("No está configurado el tipo de movimiento venta.")
+    if id_dependencia is None:
+        raise BusinessLogicError(
+            "Debe seleccionar la dependencia física antes de emitir la factura."
+        )
 
     for item in items_data:
         producto = await db.get(Productos, item["id_producto"])
         if not producto:
-            continue
+            raise BusinessLogicError(
+                f"El producto {item['id_producto']} no existe."
+            )
+
+        id_item_anexo = item.get("id_item_anexo")
+        id_anexo = item.get("id_anexo") or 1
+        if id_item_anexo is not None:
+            item_anexo = await db.get(ItemAnexo, id_item_anexo)
+            if (
+                item_anexo is None
+                or item_anexo.id_producto != item["id_producto"]
+                or (item.get("id_anexo") is not None and item_anexo.id_anexo != id_anexo)
+            ):
+                raise BusinessLogicError(
+                    "El artículo de origen seleccionado no corresponde al producto y anexo."
+                )
+            id_anexo = item_anexo.id_anexo
 
         db_movimiento = Movimiento(
             id_tipo_movimiento=tipo_mov.id_tipo_movimiento,
+            tipo_movimiento=tipo_mov,
             id_dependencia=id_dependencia,
             id_factura=factura.id_factura,
             id_contrato=factura.id_contrato,
@@ -658,11 +676,20 @@ async def crear_movimientos_venta_factura(
             moneda_compra=producto.moneda_compra,
             precio_venta=item["precio_venta"],
             moneda_venta=item["id_moneda"],
-            id_anexo=item.get("id_anexo"),
+            id_anexo=id_anexo,
+            id_item_anexo=id_item_anexo,
             estado="pendiente",
         )
         db.add(db_movimiento)
         await db.flush()
+
+        disponible = await StockService.validar_salida(db, db_movimiento)
+        if disponible < Decimal(db_movimiento.cantidad):
+            raise BusinessLogicError(
+                f"Stock insuficiente para el producto {item['id_producto']} "
+                f"en la dependencia {id_dependencia}, anexo {id_anexo}. "
+                f"Disponible: {disponible}; solicitado: {db_movimiento.cantidad}."
+            )
 
         if db_movimiento.id_movimiento:
             anio = datetime.now(timezone.utc).year
@@ -758,24 +785,6 @@ class FacturaService:
                     db, factura.id_factura, items_data
                 )
         else:
-            # Validar existencias antes de crear factura
-            if items_data:
-                productos_validar = [
-                    {"id_producto": item["id_producto"], "cantidad": item["cantidad"]}
-                    for item in items_data
-                ]
-
-                resultado_validacion = await ExistenciaService.validar_multiple(
-                    db, productos_validar, id_dependencia
-                )
-
-                if not resultado_validacion["valido"]:
-                    errores = resultado_validacion["errores"]
-                    mensaje = "\n".join(
-                        [f"Producto {e['id_producto']}: {e['mensaje']}" for e in errores]
-                    )
-                    raise BusinessLogicError(f"Stock insuficiente:\n{mensaje}")
-
             await crear_items_y_movimientos_venta(
                 db, factura, contrato, items_data, id_dependencia, denominacion
             )
@@ -818,26 +827,11 @@ class FacturaService:
                 "cantidad": it.cantidad,
                 "precio_venta": it.precio_venta,
                 "id_moneda": it.id_moneda,
-                "id_anexo": it.id_anexo,
+                "id_anexo": it.id_anexo or 1,
+                "id_item_anexo": it.id_item_anexo,
             }
             for it in items_db
         ]
-
-        # Validar existencias en el almacén de quien aprueba
-        if items_data:
-            productos_validar = [
-                {"id_producto": it["id_producto"], "cantidad": it["cantidad"]}
-                for it in items_data
-            ]
-            resultado = await ExistenciaService.validar_multiple(
-                db, productos_validar, id_dependencia_usuario
-            )
-            if not resultado["valido"]:
-                mensaje = "\n".join(
-                    f"Producto {e['id_producto']}: {e['mensaje']}"
-                    for e in resultado["errores"]
-                )
-                raise BusinessLogicError(f"Stock insuficiente:\n{mensaje}")
 
         # Renumerar a la serie de facturas (FT) conservando la fila y los pagos
         secuencia = await siguiente_secuencia_factura(
