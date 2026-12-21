@@ -88,7 +88,7 @@ export function VentasEfectivoPage({ casosUso }: { casosUso: CasosUsoVentas }) {
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState<
-    { id_producto: number; cantidad: number; precio_venta: number; id_moneda?: number; id_anexo?: number; id_item_anexo?: number; stock_disponible?: number; precios?: { id_moneda: number; precio_venta: number; precio_compra?: number }[] }[]
+    { id_producto: number; cantidad: number; precio_venta: number; id_moneda?: number; id_anexo?: number; id_item_anexo?: number; stock_disponible?: number; precios?: { id_moneda: number; precio_venta: number | null; precio_compra: number | null }[] }[]
   >([]);
   const [productSearch, setProductSearch] = useState("");
   const [detailModal, setDetailModal] = useState<{
