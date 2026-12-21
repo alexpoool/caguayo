@@ -505,7 +505,7 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const filteredDocs = useMemo(() => {
-    let result: FacturaServicio[] = facturasInfinitas.filter(f => ['EMITIDA', 'CONVERTIDA', 'PENDIENTE'].includes(f.estado) && f.tipo === 'PREFACTURA');
+    let result: FacturaServicio[] = facturasInfinitas.filter(f => ['EMITIDA', 'CONVERTIDA', 'PENDIENTE'].includes(f.estado ?? '') && f.tipo === 'PREFACTURA');
 
     if (filtroEtapa) {
       result = result.filter(f => f.id_etapa === filtroEtapa);
