@@ -241,6 +241,18 @@ export interface FacturaServicioUpdate {
   ajuste_valor?: number;
 }
 
+export interface AuditoriaDocumental {
+  id_auditoria: number;
+  entidad_tipo: string;
+  entidad_id: number;
+  evento: string;
+  id_usuario?: number | null;
+  motivo?: string | null;
+  valores_anteriores?: Record<string, unknown> | null;
+  valores_nuevos?: Record<string, unknown> | null;
+  creado_en: string;
+}
+
 export interface Oferta {
   id_oferta: number;
   id_etapa?: number;
