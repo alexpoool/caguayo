@@ -357,6 +357,8 @@ class OfertaCreate(OfertaBase):
 
 class OfertaRead(OfertaBase):
     id_oferta: int
+    documento_emitido: bool = False
+    id_factura_servicio_emitida: Optional[int] = None
 
 
 class OfertaUpdate(BusinessDecimalDTO):
