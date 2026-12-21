@@ -198,6 +198,8 @@ export interface ItemFactura {
   precio_compra: number;
   precio_venta: number;
   id_moneda: number;
+  id_anexo?: number | null;
+  id_item_anexo?: number | null;
   producto?: ProductoSimple;
 }
 
@@ -206,7 +208,8 @@ export interface ItemFacturaCreate {
   cantidad: number;
   precio_venta: number;
   id_moneda: number;
-  id_anexo?: number;
+  id_anexo?: number | null;
+  id_item_anexo?: number | null;
 }
 
 export interface Factura {
@@ -325,6 +328,8 @@ export interface ItemVentaEfectivo {
   precio_compra: number;
   precio_venta: number;
   id_moneda: number;
+  id_anexo?: number | null;
+  id_item_anexo?: number | null;
   producto?: ProductoSimple;
 }
 
@@ -333,6 +338,8 @@ export interface ItemVentaEfectivoCreate {
   cantidad: number;
   precio_venta: number;
   id_moneda: number;
+  id_anexo?: number | null;
+  id_item_anexo?: number | null;
 }
 
 export interface VentaEfectivo {
