@@ -76,7 +76,7 @@ export function ProductSelector({
                         {pr?.nombre || `Producto #${p.id_producto}`}
                       </p>
                       <p className="text-xs text-gray-500">
-                        {pr?.codigo || '-'} · Anexo {p.id_anexo ?? 1} · Stock {formatCifra(stock)}
+                        {pr?.codigo || '-'} · Anexo {p.nombre_anexo || p.id_anexo || 1} · Stock {formatCifra(stock)}
                       </p>
                     </div>
                     <button
