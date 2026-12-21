@@ -423,6 +423,34 @@ class EtapaService:
         return EtapaRead(**e.model_dump()) if e else None
 
     @staticmethod
+    async def concluir_trabajo(
+        db: AsyncSession, id: int, motivo: str, id_usuario: Optional[int] = None,
+    ) -> EtapaRead:
+        motivo = (motivo or "").strip()
+        if not motivo:
+            raise BusinessLogicError("Debe indicar el motivo de la conclusión del trabajo.")
+        try:
+            etapa = (await db.exec(
+                select(Etapa).where(Etapa.id_etapa == id).with_for_update()
+            )).first()
+            if not etapa:
+                return None
+            if etapa.trabajo_concluido:
+                raise BusinessLogicError("El trabajo de esta etapa ya fue declarado concluido.")
+            etapa.trabajo_concluido = True
+            _auditar_documento(
+                db, "ETAPA", id, "TRABAJO_CONCLUIDO", id_usuario,
+                motivo, {"trabajo_concluido": False},
+                {"trabajo_concluido": True},
+            )
+            await db.commit()
+            await db.refresh(etapa)
+            return EtapaRead(**etapa.model_dump())
+        except Exception:
+            await db.rollback()
+            raise
+
+    @staticmethod
     async def update(db: AsyncSession, id: int, data: EtapaUpdate) -> EtapaRead:
         e = await etapa_repo.get(db, id)
         if not e:
