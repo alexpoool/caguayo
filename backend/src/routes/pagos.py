@@ -96,6 +96,12 @@ async def crear_pago(data: PagoCreate, authorization: Optional[str] = Header(Non
     await _exigir_funcionalidad(db, user, "pagos_registrar")
     try:
         return await PagoService.create(db, data, user.id_usuario)
+    except IdempotencyConflictError as error:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=str(error))
+    except PagoReferenciaDuplicadaError as error:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=str(error))
     except ValueError as error:
         await db.rollback()
         raise HTTPException(status_code=400, detail=str(error))
