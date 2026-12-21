@@ -250,6 +250,7 @@ const loadInitialData = async () => {
   ) => {
     const producto = productos.find((p) =>
       p.id_producto === id &&
+      p.id_dependencia === Number(formData.id_dependencia) &&
       (idItemAnexo != null
         ? p.id_item_anexo === idItemAnexo
         : p.id_item_anexo == null && (p.id_anexo ?? 1) === (idAnexo ?? 1))
@@ -308,10 +309,11 @@ const loadInitialData = async () => {
   };
 
   const productosPorMonedaSeleccionada = useMemo(() => {
-    if (!formData.id_moneda) return productos;
-    const monedaId = Number(formData.id_moneda);
-    return productos.filter((p) => p.id_moneda === monedaId);
-  }, [productos, formData.id_moneda]);
+    return productos.filter((p) =>
+      (!formData.id_moneda || p.id_moneda === Number(formData.id_moneda)) &&
+      p.id_dependencia === Number(formData.id_dependencia)
+    );
+  }, [productos, formData.id_moneda, formData.id_dependencia]);
 
   const idsSeleccionados = useMemo(
     () => new Set(selectedProducts.map((p) => p.id_item_anexo ?? `${p.id_producto}-${p.id_anexo ?? 1}`)),
@@ -572,9 +574,10 @@ const loadInitialData = async () => {
               <select
                 className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
                 value={formData.id_dependencia || ""}
-                onChange={(e: any) =>
-                  setFormData({ ...formData, id_dependencia: e.target.value })
-                }
+                onChange={(e: any) => {
+                  setFormData({ ...formData, id_dependencia: e.target.value });
+                  setSelectedProducts([]);
+                }}
               >
                 <option value="">{isLoadingDependencias ? 'Cargando...' : 'Seleccionar dependencia'}</option>
                 {!isLoadingDependencias && dependencias.map((d) => (
