@@ -16,7 +16,7 @@ interface ProductSelectorProps {
   productSearch: string;
   onProductSearchChange: (search: string) => void;
   productosFiltrados: Productos[];
-  onAddProduct: (id: number) => void;
+  onAddProduct: (id: number, idItemAnexo?: number) => void;
   onUpdateCantidad: (id: number, cantidad: number) => void;
   onUpdatePrecio: (id: number, precio: number) => void;
   onUpdatePrecioCompra?: (id: number, precio: number) => void;
@@ -65,22 +65,22 @@ export function ProductSelector({
             {selectedProducts.map((p) => {
               const pr = productos.find((item) => item.id_producto === p.id_producto);
               const subtotal = toNumber(mul(p.cantidad, p.precio_venta));
-              const stock = stockMap.get(p.id_producto) ?? 0;
+              const stock = p.stock_disponible ?? stockMap.get(p.id_producto) ?? 0;
               const tieneStockSuficiente = stock >= p.cantidad;
 
               return (
-                <div key={p.id_producto} className="rounded-xl border border-gray-200 bg-white p-3">
+                <div key={p.id_item_anexo ?? `${p.id_producto}-${p.id_anexo ?? 1}`} className="rounded-xl border border-gray-200 bg-white p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-gray-900">
                         {pr?.nombre || `Producto #${p.id_producto}`}
                       </p>
                       <p className="text-xs text-gray-500">
-                        {pr?.codigo || '-'} · Stock {formatCifra(stock)}
+                        {pr?.codigo || '-'} · Anexo {p.id_anexo ?? 1} · Stock {formatCifra(stock)}
                       </p>
                     </div>
                     <button
-                      onClick={() => onRemoveProduct(p.id_producto)}
+                      onClick={() => onRemoveProduct(p.id_item_anexo ?? p.id_producto)}
                       className="-m-1 rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500"
                       aria-label={`Eliminar ${pr?.nombre || 'producto'}`}
                       title="Eliminar producto"
@@ -99,7 +99,7 @@ export function ProductSelector({
                         min="0.01" step="0.01"
                         value={p.cantidad}
                         onChange={(e: any) =>
-                          onUpdateCantidad(p.id_producto, Number(e.target.value) || 1)
+                          onUpdateCantidad(p.id_item_anexo ?? p.id_producto, Number(e.target.value) || 1)
                         }
                         className="mt-1 h-10 w-full text-center text-sm"
                         placeholder="Cant"
@@ -115,7 +115,7 @@ export function ProductSelector({
                         step="0.01"
                         value={p.precio_venta}
                         onChange={(e: any) =>
-                          onUpdatePrecio(p.id_producto, Number(e.target.value) || 0)
+                          onUpdatePrecio(p.id_item_anexo ?? p.id_producto, Number(e.target.value) || 0)
                         }
                         className="mt-1 h-10 w-full text-center text-sm"
                         placeholder="Precio"
@@ -161,7 +161,7 @@ export function ProductSelector({
                   <tr key={p.id_producto} className="hover:bg-gray-50/80 transition-colors">
                     <td className="px-4 py-2.5 text-sm text-gray-800">
                       <div className="flex items-center gap-2">
-                        <span>{pr?.nombre || `Producto #${p.id_producto}`}</span>
+                        <span>{pr?.nombre || `Producto #${p.id_producto}`} · Anexo {p.id_anexo ?? 1}</span>
                         {!tieneStockSuficiente && (
                           <span className="text-[11px] text-red-500 font-medium">sin stock</span>
                         )}
@@ -262,15 +262,15 @@ export function ProductSelector({
             </div>
           ) : (
             productosFiltrados.slice(0, 50).map((p) => {
-              const stock = (p as any).cantidad ?? 0;
+              const stock = (p as any).cantidad ?? stockMap.get(p.id_producto) ?? 0;
               const stockStatus = stock === 0 ? 'text-red-500' : stock < 5 ? 'text-yellow-500' : 'text-green-500';
               const stockText = formatCifra(stock);
               
               return (
                 <button
-                  key={p.id_producto}
+                  key={p.id_item_anexo ?? `${p.id_producto}-${p.id_anexo ?? 1}`}
                   onClick={() => {
-                    onAddProduct(p.id_producto);
+                    onAddProduct(p.id_producto, p.id_item_anexo);
                     onProductSearchChange('');
                   }}
                   className="w-full px-3 py-2 text-left text-sm hover:bg-brand-50 flex items-center gap-3 transition-colors"
@@ -325,9 +325,9 @@ export function ProductSelector({
                   const stockColor = stock === 0 ? 'text-red-500' : stock < 5 ? 'text-yellow-600' : 'text-green-600';
                   return (
                     <button
-                      key={p.id_producto}
+                      key={p.id_item_anexo ?? `${p.id_producto}-${p.id_anexo ?? 1}`}
                       onClick={() => {
-                        onAddProduct(p.id_producto);
+                        onAddProduct(p.id_producto, p.id_item_anexo);
                         onProductSearchChange('');
                         setShowAllModal(false);
                       }}
