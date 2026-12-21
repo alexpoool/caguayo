@@ -21,6 +21,14 @@ class PagoCreate(SQLModel):
     observaciones: Optional[str] = None
     aplicaciones: List[AplicacionPagoInput] = Field(min_length=1)
 
+    @field_validator("clave_idempotencia")
+    @classmethod
+    def validar_clave_idempotencia(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("La clave de idempotencia es obligatoria.")
+        return value
+
     @field_validator("tipo_pago")
     @classmethod
     def validar_tipo_pago(cls, value: str) -> str:
@@ -76,6 +84,14 @@ class PagoFacturaCreate(SQLModel):
     referencia: str = Field(min_length=1, max_length=100)
     clave_idempotencia: str = Field(min_length=1, max_length=100)
     observaciones: Optional[str] = None
+
+    @field_validator("clave_idempotencia")
+    @classmethod
+    def validar_clave_idempotencia_factura(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("La clave de idempotencia es obligatoria.")
+        return value
 
     @field_validator("tipo_pago")
     @classmethod
