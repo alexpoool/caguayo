@@ -12,7 +12,7 @@ from src.utils.codigos_entidad import (
     generar_numero_liquidacion_persona,
     siguiente_secuencia_anio,
 )
-from src.models.pago import DistribucionPago, FacturaCobro, ReversionDistribucionPago
+from src.models.pago import DistribucionPago, FacturaCobro
 from src.models.facturacion_documental import OfertaVersion, ItemOfertaVersion, AuditoriaDocumental
 from src.models.cliente import Cliente
 from src.models.contrato import Contrato, Suplemento
@@ -1229,14 +1229,8 @@ class FacturaServicioService:
 class PersonaLiquidacionService:
     @staticmethod
     async def _total_cobrado_etapa(db: AsyncSession, id_etapa: int, id_moneda: int) -> Decimal:
-        monto_revertido = (
-            select(func.coalesce(func.sum(ReversionDistribucionPago.monto_revertido), 0))
-            .where(ReversionDistribucionPago.id_distribucion == DistribucionPago.id_distribucion)
-            .correlate(DistribucionPago)
-            .scalar_subquery()
-        )
         statement = (
-            select(func.coalesce(func.sum(DistribucionPago.monto_aplicado - monto_revertido), 0))
+            select(func.coalesce(func.sum(DistribucionPago.monto_aplicado), 0))
             .select_from(DistribucionPago)
             .join(FacturaCobro, FacturaCobro.id_factura_cobro == DistribucionPago.id_factura_cobro)
             .join(FacturaServicio, FacturaServicio.id_factura_servicio == FacturaCobro.id_factura_servicio)
