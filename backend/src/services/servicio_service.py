@@ -151,7 +151,7 @@ async def _crear_version_oferta(db, oferta, items, motivo=None, id_usuario=None)
         db.add(ItemOfertaVersion(
             id_oferta_version=version.id_oferta_version,
             numero_partida=indice,
-            id_tarea_etapa_origen=item.id_tarea_etapa,
+            id_tarea_etapa_origen=item.id_tarea_etapa_origen or item.id_tarea_etapa,
             codigo_extendido=item.codigo_extendido,
             concepto=item.concepto,
             unidad_medida=item.unidad_medida,
@@ -580,11 +580,6 @@ class TareaEtapaService:
                 .where(ItemOferta.id_tarea_etapa == id)
             )
         ).one() or 0
-        if en_ofertas:
-            raise BusinessLogicError(
-                "No se puede eliminar: la tarea está incluida en "
-                f"{en_ofertas} oferta(s). Cancele o versiona primero la oferta."
-            )
         if tarea.facturada and not en_facturas:
             raise BusinessLogicError(
                 "No se puede eliminar: la tarea está marcada como facturada, "
@@ -1985,6 +1980,7 @@ class OfertaServicioService:
                 db.add(ItemOferta(
                     id_oferta=oferta.id_oferta,
                     id_tarea_etapa=tarea_id,
+                        id_tarea_etapa_origen=tarea_id,
                     codigo_extendido=tarea.codigo_extendido,
                     concepto=tarea.concepto_modificado,
                     unidad_medida=tarea.unidad_medida,
@@ -2110,6 +2106,7 @@ class OfertaServicioService:
                 ajuste_val = Decimal(str(modifier.get("ajuste_valor", 0)))
                 db.add(ItemOferta(
                     id_oferta=id, id_tarea_etapa=tarea_id,
+                        id_tarea_etapa_origen=tarea_id,
                     codigo_extendido=tarea.codigo_extendido,
                     concepto=tarea.concepto_modificado,
                     unidad_medida=tarea.unidad_medida,
@@ -2258,6 +2255,7 @@ class OfertaServicioService:
                     ajuste_val = Decimal(str(modifier.get("ajuste_valor", 0)))
                     db.add(ItemOferta(
                         id_oferta=id, id_tarea_etapa=tarea_id,
+                        id_tarea_etapa_origen=tarea_id,
                         codigo_extendido=tarea.codigo_extendido,
                         concepto=tarea.concepto_modificado,
                         unidad_medida=tarea.unidad_medida,
