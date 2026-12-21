@@ -19,11 +19,22 @@ def upgrade() -> None:
         "venta_efectivo", sa.Column("codigo", sa.String(length=50), nullable=True)
     )
 
-    op.alter_column("contrato", "codigo_convenio", new_column_name="codigo")
+    columnas_contrato = {
+        columna["name"] for columna in sa.inspect(op.get_bind()).get_columns("contrato")
+    }
+    if "codigo_convenio" in columnas_contrato and "codigo" not in columnas_contrato:
+        op.alter_column("contrato", "codigo_convenio", new_column_name="codigo")
+    elif "codigo" not in columnas_contrato:
+        # El esquema creado por 26bae45686ea no contiene codigo_convenio.
+        op.add_column("contrato", sa.Column("codigo", sa.String(length=50), nullable=True))
 
 
 def downgrade() -> None:
-    op.alter_column("contrato", "codigo", new_column_name="codigo_convenio")
+    columnas_contrato = {
+        columna["name"] for columna in sa.inspect(op.get_bind()).get_columns("contrato")
+    }
+    if "codigo" in columnas_contrato:
+        op.drop_column("contrato", "codigo")
     op.drop_column("venta_efectivo", "codigo")
     op.drop_column("suplemento", "codigo")
     # convenio.codigo pertenece a la revisión 86f8e8848cf1 y se elimina allí.
