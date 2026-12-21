@@ -252,8 +252,19 @@ class MovimientoService:
         Raises:
             ValueError: Si el movimiento no existe
         """
-        # Obtener el movimiento con sus relaciones
-        db_movimiento = await movimiento_repo.get(db, id=movimiento_id)
+        # Bloquear el movimiento para que dos confirmaciones concurrentes
+        # no apliquen dos veces el mismo delta al stock.
+        stmt_movimiento = (
+            select(Movimiento)
+            .options(
+                selectinload(Movimiento.tipo_movimiento),
+                selectinload(Movimiento.producto),
+            )
+            .where(Movimiento.id_movimiento == movimiento_id)
+        )
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_movimiento = stmt_movimiento.with_for_update()
+        db_movimiento = (await db.exec(stmt_movimiento)).first()
         if not db_movimiento:
             raise ValueError("Movimiento no encontrado")
 
@@ -459,7 +470,15 @@ class MovimientoService:
         Raises:
             ValueError: Si el movimiento no existe o no se puede cancelar
         """
-        db_movimiento = await movimiento_repo.get(db, id=movimiento_id)
+        # El bloqueo serializa cancelaciones con confirmaciones y entre sí.
+        stmt_movimiento = (
+            select(Movimiento)
+            .options(selectinload(Movimiento.tipo_movimiento))
+            .where(Movimiento.id_movimiento == movimiento_id)
+        )
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_movimiento = stmt_movimiento.with_for_update()
+        db_movimiento = (await db.exec(stmt_movimiento)).first()
         if not db_movimiento:
             raise ValueError("Movimiento no encontrado")
 
