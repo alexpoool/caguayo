@@ -827,7 +827,7 @@ class FacturaService:
                 "cantidad": it.cantidad,
                 "precio_venta": it.precio_venta,
                 "id_moneda": it.id_moneda,
-                "id_anexo": it.id_anexo or 1,
+                "id_anexo": it.id_anexo,
                 "id_item_anexo": it.id_item_anexo,
             }
             for it in items_db
