@@ -1,6 +1,3 @@
-from datetime import date
-from decimal import Decimal
-
 from sqlalchemy import UniqueConstraint
 from sqlmodel import SQLModel
 
@@ -8,7 +5,6 @@ from sqlmodel import SQLModel
 from src.models.facturacion_documental import (
     AuditoriaDocumental,
     ItemOfertaVersion,
-    OfertaVersion,
 )
 from src.models.servicio import FacturaServicio
 
