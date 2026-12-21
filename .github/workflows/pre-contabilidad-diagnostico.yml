@@ -25,6 +25,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  backend-static:
+    name: Backend - sintaxis y lint sin base de datos
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Check Python syntax
+        run: uv run python -m compileall -q src tests
+      - name: Check code quality
+        run: uv run ruff check src tests
+
   backend:
     # Las migraciones y pruebas con PostgreSQL solo se ejecutan por despacho manual explícito.
     if: github.event_name == 'workflow_dispatch'
