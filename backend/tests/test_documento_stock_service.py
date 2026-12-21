@@ -89,6 +89,7 @@ async def test_compra_registra_una_entrada_por_linea_y_respeta_origen(monkeypatc
         (202, 20, 7, 909),
     ]
     assert all(m.estado == "confirmado" for m in applied)
+    assert all(m.stock_aplicado for m in applied)
     assert [factor for _, factor in snapshots] == [1, 1]
 
 
