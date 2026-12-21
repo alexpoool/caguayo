@@ -22,7 +22,7 @@ class DetalleVentaBase(SQLModel):
 
     id_producto: int
     id_dependencia: Optional[int] = None
-    id_anexo: int = 1
+    id_anexo: Optional[int] = 1
     id_item_anexo: Optional[int] = None
     cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
     precio_unitario: Decimal = Field(ge=0)
