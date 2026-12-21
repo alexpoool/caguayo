@@ -13,6 +13,7 @@ from src.utils.codigos_entidad import (
     siguiente_secuencia_anio,
 )
 from src.models.pago import DistribucionPago, FacturaCobro
+from src.models.facturacion_documental import OfertaVersion, ItemOfertaVersion, AuditoriaDocumental
 from src.models.cliente import Cliente
 from src.models.contrato import Contrato, Suplemento
 from src.models.cliente_natural import ClienteNatural
@@ -81,6 +82,72 @@ from src.repository.servicio_repo import (
     oferta_repo,
     item_oferta_repo,
 )
+
+
+
+def _json_documental(value):
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {str(k): _json_documental(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_documental(v) for v in value]
+    return value
+
+
+def _auditar_documento(db, entidad_tipo, entidad_id, evento, id_usuario=None,
+                       motivo=None, anteriores=None, nuevos=None):
+    db.add(AuditoriaDocumental(
+        entidad_tipo=entidad_tipo,
+        entidad_id=entidad_id,
+        evento=evento,
+        id_usuario=id_usuario,
+        motivo=motivo,
+        valores_anteriores=_json_documental(anteriores) if anteriores is not None else None,
+        valores_nuevos=_json_documental(nuevos) if nuevos is not None else None,
+    ))
+
+
+async def _crear_version_oferta(db, oferta, items, motivo=None, id_usuario=None):
+    ultima = (await db.exec(
+        select(OfertaVersion)
+        .where(OfertaVersion.id_oferta == oferta.id_oferta)
+        .order_by(OfertaVersion.numero_version.desc())
+        .limit(1)
+    )).first()
+    numero = (ultima.numero_version if ultima else 0) + 1
+    campos = (
+        "id_etapa", "id_certificacion", "alcance", "codigo_oferta", "id_moneda",
+        "fecha", "descripcion", "importe", "observaciones", "cuenta_factura",
+        "id_usuario", "estado",
+    )
+    snapshot = {campo: getattr(oferta, campo) for campo in campos}
+    version = OfertaVersion(
+        id_oferta=oferta.id_oferta,
+        numero_version=numero,
+        snapshot=_json_documental(snapshot),
+        motivo=motivo,
+        id_usuario=id_usuario or oferta.id_usuario,
+    )
+    db.add(version)
+    await db.flush()
+    for indice, item in enumerate(items, start=1):
+        db.add(ItemOfertaVersion(
+            id_oferta_version=version.id_oferta_version,
+            numero_partida=indice,
+            id_tarea_etapa_origen=item.id_tarea_etapa,
+            codigo_extendido=item.codigo_extendido,
+            concepto=item.concepto,
+            unidad_medida=item.unidad_medida,
+            cantidad=item.cantidad or Decimal("0.00"),
+            precio=item.precio or Decimal("0.00"),
+            ajuste_porciento=item.ajuste_porciento or Decimal("0.00"),
+            ajuste_valor=item.ajuste_valor or Decimal("0.00"),
+        ))
+    await db.flush()
+    return version
 
 
 class ServicioService:
@@ -1044,50 +1111,81 @@ class FacturaServicioService:
             items=[ItemFacturaServicioRead(**i.model_dump()) for i in items],
         )
 
+
     @staticmethod
     async def aprobar_prefactura(db: AsyncSession, id: int) -> FacturaServicioRead:
-        f = await factura_servicio_repo.get(db, id)
-        if not f:
-            return None
-        if f.estado == "APROBADA":
-            raise Exception("La factura ya está aprobada")
-
-        if f.id_certificacion:
-            stmt = select(Certificacion).where(
-                Certificacion.id_certificacion == f.id_certificacion
+        try:
+            prefactura = (await db.exec(
+                select(FacturaServicio)
+                .where(FacturaServicio.id_factura_servicio == id)
+                .with_for_update()
+            )).first()
+            if not prefactura:
+                return None
+            if prefactura.tipo != "PREFACTURA":
+                raise BusinessLogicError("El documento indicado no es una prefactura.")
+            if prefactura.estado == "CONVERTIDA":
+                raise BusinessLogicError("La prefactura ya fue convertida.")
+            if prefactura.estado not in {"EMITIDA", "PENDIENTE"}:
+                raise BusinessLogicError("Solo se puede convertir una prefactura emitida.")
+            if prefactura.id_prefactura_origen is not None:
+                raise BusinessLogicError("Una factura definitiva no puede convertirse nuevamente.")
+            items = await item_factura_servicio_repo.get_by_factura(db, id)
+            if not items and not prefactura.id_certificacion:
+                raise BusinessLogicError("La prefactura no contiene partidas.")
+            factura = FacturaServicio(
+                id_etapa=prefactura.id_etapa,
+                id_certificacion=prefactura.id_certificacion,
+                id_oferta=None,
+                id_oferta_version=prefactura.id_oferta_version,
+                id_prefactura_origen=prefactura.id_factura_servicio,
+                alcance=prefactura.alcance,
+                id_moneda=prefactura.id_moneda,
+                fecha=date.today(),
+                descripcion=prefactura.descripcion,
+                importe=prefactura.importe,
+                pagado=prefactura.pagado or Decimal("0.00"),
+                observaciones=prefactura.observaciones,
+                cuenta_factura=prefactura.cuenta_factura,
+                id_usuario=prefactura.id_usuario,
+                estado="EMITIDA",
+                tipo="FACTURA",
             )
-            result = await db.exec(stmt)
-            cert = result.first()
-            if cert and cert.facturado:
-                raise Exception("La certificación ya está facturada")
+            db.add(factura)
+            await db.flush()
+            factura.codigo_factura = generar_codigo(
+                "", datetime.now().year, factura.id_factura_servicio
+            )
+            for item in items:
+                db.add(ItemFacturaServicio(
+                    id_factura_servicio=factura.id_factura_servicio,
+                    id_tarea_etapa=item.id_tarea_etapa,
+                    codigo_extendido=item.codigo_extendido,
+                    concepto=item.concepto,
+                    unidad_medida=item.unidad_medida,
+                    cantidad=item.cantidad,
+                    precio=item.precio,
+                    ajuste_porciento=item.ajuste_porciento,
+                    ajuste_valor=item.ajuste_valor,
+                ))
+                tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa)
+                if tarea:
+                    tarea.facturada = True
+            prefactura.estado = "CONVERTIDA"
+            _auditar_documento(
+                db, "PREFACTURA", id, "PREFACTURA_CONVERTIDA", prefactura.id_usuario,
+                "Conversión documental completa; la obligación financiera permanece en la prefactura",
+                {"estado": "EMITIDA", "pagado": prefactura.pagado},
+                {"estado": "CONVERTIDA", "id_factura_servicio": factura.id_factura_servicio,
+                 "id_prefactura_origen": prefactura.id_factura_servicio},
+            )
+            await db.commit()
+            await db.refresh(factura)
+            return FacturaServicioRead(**factura.model_dump())
+        except Exception:
+            await db.rollback()
+            raise
 
-        if f.id_etapa:
-            etapa = await etapa_repo.get(db, f.id_etapa)
-            if etapa and f.importe > etapa.valor:
-                raise Exception(
-                    f"El importe de la factura ({f.importe:.2f}) no puede ser mayor al valor de la etapa ({etapa.valor:.2f})"
-                )
-
-        f.estado = "APROBADA"
-        f.tipo = "FACTURA"
-        from src.services.pago_service import PagoService
-        await PagoService._ensure_cobro(db, "FACTURA_SERVICIO", f.id_factura_servicio)
-        await db.commit()
-        await db.refresh(f)
-
-        items = await item_factura_servicio_repo.get_by_factura(db, id)
-        for item in items:
-            tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa)
-            if tarea:
-                tarea.facturada = True
-                await db.commit()
-                await db.refresh(tarea)
-
-        return FacturaServicioRead(**f.model_dump())
-
-
-
-class PersonaLiquidacionService:
     @staticmethod
     async def _total_cobrado_etapa(db: AsyncSession, id_etapa: int, id_moneda: int) -> Decimal:
         statement = (
@@ -1849,105 +1947,125 @@ class OfertaServicioService:
             items=[ItemOfertaRead(**i.model_dump()) for i in items],
         )
 
+
     @staticmethod
     async def update(db: AsyncSession, id: int, data: OfertaUpdate) -> OfertaRead:
-        oferta = await oferta_repo.get(db, id)
+        oferta = (await db.exec(
+            select(Oferta).where(Oferta.id_oferta == id).with_for_update()
+        )).first()
         if not oferta:
             return None
-
-        tareas_seleccionadas = data.tareas_seleccionadas
-        delattr(data, "tareas_seleccionadas")
-        tarea_modifiers = data.tarea_modifiers or {}
-        delattr(data, "tarea_modifiers")
-        update_ajuste_porciento = data.ajuste_porciento
-        delattr(data, "ajuste_porciento")
-        update_ajuste_valor = data.ajuste_valor
-        delattr(data, "ajuste_valor")
-
+        if oferta.estado in {"ACEPTADA", "CONFIRMADA", "FACTURADA", "CANCELADA", "RECHAZADA"}:
+            raise BusinessLogicError(
+                "La oferta ya no admite edición directa. Para modificar una oferta aceptada debe crearse una nueva versión y someterla a aprobación."
+            )
+        update_data = data.model_dump(exclude_unset=True)
+        tareas_seleccionadas = update_data.pop("tareas_seleccionadas", None)
+        tarea_modifiers = update_data.pop("tarea_modifiers", None) or {}
+        update_data.pop("ajuste_porciento", None)
+        update_data.pop("ajuste_valor", None)
+        if update_data.get("estado") == "ACEPTADA":
+            raise BusinessLogicError("La aceptación debe realizarse mediante la operación formal de aceptación.")
+        anteriores = {
+            "campos": {k: getattr(oferta, k) for k in update_data.keys()},
+            "items": [x.model_dump() for x in await item_oferta_repo.get_by_oferta(db, id)],
+        }
         if tareas_seleccionadas is not None:
-            existing_items = await item_oferta_repo.get_by_oferta(db, id)
-            for item in existing_items:
+            existentes = await item_oferta_repo.get_by_oferta(db, id)
+            for item in existentes:
                 await db.delete(item)
-            await db.commit()
-
-            importe_total = Decimal("0")
+            await db.flush()
+            importe_total = Decimal("0.00")
             for tarea_id in tareas_seleccionadas:
                 tarea = await tarea_etapa_repo.get(db, tarea_id)
-                if tarea:
-                    modifier = tarea_modifiers.get(str(tarea_id))
-                    if modifier:
-                        cant = Decimal(str(modifier.get("cantidad", 0)))
-                        prec = Decimal(str(modifier.get("precio", 0)))
-                        ajuste_pct = Decimal(str(modifier.get("ajuste_porciento", 0)))
-                        ajuste_val = Decimal(str(modifier.get("ajuste_valor", 0)))
-                    else:
-                        cant = tarea.cantidad or Decimal("0")
-                        prec = tarea.precio_ajustado or Decimal("0")
-                        ajuste_pct = Decimal("0.00")
-                        ajuste_val = Decimal("0.00")
-                    item_data = ItemOfertaCreate(
-                        id_oferta=id,
-                        id_tarea_etapa=tarea_id,
-                        codigo_extendido=tarea.codigo_extendido,
-                        concepto=tarea.concepto_modificado,
-                        unidad_medida=tarea.unidad_medida,
-                        cantidad=cant,
-                        precio=prec,
-                        ajuste_porciento=ajuste_pct,
-                        ajuste_valor=ajuste_val,
-                    )
-                    await item_oferta_repo.create(db, obj_in=item_data)
-
-                    importe_total += cant * prec
-
-            data.importe = importe_total
-
-            if oferta.id_etapa:
-                etapa = await etapa_repo.get(db, oferta.id_etapa)
-                if etapa and data.importe > etapa.valor:
-                    raise BusinessLogicError(
-                        f"El importe de la oferta ({data.importe:.2f}) no puede ser mayor al valor de la etapa ({etapa.valor:.2f})"
-                    )
-                if etapa and not oferta.id_certificacion:
-                    total_ofertas = await oferta_repo.get_total_importe_by_etapa(
-                        db, oferta.id_etapa, exclude_id=id
-                    )
-                    if total_ofertas + data.importe > etapa.valor:
-                        raise BusinessLogicError(
-                            f"El total de ofertas en la etapa ({total_ofertas + data.importe:.2f}) "
-                            f"excedería el valor de la etapa ({etapa.valor:.2f}). "
-                            f"Ya existen ofertas por {total_ofertas:.2f}."
-                        )
-
-        if oferta.id_certificacion and (
-            update_ajuste_porciento is not None or update_ajuste_valor is not None
-        ):
-            stmt = select(Certificacion).where(
-                Certificacion.id_certificacion == oferta.id_certificacion
-            )
-            result = await db.exec(stmt)
-            cert = result.first()
-            if cert:
-                if update_ajuste_porciento is not None:
-                    cert.ajuste_porciento = update_ajuste_porciento
-                if update_ajuste_valor is not None:
-                    cert.ajuste_valor = update_ajuste_valor
-                await db.commit()
-                await db.refresh(cert)
-
+                if not tarea:
+                    raise BusinessLogicError(f"La tarea {tarea_id} no existe.")
+                modifier = tarea_modifiers.get(str(tarea_id)) or {}
+                cantidad = Decimal(str(modifier.get("cantidad", tarea.cantidad or 0)))
+                precio = Decimal(str(modifier.get("precio", tarea.precio_ajustado or 0)))
+                ajuste_pct = Decimal(str(modifier.get("ajuste_porciento", 0)))
+                ajuste_val = Decimal(str(modifier.get("ajuste_valor", 0)))
+                db.add(ItemOferta(
+                    id_oferta=id, id_tarea_etapa=tarea_id,
+                    codigo_extendido=tarea.codigo_extendido,
+                    concepto=tarea.concepto_modificado,
+                    unidad_medida=tarea.unidad_medida,
+                    cantidad=cantidad, precio=precio,
+                    ajuste_porciento=ajuste_pct, ajuste_valor=ajuste_val,
+                ))
+                importe_total += cantidad * precio
+            update_data["importe"] = importe_total
+        for key, value in update_data.items():
+            setattr(oferta, key, value)
+        await db.flush()
+        nuevos_items = await item_oferta_repo.get_by_oferta(db, id)
+        _auditar_documento(
+            db, "OFERTA", id, "OFERTA_MODIFICADA", oferta.id_usuario,
+            "Edición de oferta no aceptada", anteriores,
+            {"campos": {k: getattr(oferta, k) for k in update_data.keys()},
+             "items": [x.model_dump() for x in nuevos_items]},
+        )
+        await db.commit()
         await db.refresh(oferta)
-        updated = await oferta_repo.update(db, db_obj=oferta, obj_in=data)
-        return OfertaRead(**updated.model_dump())
+        return OfertaRead(**oferta.model_dump())
+
 
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
-        existing_items = await item_oferta_repo.get_by_oferta(db, id)
-        for item in existing_items:
-            await db.delete(item)
+        oferta = (await db.exec(
+            select(Oferta).where(Oferta.id_oferta == id).with_for_update()
+        )).first()
+        if not oferta:
+            return False
+        if oferta.estado in {"ACEPTADA", "CONFIRMADA", "FACTURADA"}:
+            raise BusinessLogicError(
+                "Una oferta aceptada o facturada no se puede eliminar ni cancelar desde esta operación; requiere un procedimiento documental formal."
+            )
+        documentos = (await db.exec(
+            select(func.count()).select_from(FacturaServicio)
+            .where(FacturaServicio.id_oferta == id)
+        )).one()
+        if documentos:
+            raise BusinessLogicError("La oferta tiene documentos de facturación vinculados.")
+        anterior = {"estado": oferta.estado}
+        oferta.estado = "CANCELADA"
+        _auditar_documento(
+            db, "OFERTA", id, "OFERTA_CANCELADA", oferta.id_usuario,
+            "Cancelación de oferta", anterior, {"estado": oferta.estado},
+        )
         await db.commit()
+        return True
 
-        obj = await oferta_repo.remove(db, id=id)
-        return obj is not None
+
+
+    @staticmethod
+    async def aceptar(db: AsyncSession, id: int, id_usuario: Optional[int] = None,
+                      motivo: Optional[str] = None) -> OfertaRead:
+        oferta = (await db.exec(
+            select(Oferta).where(Oferta.id_oferta == id).with_for_update()
+        )).first()
+        if not oferta:
+            return None
+        if oferta.estado not in {"BORRADOR", "PENDIENTE"}:
+            raise BusinessLogicError(
+                f"Solo se puede aceptar una oferta en borrador o pendiente; estado actual: {oferta.estado}"
+            )
+        items = await item_oferta_repo.get_by_oferta(db, id)
+        anteriores = {"estado": oferta.estado}
+        oferta.estado = "ACEPTADA"
+        version = await _crear_version_oferta(
+            db, oferta, items, motivo=motivo or "Aceptación de la oferta",
+            id_usuario=id_usuario,
+        )
+        _auditar_documento(
+            db, "OFERTA", id, "OFERTA_ACEPTADA", id_usuario or oferta.id_usuario,
+            motivo or "Aceptación de la oferta", anteriores,
+            {"estado": oferta.estado, "id_oferta_version": version.id_oferta_version,
+             "numero_version": version.numero_version},
+        )
+        await db.commit()
+        await db.refresh(oferta)
+        return OfertaRead(**oferta.model_dump())
 
     @staticmethod
     async def confirmar(
@@ -1956,73 +2074,108 @@ class OfertaServicioService:
         denominacion: Optional[str] = None,
         tipo: str = "FACTURA",
     ) -> FacturaServicioRead:
-        oferta = await oferta_repo.get(db, id)
-        if not oferta:
-            return None
-        if oferta.estado == "CONFIRMADA":
-            raise Exception("La oferta ya fue confirmada")
-
-        if oferta.id_certificacion:
-            stmt = select(Certificacion).where(
-                Certificacion.id_certificacion == oferta.id_certificacion
-            )
-            result = await db.exec(stmt)
-            cert = result.first()
-            if cert and cert.facturado:
-                raise Exception("La certificación ya está facturada")
-
-        if oferta.id_etapa:
-            etapa = await etapa_repo.get(db, oferta.id_etapa)
-            if etapa and oferta.importe > etapa.valor:
-                raise Exception(
-                    f"El importe de la factura ({oferta.importe:.2f}) no puede ser mayor al valor de la etapa ({etapa.valor:.2f})"
+        tipo = (tipo or "FACTURA").upper()
+        if tipo not in {"FACTURA", "PREFACTURA"}:
+            raise BusinessLogicError("El tipo debe ser FACTURA o PREFACTURA.")
+        try:
+            oferta = (await db.exec(
+                select(Oferta).where(Oferta.id_oferta == id).with_for_update()
+            )).first()
+            if not oferta:
+                return None
+            if oferta.estado != "ACEPTADA":
+                raise BusinessLogicError("Solo se puede emitir desde una oferta aceptada.")
+            existente = (await db.exec(
+                select(FacturaServicio).where(FacturaServicio.id_oferta == id)
+            )).first()
+            if existente:
+                raise BusinessLogicError(
+                    f"La oferta ya generó el documento {existente.codigo_factura or existente.id_factura_servicio}; no se permiten emisiones parciales ni duplicadas."
                 )
-
-        es_prefactura = tipo == "PREFACTURA"
-        factura_data = FacturaServicioCreate(
-            id_etapa=oferta.id_etapa,
-            id_certificacion=oferta.id_certificacion,
-            alcance=oferta.alcance,
-            id_moneda=oferta.id_moneda,
-            fecha=oferta.fecha,
-            descripcion=oferta.descripcion,
-            observaciones=oferta.observaciones,
-            cuenta_factura=oferta.cuenta_factura,
-            id_usuario=oferta.id_usuario,
-            importe=oferta.importe,
-            estado="PENDIENTE" if es_prefactura else "APROBADA",
-            tipo="PREFACTURA" if es_prefactura else "FACTURA",
-        )
-        factura = await factura_servicio_repo.create(db, obj_in=factura_data)
-        await db.flush()
-        factura.codigo_factura = generar_codigo(
-            denominacion or "", datetime.now().year, factura.id_factura_servicio
-        )
-        db.add(factura)
-        await db.commit()
-
-        oferta_items = await item_oferta_repo.get_by_oferta(db, id)
-        for item in oferta_items:
-            item_data = ItemFacturaServicioCreate(
-                id_factura_servicio=factura.id_factura_servicio,
-                id_tarea_etapa=item.id_tarea_etapa,
-                codigo_extendido=item.codigo_extendido,
-                concepto=item.concepto,
-                unidad_medida=item.unidad_medida,
-                cantidad=item.cantidad,
-                precio=item.precio,
-                ajuste_porciento=item.ajuste_porciento,
-                ajuste_valor=item.ajuste_valor,
+            version = (await db.exec(
+                select(OfertaVersion).where(OfertaVersion.id_oferta == id)
+                .order_by(OfertaVersion.numero_version.desc()).limit(1)
+            )).first()
+            if not version:
+                items_actuales = await item_oferta_repo.get_by_oferta(db, id)
+                version = await _crear_version_oferta(
+                    db, oferta, items_actuales,
+                    motivo="Snapshot de compatibilidad al emitir oferta aceptada",
+                    id_usuario=oferta.id_usuario,
+                )
+            items_version = (await db.exec(
+                select(ItemOfertaVersion)
+                .where(ItemOfertaVersion.id_oferta_version == version.id_oferta_version)
+                .order_by(ItemOfertaVersion.numero_partida)
+            )).all()
+            if not items_version and not oferta.id_certificacion:
+                raise BusinessLogicError("La oferta aceptada no tiene partidas congeladas.")
+            if oferta.id_etapa:
+                etapa = (await db.exec(
+                    select(Etapa).where(Etapa.id_etapa == oferta.id_etapa).with_for_update()
+                )).first()
+                if etapa and oferta.importe > etapa.valor:
+                    raise BusinessLogicError("El importe de la oferta supera el valor de la etapa.")
+            factura = FacturaServicio(
+                id_etapa=oferta.id_etapa,
+                id_certificacion=oferta.id_certificacion,
+                id_oferta=oferta.id_oferta,
+                id_oferta_version=version.id_oferta_version,
+                alcance=oferta.alcance,
+                id_moneda=oferta.id_moneda,
+                fecha=oferta.fecha,
+                descripcion=oferta.descripcion,
+                importe=oferta.importe,
+                pagado=Decimal("0.00"),
+                observaciones=oferta.observaciones,
+                cuenta_factura=oferta.cuenta_factura,
+                id_usuario=oferta.id_usuario,
+                estado="EMITIDA",
+                tipo=tipo,
             )
-            await item_factura_servicio_repo.create(db, obj_in=item_data)
+            db.add(factura)
+            await db.flush()
+            factura.codigo_factura = generar_codigo(
+                denominacion or "", datetime.now().year, factura.id_factura_servicio
+            )
+            for item in items_version:
+                if item.id_tarea_etapa_origen is None:
+                    raise BusinessLogicError("Una partida de la versión no tiene tarea de origen.")
+                db.add(ItemFacturaServicio(
+                    id_factura_servicio=factura.id_factura_servicio,
+                    id_tarea_etapa=item.id_tarea_etapa_origen,
+                    codigo_extendido=item.codigo_extendido,
+                    concepto=item.concepto,
+                    unidad_medida=item.unidad_medida,
+                    cantidad=item.cantidad,
+                    precio=item.precio,
+                    ajuste_porciento=item.ajuste_porciento,
+                    ajuste_valor=item.ajuste_valor,
+                ))
+            from src.services.pago_service import PagoService
+            await PagoService._ensure_cobro(
+                db, "FACTURA_SERVICIO", factura.id_factura_servicio
+            )
+            if tipo == "FACTURA":
+                for item in items_version:
+                    tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa_origen)
+                    if tarea:
+                        tarea.facturada = True
+                if oferta.id_certificacion:
+                    cert = await db.get(Certificacion, oferta.id_certificacion)
+                    if cert:
+                        cert.facturado = True
+            _auditar_documento(
+                db, "OFERTA", id, "DOCUMENTO_EMITIDO", oferta.id_usuario,
+                "Emisión completa desde oferta aceptada", {"estado": oferta.estado},
+                {"tipo_documento": tipo, "id_factura_servicio": factura.id_factura_servicio,
+                 "id_oferta_version": version.id_oferta_version,
+                 "importe": factura.importe},
+            )
+            await db.commit()
+            await db.refresh(factura)
+            return FacturaServicioRead(**factura.model_dump())
+        except Exception:
+            await db.rollback()
+            raise
 
-            if not es_prefactura:
-                tarea = await tarea_etapa_repo.get(db, item.id_tarea_etapa)
-                if tarea:
-                    tarea.facturada = True
-
-        oferta.estado = "CONFIRMADA"
-        await db.commit()
-
-        factura = await factura_servicio_repo.get(db, factura.id_factura_servicio)
-        return FacturaServicioRead(**factura.model_dump())
