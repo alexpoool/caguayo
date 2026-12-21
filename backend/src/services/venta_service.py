@@ -204,6 +204,7 @@ class VentaService:
 
             return await VentaService.get(db, venta.id_venta)
         except (ValueError, BusinessLogicError):
+            await db.rollback()
             raise
         except Exception as e:
             await db.rollback()
