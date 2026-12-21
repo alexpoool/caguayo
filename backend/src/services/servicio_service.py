@@ -1832,6 +1832,8 @@ class OfertaServicioService:
             valores["codigo_oferta"] = None
             valores["importe"] = importe
             valores["estado"] = valores.get("estado") or "PENDIENTE"
+            if valores["estado"] not in {"PENDIENTE", "BORRADOR"}:
+                raise BusinessLogicError("Una oferta nueva debe comenzar en borrador o pendiente.")
             if id_usuario is not None:
                 valores["id_usuario"] = id_usuario
             oferta = Oferta(**valores)
@@ -1936,7 +1938,9 @@ class OfertaServicioService:
                 "La oferta ya no admite edición directa. Para modificar una oferta aceptada debe crearse una nueva versión y someterla a aprobación."
             )
         update_data = data.model_dump(exclude_unset=True)
-        motivo_cambio = update_data.pop("motivo", None)
+        motivo_cambio = (update_data.pop("motivo", None) or "").strip()
+        if not motivo_cambio:
+            raise BusinessLogicError("Debe indicar el motivo de la modificación de la oferta.")
         tareas_seleccionadas = update_data.pop("tareas_seleccionadas", None)
         tarea_modifiers = update_data.pop("tarea_modifiers", None) or {}
         update_data.pop("ajuste_porciento", None)
