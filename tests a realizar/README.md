@@ -68,7 +68,7 @@ Se incorpora `diagnostico_facturacion_documental.py` para recopilar información
 Desde la raíz del repositorio:
 
 ```bash
-python3 "tests a realizar/diagnostico_facturacion_documental.py"
+bash "tests a realizar/diagnostico_facturacion_documental.sh"
 ```
 
 Si las dependencias están instaladas en el entorno virtual del backend, también puede ejecutarse con:
