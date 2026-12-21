@@ -240,6 +240,14 @@ class PagoService:
                         factura.pago_actual = nuevo_pagado
                     else:
                         factura.pagado = nuevo_pagado
+                        factura_definitiva = (await db.execute(
+                            select(FacturaServicio).where(
+                                FacturaServicio.id_prefactura_origen == factura.id_factura_servicio
+                            )
+                        )).scalar_one_or_none()
+                        if factura_definitiva:
+                            factura_definitiva.pagado = nuevo_pagado
+                            db.add(factura_definitiva)
                     db.add(factura)
 
                 await db.flush()
@@ -510,6 +518,14 @@ class PagoService:
                     factura.pago_actual = nuevo_pagado
                 else:
                     factura.pagado = nuevo_pagado
+                    factura_definitiva = (await db.execute(
+                        select(FacturaServicio).where(
+                            FacturaServicio.id_prefactura_origen == factura.id_factura_servicio
+                        )
+                    )).scalar_one_or_none()
+                    if factura_definitiva:
+                        factura_definitiva.pagado = nuevo_pagado
+                        db.add(factura_definitiva)
                 db.add(factura)
             if data.tipo == "ANULACION":
                 pago.estado = "ANULADO"
