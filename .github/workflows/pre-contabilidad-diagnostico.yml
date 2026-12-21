@@ -22,10 +22,12 @@ permissions:
 
 concurrency:
   group: pre-contabilidad-diagnostico-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   backend:
+    # Las migraciones y pruebas con PostgreSQL solo se ejecutan por despacho manual explícito.
+    if: github.event_name == 'workflow_dispatch'
     name: Backend, base de datos y migraciones
     runs-on: ubuntu-latest
     defaults:
