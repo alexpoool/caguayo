@@ -22,14 +22,19 @@ La Fase 1 introdujo `stock` como saldo actual particionado por producto, depende
 - Cancelación/reversión de movimientos confirmados.
 - Ajustes que se representan como movimientos de quitar/agregar.
 - Recepción interna en el anexo de empresa.
+- Líneas de compra: al pasar de PENDIENTE a COMPLETADA, se crea un movimiento de entrada por línea.
+- Líneas de venta: al pasar de PENDIENTE a COMPLETADA, se valida y descuenta el origen exacto de cada línea.
+- Cada línea conserva `id_dependencia`, `id_anexo` e `id_item_anexo`; el anexo interno ID 1 es el valor predeterminado para nuevas líneas.
+- Las líneas históricas pueden conservar dependencia/anexo nulos tras la migración; no se completan automáticamente porque no existe una fuente fiable para inferir la ubicación física. Deben asignarse antes de completar el documento.
+- La confirmación del documento, sus movimientos, los saldos y el estado quedan dentro de una sola transacción. La fila del documento se bloquea en PostgreSQL para impedir la generación doble de movimientos por solicitudes concurrentes.
 
 ## Compatibilidad y límites pendientes
 
 Esta entrega no realiza backfill ni suma automáticamente saldos de `item_anexo` o `saldos`: la Fase 1 documentó ambigüedades de origen y dependencia y el riesgo de doble conteo. Antes de activar el motor en una base con existencias históricas, se debe completar una conciliación explícita.
 
 Pendiente dentro de la Fase 2:
-- Añadir asignación explícita de origen por línea en compras y ventas.
-- Conectar los módulos CRUD independientes `Compra/DetalleCompra` y `Venta/DetalleVenta` cuando formen parte del flujo operativo de inventario.
+- Añadir selectores de origen y dependencia en las pantallas frontend de compras/ventas que utilicen los endpoints CRUD genéricos.
+- Revisar los flujos de factura y venta en efectivo, que también generan movimientos y deben conservar origen por línea.
 - Migrar lecturas, validaciones y reportes que todavía consultan el sistema híbrido.
 - Retirar los últimos caminos que lean o escriban cantidades en `item_anexo.entrada/vendido`.
 - Añadir pruebas de integración PostgreSQL para concurrencia, idempotencia y rollback.
@@ -40,5 +45,8 @@ Pendiente dentro de la Fase 2:
 - Motor: [stock_service.py](../../src/services/stock_service.py)
 - Confirmación/cancelación: [movimiento_service.py](../../src/services/movimiento_service.py)
 - Snapshot histórico: [saldo_service.py](../../src/services/saldo_service.py)
-- Pruebas unitarias: [test_stock_service.py](../../tests/test_stock_service.py)
+- Puente de documentos: [documento_stock_service.py](../../services/documento_stock_service.py)
+- Compras: [compra_service.py](../../services/compra_service.py)
+- Ventas: [venta_service.py](../../services/venta_service.py)
+- Pruebas unitarias: [test_stock_service.py](../../tests/test_stock_service.py) y [test_documento_stock_service.py](../../tests/test_documento_stock_service.py)
 - Auditoría previa: [audit_stock_reconciliation.sql](../../scripts/audit_stock_reconciliation.sql)
