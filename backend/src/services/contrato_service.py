@@ -14,7 +14,6 @@ from src.repository.contratos_repo import (
     item_factura_repo,
     item_venta_efectivo_repo,
 )
-from src.services.existencia_service import ExistenciaService
 from src.utils.nombres import nombres_completos_por_cliente
 from src.services.saldo_service import SaldoService
 from src.services.stock_service import StockService
