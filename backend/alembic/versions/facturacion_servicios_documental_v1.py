@@ -78,6 +78,25 @@ def upgrade() -> None:
         FOR EACH ROW EXECUTE FUNCTION impedir_mutacion_auditoria_documental()
     """)
 
+    # Las partidas emitidas conservan su snapshot aunque se elimine la tarea de origen.
+    op.add_column("items_factura_servicio", sa.Column("id_tarea_etapa_origen", sa.Integer(), nullable=True))
+    op.execute("""
+        UPDATE items_factura_servicio
+        SET id_tarea_etapa_origen = id_tarea_etapa
+        WHERE id_tarea_etapa_origen IS NULL
+    """)
+    op.drop_constraint(
+        "items_factura_servicio_id_tarea_etapa_fkey",
+        "items_factura_servicio",
+        type_="foreignkey",
+    )
+    op.alter_column("items_factura_servicio", "id_tarea_etapa", nullable=True)
+    op.create_foreign_key(
+        "fk_items_factura_servicio_tarea_etapa",
+        "items_factura_servicio", "tareas_etapa",
+        ["id_tarea_etapa"], ["id_tarea_etapa"], ondelete="SET NULL",
+    )
+
     op.add_column("factura_servicio", sa.Column("id_oferta", sa.Integer(), nullable=True))
     op.add_column("factura_servicio", sa.Column("id_oferta_version", sa.Integer(), nullable=True))
     op.add_column("factura_servicio", sa.Column("id_prefactura_origen", sa.Integer(), nullable=True))
@@ -108,6 +127,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("uq_factura_servicio_oferta_emitida", table_name="factura_servicio")
+    op.drop_constraint("fk_items_factura_servicio_tarea_etapa", "items_factura_servicio", type_="foreignkey")
+    op.drop_column("items_factura_servicio", "id_tarea_etapa_origen")
     op.drop_constraint("uq_factura_servicio_prefactura_origen", "factura_servicio", type_="unique")
     op.drop_constraint("fk_factura_servicio_prefactura_origen", "factura_servicio", type_="foreignkey")
     op.drop_constraint("fk_factura_servicio_oferta_version", "factura_servicio", type_="foreignkey")
