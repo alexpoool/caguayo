@@ -321,7 +321,7 @@ async def test_delete_liquidacion_reconstruye_snapshots(db_full):
 
     mov_liq = Movimiento(
         id_tipo_movimiento=1, id_dependencia=1, id_producto=1,
-        cantidad=7, fecha=base, estado="confirmado",
+        cantidad=7, fecha=_fecha_utc(base), estado="confirmado",
         id_liquidacion=liq.id_liquidacion,
     )
     db_full.add(mov_liq)
