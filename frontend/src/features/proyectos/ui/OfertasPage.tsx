@@ -172,7 +172,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   } = useInfiniteList<Oferta>({
     queryKeyBase: 'ofertas',
     queryFn: (skip, limit, search, onTotal) =>
-      casosUso.getOfertas(skip, limit, 'PENDIENTE', onTotal, search),
+      casosUso.getOfertas(skip, limit, undefined, onTotal, search),
     extraQueryKeyParams: [etapaParam, solicitudParam],
   });
 
@@ -436,12 +436,12 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const handleDelete = async (item: Oferta) => {
     setConfirmModal({
       isOpen: true,
-      title: '¿Eliminar oferta?',
+      title: '¿Cancelar oferta?',
       message: `¿Está seguro de eliminar la oferta "${item.codigo_oferta || 'Sin código'}"?`,
       onConfirm: async () => {
         try {
           await casosUso.deleteOferta(item.id_oferta);
-          toast.success('Eliminado');
+          toast.success('Oferta cancelada');
           refresh();
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
@@ -449,8 +449,26 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     });
   };
 
+  const handleAccept = (item: Oferta) => {
+    if (item.estado !== 'PENDIENTE' && item.estado !== 'BORRADOR') return;
+    setConfirmModal({
+      isOpen: true,
+      title: '¿Aceptar oferta?',
+      message: 'La aceptación congelará esta versión. Después podrá generarse una única prefactura o factura completa.',
+      confirmText: 'Aceptar oferta',
+      type: 'info',
+      onConfirm: async () => {
+        try {
+          await casosUso.aceptarOferta(item.id_oferta);
+          toast.success('Oferta aceptada y versión registrada');
+          refresh();
+        } catch (error: any) { toast.error(error.message || 'Error'); }
+      },
+    });
+  };
+
   const handleConfirm = (item: Oferta) => {
-    if (item.estado === 'CONFIRMADA') return;
+    if (item.estado !== 'ACEPTADA') return;
     setConfirmarOfertaModal({ isOpen: true, item });
   };
 
@@ -721,7 +739,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           </div>
         ) : (
           filteredOfertas.map((item) => {
-            const confirmada = item.estado === 'CONFIRMADA';
+            const confirmada = item.estado === 'ACEPTADA' || item.estado === 'CONFIRMADA';
             return (
               <MobileRecordCard
                 key={item.id_oferta}
@@ -758,9 +776,17 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   <>
                     {!confirmada && (
                       <IconButton
-                        label="Confirmar oferta"
+                        label="Aceptar oferta"
                         icon={<CheckCircle2 className="h-4 w-4" />}
                         className="text-green-600"
+                        onClick={() => handleAccept(item)}
+                      />
+                    )}
+                    {item.estado === 'ACEPTADA' && (
+                      <IconButton
+                        label="Generar factura o prefactura"
+                        icon={<FileText className="h-4 w-4" />}
+                        className="text-blue-600"
                         onClick={() => handleConfirm(item)}
                       />
                     )}
@@ -862,11 +888,22 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => handleConfirm(item)}
+                              onClick={() => handleAccept(item)}
                               className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
-                              title="Confirmar oferta"
+                              title="Aceptar oferta"
                             >
                               <CheckCircle2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {item.estado === 'ACEPTADA' && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleConfirm(item)}
+                              className="text-blue-600 hover:text-blue-800 hover:bg-blue-50 h-8 w-8"
+                              title="Generar factura o prefactura"
+                            >
+                              <FileText className="h-4 w-4" />
                             </Button>
                           )}
                           <Button
@@ -1353,9 +1390,9 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         >
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full animate-scale-in">
             <div className="p-4 md:p-6 border-b border-gray-200 bg-gradient-to-r from-amber-50 to-orange-50">
-              <h3 className="text-xl font-bold text-gray-900">Confirmar oferta</h3>
+              <h3 className="text-xl font-bold text-gray-900">Emitir documento de facturación</h3>
               <p className="text-sm text-gray-500 mt-1">
-                Se generará automáticamente una Pre-factura o Factura.<br/>Elije una.  
+                La oferta ya está aceptada. Se emitirá un único documento completo.<br/>Elige el tipo de documento.  
 
               </p>
             </div>
