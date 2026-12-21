@@ -1,186 +1,225 @@
-# Arquitectura de facturación de servicios: oferta, prefactura y factura
+# Reglas funcionales de facturación de servicios: oferta, prefactura y factura
 
-- **Estado:** reglas funcionales aprobadas; diseño técnico pendiente.
-- **Rama:** `pre-contabilidad`.
-- **Ámbito:** facturación y pagos de servicios.
-- **Fecha:** 2026-12-20.
-- **Relación:** complementa `LOGICA_PAGOS_SERVICIOS.md` y prevalece sobre sus definiciones anteriores de prefactura cuando exista contradicción.
-- **Alcance de este documento:** formaliza decisiones funcionales. No autoriza cambios de código, migraciones, ETL ni operaciones sobre bases de datos reales.
+- **Estado:** reglas funcionales aprobadas.
+- **Rama de trabajo:** `pre-contabilidad`.
+- **Fecha de consolidación:** 2026-12-20.
+- **Ámbito:** ofertas y documentos de facturación de servicios; pagos, distribuciones, devoluciones y acumulados relacionados.
+- **Precedencia:** este documento consolida las decisiones aprobadas en la conversación y sustituye las reglas anteriores incompatibles de este archivo o de `LOGICA_PAGOS_SERVICIOS.md`.
+- **Nota:** la aprobación funcional no equivale a que la implementación esté terminada ni autoriza operaciones sobre bases de datos reales.
 
-## 1. Decisión fundamental
+## 1. Principios
 
-La prefactura es un documento de facturación real con efectos económicos. No es un borrador, una oferta, una simple solicitud de pago ni una factura pendiente de aprobación.
+1. La oferta es el origen comercial y la plantilla documental; no es una cuenta por cobrar.
+2. La prefactura es un documento emitido con efectos económicos y puede recibir pagos.
+3. La factura definitiva es un documento independiente de la prefactura cuando se produce una conversión.
+4. El estado documental y la situación financiera son dimensiones distintas.
+5. La conversión es una transición documental, no una nueva operación económica.
+6. Ningún documento emitido ni movimiento financiero se elimina o altera silenciosamente.
+7. Los importes se conservan con precisión de dos decimales y los acumulados no duplican una misma operación.
 
-Una prefactura puede emitirse mientras el servicio o la parte de trabajo que representa todavía está en ejecución. Desde su emisión puede recibir pagos y debe participar en el circuito financiero de servicios con las mismas capacidades esenciales que una factura.
+## 2. Oferta como origen de facturación
 
-La prefactura debe convertirse obligatoriamente en factura definitiva cuando se complete el servicio o la parte de trabajo que documenta. No puede permanecer indefinidamente como prefactura una vez cumplida esa condición.
+Una oferta aceptada puede generar:
+- una prefactura completa si el trabajo continúa en ejecución; o
+- una factura definitiva completa si el trabajo ya concluyó.
 
-La conversión es un cambio de condición documental, no una nueva operación económica. No debe generar un segundo cobro, duplicar pagos ni perder movimientos existentes.
+También se permite crear prefacturas o facturas sin una oferta previa.
 
-## 2. Conceptos y diferencias
+Al generar el documento se copia una instantánea de los datos comerciales de la versión aprobada: cliente, proyecto/etapa, moneda, descripción, observaciones, partidas, cantidades, precios, ajustes, descuentos e importes. El documento generado es independiente. Los cambios posteriores en la oferta nunca modifican documentos derivados.
 
-### 2.1. Oferta
+La oferta original se conserva como antecedente histórico y mantiene una relación navegable con el documento generado.
 
-Documento comercial que presenta al cliente una propuesta de servicio, alcance, partidas y precio.
+## 3. Regla de facturación completa: sin parciales
 
-- No representa por sí misma una cuenta por cobrar.
-- No admite pagos ni distribuciones.
-- Puede aceptarse, rechazarse o quedar pendiente.
-- Una oferta aceptada puede originar una factura o una prefactura, según la situación real del trabajo.
-- La oferta confirmada debe conservarse como antecedente y no confundirse con el documento de facturación generado.
+Una oferta aceptada puede originar **un solo documento de facturación**, que será una prefactura o una factura directa, por el importe completo de la versión aprobada.
 
-### 2.2. Prefactura
+Queda prohibido:
+- generar varias prefacturas o facturas a partir de una misma oferta;
+- facturar solo una parte del importe ofertado;
+- convertir parcialmente una prefactura;
+- crear una prefactura residual después de una conversión;
+- dividir partidas o importes de una oferta para producir documentos derivados parciales.
 
-Documento de facturación emitido antes de concluir el servicio o la parte de trabajo que representa.
+La regla se protege en backend y base de datos, no solo en la interfaz.
 
-Debe tener, como mínimo, el mismo comportamiento financiero que una factura:
+Si el importe o las condiciones cambian antes de facturar, se crea una nueva versión de la oferta y se somete a una nueva aprobación. No se modifica una oferta aceptada en el lugar. Si ya existe un documento derivado, la oferta no se altera retroactivamente ni se utiliza para producir otro documento.
 
-- Identidad y numeración propias.
-- Cliente, moneda, fecha, descripción, importe y partidas.
-- Pagos parciales o totales.
-- Distribuciones de pagos.
-- Saldo pendiente y estado financiero calculable.
-- Devoluciones y entregas de devolución.
-- Anulación conforme a las mismas reglas de integridad y auditoría que las facturas.
-- Historial documental y financiero.
-- Presencia en las consultas, vistas de detalle y listados del circuito de pagos de servicios.
+## 4. Estados documentales
 
-La prefactura no se convierte automáticamente en factura por estar pagada. La condición que obliga a convertirla es la conclusión del trabajo que documenta.
+### 4.1. Oferta
 
-### 2.3. Factura definitiva
+- **Borrador:** en preparación; editable conforme a permisos.
+- **Pendiente de aceptación:** presentada al cliente.
+- **Aceptada:** aprobada; no editable directamente y habilitada para generar un único documento completo.
+- **Rechazada:** no puede facturarse; se registra usuario, fecha y motivo.
+- **Cancelada:** cerrada mediante operación formal, sin borrar la oferta ni sus documentos derivados.
 
-Documento que representa la facturación definitiva del trabajo concluido. Mantiene las capacidades financieras de la prefactura y conserva la continuidad documental y económica con ella cuando provenga de una conversión.
+Una oferta rechazada o cancelada no se reactiva para facturar. Para condiciones nuevas se crea otra oferta o versión según corresponda.
 
-Una factura puede originarse directamente desde una oferta aceptada cuando el trabajo ya está concluido y no se necesita una prefactura.
+### 4.2. Prefactura
 
-## 3. Flujos permitidos
+- **En preparación:** todavía no emitida y sin obligación cobrable.
+- **Emitida:** documento con numeración propia y obligación cobrable; admite pagos, distribuciones y devoluciones según las reglas financieras.
+- **Convertida:** conserva su identidad e historial y queda vinculada a una factura definitiva independiente.
+- **Cancelada:** resultado de una operación formal y auditable; no equivale a borrar.
 
-### 3.1. Trabajo concluido antes de facturar
+### 4.3. Factura definitiva
 
-`Oferta aceptada → Factura definitiva`
+- **En preparación:** todavía no emitida y sin obligación cobrable.
+- **Emitida:** documento definitivo con numeración propia.
+- **Anulada:** resultado de una operación formal y auditable; no equivale a borrar.
 
-No es obligatorio crear una prefactura intermedia.
+Los nombres concretos de los valores almacenados se normalizarán en el diseño técnico, conservando compatibilidad histórica durante la migración.
 
-### 3.2. Facturación durante la ejecución
+## 5. Emisión y conversión
 
-`Oferta aceptada → Prefactura → Pagos durante la ejecución → Conclusión del trabajo → Factura definitiva`
+### 5.1. Emisión desde oferta
 
-La prefactura es válida y operativa mientras el trabajo está en ejecución. Su conversión no depende de que tenga saldo cero.
+La operación debe validar que la oferta:
+- existe y pertenece al ámbito autorizado;
+- está aceptada;
+- no está rechazada ni cancelada;
+- no tiene ya una prefactura o factura derivada;
+- tiene una versión aprobada y partidas coherentes.
 
-### 3.3. Trabajo concluido por partes
+La emisión copia la versión exacta aprobada y registra actor, fecha, operación y referencia a esa versión.
 
-Cuando una prefactura cubra varias partes de trabajo y solo una de ellas haya concluido, se permite convertir únicamente el importe correspondiente a la parte concluida.
+### 5.2. Emisión directa
 
-El resultado funcional debe separar:
+Si el trabajo ya concluyó, la oferta aceptada puede originar directamente una factura definitiva. No se exige prefactura intermedia.
 
-- La parte concluida, representada por una factura definitiva.
-- La parte todavía no concluida, que permanece como prefactura.
+### 5.3. Conversión de prefactura
 
-La separación debe conservar la suma de los importes originales y no duplicar ni perder pagos, aplicaciones, devoluciones o saldos. La asignación de pagos y aplicaciones entre la factura definitiva y la prefactura residual deberá ser explícita, verificable y auditable; no se debe inventar una distribución automática que altere el destino económico de un pago.
+La conversión solo se permite cuando el trabajo documentado está concluido y esa conclusión se ha registrado explícitamente.
 
-La operación completa de división y conversión deberá ser atómica. Si falla cualquier paso, no puede quedar creada solo una parte del resultado.
+La conversión:
+- crea una factura definitiva nueva, con identidad y numeración propias;
+- conserva la prefactura original y la marca como convertida;
+- establece una relación permanente prefactura → factura;
+- conserva partidas, cantidades, precios, ajustes, moneda e importe total;
+- no crea ni duplica pagos, distribuciones, devoluciones, reversiones ni obligaciones;
+- conserva el saldo y la historia financiera;
+- no depende de que la prefactura esté pagada;
+- es atómica, idempotente y protegida ante concurrencia.
 
-## 4. Reglas de pagos y saldos
+No se permite conversión parcial ni prefactura residual.
 
-1. Las prefacturas son destinos válidos para pagos de servicios desde su emisión.
-2. Los pagos pueden ser parciales o totales.
-3. Un pago puede distribuirse entre prefacturas y facturas definitivas del circuito de servicios, siempre que se cumplan las reglas generales de cliente, moneda, saldo, ámbito e integridad.
-4. Las distribuciones deben identificar el documento destinatario y el importe aplicado.
-5. Los estados financieros (pendiente, parcialmente pagada y pagada) son independientes del tipo documental (prefactura o factura).
-6. Una prefactura pagada puede seguir siendo prefactura mientras el trabajo no haya concluido.
-7. La conversión no reinicia el saldo ni modifica el total económico pendiente.
-8. La conversión no crea un pago, una aplicación, una devolución ni un cobro nuevo.
-9. Las devoluciones parciales o totales y sus entregas conservan su vínculo con el movimiento económico original.
-10. No se permite eliminar ni sobrescribir el historial de pagos, aplicaciones, devoluciones, anulaciones o intentos de entrega.
+## 6. Conclusión del trabajo
 
-## 5. Conversión obligatoria
+El pago no demuestra que el trabajo haya concluido. La fecha de entrega, el estado general del proyecto o el indicador de etapa pagada tampoco se usarán como prueba automática sin una semántica confirmada.
 
-La conversión se activa cuando el trabajo documentado por la prefactura se declara concluido. La aplicación debe impedir que una prefactura concluida permanezca indefinidamente sin convertirse.
+Debe existir una operación explícita para marcar como concluido el trabajo cubierto por la prefactura. Registrará, como mínimo:
+- documento afectado;
+- usuario responsable;
+- fecha y hora;
+- motivo, evidencia o referencia justificativa.
 
-La conversión debe:
+La conversión exige esa constancia. La operación debe impedir que se marque como concluido un documento incorrecto, cancelado o que no sea una prefactura emitida.
 
-- Identificar la prefactura de origen.
-- Registrar fecha, usuario responsable y motivo/alcance de la conversión.
-- Generar o establecer la factura definitiva correspondiente.
-- Conservar la relación entre ambos documentos.
-- Mantener partidas, cantidades, precios, ajustes, moneda e importes del trabajo convertido.
-- Conservar el historial de pagos, distribuciones, devoluciones y saldo.
-- Evitar que los mismos importes aparezcan dos veces en los acumulados de la etapa o del proyecto.
-- Ser idempotente: repetir la solicitud no puede crear otra factura ni duplicar movimientos.
-- Protegerse ante concurrencia y fallos parciales mediante una transacción atómica y restricciones persistentes adecuadas.
+## 7. Pagos, distribuciones y devoluciones
 
-La identidad técnica y la numeración final (transformar el mismo registro o crear una factura vinculada) quedan sujetas al diseño de datos y a la validación de los requisitos legales de numeración. Cualquiera de las alternativas debe satisfacer todos los invariantes anteriores. No se debe decidir esa implementación por conveniencia aislada.
+1. Una prefactura emitida es destino válido para pagos.
+2. Puede recibir pagos parciales o totales.
+3. El pago total no la convierte automáticamente en factura.
+4. La factura definitiva convertida consulta la misma obligación financiera y los mismos movimientos de su prefactura de origen.
+5. Los movimientos no se copian ni se reasignan por el solo hecho de convertir.
+6. Las devoluciones y reversiones mantienen su relación con los pagos y distribuciones originales.
+7. No se admiten nuevos cobros sobre documentos cancelados o anulados.
+8. La consulta y resolución de devoluciones/reversiones históricas debe seguir disponible aunque el documento haya sido cancelado o anulado.
+9. La fuente de verdad financiera son los pagos, distribuciones, reversiones y entregas de devolución; cualquier campo acumulado como `pagado` es una proyección y debe reconciliarse.
+10. No se permite dinero recibido sin aplicación válida a una obligación elegible, de acuerdo con las reglas generales del circuito.
 
-## 6. Relación con la oferta y trazabilidad
+## 8. Estado financiero
 
-Debe poder reconstruirse la cadena documental:
+La situación financiera se calcula independientemente del estado documental. Como mínimo se distinguen:
+- Sin pagos.
+- Parcialmente pagado.
+- Pagado.
+- Con devolución parcial.
+- Con devolución total.
 
-`Oferta → Prefactura → Factura definitiva`
+El saldo se deriva de los movimientos válidos y sus reversiones/devoluciones; no es una etiqueta editable. Una prefactura convertida puede seguir parcialmente pagada o pagada. Convertir no modifica su situación financiera.
 
-o bien:
+## 9. Cancelación, anulación y correcciones
 
-`Oferta → Factura definitiva`
+- Cancelar o anular nunca significa eliminar físicamente.
+- Las ofertas pueden cancelarse conservando los documentos derivados.
+- Una prefactura emitida requiere una operación formal que evalúe pagos, distribuciones, devoluciones pendientes y saldo.
+- Una factura emitida no se elimina ni se edita silenciosamente; se corrige o anula mediante una operación formal.
+- Los importes solo podrán quedar disponibles para una nueva operación cuando los efectos económicos estén resueltos y exista autorización.
+- Toda operación registra actor, fecha, motivo, documentos afectados y consecuencias financieras.
+- Los movimientos históricos siguen consultables y las devoluciones/reversiones no se bloquean por el estado documental.
 
-En conversiones parciales, la trazabilidad debe permitir identificar la prefactura original, la factura de la parte concluida y la prefactura residual, así como las partidas y movimientos financieros que corresponden a cada una.
+## 10. Versionado y trazabilidad
 
-La oferta confirmada se conserva como antecedente comercial. No debe sumarse simultáneamente con los documentos de facturación que derivan de ella al calcular importes facturados o comprometidos.
+Una oferta mantiene identidad permanente y versiones inmutables. Una oferta aceptada no se modifica directamente: las nuevas condiciones crean una versión que requiere nueva aprobación. El documento generado referencia exactamente la versión aprobada utilizada.
 
-## 7. Invariantes de importes y acumulados
+La auditoría documental debe permitir reconstruir quién hizo qué, cuándo, por qué y sobre qué datos. Como mínimo registra:
+- entidad y documento afectados;
+- versión;
+- tipo de evento;
+- usuario responsable;
+- fecha y hora;
+- motivo;
+- datos anteriores y posteriores o una instantánea suficiente para reconstruir el cambio.
 
-- El importe de la factura definitiva más el importe de la prefactura residual debe ser igual al importe de la prefactura antes de una conversión parcial, salvo ajustes documentados y autorizados.
-- La suma de aplicaciones válidas después de la conversión debe ser igual a la suma anterior; solo puede cambiar su asignación entre documentos cuando la conversión parcial lo requiera y exista trazabilidad de esa reasignación.
-- Las devoluciones ejecutadas y pendientes no pueden duplicarse ni superar los importes que corresponda devolver.
-- La conversión no puede aumentar ni reducir por sí misma el total facturado.
-- Los acumulados de etapa/proyecto deben contabilizar una sola vez el valor económico vigente. Oferta, prefactura y factura vinculadas no son tres operaciones económicas independientes.
-- Los importes se conservan con precisión de dos decimales.
+Los eventos de auditoría son append-only y deben estar protegidos contra modificación y eliminación.
 
-## 8. Reglas que quedan sin efecto
+## 11. Relaciones documentales y navegación
 
-Esta decisión sustituye expresamente las definiciones anteriores de `LOGICA_PAGOS_SERVICIOS.md` que establecían que:
+Flujos permitidos:
+- `Oferta aceptada → Factura definitiva`.
+- `Oferta aceptada → Prefactura emitida → Factura definitiva`.
+- `Prefactura sin oferta → Factura definitiva`.
+- `Factura directa sin oferta`.
 
-- Las prefacturas no eran elegibles para recibir pagos.
-- La prefactura era solo un documento previo sin efectos financieros.
-- Los pagos de servicios solo podían aplicarse a facturas definitivas.
+Desde cualquier documento debe poder consultarse el origen, la versión de oferta, los documentos relacionados, los movimientos financieros y la auditoría. Las relaciones no se pierden al cancelar o anular.
 
-Desde esta decisión, las prefacturas sí son documentos elegibles para recibir pagos y sus aplicaciones forman parte del circuito financiero de servicios. La prohibición de anticipos no aplicados se mantiene: todo pago debe aplicarse a una prefactura o factura elegible, y no puede quedar dinero disponible sin aplicación.
+## 12. Acumulados
 
-## 9. Diseño técnico pendiente
+Deben distinguirse:
+- valor ofertado;
+- importe prefacturado;
+- importe facturado;
+- importe cobrado;
+- importe devuelto;
+- saldo pendiente.
 
-Antes de modificar el código se debe investigar y especificar:
+Oferta, prefactura y factura de una misma cadena son estados/documentos de una sola operación económica, no importes que deban sumarse entre sí. La conversión no incrementa el total facturado ni crea un segundo cobro. Los informes deben definir explícitamente qué dimensión presentan y evitar doble contabilización por relaciones documentales.
 
-1. Modelo de datos actual de facturas, prefacturas, pagos, aplicaciones, devoluciones, tareas, certificaciones y ofertas.
-2. Si el campo `tipo` actual permite separar el tipo documental del estado financiero sin ambigüedades.
-3. Qué significa actualmente `estado` en `factura_servicio` y cómo se combina con el estado de pago.
-4. Estrategia de identidad y numeración al convertir.
-5. Relaciones persistentes entre oferta, prefactura, factura definitiva y prefactura residual.
-6. Algoritmo de división de partidas e importes en conversiones parciales.
-7. Reasignación explícita de aplicaciones de pagos sin crear ni perder movimientos.
-8. Tratamiento de devoluciones iniciadas, parciales, ejecutadas o fallidas durante una conversión.
-9. Bloqueos, idempotencia, restricciones únicas y atomicidad ante concurrencia.
-10. Cálculo de importes de etapa/proyecto sin doble contabilización.
-11. Compatibilidad de backend, API, permisos, frontend, listados, detalles e informes.
-12. Plan de pruebas automatizadas con datos sintéticos y resultados persistidos.
+## 13. Detalle de documentos
 
-No se deben ejecutar migraciones, ETL, escrituras sobre bases reales ni cambios funcionales hasta completar ese diseño y aprobar el plan de implementación.
+El detalle de oferta, prefactura y factura debe presentar, según corresponda:
+- datos comerciales y partidas;
+- estado documental y versión;
+- origen y documentos relacionados;
+- fechas, responsables y motivos;
+- importe, moneda y situación financiera;
+- pagos, distribuciones, devoluciones, entregas y reversiones;
+- conversiones, cancelaciones y anulaciones;
+- historial de auditoría.
 
-## 10. Pruebas de aceptación funcional
+## 14. Pruebas de aceptación
 
-- **FS-DOC-01:** una oferta aceptada con trabajo concluido puede originar factura directa.
-- **FS-DOC-02:** una oferta aceptada con trabajo en ejecución puede originar prefactura.
-- **FS-DOC-03:** una prefactura admite un pago parcial.
-- **FS-DOC-04:** una prefactura admite varios pagos y distribuciones válidas.
-- **FS-DOC-05:** una prefactura totalmente pagada permanece como prefactura mientras el trabajo no concluya.
-- **FS-DOC-06:** al concluir el trabajo, la prefactura se convierte obligatoriamente en factura.
-- **FS-DOC-07:** convertir no duplica pagos, aplicaciones, devoluciones ni cobros.
-- **FS-DOC-08:** una conversión repetida no crea una segunda factura.
-- **FS-DOC-09:** una conversión concurrente produce un único resultado válido.
-- **FS-DOC-10:** una conversión parcial crea factura por la parte concluida y prefactura residual por la parte pendiente.
-- **FS-DOC-11:** la división conserva el importe total y la suma de aplicaciones, con reasignaciones explícitas y auditables.
-- **FS-DOC-12:** si falla la conversión parcial, se revierte toda la operación.
-- **FS-DOC-13:** pagos y devoluciones anteriores siguen consultables después de la conversión.
-- **FS-DOC-14:** oferta, prefactura y factura vinculadas no duplican los acumulados de etapa/proyecto.
-- **FS-DOC-15:** la trazabilidad permite reconstruir el origen y todas las conversiones.
+- **DOC-01:** oferta aceptada con trabajo concluido genera factura directa completa.
+- **DOC-02:** oferta aceptada con trabajo en ejecución genera una prefactura completa.
+- **DOC-03:** una oferta no puede generar un segundo documento derivado.
+- **DOC-04:** una solicitud repetida de emisión no duplica documentos.
+- **DOC-05:** dos emisiones concurrentes producen como máximo un documento.
+- **DOC-06:** una oferta rechazada o cancelada no puede facturarse.
+- **DOC-07:** cambios en la oferta no alteran el documento generado.
+- **DOC-08:** una oferta aceptada solo cambia mediante nueva versión y aprobación.
+- **DOC-09:** una prefactura emitida admite pagos parciales y totales.
+- **DOC-10:** una prefactura totalmente pagada no se convierte automáticamente.
+- **DOC-11:** la conversión exige conclusión explícita del trabajo.
+- **DOC-12:** la conversión crea factura independiente con numeración propia.
+- **DOC-13:** convertir no duplica obligación, pagos, distribuciones, devoluciones ni reversiones.
+- **DOC-14:** la conversión repetida o concurrente no crea otra factura.
+- **DOC-15:** los saldos y acumulados se conservan sin doble contabilización.
+- **DOC-16:** cancelar/anular no borra documentos ni bloquea la resolución de movimientos históricos.
+- **DOC-17:** la auditoría permite reconstruir cambios y operaciones.
+- **DOC-18:** el detalle permite navegar la cadena documental y financiera completa.
 
-## 11. Criterio de cierre
+## 15. Criterio de cierre
 
-La arquitectura se considerará correctamente implementada cuando los flujos directos, las prefacturas con pagos, las conversiones completas y parciales, la conservación de movimientos, la idempotencia, la concurrencia, la trazabilidad y los acumulados superen las pruebas de aceptación. La documentación por sí sola no implica que la funcionalidad esté implementada.
+La implementación solo se considera completa cuando backend, base de datos, API, frontend, informes y pruebas respetan estas reglas. La actualización documental no implica que el comportamiento ya esté implementado.
