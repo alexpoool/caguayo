@@ -336,6 +336,27 @@ async def create_etapa(data: EtapaCreate, db: AsyncSession = Depends(get_session
     return await EtapaService.create(db, data)
 
 
+@etapas_router.post("/{id}/concluir-trabajo", response_model=EtapaRead)
+async def concluir_trabajo_etapa(
+    id: int,
+    motivo: str = Query(..., min_length=1),
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    try:
+        usuario = await verify_auth(authorization, db)
+        result = await EtapaService.concluir_trabajo(
+            db, id, motivo=motivo, id_usuario=usuario["id_usuario"]
+        )
+    except HTTPException:
+        raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not result:
+        raise HTTPException(status_code=404, detail="Etapa no encontrada")
+    return result
+
+
 @etapas_router.put("/{id}", response_model=EtapaRead)
 async def update_etapa(
     id: int, data: EtapaUpdate, db: AsyncSession = Depends(get_session)
