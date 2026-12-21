@@ -34,12 +34,28 @@ class Stock(SQLModel, table=True):
     )
 
     id_stock: Optional[int] = Field(default=None, primary_key=True)
-    id_producto: int = Field(foreign_key="productos.id_producto")
-    id_dependencia: int = Field(foreign_key="dependencia.id_dependencia")
+    id_producto: int = Field(
+        sa_column=Column(
+            Integer,
+            ForeignKey("productos.id_producto", name="fk_stock_producto"),
+            nullable=False,
+        )
+    )
+    id_dependencia: int = Field(
+        sa_column=Column(
+            Integer,
+            ForeignKey("dependencia.id_dependencia", name="fk_stock_dependencia"),
+            nullable=False,
+        )
+    )
     id_item_anexo: int = Field(
         sa_column=Column(
             Integer,
-            ForeignKey("item_anexo.id_item_anexo", ondelete="RESTRICT"),
+            ForeignKey(
+                "item_anexo.id_item_anexo",
+                name="fk_stock_item_anexo",
+                ondelete="RESTRICT",
+            ),
             nullable=False,
         )
     )
