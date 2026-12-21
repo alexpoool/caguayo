@@ -26,7 +26,6 @@ import { ConfirmDeleteModal } from "./components/modals/ConfirmDeleteModal";
 import { useFacturas } from "./hooks/useFacturas";
 import { usePagos } from "./hooks/usePagos";
 import { useProductSelection } from "./hooks/useProductSelection";
-import { useStockVentas } from "../hooks/useStockVentas";
 import { formatFecha } from "@/utils/fecha";
 import { nombreMostrado } from "@/utils/nombre";
 import { empresaActual } from '@/config/branding';
@@ -371,16 +370,6 @@ export function FacturasPage({
       ),
     ];
   }, [contratosBusqueda, contratoSeleccionado]);
-
-  const currentDependenciaId = user?.dependencia?.id_dependencia ?? null;
-  const { data: stockData = [] } = useStockVentas(casosUso, {
-    idDependencia: currentDependenciaId,
-  });
-  const stockMap = useMemo(() => {
-    const map = new Map<number, number>();
-    stockData.forEach((item: any) => map.set(item.id_producto, item.stock));
-    return map;
-  }, [stockData]);
 
   /**
    * Infinite scroll: sentinel ref + IntersectionObserver
