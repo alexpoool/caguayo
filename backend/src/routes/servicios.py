@@ -718,12 +718,13 @@ async def confirmar_oferta(
     db: AsyncSession = Depends(get_session),
     authorization: Optional[str] = Header(None),
 ):
+    usuario = await verify_auth(authorization, db)
     denominacion = await _get_denominacion_from_token(authorization)
     tipo = (body.tipo or "FACTURA").upper()
     if tipo not in ("FACTURA", "PREFACTURA"):
         raise HTTPException(status_code=400, detail="tipo debe ser FACTURA o PREFACTURA")
     try:
-        result = await OfertaServicioService.confirmar(db, id, denominacion=denominacion, tipo=tipo)
+        result = await OfertaServicioService.confirmar(db, id, denominacion=denominacion, tipo=tipo, id_usuario=usuario["id_usuario"])
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not result:
