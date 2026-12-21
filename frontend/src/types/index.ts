@@ -34,6 +34,10 @@ export interface Productos {
   precio_minimo: number;
   cantidad?: number;
   stock?: number;
+  id_anexo?: number;
+  id_item_anexo?: number;
+  nombre_anexo?: string;
+
   subcategoria?: Subcategorias;
   moneda_compra_rel?: Moneda;
   moneda_venta_rel?: Moneda;
