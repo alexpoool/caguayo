@@ -1960,6 +1960,7 @@ class OfertaServicioService:
                 "La oferta ya no admite edición directa. Para modificar una oferta aceptada debe crearse una nueva versión y someterla a aprobación."
             )
         update_data = data.model_dump(exclude_unset=True)
+        motivo_cambio = update_data.pop("motivo", None)
         tareas_seleccionadas = update_data.pop("tareas_seleccionadas", None)
         tarea_modifiers = update_data.pop("tarea_modifiers", None) or {}
         update_data.pop("ajuste_porciento", None)
@@ -2001,7 +2002,7 @@ class OfertaServicioService:
         nuevos_items = await item_oferta_repo.get_by_oferta(db, id)
         _auditar_documento(
             db, "OFERTA", id, "OFERTA_MODIFICADA", oferta.id_usuario,
-            "Edición de oferta no aceptada", anteriores,
+            motivo_cambio or "Edición de oferta no aceptada", anteriores,
             {"campos": {k: getattr(oferta, k) for k in update_data.keys()},
              "items": [x.model_dump() for x in nuevos_items]},
         )
