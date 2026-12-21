@@ -1983,6 +1983,13 @@ class OfertaServicioService:
         tarea_modifiers = update_data.pop("tarea_modifiers", None) or {}
         update_data.pop("ajuste_porciento", None)
         update_data.pop("ajuste_valor", None)
+        if update_data.get("id_certificacion"):
+            certificacion = await db.get(Certificacion, update_data["id_certificacion"])
+            etapa_destino = update_data.get("id_etapa", oferta.id_etapa)
+            if not certificacion or certificacion.facturado:
+                raise BusinessLogicError("La certificación seleccionada no está disponible.")
+            if etapa_destino and certificacion.id_etapa != etapa_destino:
+                raise BusinessLogicError("La certificación no pertenece a la etapa indicada.")
         if "estado" in update_data:
             raise BusinessLogicError("Los cambios de estado deben realizarse mediante las operaciones documentales formales.")
         anteriores = {
@@ -2128,6 +2135,13 @@ class OfertaServicioService:
             modificadores = cambios.pop("tarea_modifiers", None) or {}
             cambios.pop("ajuste_porciento", None)
             cambios.pop("ajuste_valor", None)
+            if cambios.get("id_certificacion"):
+                certificacion = await db.get(Certificacion, cambios["id_certificacion"])
+                etapa_destino = cambios.get("id_etapa", oferta.id_etapa)
+                if not certificacion or certificacion.facturado:
+                    raise BusinessLogicError("La certificación seleccionada no está disponible.")
+                if etapa_destino and certificacion.id_etapa != etapa_destino:
+                    raise BusinessLogicError("La certificación no pertenece a la etapa indicada.")
             if "estado" in cambios:
                 raise BusinessLogicError("El estado de la nueva versión se controla mediante aprobación.")
             if tareas_seleccionadas is not None:
