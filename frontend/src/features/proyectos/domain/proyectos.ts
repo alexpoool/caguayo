@@ -14,6 +14,7 @@ import type {
   Oferta,
   OfertaCreate,
   OfertaUpdate,
+  AuditoriaDocumental,
   PersonaEtapa,
   PersonaEtapaCreate,
   PersonaEtapaUpdate,
