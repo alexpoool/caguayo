@@ -141,3 +141,79 @@ def _sql_sesion(sql: str) -> list:
         return rows
 
     return asyncio.run(_go())
+
+
+# Informe automático para CUALQUIER ejecución de pytest que cargue esta suite.
+# Se genera incluso si hay fallos, errores o tests omitidos.
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    from datetime import datetime
+    from pathlib import Path
+
+    report_dir = Path(__file__).resolve().parent / "resultados"
+    report_dir.mkdir(parents=True, exist_ok=True)
+    report_path = report_dir / "resultado_ultima_ejecucion.md"
+
+    stats = terminalreporter.stats
+    categories = {
+        "Correctas": stats.get("passed", []),
+        "Fallidas": stats.get("failed", []),
+        "Errores de ejecución/colección": stats.get("error", []),
+        "Omitidas": stats.get("skipped", []),
+        "XFAIL": stats.get("xfailed", []),
+        "XPASS": stats.get("xpassed", []),
+    }
+
+    total = sum(len(items) for items in categories.values())
+    duration = getattr(terminalreporter._session, "testscollected", 0)
+    lines = [
+        "# Informe automático de pruebas — Caguayo",
+        "",
+        f"- **Fecha:** {datetime.now().astimezone().isoformat(timespec='seconds')}",
+        f"- **Directorio:** {Path.cwd()}",
+        f"- **Comando/argumentos:** `{' '.join(str(x) for x in config.invocation_params.args)}`",
+        f"- **Código de salida de pytest:** {exitstatus}",
+        f"- **Tests recogidos:** {duration}",
+        f"- **Resultados registrados:** {total}",
+        "",
+        "## Resumen",
+        "",
+        "| Resultado | Cantidad |",
+        "|---|---:|",
+    ]
+    for label, items in categories.items():
+        lines.append(f"| {label} | {len(items)} |")
+
+    lines.extend(["", "## Detalle por prueba", ""])
+    for label, items in categories.items():
+        if not items:
+            continue
+        lines.extend([f"### {label}", ""])
+        for item in items:
+            nodeid = getattr(item, "nodeid", "(identificador no disponible)")
+            report = item[-1] if isinstance(item, tuple) else item
+            elapsed = getattr(report, "duration", None)
+            suffix = f" — {elapsed:.3f} s" if isinstance(elapsed, (int, float)) else ""
+            lines.append(f"- `{nodeid}`{suffix}")
+            if label in ("Fallidas", "Errores de ejecución/colección"):
+                detail = getattr(report, "longreprtext", None)
+                if detail:
+                    # Evita informes desmesurados; el TXT del lanzador conserva
+                    # la salida completa de pytest para diagnósticos profundos.
+                    detail = detail.strip()
+                    if len(detail) > 5000:
+                        detail = detail[:5000] + "\\n… (detalle truncado; consultar la salida completa)"
+                    lines.extend(["", "  ```text", *[f"  {line}" for line in detail.splitlines()], "  ```"])
+
+    if not any(categories.values()):
+        lines.extend(["", "No se registraron resultados individuales. Puede haber ocurrido un error antes de iniciar la ejecución de pruebas."])
+
+    lines.extend([
+        "",
+        "## Cómo compartir",
+        "",
+        "Comparte este archivo junto con la salida completa de pytest si hubo errores.",
+        "El informe no incluye variables de entorno ni la URL de conexión.",
+        "",
+    ])
+    report_path.write_text("\\n".join(lines), encoding="utf-8")
+    terminalreporter.write_sep("=", f"Informe Markdown guardado en: {report_path}")
