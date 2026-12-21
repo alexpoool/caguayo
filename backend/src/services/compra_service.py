@@ -174,7 +174,10 @@ class CompraService:
     ) -> CompraRead:
         """Actualizar los campos de una compra existente."""
         try:
-            compra = await compras_repo.get(db, id_compra)
+            statement = select(Compra).where(Compra.id_compra == id_compra)
+            if db.get_bind().dialect.name != "sqlite":
+                statement = statement.with_for_update()
+            compra = (await db.exec(statement)).first()
             if not compra:
                 raise ValueError(f"Compra con ID {id_compra} no encontrada")
 
