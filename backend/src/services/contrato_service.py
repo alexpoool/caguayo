@@ -910,6 +910,8 @@ class FacturaService:
             if "items" in data_dict:
                 items_data = data_dict.pop("items") or []
                 stmt_movs = select(Movimiento).where(Movimiento.id_factura == id)
+                if db.get_bind().dialect.name != "sqlite":
+                    stmt_movs = stmt_movs.with_for_update()
                 movimientos = (await db.exec(stmt_movs)).all()
                 if (factura.tipo or "FACTURA").upper() != "PREFACTURA":
                     if any(m.estado == "confirmado" for m in movimientos):
@@ -1240,6 +1242,8 @@ class VentaEfectivoService:
                 stmt_movs = select(Movimiento).where(
                     Movimiento.id_venta_efectivo == id
                 )
+                if db.get_bind().dialect.name != "sqlite":
+                    stmt_movs = stmt_movs.with_for_update()
                 movs = (await db.exec(stmt_movs)).all()
                 if any(m.estado == "confirmado" for m in movs):
                     raise BusinessLogicError(
@@ -1364,6 +1368,8 @@ class VentaEfectivoService:
         items_venta = (await db.exec(stmt_items)).all()
 
         stmt = select(Movimiento).where(Movimiento.id_venta_efectivo == id)
+        if db.get_bind().dialect.name != "sqlite":
+            stmt = stmt.with_for_update()
         movimientos = (await db.exec(stmt)).all()
         pares_saldo: set[tuple[int, int]] = set()
         for mov in movimientos:
