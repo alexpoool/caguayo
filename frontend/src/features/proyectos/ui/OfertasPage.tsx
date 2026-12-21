@@ -194,6 +194,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const [selectedEtapaId, setSelectedEtapaId] = useState<number | null>(etapaParam ? Number(etapaParam) : null);
 
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [isVersioning, setIsVersioning] = useState(false);
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSaving, setIsSaving] = useState(false);
 
@@ -398,6 +399,11 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       const modifiers = Object.keys(tareaModifiers).length > 0 ? { tarea_modifiers: tareaModifiers } : {};
       const certAjustes = esCertificaciones ? { ajuste_porciento: certAjustePorciento, ajuste_valor: certAjusteValor } : {};
 
+      if (editingId && !formData.motivo?.trim()) {
+        toast.error('Indique el motivo del cambio para dejarlo registrado en la trazabilidad.');
+        return;
+      }
+
       if (editingId) {
         const data: OfertaUpdate = {
           id_etapa: formData.id_etapa ? Number(formData.id_etapa) : undefined,
@@ -407,10 +413,15 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           fecha: formData.fecha,
           descripcion: formData.descripcion,
           observaciones: formData.observaciones,
+          motivo: formData.motivo,
           cuenta_factura: formData.cuenta_factura || undefined,
           tareas_seleccionadas: selectedTareas.length > 0 ? selectedTareas : undefined
         };
-        await casosUso.updateOferta(editingId, { ...data, ...modifiers, ...certAjustes });
+        if (isVersioning) {
+          await casosUso.crearNuevaVersionOferta(editingId, { ...data, ...modifiers, ...certAjustes });
+        } else {
+          await casosUso.updateOferta(editingId, { ...data, ...modifiers, ...certAjustes });
+        }
       } else {
         const data: OfertaCreate = {
           id_etapa: selectedEtapaId || (etapaParam ? Number(etapaParam) : undefined),
@@ -425,7 +436,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         };
         await casosUso.createOferta({ ...data, ...modifiers, ...certAjustes });
       }
-      toast.success(editingId ? 'Actualizado' : 'Creado');
+      toast.success(isVersioning ? 'Nueva versión propuesta; requiere aprobación' : editingId ? 'Actualizado' : 'Creado');
       setView('list');
       resetForm();
       refresh();
@@ -487,6 +498,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const resetForm = () => {
     setFormData({ fecha: toISODateLocal() });
     setEditingId(null);
+    setIsVersioning(false);
     setTareasDeEtapa([]);
     setSelectedTareas([]);
     setSelectedCertificacion(null);
@@ -498,7 +510,8 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     }
   };
 
-  const openForm = async (item?: Oferta) => {
+  const openForm = async (item?: Oferta, versioning = false) => {
+    setIsVersioning(Boolean(item && versioning));
     if (item) {
       setEditingId(item.id_oferta);
       setFormData({
@@ -507,6 +520,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         fecha: item.fecha,
         descripcion: item.descripcion,
         observaciones: item.observaciones,
+        motivo: '',
         cuenta_factura: item.cuenta_factura || ''
       });
       if (item.id_etapa) {
@@ -607,6 +621,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const getFormTitle = () => {
+    if (isVersioning) return 'Proponer nueva versión de oferta';
     const prefix = editingId ? 'Editar' : 'Nueva';
     return `${prefix} Oferta`;
   };
@@ -790,6 +805,14 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                         onClick={() => handleConfirm(item)}
                       />
                     )}
+                    {item.estado === 'ACEPTADA' && (
+                      <IconButton
+                        label="Proponer nueva versión"
+                        icon={<Edit className="h-4 w-4" />}
+                        className="text-amber-600"
+                        onClick={() => openForm(item, true)}
+                      />
+                    )}
                     <IconButton
                       label="Ver documento"
                       icon={<Eye className="h-4 w-4" />}
@@ -908,6 +931,17 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                               title="Generar factura o prefactura"
                             >
                               <FileText className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {item.estado === 'ACEPTADA' && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openForm(item, true)}
+                              className="text-amber-600 hover:text-amber-800 hover:bg-amber-50 h-8 w-8"
+                              title="Proponer nueva versión"
+                            >
+                              <Edit className="h-4 w-4" />
                             </Button>
                           )}
                           <Button
@@ -1338,6 +1372,12 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               <Label className="text-sm font-medium">Observaciones</Label>
               <Input value={formData.observaciones || ''} onChange={(e: any) => setFormData({ ...formData, observaciones: e.target.value })} className="mt-1" placeholder="Observaciones" />
             </div>
+            {editingId && (
+              <div className="md:col-span-3">
+                <Label className="text-sm font-medium">Motivo del cambio (obligatorio)</Label>
+                <Input value={formData.motivo || ''} onChange={(e: any) => setFormData({ ...formData, motivo: e.target.value })} className="mt-1" placeholder="Explique por qué se modifica la oferta" required />
+              </div>
+            )}
           </div>
           <div className="mt-8 pt-6 border-t" />
       </div>
