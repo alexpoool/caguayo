@@ -1,6 +1,6 @@
 # Pruebas a realizar — idempotencia de pagos
 
-Esta carpeta conserva el plan de verificación para evaluar más adelante la idempotencia del registro de pagos y sus distribuciones.
+Esta carpeta conserva el plan de verificación para evaluar la idempotencia del registro de pagos y sus distribuciones.
 
 ## Objetivo
 
@@ -22,12 +22,16 @@ Comprobar que reintentos, dobles pulsaciones y solicitudes simultáneas no creen
 
 ## Seguridad de los datos
 
-- Ejecutar únicamente contra una base de datos desechable/de pruebas, nunca contra producción ni contra la base de datos local con información real.
-- La suite existente del proyecto contiene fixtures que conectan a `DATABASE_URL`; no ejecutar toda la suite indiscriminadamente para esta evaluación.
+- Ejecutar únicamente contra una base PostgreSQL local y desechable/de pruebas; el runner rechaza hosts remotos.
+- El runner exige `CAGUAYO_TEST_DATABASE_URL`; nunca toma automáticamente `DATABASE_URL` del entorno.
+- La URL debe usar `localhost`, `127.0.0.1` o `::1` y un nombre de base que identifique explícitamente `test` o `testing`.
+- La suite usa fixtures que conectan a `DATABASE_URL`; el runner sobrescribe tanto `DATABASE_URL` como `AUTH_DATABASE` con el destino aislado.
+- No ejecutar toda la suite indiscriminadamente para esta evaluación.
 - Preparar datos exclusivos de prueba (cliente, moneda y obligaciones cobrables) y limpiarlos al terminar.
 - No considerar aprobado un caso solo porque la API devuelva 200: verificar también cantidad de pagos, distribuciones y saldos.
+- El runner diferencia casos ejecutados de omitidos. Una ejecución con todos los casos omitidos, sin casos ejecutados o con `xpassed` inesperados nunca se marca como aprobada.
 - Conservar los informes generados por `./tests a realizar/run.sh`.
 
 ## Estado
 
-Los escenarios están documentados. La automatización de los escenarios de integración queda pendiente de preparar fixtures aislados y datos de prueba controlados. El ejecutor creado permite lanzar el módulo dedicado cuando esté implementado y archiva cada ejecución.
+Los escenarios están documentados. La automatización de los escenarios de integración queda pendiente de preparar fixtures aislados y datos de prueba controlados. El ejecutor valida el destino antes de iniciar pytest y archiva cada ejecución.
