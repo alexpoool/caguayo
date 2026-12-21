@@ -663,9 +663,12 @@ async def create_oferta(
     db: AsyncSession = Depends(get_session),
     authorization: Optional[str] = Header(None),
 ):
+    usuario = await verify_auth(authorization, db)
     denominacion = await _get_denominacion_from_token(authorization)
     try:
-        return await OfertaServicioService.create(db, data, denominacion=denominacion)
+        return await OfertaServicioService.create(
+            db, data, denominacion=denominacion, id_usuario=usuario["id_usuario"]
+        )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
