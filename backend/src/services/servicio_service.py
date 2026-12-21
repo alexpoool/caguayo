@@ -1835,8 +1835,12 @@ class OfertaServicioService:
                     raise BusinessLogicError("La certificación seleccionada no existe.")
                 if certificacion.facturado:
                     raise BusinessLogicError("La certificación ya está facturada.")
+                if data.id_etapa and certificacion.id_etapa != data.id_etapa:
+                    raise BusinessLogicError("La certificación no pertenece a la etapa indicada.")
             tareas_seleccionadas = data.tareas_seleccionadas or []
             modificadores = data.tarea_modifiers or {}
+            if not data.id_certificacion and not tareas_seleccionadas:
+                raise BusinessLogicError("Debe seleccionar partidas para crear la oferta.")
             if data.id_certificacion:
                 importe = Decimal(str(certificacion.a_cobrar or 0))
             else:
