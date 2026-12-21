@@ -313,7 +313,8 @@ export interface ItemOferta {
 export interface ItemFacturaServicio {
   id_item_factura_servicio: number;
   id_factura_servicio: number;
-  id_tarea_etapa: number;
+  id_tarea_etapa?: number | null;
+  id_tarea_etapa_origen?: number | null;
   codigo_extendido?: string;
   concepto?: string;
   unidad_medida?: string;
