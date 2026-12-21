@@ -272,8 +272,9 @@ class PagoService:
         cobro = await PagoService._ensure_cobro(db, tipo, factura_id)
         factura, cliente_id, moneda_id, importe, pagado, codigo = await PagoService._resolver_factura(db, cobro)
         monto = _money(data.monto)
-        if monto > importe - pagado:
-            raise ValueError(f"El pago excede el saldo pendiente de la factura {codigo or factura_id}.")
+        # La comprobación de saldo se realiza dentro de create(), después de
+        # resolver una posible repetición idempotente. Así, un reintento válido
+        # no falla porque el primer intento ya consumió el saldo de la factura.
         payload = PagoCreate(
             id_cliente=cliente_id,
             id_moneda=moneda_id,
