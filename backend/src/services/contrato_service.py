@@ -1089,46 +1089,42 @@ class VentaEfectivoService:
         result_tipo = await db.exec(stmt_tipo_mov)
         tipo_mov = result_tipo.first()
 
-        # Validar existencias antes de crear venta en efectivo
         if items_data:
-            productos_validar = [
-                {"id_producto": item["id_producto"], "cantidad": item["cantidad"]}
-                for item in items_data
-            ]
+            from src.models.item_anexo import ItemAnexo
+            for item in items_data:
+                id_item_anexo = item.get("id_item_anexo")
+                id_anexo = item.get("id_anexo")
+                if id_item_anexo is not None:
+                    item_anexo = await db.get(ItemAnexo, id_item_anexo)
+                    if (
+                        item_anexo is None
+                        or item_anexo.id_producto != item["id_producto"]
+                        or (id_anexo is not None and item_anexo.id_anexo != id_anexo)
+                    ):
+                        raise BusinessLogicError(
+                            "El artículo de origen seleccionado no corresponde al producto y anexo."
+                        )
+                    item["id_anexo"] = item_anexo.id_anexo
+                else:
+                    item["id_anexo"] = id_anexo or 1
 
-            resultado_validacion = await ExistenciaService.validar_multiple(
-                db, productos_validar, venta.id_dependencia
-            )
+            if not tipo_mov:
+                raise BusinessLogicError("No está configurado el tipo de movimiento venta.")
 
-            if not resultado_validacion["valido"]:
-                errores = resultado_validacion["errores"]
-                mensaje = "\n".join(
-                    [f"Producto {e['id_producto']}: {e['mensaje']}" for e in errores]
-                )
-                raise BusinessLogicError(f"Stock insuficiente:\n{mensaje}")
-
-        if items_data and tipo_mov:
             await item_venta_efectivo_repo.create_items(
                 db, venta.id_venta_efectivo, items_data
             )
 
-            # Resolver id_anexo desde id_item_anexo
-            from src.models.item_anexo import ItemAnexo
-            for item in items_data:
-                if "id_anexo" not in item or item["id_anexo"] is None:
-                    id_item_anexo = item.get("id_item_anexo")
-                    if id_item_anexo is not None:
-                        item_anexo = await db.get(ItemAnexo, id_item_anexo)
-                        if item_anexo:
-                            item["id_anexo"] = item_anexo.id_anexo
-
             for item in items_data:
                 producto = await db.get(Productos, item["id_producto"])
                 if not producto:
-                    continue
+                    raise BusinessLogicError(
+                        f"El producto {item['id_producto']} no existe."
+                    )
 
                 db_movimiento = Movimiento(
                     id_tipo_movimiento=tipo_mov.id_tipo_movimiento,
+                    tipo_movimiento=tipo_mov,
                     id_dependencia=venta.id_dependencia,
                     id_venta_efectivo=venta.id_venta_efectivo,
                     id_producto=item["id_producto"],
@@ -1138,11 +1134,21 @@ class VentaEfectivoService:
                     moneda_compra=producto.moneda_compra,
                     precio_venta=item["precio_venta"],
                     moneda_venta=item["id_moneda"],
-                    id_anexo=item.get("id_anexo"),
+                    id_anexo=item["id_anexo"],
+                    id_item_anexo=item.get("id_item_anexo"),
                     estado="pendiente",
                 )
                 db.add(db_movimiento)
                 await db.flush()
+
+                disponible = await StockService.validar_salida(db, db_movimiento)
+                if disponible < Decimal(db_movimiento.cantidad):
+                    raise BusinessLogicError(
+                        f"Stock insuficiente para el producto {item['id_producto']} "
+                        f"en la dependencia {venta.id_dependencia}, "
+                        f"anexo {item['id_anexo']}. Disponible: {disponible}; "
+                        f"solicitado: {db_movimiento.cantidad}."
+                    )
 
                 if db_movimiento.id_movimiento:
                     anio = datetime.now(timezone.utc).year
