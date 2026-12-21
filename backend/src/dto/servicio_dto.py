@@ -143,6 +143,7 @@ class EtapaBase(BusinessDecimalDTO):
     valor: Decimal = Decimal("0.00")
     id_moneda: Optional[int] = None
     pagada: bool = False
+    trabajo_concluido: bool = False
     tipo_etapa: Optional[str] = "TAREAS"
 
 
