@@ -85,6 +85,9 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
   getItemsByOferta: (ofertaId) =>
     ofertasService.getItemsByOferta(ofertaId),
   confirmarOferta: (id, tipo) => ofertasService.confirmarOferta(id, tipo),
+  aceptarOferta: (id, motivo) => ofertasService.aceptarOferta(id, motivo),
+  crearNuevaVersionOferta: (id, data) => ofertasService.crearNuevaVersionOferta(id, data),
+  rechazarOferta: (id, motivo) => ofertasService.rechazarOferta(id, motivo),
 
   getCertificaciones: (...args) =>
     certificacionesService.getCertificaciones(...args),
