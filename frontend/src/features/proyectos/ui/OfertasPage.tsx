@@ -813,6 +813,14 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                         onClick={() => openForm(item, true)}
                       />
                     )}
+                    {item.estado === 'ACEPTADA' && (
+                      <IconButton
+                        label="Cancelar oferta aceptada"
+                        icon={<Trash2 className="h-4 w-4" />}
+                        variant="danger"
+                        onClick={() => handleDelete(item)}
+                      />
+                    )}
                     <IconButton
                       label="Ver documento"
                       icon={<Eye className="h-4 w-4" />}
@@ -942,6 +950,17 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                               title="Proponer nueva versión"
                             >
                               <Edit className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {item.estado === 'ACEPTADA' && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(item)}
+                              className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
+                              title="Cancelar oferta aceptada"
+                            >
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           )}
                           <Button
