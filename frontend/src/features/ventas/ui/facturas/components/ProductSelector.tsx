@@ -276,6 +276,7 @@ export function ProductSelector({
                   className="w-full px-3 py-2 text-left text-sm hover:bg-brand-50 flex items-center gap-3 transition-colors"
                 >
                   <span className="truncate text-sm font-medium text-gray-800 min-w-0 flex-1">{p.nombre}</span>
+                  <span className="text-xs text-gray-500">Anexo {p.id_anexo ?? 1}</span>
                   <span className="hidden text-xs text-gray-400 w-16 truncate sm:inline">{p.codigo || '-'}</span>
                   <span className={`text-xs font-medium w-16 text-center ${stockStatus}`}>{stockText}</span>
                   <span className="hidden text-xs text-gray-400 w-8 text-center sm:inline">{monedas?.find((m: any) => m.id_moneda === (p as any).id_moneda)?.denominacion || '-'}</span>
