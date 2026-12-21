@@ -491,7 +491,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
   };
 
   const filteredDocs = useMemo(() => {
-    let result: FacturaServicio[] = facturasInfinitas.filter(f => f.estado === 'APROBADA');
+    let result: FacturaServicio[] = facturasInfinitas.filter(f => f.tipo === 'FACTURA' && ['APROBADA', 'EMITIDA'].includes(f.estado));
 
     // Filter by etapa if filtroEtapa is set
     if (filtroEtapa) {
@@ -700,7 +700,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
           {(() => {
             const etapaActual = selectedEtapaId || filtroEtapa;
             // Verificar si la etapa seleccionada ya tiene una factura pagada
-            const facturaEtapa = etapaActual ? facturasInfinitas.find(f => f.id_etapa === etapaActual && f.estado === 'APROBADA') : null;
+            const facturaEtapa = etapaActual ? facturasInfinitas.find(f => f.id_etapa === etapaActual && f.tipo === 'FACTURA' && ['APROBADA', 'EMITIDA'].includes(f.estado)) : null;
             const facturaPagada = facturaEtapa && Number(facturaEtapa.pagado || 0) >= Number(facturaEtapa.importe || 0) && Number(facturaEtapa.importe || 0) > 0;
             // También verificar si hay alguna factura pagada entre las filtradas
             const algunaPagada = filteredDocs.some(f => Number(f.pagado || 0) >= Number(f.importe || 0) && Number(f.importe || 0) > 0 && f.id_etapa === etapaActual);
