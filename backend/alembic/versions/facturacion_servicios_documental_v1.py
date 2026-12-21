@@ -134,6 +134,14 @@ def downgrade() -> None:
     op.drop_column("etapas", "trabajo_concluido")
     op.drop_index("uq_factura_servicio_oferta_emitida", table_name="factura_servicio")
     op.drop_constraint("fk_items_factura_servicio_tarea_etapa", "items_factura_servicio", type_="foreignkey")
+    bind = op.get_bind()
+    existen_partidas_sin_tarea = bind.execute(sa.text(
+        "SELECT EXISTS (SELECT 1 FROM items_factura_servicio WHERE id_tarea_etapa IS NULL)"
+    )).scalar()
+    if existen_partidas_sin_tarea:
+        raise RuntimeError(
+            "No se puede revertir: existen partidas cuyo vínculo con la tarea fue eliminado."
+        )
     op.alter_column("items_factura_servicio", "id_tarea_etapa", nullable=False)
     op.create_foreign_key(
         "items_factura_servicio_id_tarea_etapa_fkey",
