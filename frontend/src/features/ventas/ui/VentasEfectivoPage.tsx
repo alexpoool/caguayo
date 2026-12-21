@@ -232,6 +232,8 @@ const loadInitialData = async () => {
           cantidad: p.cantidad,
           precio_venta: p.precio_venta || 0,
           id_moneda: p.id_moneda,
+          id_anexo: p.id_anexo ?? 1,
+          id_item_anexo: p.id_item_anexo,
           precios: p.precios || [],
         })) || [],
       );
