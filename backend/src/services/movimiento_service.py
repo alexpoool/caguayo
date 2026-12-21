@@ -11,6 +11,7 @@ from src.repository import movimiento_repo
 from src.repository.existencia_repo import existencia_repo
 from src.services.existencia_service import ExistenciaService
 from src.services.saldo_service import SaldoService
+from src.services.stock_service import StockService
 from src.services.productos_en_liquidacion_service import ProductosEnLiquidacionService
 from src.models import (
     Movimiento,
@@ -271,37 +272,16 @@ class MovimientoService:
                 "No se puede confirmar un movimiento que ha sido cancelado"
             )
 
-        # Validar stock suficiente para movimientos de salida
+        # Validar las salidas contra el origen exacto del stock unificado.
         tipo = db_movimiento.tipo_movimiento
         if tipo.factor < 0:
-            validacion = await existencia_repo.validar_disponibilidad(
-                db,
-                db_movimiento.id_producto,
-                db_movimiento.cantidad,
-                id_dependencia=db_movimiento.id_dependencia,
-                movimiento_id=db_movimiento.id_movimiento,
-            )
-            if not validacion["disponible"]:
-                disponible_real = validacion.get("stock", 0) - validacion.get(
-                    "stock_comprometido", 0
-                )
+            disponible = await StockService.validar_salida(db, db_movimiento)
+            if disponible < Decimal(db_movimiento.cantidad):
                 raise ValueError(
                     f"Stock insuficiente para '{db_movimiento.producto.nombre}'. "
-                    f"Disponible: {disponible_real}, "
+                    f"Disponible: {disponible}, "
                     f"Solicitado: {db_movimiento.cantidad}"
                 )
-
-        # Registrar venta en item_anexo (incrementa vendido).
-        # Las devoluciones creadas desde la edicion de un anexo ya descontaron la
-        # `entrada` de su item al crearse, asi que aqui se saltan para no
-        # contarlas dos veces. El stock global sigue bajando por el factor -1.
-        if (
-            tipo.tipo in ("venta", "DONACION", "MERMA", "DEVOLUCION")
-            and not db_movimiento.id_item_anexo
-        ):
-            await ExistenciaService.registrar_venta_en_anexo(
-                db, db_movimiento.id_producto, db_movimiento.cantidad, commit=False
-            )
 
         # Crear ProductosEnLiquidacion para ventas (factura y venta efectivo)
         if tipo.tipo == "venta" and db_movimiento.id_anexo:
@@ -335,29 +315,8 @@ class MovimientoService:
                 )
                 db.add(pel)
 
-        # Ajustar existencia en item_anexo para movimientos de ajuste
-        if tipo.tipo == "AJUSTE_QUITAR" and db_movimiento.id_anexo:
-            await ExistenciaService.ajustar_existencia_item_anexo(
-                db,
-                db_movimiento.id_anexo,
-                db_movimiento.id_producto,
-                db_movimiento.cantidad,
-                signo=-1,
-                commit=False,
-            )
-
-        if tipo.tipo == "AJUSTE_AGREGAR" and db_movimiento.id_anexo:
-            await ExistenciaService.ajustar_existencia_item_anexo(
-                db,
-                db_movimiento.id_anexo,
-                db_movimiento.id_producto,
-                db_movimiento.cantidad,
-                signo=1,
-                commit=False,
-            )
-
         # Si es movimiento de compra o recepción
-        if tipo.tipo in ("compra", "RECEPCION") and db_movimiento.id_anexo:
+        if tipo.tipo in ("compra", "RECEPCION") and db_movimiento.id_anexo and db_movimiento.id_anexo != 1:
             stmt = select(ItemAnexo).where(
                 ItemAnexo.id_anexo == db_movimiento.id_anexo,
                 ItemAnexo.id_producto == db_movimiento.id_producto,
@@ -383,20 +342,13 @@ class MovimientoService:
                 item_anexo = ItemAnexo(
                     id_anexo=db_movimiento.id_anexo,
                     id_producto=db_movimiento.id_producto,
-                    entrada=db_movimiento.cantidad,
+                    entrada=Decimal("0.00"),
                     precio_compra=db_movimiento.precio_compra or 0,
                     precio_venta=db_movimiento.precio_venta or 0,
                     id_moneda=db_movimiento.moneda_compra,
                     codigo=codigo_item,
                 )
                 db.add(item_anexo)
-            elif item_anexo and tipo.tipo == "RECEPCION":
-                # Acumular la entrada solo en el anexo base de recepciones
-                # para no duplicar cantidades sobre anexos de compra reales
-                anexo_base = await db.get(Anexo, db_movimiento.id_anexo)
-                if anexo_base and anexo_base.codigo_anexo == "ANEXO-BASE-REC":
-                    item_anexo.entrada += db_movimiento.cantidad
-
             if item_anexo is not None:
                 # Determinar si el convenio es COMPRA_VENTA
                 es_compra_venta = False
@@ -429,6 +381,9 @@ class MovimientoService:
                         liquidada=False,
                     )
                     db.add(pel)
+
+        # Aplicar el delta al saldo por producto + dependencia + origen.
+        await StockService.aplicar_movimiento(db, db_movimiento)
 
         # Cambiar el estado a confirmado
         db_movimiento.estado = "confirmado"
@@ -494,35 +449,6 @@ class MovimientoService:
 
         tipo = db_movimiento.tipo_movimiento
 
-        # Devolucion creada desde la edicion del anexo: restaurar la `entrada` del
-        # item exacto, no el FIFO de `vendido`.
-        if db_movimiento.id_item_anexo:
-            await MovimientoService._revertir_devolucion_anexo(db, db_movimiento)
-        # Revertir efectos de ventas/MERMA/DONACION/DEVOLUCION en item_anexo
-        elif tipo.tipo in ("venta", "DONACION", "MERMA", "DEVOLUCION"):
-            from src.models.item_anexo import ItemAnexo
-            from sqlalchemy import select as sa_select
-
-            cantidad_restante = db_movimiento.cantidad
-            while cantidad_restante > 0:
-                stmt = (
-                    sa_select(ItemAnexo)
-                    .where(
-                        ItemAnexo.id_producto == db_movimiento.id_producto,
-                        ItemAnexo.vendido > 0,
-                    )
-                    .order_by(ItemAnexo.id_item_anexo.desc())
-                    .limit(1)
-                )
-                result = await db.exec(stmt)
-                item = result.scalars().first()
-                if not item:
-                    break
-                revertir = min(cantidad_restante, item.vendido)
-                item.vendido -= revertir
-                cantidad_restante -= revertir
-                db.add(item)
-
         # Revertir ProductosEnLiquidacion creados para este movimiento
         if tipo.tipo == "venta":
             stmt_pel = select(ProductosEnLiquidacion).where(
@@ -534,71 +460,8 @@ class MovimientoService:
             for pel in result_pel.all():
                 await db.delete(pel)
 
-        # Revertir ajustes en item_anexo
-        if tipo.tipo == "AJUSTE_QUITAR" and db_movimiento.id_anexo:
-            from src.models.item_anexo import ItemAnexo
-            from sqlalchemy import select as sa_select
-
-            stmt = (
-                sa_select(ItemAnexo)
-                .where(
-                    ItemAnexo.id_anexo == db_movimiento.id_anexo,
-                    ItemAnexo.id_producto == db_movimiento.id_producto,
-                )
-                .limit(1)
-            )
-            result = await db.exec(stmt)
-            item = result.scalars().first()
-            if item:
-                item.vendido = max(Decimal("0"), item.vendido - db_movimiento.cantidad)
-                db.add(item)
-
-        if tipo.tipo == "AJUSTE_AGREGAR" and db_movimiento.id_anexo:
-            from src.models.item_anexo import ItemAnexo
-            from sqlalchemy import select as sa_select
-
-            stmt = (
-                sa_select(ItemAnexo)
-                .where(
-                    ItemAnexo.id_anexo == db_movimiento.id_anexo,
-                    ItemAnexo.id_producto == db_movimiento.id_producto,
-                )
-                .limit(1)
-            )
-            result = await db.exec(stmt)
-            item = result.scalars().first()
-            if item:
-                item.entrada = max(Decimal("0"), item.entrada - db_movimiento.cantidad)
-                db.add(item)
-
-        # Revertir item_anexo creado para compras/RECEPCION
-        if tipo.tipo in ("compra", "RECEPCION") and db_movimiento.id_anexo:
-            from src.models.item_anexo import ItemAnexo
-            from sqlalchemy import select as sa_select
-
-            stmt = (
-                sa_select(ItemAnexo)
-                .where(
-                    ItemAnexo.id_anexo == db_movimiento.id_anexo,
-                    ItemAnexo.id_producto == db_movimiento.id_producto,
-                )
-                .limit(1)
-            )
-            result = await db.exec(stmt)
-            item = result.scalars().first()
-            if item:
-                # Si es RECEPCION en anexo base, decrementar entrada
-                anexo = await db.get(Anexo, db_movimiento.id_anexo)
-                if anexo and anexo.codigo_anexo == "ANEXO-BASE-REC":
-                    item.entrada = max(Decimal("0"), item.entrada - db_movimiento.cantidad)
-                    db.add(item)
-                else:
-                    # Para compras, reducir entrada o eliminar item si queda en 0
-                    item.entrada -= db_movimiento.cantidad
-                    if item.entrada <= 0:
-                        await db.delete(item)
-                    else:
-                        db.add(item)
+        # Revertir el movimiento en el mismo origen y dependencia.
+        await StockService.aplicar_movimiento(db, db_movimiento, reverso=True)
 
         # Cambiar el estado a cancelado
         db_movimiento.estado = "cancelado"
