@@ -566,16 +566,18 @@ class TareaEtapaService:
                 .where(ItemOferta.id_tarea_etapa == id)
             )
         ).one() or 0
-        if en_facturas or en_ofertas:
+        if en_ofertas:
             raise BusinessLogicError(
                 "No se puede eliminar: la tarea está incluida en "
-                f"{en_facturas} factura(s) y {en_ofertas} oferta(s) del proyecto."
+                f"{en_ofertas} oferta(s). Cancele o versiona primero la oferta."
             )
-        if tarea.facturada:
+        if tarea.facturada and not en_facturas:
             raise BusinessLogicError(
-                "No se puede eliminar: la tarea está marcada como facturada. "
-                "Cancele la factura de servicio que la incluye."
+                "No se puede eliminar: la tarea está marcada como facturada, "
+                "pero no se encontró su partida documental de respaldo."
             )
+        # Las partidas de factura conservan concepto, cantidades, precios y
+        # referencia histórica; la FK se pone a NULL al eliminar la tarea.
 
         obj = await tarea_etapa_repo.remove(db, id=id)
         return obj is not None
