@@ -813,10 +813,12 @@ export function FacturasPage({
       onProductSearchChange={(search: string) =>
         productSelectionHook.setProductSearch(search)
       }
-      onAddProduct={(id: number, idItemAnexo?: number) => {
+      onAddProduct={(id: number, idItemAnexo?: number, idAnexo?: number) => {
         const origen = productosSource.find((p: any) =>
           p.id_producto === id &&
-          (idItemAnexo == null || p.id_item_anexo === idItemAnexo)
+          (idItemAnexo != null
+            ? p.id_item_anexo === idItemAnexo
+            : p.id_item_anexo == null && (p.id_anexo ?? 1) === (idAnexo ?? 1))
         ) as any;
         if (!esPreFactura && Number(origen?.cantidad ?? 0) < 1) {
           toast.error(`"${origen?.nombre || `ID ${id}`}" no tiene stock disponible en el origen seleccionado`);
@@ -827,6 +829,7 @@ export function FacturasPage({
           productosSource as Productos[],
           undefined,
           idItemAnexo,
+          idAnexo,
         );
       }}
       onUpdateCantidad={(id: number, cant: number) =>
