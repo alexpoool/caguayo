@@ -1048,7 +1048,9 @@ class FacturaServicioService:
         return FacturaServicioRead(**updated.model_dump())
 
     @staticmethod
-    async def delete(db: AsyncSession, id: int) -> bool:
+    async def delete(
+        db: AsyncSession, id: int, id_usuario: Optional[int] = None,
+    ) -> bool:
         try:
             factura = (await db.exec(
                 select(FacturaServicio)
@@ -1088,7 +1090,7 @@ class FacturaServicioService:
                 factura.estado = "CANCELADA" if factura.tipo == "PREFACTURA" else "ANULADA"
                 _auditar_documento(
                     db, "FACTURA_SERVICIO", id, "DOCUMENTO_ANULADO",
-                    factura.id_usuario, "Anulación formal sin borrar el documento",
+                    id_usuario or factura.id_usuario, "Anulación formal sin borrar el documento",
                     {"estado": estado_anterior}, {"estado": factura.estado},
                 )
                 await db.commit()
@@ -1097,7 +1099,7 @@ class FacturaServicioService:
             factura.estado = "CANCELADA"
             _auditar_documento(
                 db, "FACTURA_SERVICIO", id, "DOCUMENTO_CANCELADO",
-                factura.id_usuario, "Cancelación de documento en preparación",
+                id_usuario or factura.id_usuario, "Cancelación de documento en preparación",
                 {"estado": estado_anterior}, {"estado": factura.estado},
             )
             await db.commit()
@@ -1967,7 +1969,10 @@ class OfertaServicioService:
 
 
     @staticmethod
-    async def update(db: AsyncSession, id: int, data: OfertaUpdate) -> OfertaRead:
+    async def update(
+        db: AsyncSession, id: int, data: OfertaUpdate,
+        id_usuario: Optional[int] = None,
+    ) -> OfertaRead:
         oferta = (await db.exec(
             select(Oferta).where(Oferta.id_oferta == id).with_for_update()
         )).first()
@@ -2019,7 +2024,7 @@ class OfertaServicioService:
         await db.flush()
         nuevos_items = await item_oferta_repo.get_by_oferta(db, id)
         _auditar_documento(
-            db, "OFERTA", id, "OFERTA_MODIFICADA", oferta.id_usuario,
+            db, "OFERTA", id, "OFERTA_MODIFICADA", id_usuario or oferta.id_usuario,
             motivo_cambio or "Edición de oferta no aceptada", anteriores,
             {"campos": {k: getattr(oferta, k) for k in update_data.keys()},
              "items": [x.model_dump() for x in nuevos_items]},
@@ -2030,7 +2035,9 @@ class OfertaServicioService:
 
 
     @staticmethod
-    async def delete(db: AsyncSession, id: int) -> bool:
+    async def delete(
+        db: AsyncSession, id: int, id_usuario: Optional[int] = None,
+    ) -> bool:
         oferta = (await db.exec(
             select(Oferta).where(Oferta.id_oferta == id).with_for_update()
         )).first()
@@ -2049,7 +2056,7 @@ class OfertaServicioService:
         anterior = {"estado": oferta.estado}
         oferta.estado = "CANCELADA"
         _auditar_documento(
-            db, "OFERTA", id, "OFERTA_CANCELADA", oferta.id_usuario,
+            db, "OFERTA", id, "OFERTA_CANCELADA", id_usuario or oferta.id_usuario,
             "Cancelación de oferta", anterior, {"estado": oferta.estado},
         )
         await db.commit()
