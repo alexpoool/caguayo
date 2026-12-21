@@ -901,29 +901,69 @@ class FacturaService:
         db: AsyncSession, id: int, data: FacturaUpdate
     ) -> FacturaReadWithDetails:
         data_dict = data.model_dump(exclude_none=True)
+        factura = await factura_repo.get(db, id)
+        if not factura:
+            return None
 
-        if "items" in data_dict:
-            items_data = data_dict.pop("items", [])
-            if items_data:
-                # Eliminar items anteriores antes de crear nuevos
+        try:
+            if "items" in data_dict:
+                items_data = data_dict.pop("items") or []
+                stmt_movs = select(Movimiento).where(Movimiento.id_factura == id)
+                movimientos = (await db.exec(stmt_movs)).all()
+                if (factura.tipo or "FACTURA").upper() != "PREFACTURA":
+                    if any(m.estado == "confirmado" for m in movimientos):
+                        raise BusinessLogicError(
+                            "No se pueden modificar las líneas: la factura ya tiene "
+                            "movimientos confirmados. Anule la factura y emita otra."
+                        )
+                    for mov in movimientos:
+                        if mov.estado == "pendiente":
+                            mov.estado = "cancelado"
+                            db.add(mov)
+
                 existing_items = await item_factura_repo.get_by_factura(db, id)
                 for old_item in existing_items:
                     await db.delete(old_item)
                 await db.flush()
 
-                await item_factura_repo.create_items(db, id, items_data)
-                total_monto = sum(
-                    Decimal(str(item["cantidad"])) * Decimal(str(item["precio_venta"]))
-                    for item in items_data
-                )
-                data_dict["monto"] = total_monto
+                if items_data:
+                    await item_factura_repo.create_items(db, id, items_data)
 
-        factura = await factura_repo.update(db, id, FacturaUpdate(**data_dict))
-        if not factura:
-            return None
-        # Recargar con items para evitar lazy-load fuera del contexto async
-        factura_con_detalles = await factura_repo.get_by_id_with_details(db, id)
-        return await map_factura_to_read(db, factura_con_detalles)
+                data_dict["monto"] = sum(
+                    (
+                        Decimal(str(item["cantidad"]))
+                        * Decimal(str(item["precio_venta"]))
+                        for item in items_data
+                    ),
+                    Decimal("0.00"),
+                )
+
+                if (
+                    items_data
+                    and (factura.tipo or "FACTURA").upper() != "PREFACTURA"
+                ):
+                    contrato = await validar_contrato_para_venta(
+                        db, data_dict.get("id_contrato", factura.id_contrato)
+                    )
+                    await crear_movimientos_venta_factura(
+                        db,
+                        factura,
+                        contrato,
+                        items_data,
+                        data_dict.get("id_dependencia", factura.id_dependencia),
+                        None,
+                    )
+
+            factura = await factura_repo.update(
+                db, id, FacturaUpdate(**data_dict)
+            )
+            if not factura:
+                return None
+            factura_con_detalles = await factura_repo.get_by_id_with_details(db, id)
+            return await map_factura_to_read(db, factura_con_detalles)
+        except Exception:
+            await db.rollback()
+            raise
 
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
