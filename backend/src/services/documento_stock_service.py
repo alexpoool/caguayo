@@ -98,6 +98,7 @@ async def registrar_lineas_en_stock(
                 )
 
         await StockService.aplicar_movimiento(db, movimiento)
+        movimiento.stock_aplicado = True
         movimiento.estado = "confirmado"
         await SaldoService.registrar_confirmacion(
             db, movimiento, tipo_movimiento.factor
