@@ -28,7 +28,7 @@ interface FacturaFormProps {
   onClienteSelect?: (id: number | null) => void;
   onFormDataChange: (data: Record<string, any>) => void;
   onProductSearchChange: (search: string) => void;
-  onAddProduct: (id: number, idItemAnexo?: number) => void;
+  onAddProduct: (id: number, idItemAnexo?: number, idAnexo?: number) => void;
   onUpdateCantidad: (id: number, cantidad: number) => void;
   onUpdatePrecio: (id: number, precio: number) => void;
   onUpdatePrecioCompra?: (id: number, precio: number) => void;
