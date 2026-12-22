@@ -10,6 +10,10 @@ on:
       - "backend/src/services/existencia_service.py"
       - "backend/src/services/contrato_service.py"
       - "backend/src/services/liquidacion_service.py"
+      - "backend/src/services/oferta_tienda_service.py"
+      - "backend/src/repository/oferta_tienda_repo.py"
+      - "backend/src/dto/oferta_tienda_dto.py"
+      - "backend/src/models/oferta_tienda.py"
       - "backend/src/repository/existencia_repo.py"
       - "backend/src/routes/existencias.py"
       - "backend/src/models/stock.py"
@@ -91,6 +95,10 @@ jobs:
             src/services/existencia_service.py \
             src/services/contrato_service.py \
             src/services/liquidacion_service.py \
+            src/services/oferta_tienda_service.py \
+            src/repository/oferta_tienda_repo.py \
+            src/dto/oferta_tienda_dto.py \
+            src/models/oferta_tienda.py \
             src/repository/existencia_repo.py \
             src/routes/existencias.py \
             src/models/stock.py \
