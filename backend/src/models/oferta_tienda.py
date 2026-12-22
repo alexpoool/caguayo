@@ -71,6 +71,7 @@ class ItemOfertaTienda(SQLModel, table=True):
     id_anexo: Optional[int] = Field(
         default=None, foreign_key="anexo.id_anexo", nullable=True
     )
+    id_item_anexo: Optional[int] = Field(default=None, foreign_key="item_anexo.id_item_anexo")
 
     oferta: "OfertaTienda" = Relationship(back_populates="items_oferta_tienda")
     producto: Optional["Productos"] = Relationship()
