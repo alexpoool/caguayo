@@ -9,7 +9,6 @@ from src.repository.oferta_tienda_repo import (
     item_oferta_tienda_repo,
 )
 from src.repository.contratos_repo import factura_repo, item_factura_repo
-from src.services.existencia_service import ExistenciaService
 from src.services.contrato_service import (
     TIPOS_FACTURA,
     crear_items_y_movimientos_venta,
@@ -296,23 +295,6 @@ class OfertaTiendaService:
             }
             for it in items
         ]
-
-        # Validar existencias solo si la oferta pasa directo a factura: una
-        # pre-factura no toca stock hasta que se apruebe.
-        if tipo == "FACTURA" and items_data:
-            productos_validar = [
-                {"id_producto": it["id_producto"], "cantidad": it["cantidad"]}
-                for it in items_data
-            ]
-            resultado = await ExistenciaService.validar_multiple(
-                db, productos_validar, id_dependencia_usuario
-            )
-            if not resultado["valido"]:
-                mensaje = "\n".join(
-                    f"Producto {e['id_producto']}: {e['mensaje']}"
-                    for e in resultado["errores"]
-                )
-                raise BusinessLogicError(f"Stock insuficiente:\n{mensaje}")
 
         data_factura = FacturaCreate(
             id_contrato=oferta.id_contrato,
