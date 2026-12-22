@@ -23,7 +23,7 @@ class DetalleCompra(SQLModel, table=True):
     cantidad: Decimal = Field(gt=0, decimal_places=2, max_digits=15)
     id_dependencia: Optional[int] = Field(default=None, foreign_key="dependencia.id_dependencia")
     id_anexo: Optional[int] = Field(default=1, foreign_key="anexo.id_anexo")
-    id_item_anexo: Optional[int] = Field(default=None)
+    id_item_anexo: Optional[int] = Field(default=None, foreign_key="item_anexo.id_item_anexo")
     precio_unitario: Decimal = Field(decimal_places=2)
     subtotal: Decimal = Field(decimal_places=2)
 
