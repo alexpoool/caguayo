@@ -54,41 +54,6 @@ class MovimientoService:
         return movimientos
 
     @staticmethod
-    async def _revertir_devolucion_anexo(
-        db: AsyncSession, movimiento: Movimiento
-    ) -> bool:
-        """Restaura la `entrada` de un item cuando la devolucion ya la habia descontado.
-
-        Las devoluciones creadas desde la edicion de un anexo descuentan la
-        `entrada` de `item_anexo` en el momento de crearse y guardan el item
-        exacto en `movimiento.id_item_anexo`. Por eso confirmar NO debe volver a
-        aplicar el efecto, y cancelar o eliminar el movimiento deben devolver la
-        cantidad al item original (no mediante el FIFO de `vendido`, que puede
-        caer en otro anexo).
-
-        Returns True si se restauro algo.
-        """
-        if not movimiento.id_item_anexo:
-            return False
-
-        stmt = select(ItemAnexo).where(
-            ItemAnexo.id_item_anexo == movimiento.id_item_anexo
-        )
-        item = (await db.exec(stmt)).first()
-        if not item:
-            # El item fue borrado por mantenimiento: no hay nada que restaurar.
-            logger.warning(
-                "Devolucion %s referencia el item %s que ya no existe",
-                movimiento.id_movimiento,
-                movimiento.id_item_anexo,
-            )
-            return False
-
-        item.entrada += movimiento.cantidad
-        db.add(item)
-        return True
-
-    @staticmethod
     async def create_movimiento(
         db: AsyncSession, movimiento: MovimientoCreate
     ) -> MovimientoRead:
@@ -444,11 +409,8 @@ class MovimientoService:
     ) -> MovimientoRead:
         """Cancelar un movimiento y revertir sus efectos secundarios.
 
-        Revierte:
-        - item_anexo.vendido (para ventas/MERMA/DONACION/DEVOLUCION)
-        - ProductosEnLiquidacion creados
-        - item_anexo.entrada/vendido (para ajustes)
-        - item_anexo.creado (para compras/RECEPCION)
+        Revierte el delta de stock si el movimiento fue aplicado y elimina
+        los registros de liquidación asociados a ventas.
 
         Args:
             db: Sesión de base de datos
@@ -554,11 +516,6 @@ class MovimientoService:
                 "No se puede eliminar un movimiento confirmado. "
                 "Cancele el movimiento primero para revertir sus efectos."
             )
-
-        # Una devolucion pendiente ya habia descontado la `entrada` de su item al
-        # crearse, asi que hay que devolverla antes de borrar el movimiento.
-        if db_movimiento.estado == "pendiente":
-            await MovimientoService._revertir_devolucion_anexo(db, db_movimiento)
 
         await movimiento_repo.remove(db, id=movimiento_id)
         movimiento = MovimientoRead.from_orm(db_movimiento)
