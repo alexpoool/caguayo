@@ -105,41 +105,9 @@ class LiquidacionService:
                         f"Pagado: {total_pagado}, Pendiente: {pendiente}"
                     )
 
-        # Validar que las cantidades a liquidar no excedan las cantidades originales
-        # para productos de CONSIGNACION
-        for prod in productos_db:
-            if prod.id_anexo:
-                from src.models.item_anexo import ItemAnexo
-                from src.models.anexo import Anexo
-                from src.models.convenio import Convenio
-                from src.models.tipo_convenio import TipoConvenio
-                from sqlalchemy import and_
-
-                item_stmt = (
-                    select(ItemAnexo.entrada)
-                    .join(Anexo, ItemAnexo.id_anexo == Anexo.id_anexo)
-                    .join(Convenio, Anexo.id_convenio == Convenio.id_convenio)
-                    .join(
-                        TipoConvenio,
-                        TipoConvenio.id_tipo_convenio == Convenio.id_tipo_convenio,
-                    )
-                    .where(
-                        and_(
-                            ItemAnexo.id_producto == prod.id_producto,
-                            ItemAnexo.id_anexo == prod.id_anexo,
-                            TipoConvenio.nombre != "COMPRA VENTA",
-                        )
-                    )
-                )
-                result_item = await db.exec(item_stmt)
-                cantidad_original = result_item.scalar_one_or_none()
-
-                if cantidad_original is not None and prod.cantidad > cantidad_original:
-                    raise ValueError(
-                        f"La cantidad a liquidar ({prod.cantidad}) no puede exceder "
-                        f"la cantidad original ({cantidad_original}) del producto en el anexo"
-                    )
-
+        # Las cantidades de item_anexo ya no representan existencias.
+        # La disponibilidad física se valida exclusivamente contra stock.
+        
         # Validar existencias usando el servicio de existencias
         # Solo para productos de consignación (sin factura/venta asociada)
         # Los productos de factura/venta ya descontaron stock al crearse la transacción
