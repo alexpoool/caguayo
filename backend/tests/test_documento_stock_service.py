@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from src.models import TipoMovimiento
 from src.services import documento_stock_service as service
 
 
@@ -48,7 +49,7 @@ def _detail(detail_id, product, dependency, annex, item=None):
 
 @pytest.mark.asyncio
 async def test_compra_registra_una_entrada_por_linea_y_respeta_origen(monkeypatch):
-    tipo = SimpleNamespace(id_tipo_movimiento=1, factor=1)
+    tipo = TipoMovimiento(id_tipo_movimiento=1, tipo="compra", factor=1)
     records = {
         ("Dependencia", 10): SimpleNamespace(id_dependencia=10),
         ("Dependencia", 20): SimpleNamespace(id_dependencia=20),
@@ -95,7 +96,7 @@ async def test_compra_registra_una_entrada_por_linea_y_respeta_origen(monkeypatc
 
 @pytest.mark.asyncio
 async def test_venta_sin_dependencia_no_crea_movimientos(monkeypatch):
-    tipo = SimpleNamespace(id_tipo_movimiento=2, factor=-1)
+    tipo = TipoMovimiento(id_tipo_movimiento=2, tipo="venta", factor=-1)
     db = _Session(tipo, {("Anexo", 1): SimpleNamespace(id_anexo=1)})
 
     async def unexpected(*args, **kwargs):
