@@ -22,6 +22,7 @@ class ItemOfertaTiendaBase(SQLModel):
 
 class ItemOfertaTiendaCreate(ItemOfertaTiendaBase):
     id_anexo: Optional[int] = None
+    id_item_anexo: Optional[int] = None
 
 
 class ItemOfertaTiendaRead(ItemOfertaTiendaBase):
@@ -29,6 +30,7 @@ class ItemOfertaTiendaRead(ItemOfertaTiendaBase):
     id_oferta_tienda: int
     precio_compra: Decimal
     id_anexo: Optional[int] = None
+    id_item_anexo: Optional[int] = None
     producto: Optional[ProductoSimpleRead] = None
 
 
