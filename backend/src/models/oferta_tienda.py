@@ -8,7 +8,6 @@ if TYPE_CHECKING:
     from .contrato import Contrato
     from .producto import Productos
     from .moneda import Moneda
-    from .anexo import Anexo
 
 
 class OfertaTienda(SQLModel, table=True):
