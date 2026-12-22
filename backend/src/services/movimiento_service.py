@@ -963,43 +963,61 @@ class MovimientoService:
                 raise ValueError("Movimiento de origen no encontrado")
             if origen.estado != "confirmado":
                 raise ValueError("El movimiento de origen debe estar confirmado")
-            if cantidad_total_destinos > origen.cantidad:
-                raise ValueError(
-                    f"La cantidad total en destinos ({cantidad_total_destinos}) "
-                    f"no puede exceder la cantidad en origen ({origen.cantidad})"
-                )
-        elif ajuste.id_producto and ajuste.id_dependencia_origen:
-            stmt = (
-                select(Movimiento)
-                .where(
-                    Movimiento.id_producto == ajuste.id_producto,
-                    Movimiento.id_dependencia == ajuste.id_dependencia_origen,
-                    Movimiento.estado == "confirmado",
-                )
-                .order_by(Movimiento.fecha.desc())
-                .limit(1)
+            disponible_origen = await StockService.obtener_cantidad(
+                db,
+                id_producto=origen.id_producto,
+                id_dependencia=origen.id_dependencia,
+                id_anexo=origen.id_anexo or 1,
+                id_item_anexo=origen.id_item_anexo,
             )
-            result = await db.exec(stmt)
-            origen = result.first()
-            if not origen:
-                stmt2 = (
+        elif ajuste.id_producto and ajuste.id_dependencia_origen:
+            stock_origenes = (
+                await db.exec(
+                    select(Stock).where(
+                        Stock.id_producto == ajuste.id_producto,
+                        Stock.id_dependencia == ajuste.id_dependencia_origen,
+                        Stock.cantidad > 0,
+                    )
+                )
+            ).all()
+            if not stock_origenes:
+                raise ValueError(
+                    "No hay stock disponible del producto en la dependencia de origen"
+                )
+            if len(stock_origenes) > 1:
+                raise ValueError(
+                    "El producto tiene varios orígenes en esa dependencia. "
+                    "Seleccione el movimiento de origen exacto."
+                )
+            stock_origen = stock_origenes[0]
+            origen = (
+                await db.exec(
                     select(Movimiento)
                     .where(
-                        Movimiento.id_producto == ajuste.id_producto,
+                        Movimiento.id_producto == stock_origen.id_producto,
+                        Movimiento.id_dependencia == stock_origen.id_dependencia,
+                        Movimiento.id_anexo == stock_origen.id_anexo,
+                        Movimiento.id_item_anexo == stock_origen.id_item_anexo,
                         Movimiento.estado == "confirmado",
                     )
                     .order_by(Movimiento.fecha.desc())
                     .limit(1)
                 )
-                result2 = await db.exec(stmt2)
-                origen = result2.first()
-                if not origen:
-                    raise ValueError(
-                        "No se encontró movimiento de origen para el producto seleccionado"
-                    )
+            ).first()
+            if not origen:
+                raise ValueError(
+                    "No se encontró un movimiento confirmado para el origen seleccionado"
+                )
+            disponible_origen = stock_origen.cantidad
         else:
             raise ValueError(
                 "Debe proporcionar id_movimiento_origen o id_producto + id_dependencia_origen"
+            )
+
+        if cantidad_total_destinos > disponible_origen:
+            raise ValueError(
+                f"La cantidad total en destinos ({cantidad_total_destinos}) "
+                f"no puede exceder el stock del origen ({disponible_origen})"
             )
 
         # Obtener tipos de movimiento AJUSTE_QUITAR y AJUSTE_AGREGAR
