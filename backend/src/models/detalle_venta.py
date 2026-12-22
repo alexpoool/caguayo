@@ -13,6 +13,7 @@ class DetalleVenta(SQLModel, table=True):
     __table_args__ = (
         Index("idx_detalle_venta_producto", "id_producto"),
         Index("idx_detalle_venta_venta", "id_venta"),
+        Index("ix_detalle_ventas_origen_dependencia", "id_anexo", "id_item_anexo", "id_dependencia"),
     )
 
     id_detalle: Optional[int] = Field(
