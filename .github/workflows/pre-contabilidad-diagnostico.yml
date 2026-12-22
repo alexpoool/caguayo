@@ -76,7 +76,7 @@ jobs:
 
       - name: Check code quality in changed Python files
         env:
-          BASE_SHA: \${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -z "$BASE_SHA" ] || [[ "$BASE_SHA" =~ ^0+$ ]]; then
             uv run ruff check src tests
@@ -86,14 +86,14 @@ jobs:
             git diff --name-only "$BASE_SHA" "$GITHUB_SHA" -- backend/src backend/tests |
             while IFS= read -r file; do
               case "$file" in
-                backend/src/*.py|backend/tests/*.py) printf '%s\n' "\${file#backend/}" ;;
+                backend/src/*.py|backend/tests/*.py) printf '%s\n' "${file#backend/}" ;;
               esac
             done
           )
-          if [ "\${#changed_files[@]}" -gt 0 ]; then
+          if [ "${#changed_files[@]}" -gt 0 ]; then
             printf 'Ruff sobre archivos modificados:\n'
-            printf '%s\n' "\${changed_files[@]}"
-            uv run ruff check "\${changed_files[@]}"
+            printf '%s\n' "${changed_files[@]}"
+            uv run ruff check "${changed_files[@]}"
           else
             echo "No hay archivos Python modificados."
           fi
