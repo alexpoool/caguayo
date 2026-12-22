@@ -963,6 +963,8 @@ class MovimientoService:
                 raise ValueError("Movimiento de origen no encontrado")
             if origen.estado != "confirmado":
                 raise ValueError("El movimiento de origen debe estar confirmado")
+            if not origen.tipo_movimiento or origen.tipo_movimiento.factor <= 0:
+                raise ValueError("El movimiento de origen debe ser una entrada de stock")
             disponible_origen = await StockService.obtener_cantidad(
                 db,
                 id_producto=origen.id_producto,
@@ -993,7 +995,12 @@ class MovimientoService:
             origen = (
                 await db.exec(
                     select(Movimiento)
+                    .join(
+                        TipoMovimiento,
+                        TipoMovimiento.id_tipo_movimiento == Movimiento.id_tipo_movimiento,
+                    )
                     .where(
+                        TipoMovimiento.factor > 0,
                         Movimiento.id_producto == stock_origen.id_producto,
                         Movimiento.id_dependencia == stock_origen.id_dependencia,
                         func.coalesce(Movimiento.id_anexo, 1) == stock_origen.id_anexo,
