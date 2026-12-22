@@ -721,12 +721,19 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     const empresaTelefono = empresa?.telefono || '';
     const empresaEmail = empresa?.email || '';
     const empresaReeup = empresa?.reeup || '';
+    const marcaEmpresa = empresaActual();
+    const nombreEmpresaMarca = marcaEmpresa.nombre || 'Empresa';
     
     const nombreRealizador = nombreMostrado(realizador) || 'N/A';
     const realizadorNatural = realizador?.cliente_natural;
     const nombreRealizadorCompleto = realizadorNatural
       ? [realizadorNatural.nombre, realizadorNatural.primer_apellido, realizadorNatural.segundo_apellido].filter(Boolean).join(' ')
       : nombreRealizador;
+    const realizadorEsNatural = realizador?.tipo_persona === 'NATURAL' || Boolean(realizadorNatural);
+    const codigoRealizador = realizadorEsNatural
+      ? realizadorNatural?.carnet_identidad
+      : realizador?.cliente_juridica?.codigo_reup;
+    const etiquetaCodigoRealizador = realizadorEsNatural ? 'CI' : 'REUP';
     const cuentaRealizador = realizador?.cuentas?.[0]
       ? [realizador.cuentas[0].banco, realizador.cuentas[0].numero_cuenta].filter(Boolean).join(' - ')
       : 'N/A';
@@ -737,6 +744,11 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
           ? [clienteNatural.nombre, clienteNatural.primer_apellido, clienteNatural.segundo_apellido].filter(Boolean).join(' ')
           : nombreMostrado(clienteProyecto))
       : 'N/A';
+    const clienteProyectoEsNatural = clienteProyecto?.tipo_persona === 'NATURAL' || Boolean(clienteNatural);
+    const codigoClienteProyecto = clienteProyectoEsNatural
+      ? clienteNatural?.carnet_identidad
+      : clienteProyecto?.cliente_juridica?.codigo_reup;
+    const etiquetaCodigoClienteProyecto = clienteProyectoEsNatural ? 'CI' : 'REUP';
     const cuentaCliente = clienteProyecto?.cuentas?.[0]
       ? [clienteProyecto.cuentas[0].banco, clienteProyecto.cuentas[0].numero_cuenta].filter(Boolean).join(' - ')
       : 'N/A';
@@ -783,56 +795,59 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     <title>Liquidación | ${liquidacion.numero}</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { background: #dbdbdb; display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: 'Courier New', 'Monaco', monospace; padding: 30px 20px; }
-        .documento { max-width: 880px; width: 100%; background: white; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2); padding: 1rem 1.5rem 1.5rem 1.5rem; border-radius: 4px; }
-        .texto { font-family: 'Courier New', 'Monaco', monospace; font-size: 13px; line-height: 1.2; color: #111; }
+        body { background: #dbdbdb; display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: Verdana, Geneva, sans-serif; padding: 40px 20px; }
+        .documento { max-width: 920px; width: 100%; background: white; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2); padding: 1.5rem 1.5rem 2.5rem 1.5rem; border-radius: 4px; }
+        .texto { font-family: Verdana, Geneva, sans-serif; font-size: 10pt; line-height: 1.15; color: #111; }
         .header-tcp { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; gap: 15px; }
         .header-logo { display: flex; align-items: center; gap: 10px; min-width: 120px; }
         .header-logo img { width: 160px; height: 160px; object-fit: contain; background: transparent; mix-blend-mode: multiply; }
         .header-center { text-align: center; flex: 1; }
-        .tcp-title { font-size: 26px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: black; }
-        .nombre-titular { font-size: 15px; font-weight: bold; margin-top: 6px; }
-        .direccion-contacto { font-size: 11.5px; margin-top: 6px; line-height: 1.2; }
-        .telefonos { font-size: 12px; font-weight: 500; margin-top: 4px; }
-        .email { font-size: 12px; color: black; }
-        .header-box { width: 230px; flex: 0 0 230px; border: 2px solid black; background: white; padding: 10px 12px; min-width: 0; border-radius: 4px; }
-        .header-box-title { font-size: 14px; font-weight: 800; text-transform: uppercase; color: black; margin-bottom: 6px; border-bottom: 1px solid black; padding-bottom: 4px; }
-        .header-box-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 11px; margin-bottom: 3px; text-align: right; }
+        .tcp-title { font-size: 16pt; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; color: black; }
+        .nombre-titular { font-size: 11pt; font-weight: bold; margin-top: 6px; }
+        .direccion-contacto { font-size: 9pt; margin-top: 5px; line-height: 1.2; }
+        .telefonos { font-size: 9pt; font-weight: 500; margin-top: 3px; }
+        .email { font-size: 9pt; color: black; }
+        .header-box { width: 300px; flex: 0 0 300px; border: 2px solid black; background: white; padding: 12px 14px; min-width: 0; border-radius: 4px; }
+        .header-box-title { font-size: 13pt; font-weight: 800; text-transform: uppercase; color: black; margin-bottom: 6px; border-bottom: 1px solid black; padding-bottom: 4px; }
+        .header-box-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 10pt; margin-bottom: 3px; text-align: right; }
         .header-box-row strong { flex: 0 0 auto; font-weight: 700; text-align: left; }
-        .header-box-row.total-final { font-weight: 800; font-size: 13px; border-top: 1px solid #000; margin-top: 6px; padding-top: 6px; }
+        .header-box-row.total-final { font-weight: 800; font-size: 10pt; border-top: 1px solid #000; margin-top: 6px; padding-top: 6px; }
         .fila-fechas { display: flex; justify-content: space-between; margin: 18px 0 12px 0; border-bottom: none; padding-bottom: 12px; }
-        .bloque-fecha { font-weight: 600; font-size: 13px; }
+        .bloque-fecha { font-weight: 600; font-size: 10pt; }
         .info-personas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; margin-bottom: 16px; }
-        .info-proyecto { background: white; padding: 10px 12px; border: 1px solid #111; border-radius: 3px; font-size: 12.5px; min-width: 0; box-sizing: border-box; }
-        .info-proyecto-title { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 8px; font-weight: 800; text-transform: uppercase; text-align: center; border-bottom: 1px solid #111; padding-bottom: 6px; margin-bottom: 8px; }
+        .info-proyecto { background: white; padding: 10px 12px; border: 1px solid #111; border-radius: 3px; font-size: 10pt; min-width: 0; box-sizing: border-box; }
+        .info-proyecto-title { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 8px; font-size: 11pt; font-weight: 800; text-transform: uppercase; text-align: center; background: #4b5563; color: #fff; padding: 5px 8px; margin: -10px -12px 8px; border-radius: 2px 2px 0 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .info-proyecto-title > span:first-child { grid-column: 2; }
-        .info-proyecto-code { grid-column: 3; justify-self: end; font-size: 10.5px; font-weight: 700; text-transform: none; white-space: nowrap; }
+        .info-proyecto-code { grid-column: 3; justify-self: end; font-size: 10pt; font-weight: 700; text-transform: none; white-space: nowrap; }
         .info-proyecto-row { margin-bottom: 4px; }
-        .datos-persona { line-height: 1.5; min-width: 0; overflow: visible; overflow-wrap: anywhere; } .datos-persona > div { display: block; max-width: 100%; min-width: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; word-break: normal; }
-        .datos-persona > div { margin-bottom: 3px; }
-        .cuenta-persona { margin-top: 6px; }
-        .descripcion-resumen { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-top: 12px; margin-bottom: 20px; }
-        .texto-descripcion { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+        .datos-persona { line-height: 1.25; min-width: 0; overflow: visible; overflow-wrap: anywhere; } .datos-persona > div { display: block; max-width: 100%; min-width: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; word-break: normal; }
+        .datos-persona > .fila-nombre-codigo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+        .datos-persona > .fila-nombre-codigo > span:first-child { min-width: 0; }
+        .datos-persona > .fila-nombre-codigo > span:last-child { flex: 0 0 auto; white-space: nowrap; text-align: right; }
+        .datos-persona > div { margin-bottom: 2px; }
+        .cuenta-persona { margin-top: 5px; }
+        .descripcion-resumen { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-top: 12px; margin-bottom: 18px; }
+        .texto-descripcion { flex: 1 1 auto; min-width: 0; font-size: 10pt; line-height: 1.25; overflow-wrap: anywhere; }
         .texto-descripcion strong { font-weight: 800; }
-        .resumen-derecha { flex: 0 0 250px; margin-top: 0; }
-        .observaciones-documento { display: block; width: 100%; min-width: 0; height: auto; max-height: none; margin: 8px 0 12px; padding: 0; border: 0; font-size: 12px; line-height: 1.4; text-align: left; white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; word-break: break-word; }
+        .resumen-derecha { flex: 0 0 270px; margin-top: 0; }
+        .observaciones-documento { display: block; width: 100%; min-width: 0; height: auto; max-height: none; margin: 8px 0 12px; padding: 0; border: 0; font-size: 10pt; line-height: 1.2; text-align: left; white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; word-break: break-word; }
         .resumen-derecha { display: flex; justify-content: flex-end; margin-top: 0; }
-        .cuadro-totales { width: 250px; flex: 0 0 250px; border: 2px solid #111; border-radius: 4px; background: white; padding: 12px 15px; font-size: 12px; font-family: monospace; box-sizing: border-box; }
-        .linea-total { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+        .cuadro-totales { width: 270px; flex: 0 0 270px; border: 2px solid #111; border-radius: 4px; background: white; padding: 12px 15px; font-size: 10pt; font-family: Verdana, Geneva, sans-serif; box-sizing: border-box; }
+        .linea-total { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
         .linea-total span:last-child { text-align: right; white-space: nowrap; }
-        .total-final { font-weight: 800; font-size: 14px; border-top: 1px solid #000; margin-top: 8px; padding-top: 6px; }
+        .total-final { font-weight: 800; font-size: 11pt; border-top: 1px solid #000; margin-top: 8px; padding-top: 6px; }
         .devengado-total-row { font-weight: bold; border-top: 1px solid #333; margin-top: 6px; padding-top: 4px; }
         .firmas { display: flex; flex-direction: column; gap: 20px; margin-top: 32px; margin-bottom: 16px; }
         .fila-nombres { display: flex; justify-content: space-between; gap: 20px; }
         .fila-firmas { display: flex; justify-content: space-between; gap: 20px; }
-        .bloque-firma { flex: 1; padding-top: 8px; font-size: 11px; text-align: left; }
+        .bloque-firma { flex: 1; padding-top: 8px; font-size: 10pt; text-align: left; }
         .bloque-firma p { margin: 2px 0; }
-        .cargo { font-size: 10px; color: #2c2c2c; }
-        .nota-revisado { margin-top: 18px; font-size: 10px; text-align: right; border-top: 1px solid #ddd; padding-top: 8px; font-style: italic; }
+        .cargo { font-size: 10pt; color: #2c2c2c; }
+        .nota-revisado { margin-top: 18px; font-size: 10pt; text-align: right; border-top: 1px solid #ddd; padding-top: 8px; font-style: italic; }
         @media screen and (max-width: 650px) { .documento { padding: 1rem; } .cuadro-totales { width: 100%; flex-basis: auto; } .firmas { flex-direction: column; gap: 20px; } .fila-nombres { flex-direction: column; gap: 20px; } .fila-firmas { flex-direction: column; gap: 20px; } .header-tcp { flex-direction: column; } .header-box { width: 100%; flex-basis: auto; margin-top: 15px; } .descripcion-resumen { flex-direction: column; } .resumen-derecha { width: 100%; flex-basis: auto; } .info-personas { grid-template-columns: 1fr; } }
         /* Las firmas ocupan una zona reservada en cada página impresa.
            El footer permanece dentro del área imprimible para evitar recortes. */
-        @page { size: A4; margin: 8mm 8mm 12mm; }
+        @page { size: A4; margin: 18mm 8mm 22mm; }
         @media print {
           html, body { width: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
           body { background: white; display: block; min-height: 0; }
@@ -840,31 +855,32 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
           .print-header { position: static; inset: auto; z-index: auto; width: 100%; background: white; padding: 0; break-after: avoid-page; page-break-after: avoid; }
           /* Cabecera dimensionada para el ancho imprimible A4: evita que el
              cuadro de Liquidación desborde el papel o quede recortado. */
-          .header-tcp { display: grid; grid-template-columns: 90px minmax(0, 1fr) 195px; gap: 8px; align-items: start; width: 100%; min-width: 0; break-inside: avoid-page; page-break-inside: avoid; }
+          .header-tcp { display: grid; grid-template-columns: 90px minmax(0, 1fr) 250px; gap: 8px; align-items: start; width: 100%; min-width: 0; break-inside: avoid-page; page-break-inside: avoid; }
           .header-logo { min-width: 0; width: 90px; }
           .header-logo img { display: block; width: 90px; height: 90px; max-width: 100%; object-fit: contain; }
           .header-center { min-width: 0; overflow-wrap: anywhere; }
-          .tcp-title { font-size: 19px; letter-spacing: 0; overflow-wrap: anywhere; }
-          .nombre-titular { font-size: 12px; }
-          .direccion-contacto, .telefonos, .email { font-size: 9px; overflow-wrap: anywhere; }
-          .header-box { box-sizing: border-box; width: 195px; min-width: 0; flex: none; padding: 7px 8px; break-inside: avoid-page; page-break-inside: avoid; }
-          .header-box-title { font-size: 11px; }
-          .header-box-row { gap: 4px; font-size: 9px; line-height: 1.2; overflow-wrap: anywhere; }
+          .tcp-title { font-size: 14pt; letter-spacing: 0; overflow-wrap: anywhere; }
+          .nombre-titular { font-size: 11pt; }
+          .direccion-contacto, .telefonos, .email { font-size: 10pt; overflow-wrap: anywhere; }
+          .header-box { box-sizing: border-box; width: 250px; min-width: 0; flex: none; padding: 9px 10px; break-inside: avoid-page; page-break-inside: avoid; }
+          .header-box-title { font-size: 12pt; }
+          .header-box-row { gap: 4px; font-size: 10pt; line-height: 1.2; overflow-wrap: anywhere; }
           .header-box-row strong { flex: 0 1 auto; }
           .info-personas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; break-inside: auto; }
           .info-proyecto { min-width: 0; break-inside: avoid-page; page-break-inside: avoid; }
+          .info-proyecto-title { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           /* Grid sustituye al flex en impresión para estabilizar la paginación. */
-          .descripcion-resumen { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: start; gap: 12px; margin: 10px 0 12px; break-inside: auto; page-break-inside: auto; }
+          .descripcion-resumen { display: grid; grid-template-columns: minmax(0, 1fr) 240px; align-items: start; gap: 12px; margin: 10px 0 12px; break-inside: auto; page-break-inside: auto; }
           .texto-descripcion { min-width: 0; overflow: visible; overflow-wrap: anywhere; }
           .resumen-derecha { display: flex; justify-content: flex-end; width: 100%; min-width: 0; }
-          .cuadro-totales { box-sizing: border-box; width: 220px; max-width: 100%; flex: 0 1 220px; padding: 9px 10px; }
+          .cuadro-totales { box-sizing: border-box; width: 240px; max-width: 100%; flex: 0 1 240px; padding: 9px 10px; }
           .documento, .observaciones-documento { height: auto !important; max-height: none !important; overflow: visible !important; }
           /* Mantener las observaciones completas en una página cuando sea posible.
              Si no caben en el espacio restante, el navegador las inicia en la siguiente. */
-          .observaciones-documento { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 8px 0 12px; padding: 0; border: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: avoid-page; page-break-inside: avoid; orphans: 2; widows: 2; }
+          .observaciones-documento { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 8px 0 12px; padding: 0; border: 0; font-size: 10pt; line-height: 1.2; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; break-inside: avoid-page; page-break-inside: avoid; orphans: 2; widows: 2; }
           /* El footer fijo se repite en cada página impresa; el margen inferior
              de @page reserva su espacio y evita que tape el contenido. */
-          .print-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: block; width: auto; margin: 0; padding: 0; background: white; }
+          .print-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: block; width: auto; margin: 0; padding: 0 0 3mm; background: white; }
           .firmas { display: flex; flex-direction: column; margin: 0; gap: 3mm; break-inside: avoid; page-break-inside: avoid; }
           .fila-firmas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8mm !important; margin-top: 0 !important; break-inside: avoid-page; page-break-inside: avoid; }
           .bloque-firma { min-width: 0; padding-top: 0; break-inside: avoid-page; page-break-inside: avoid; }
@@ -881,7 +897,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
             <img src="${LOGO_EMPRESA}" alt="Logo empresa" />
         </div>
         <div class="header-center">
-            <div class="tcp-title">${empresaActual().razonSocial.toUpperCase()}</div>
+            <div class="tcp-title">${marcaEmpresa.razonSocial.toUpperCase()}</div>
             <div class="nombre-titular">${empresaNombre}</div>
             <div class="direccion-contacto">${empresaDireccion}</div>
             <div class="telefonos">Tel: ${empresaTelefono}</div>
@@ -905,8 +921,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         <div class="info-proyecto">
             <div class="info-proyecto-title"><span>Realizador</span></div>
             <div class="info-proyecto-row datos-persona">
-                <div><strong>Nombre:</strong> ${nombreRealizadorCompleto || 'N/A'}</div>
-                <div><strong>Código:</strong> ${realizador?.codigo || 'N/A'}</div>
+                <div class="fila-nombre-codigo"><span><strong>Nombre:</strong> ${nombreRealizadorCompleto || 'N/A'}</span>${codigoRealizador ? `<span>${etiquetaCodigoRealizador}: ${codigoRealizador}</span>` : ''}</div>
                 <div><strong>Dirección:</strong> ${direccionRealizador || 'N/A'}</div>
             </div>
             <div class="info-proyecto-row cuenta-persona"><strong>Cuenta bancaria:</strong> ${cuentaRealizadorTexto}</div>
@@ -914,8 +929,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         <div class="info-proyecto">
             <div class="info-proyecto-title"><span>Proyecto</span>${codigoProyecto ? `<span class="info-proyecto-code">${codigoProyecto}</span>` : '<span></span>'}</div>
             <div class="info-proyecto-row datos-persona">
-                <div class="nombre-cliente-documento"><strong>Nombre:</strong> ${nombreClienteCompleto || 'N/A'}</div>
-                <div><strong>Código:</strong> ${clienteProyecto?.codigo || 'N/A'}</div>
+                <div class="fila-nombre-codigo nombre-cliente-documento"><span><strong>Nombre:</strong> ${nombreClienteCompleto || 'N/A'}</span>${codigoClienteProyecto ? `<span>${etiquetaCodigoClienteProyecto}: ${codigoClienteProyecto}</span>` : ''}</div>
                 <div><strong>Dirección:</strong> ${direccionCliente || 'N/A'}</div>
             </div>
             <div class="info-proyecto-row cuenta-persona"><strong>Cuenta bancaria:</strong> ${cuentaClienteTexto}</div>
@@ -927,8 +941,8 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
         <div class="resumen-derecha">
             <div class="cuadro-totales">
                 <div class="linea-total"><span>Importe:</span><span>${importe}</span></div>
-                <div class="linea-total"><span>Importe agencia (${porcentajeAgenciaLocal}%):</span><span>${importeAgenciaLocal}</span></div>
-                <div class="linea-total devengado-total-row"><span>Importe devengado:</span><span>${devengado}</span></div>
+                <div class="linea-total"><span>Importe ${nombreEmpresaMarca} (${porcentajeAgenciaLocal}%):</span><span>${importeAgenciaLocal}</span></div>
+                <div class="linea-total devengado-total-row"><span>Devengado:</span><span>${devengado}</span></div>
                 <div class="linea-total"><span>Tributario (${tributario}%):</span><span>${tributarioMonto}</span></div>
                 <div class="linea-total"><span>Subtotal:</span><span>${subtotal}</span></div>
                 <div class="linea-total"><span>Comisión bancaria:</span><span>${comisionBancaria}</span></div>
