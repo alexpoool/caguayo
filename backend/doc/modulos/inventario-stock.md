@@ -26,7 +26,10 @@ La Fase 1 introdujo `stock` como saldo actual particionado por producto, depende
 - Líneas de venta: al pasar de PENDIENTE a COMPLETADA, se valida y descuenta el origen exacto de cada línea.
 - Facturas y ventas en efectivo: cada línea conserva `id_anexo` e `id_item_anexo`; el movimiento pendiente valida la disponibilidad de esa partición antes de guardar el documento.
 - Las anulaciones revierten el saldo solo si el movimiento lleva `stock_aplicado = true`. Los movimientos confirmados históricos quedan marcados como no migrados y no se revierten contra un saldo nuevo inexistente.
-- El endpoint de productos vendibles conserva su contrato, pero ahora devuelve las particiones positivas de `stock`, incluyendo dependencia física, anexo, artículo comercial opcional y precios.
+- Los endpoints de productos vendibles, productos por anexo, existencias por dependencia, resumen y consulta de existencia leen exclusivamente `stock`.
+- La selección de artículos comerciales de contratos calcula la disponibilidad desde `stock` agrupado por `id_item_anexo`; `item_anexo.entrada/vendido` no se usa para calcular cantidades.
+- La validación de liquidaciones consulta el saldo unificado y no los campos históricos de cantidad de `item_anexo`.
+- Las consultas agregadas antiguas se mantienen por compatibilidad, pero las operaciones nuevas deben conservar el origen exacto por línea; no hay asignación FIFO.
 - Cada línea conserva `id_dependencia`, `id_anexo` e `id_item_anexo`; el anexo interno ID 1 es el valor predeterminado para nuevas líneas.
 - Las líneas históricas pueden conservar dependencia/anexo nulos tras la migración; no se completan automáticamente porque no existe una fuente fiable para inferir la ubicación física. Deben asignarse antes de completar el documento.
 - La confirmación del documento, sus movimientos, los saldos y el estado quedan dentro de una sola transacción. La fila del documento se bloquea en PostgreSQL para impedir la generación doble de movimientos por solicitudes concurrentes.
@@ -38,9 +41,8 @@ Esta entrega no realiza backfill ni suma automáticamente saldos de `item_anexo`
 Pendiente dentro de la Fase 2:
 - Añadir selectores de origen y dependencia en las pantallas frontend de compras/ventas que utilicen los endpoints CRUD genéricos.
 - Completar pruebas de integración de facturas y ventas en efectivo, incluidas anulaciones, cambios de líneas y movimientos históricos.
-- Migrar lecturas, validaciones y reportes que todavía consultan el sistema híbrido.
-- Retirar los últimos caminos que lean o escriban cantidades en `item_anexo.entrada/vendido`.
-- Añadir pruebas de integración PostgreSQL para concurrencia, idempotencia y rollback.
+- Revisar los reportes de inventario restantes y confirmar que todos los consumidores externos usan las nuevas respuestas de stock.
+- Ampliar pruebas de integración PostgreSQL para concurrencia, idempotencia, anulaciones y rollback; el workflow específico de Fase 2 ejecuta migraciones y pruebas unitarias del motor.
 
 ## Referencias al código
 
