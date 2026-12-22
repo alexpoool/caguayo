@@ -25,6 +25,8 @@ def test_catalogo_incluye_funcionalidades_de_rutas_y_modulos():
     assert "solicitudes" in FUNCIONALIDADES_CATALOGO
     assert "rrhh_empleados" in FUNCIONALIDADES_CATALOGO
     assert "reporte_onat" in FUNCIONALIDADES_CATALOGO
+    assert "pagos_devolver" in FUNCIONALIDADES_POR_MODULO["proyecto"]
+    assert "pagos_anular" in FUNCIONALIDADES_POR_MODULO["proyecto"]
 
 
 def test_clientes_y_proveedores_solo_pertenecen_a_terceros():

@@ -43,7 +43,7 @@ def _stamp_to_head(connection):
     # Create alembic_version table if it doesn't exist
     connection.execute(text(
         "CREATE TABLE IF NOT EXISTS alembic_version ("
-        "version_num VARCHAR(32) NOT NULL)"
+        "version_num VARCHAR(255) NOT NULL)"
     ))
     # Delete any stale rows
     connection.execute(text("DELETE FROM alembic_version"))
@@ -382,13 +382,15 @@ def do_run_migrations(connection):
             "antes de ejecutar Alembic. No usar stamp para omitirla."
         )
 
-    if _is_fresh_db(connection):
-        # Fresh DB — skip migration chain (which has conflicts between
-        # bootstrap and incremental migrations) and create everything
-        # directly from the SQLAlchemy models.
+    force_migrations = os.getenv("CAGUAYO_FORCE_ALEMBIC_MIGRATIONS", "").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+    if _is_fresh_db(connection) and not force_migrations:
+        # Bootstrap histórico para instalaciones nuevas. CI puede forzar la
+        # cadena real de migraciones sobre una BD desechable para validarla.
         create_all_and_seed(connection)
     else:
-        # Existing DB — run migrations normally
+        # Ejecuta la cadena Alembic incluso sobre una BD vacía cuando CI lo solicita.
         with context.begin_transaction():
             context.run_migrations()
 

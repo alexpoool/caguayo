@@ -14,7 +14,6 @@ from src.models.servicio import (
     TareaEtapa,
     PersonaEtapa,
     FacturaServicio,
-    PagoFacturaServicio,
     PersonaLiquidacion,
     ItemFacturaServicio,
     Oferta,
@@ -33,7 +32,6 @@ from src.dto.servicio_dto import (
     PersonaEtapaUpdate,
     FacturaServicioCreate,
     FacturaServicioUpdate,
-    PagoFacturaServicioCreate,
     PersonaLiquidacionCreate,
     PersonaLiquidacionUpdate,
     ItemFacturaServicioCreate,
@@ -304,31 +302,6 @@ class FacturaServicioRepository(
         results = await db.exec(statement)
         return results.one_or_none()
 
-    async def get_with_pagos(
-        self, db: AsyncSession, id_factura: int
-    ) -> Optional[FacturaServicio]:
-        statement = (
-            select(FacturaServicio)
-            .options(selectinload(FacturaServicio.pagos))
-            .where(FacturaServicio.id_factura_servicio == id_factura)
-        )
-        results = await db.exec(statement)
-        return results.one_or_none()
-
-    async def get_by_etapa_with_pagos(
-        self, db: AsyncSession, id_etapa: int
-    ) -> Optional[FacturaServicio]:
-        statement = (
-            select(FacturaServicio)
-            .options(selectinload(FacturaServicio.pagos))
-            .where(FacturaServicio.id_etapa == id_etapa)
-            .where(FacturaServicio.estado == "APROBADA")
-            .order_by(FacturaServicio.id_factura_servicio.desc())
-            .limit(1)
-        )
-        results = await db.exec(statement)
-        return results.one_or_none()
-
     async def actualizar_pagado(
         self, db: AsyncSession, id_factura: int, monto: Decimal
     ) -> Optional[FacturaServicio]:
@@ -347,7 +320,9 @@ class FacturaServicioRepository(
             func.coalesce(func.sum(FacturaServicio.importe), Decimal("0"))
         ).where(
             FacturaServicio.id_etapa == id_etapa,
-            FacturaServicio.estado != "CANCELADA",
+            FacturaServicio.estado.notin_(["CANCELADA", "ANULADA"]),
+            # La factura definitiva convertida no representa una segunda operación.
+            FacturaServicio.id_prefactura_origen.is_(None),
         )
         if exclude_id is not None:
             stmt = stmt.where(FacturaServicio.id_factura_servicio != exclude_id)
@@ -356,44 +331,6 @@ class FacturaServicioRepository(
 
 
 factura_servicio_repo = FacturaServicioRepository(FacturaServicio)
-
-
-# ==========================================
-# PAGO FACTURA SERVICIO
-# ==========================================
-class PagoFacturaServicioRepository(
-    CRUDBase[PagoFacturaServicio, PagoFacturaServicioCreate, PagoFacturaServicio]
-):
-    async def get_by_factura(
-        self, db: AsyncSession, id_factura: int
-    ) -> List[PagoFacturaServicio]:
-        statement = (
-            select(PagoFacturaServicio)
-            .where(PagoFacturaServicio.id_factura_servicio == id_factura)
-            .order_by(PagoFacturaServicio.fecha.desc())
-        )
-        results = await db.exec(statement)
-        return results.all()
-
-    async def get_by_etapa(
-        self, db: AsyncSession, id_etapa: int
-    ) -> List[PagoFacturaServicio]:
-        statement = (
-            select(PagoFacturaServicio)
-            .join(
-                FacturaServicio,
-                FacturaServicio.id_factura_servicio
-                == PagoFacturaServicio.id_factura_servicio,
-            )
-            .where(FacturaServicio.id_etapa == id_etapa)
-            .options(selectinload(PagoFacturaServicio.factura))
-            .order_by(PagoFacturaServicio.fecha.desc())
-        )
-        results = await db.exec(statement)
-        return results.all()
-
-
-pago_factura_servicio_repo = PagoFacturaServicioRepository(PagoFacturaServicio)
 
 
 # ==========================================
@@ -586,7 +523,7 @@ class OfertaRepository(
             func.coalesce(func.sum(Oferta.importe), Decimal("0"))
         ).where(
             Oferta.id_etapa == id_etapa,
-            Oferta.estado != "RECHAZADA",
+            Oferta.estado.notin_(["RECHAZADA", "CANCELADA"]),
         )
         if exclude_id is not None:
             stmt = stmt.where(Oferta.id_oferta != exclude_id)

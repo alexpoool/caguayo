@@ -6,7 +6,6 @@ import type { CasosUsoVentas } from '../../application/casos-uso';
 import type {
   Cliente,
   Dependencia,
-  Pago,
   Productos,
 } from '../../domain/ventas';
 import toast from "react-hot-toast";
@@ -14,17 +13,16 @@ import { useDebounce } from "@/shared/ui/hooks/useDebounce";
 import { useAuth } from "@/shared/ui/auth";
 import { Button, FormModal } from "@/shared/ui/components";
 import { Receipt } from "lucide-react";
+import { FacturaPagosModal } from "@/features/pagos/ui/FacturaPagosModal";
 
 // Componentes nuevos
 import { FacturasListView } from "./components/FacturasListView";
 import { FacturaForm } from "./components/FacturaForm";
 import { FacturaDetailModal } from "./components/modals/FacturaDetailModal";
-import { PagoModal } from "./components/modals/PagoModal";
 import { ConfirmDeleteModal } from "./components/modals/ConfirmDeleteModal";
 
 // Hooks personalizados
 import { useFacturas } from "./hooks/useFacturas";
-import { usePagos } from "./hooks/usePagos";
 import { useProductSelection } from "./hooks/useProductSelection";
 import { useStockVentas } from "../hooks/useStockVentas";
 import { formatFecha } from "@/utils/fecha";
@@ -299,6 +297,7 @@ export function FacturasPage({
   // Vista actual (list o form)
   const [view, setView] = useState<View>("list");
   const [isSavingFactura, setIsSavingFactura] = useState(false);
+  const [facturaPagos, setFacturaPagos] = useState<any | null>(null);
 
   // Datos maestros
   const [itemsAnexo, setItemsAnexo] = useState<any[]>([]);
@@ -333,12 +332,9 @@ export function FacturasPage({
     onConfirm: () => {},
     type: "danger",
   });
-  const [pagoModalOpen, setPagoModalOpen] = useState(false);
-  const [pagoModalFactura, setPagoModalFactura] = useState<any | null>(null);
 
   // Hooks personalizados
   const facturasHook = useFacturas(casosUso, tipo, initialContratoId);
-  const pagosHook = usePagos(casosUso);
   const productSelectionHook = useProductSelection();
 
   const { data: clientes = [] } = useQuery({
@@ -554,47 +550,9 @@ export function FacturasPage({
     });
   };
 
-  /**
-   * Abrir modal de pagos
-   */
-  const handleOpenPagoModal = async (factura: any) => {
-    setPagoModalFactura(factura);
-    await pagosHook.loadPagos(factura.id_factura);
-    pagosHook.openPagoForm(factura);
-    setPagoModalOpen(true);
-  };
-
-  /**
-   * Crear pago
-   */
-  const handleCreatePago = async () => {
-    if (!pagoModalFactura) return;
-    const result = await pagosHook.handleCreatePago(
-      pagoModalFactura.id_factura,
-    );
-    if (result.success) {
-      toast.success(result.message);
-      facturasHook.refresh();
-    } else {
-      toast.error(result.message);
-    }
-  };
-
-  /**
-   * Eliminar pago
-   */
-  const handleDeletePago = async (pago: Pago) => {
-    if (!pagoModalFactura) return;
-    const result = await pagosHook.handleDeletePago(
-      pago,
-      pagoModalFactura.id_factura,
-    );
-    if (result.success) {
-      toast.success(result.message);
-      facturasHook.refresh();
-    } else {
-      toast.error(result.message);
-    }
+  const handleOpenPagoModal = (factura: any) => {
+    if (esPreFactura) return;
+    setFacturaPagos(factura);
   };
 
   /**
@@ -898,20 +856,19 @@ export function FacturasPage({
           onClose={() => setDetailModal({ isOpen: false, item: null })}
         />
 
-        <PagoModal
-          isOpen={pagoModalOpen}
-          factura={pagoModalFactura}
-          pagos={pagosHook.pagos}
-          pagoForm={pagosHook.pagoForm}
-          onPagoFormChange={(form) => pagosHook.setPagoForm(form)}
-          onCreatePago={handleCreatePago}
-          onDeletePago={handleDeletePago}
-          onClose={() => {
-            setPagoModalOpen(false);
-            setPagoModalFactura(null);
-          }}
-        />
-
+        {facturaPagos && (
+          <FacturaPagosModal
+            isOpen={true}
+            onClose={() => setFacturaPagos(null)}
+            tipoOrigen="FACTURA"
+            facturaId={facturaPagos.id_factura}
+            codigo={facturaPagos.codigo_factura || `Factura #${facturaPagos.id_factura}`}
+            moneda={contratos.find((item) => item.id_contrato === facturaPagos.id_contrato)?.moneda?.simbolo || monedas.find((item: any) => item.id_moneda === facturaPagos.id_moneda)?.simbolo || "$"}
+            importe={facturaPagos.monto}
+            pagado={facturaPagos.pago_actual}
+            onPagoCreado={() => { queryClient.invalidateQueries({ queryKey: ["facturas"] }); }}
+          />
+        )}
         <ConfirmDeleteModal
           isOpen={confirmModal.isOpen}
           title={confirmModal.title}

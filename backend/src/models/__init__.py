@@ -48,7 +48,8 @@ from .oferta_tienda import OfertaTienda, ItemOfertaTienda
 from .item_venta_efectivo import ItemVentaEfectivo
 from .cuenta_dependencia import CuentaDependencia
 from .log import LogEntry
-from .pago import Pago
+from .pago import (Pago, FacturaCobro, DistribucionPago, DevolucionPago, ReversionDistribucionPago, EntregaDevolucion)
+from .movimiento_monetario_cliente import MovimientoMonetarioCliente
 from .rrhh_catalogos import (
     RrhhTipoContrato,
     RrhhTipoDeduccion,
@@ -86,11 +87,11 @@ from .servicio import (
     FacturaServicio,
     Certificacion,
     ItemFacturaServicio,
-    PagoFacturaServicio,
     PersonaLiquidacion,
     Oferta,
     ItemOferta,
 )
+from .facturacion_documental import OfertaVersion, ItemOfertaVersion, AuditoriaDocumental
 from .datos_generales_dependencia import DatosGeneralesDependencia
 from .ficha_costo import FichaCosto, FichaInsumo, FichaManoObra
 from .ficha_tarifa import FichaTarifa
@@ -104,6 +105,9 @@ from .dj08 import (
 
 __all__ = [
     "SQLModel",
+    "OfertaVersion",
+    "ItemOfertaVersion",
+    "AuditoriaDocumental",
     "Moneda",
     "Categorias",
     "Subcategorias",
@@ -160,6 +164,12 @@ __all__ = [
     "CuentaDependencia",
     "LogEntry",
     "Pago",
+    "FacturaCobro",
+    "DistribucionPago",
+    "DevolucionPago",
+    "ReversionDistribucionPago",
+    "EntregaDevolucion",
+    "MovimientoMonetarioCliente",
     "Servicio",
     "ProyectoServicio",
     "Etapa",
@@ -168,7 +178,6 @@ __all__ = [
     "FacturaServicio",
     "Certificacion",
     "ItemFacturaServicio",
-    "PagoFacturaServicio",
     "PersonaLiquidacion",
     "DatosGeneralesDependencia",
     "FichaCosto",

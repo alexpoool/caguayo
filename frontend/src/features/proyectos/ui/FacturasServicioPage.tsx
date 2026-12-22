@@ -9,7 +9,7 @@ import { SignToggle } from '@/shared/ui/components/SignToggle';
 import type { FacturaServicio, FacturaServicioCreate, FacturaServicioUpdate, Etapa, TareaEtapa, ItemFacturaServicio, Certificacion } from '../domain/proyectos';
 import type { Cuenta, Cliente } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';
-import { Trash2, Edit, ArrowLeft, Search, Receipt, X, Eye, DollarSign, Hash, FileText, ChevronDown, Printer, ListChecks, List, Loader2 } from 'lucide-react';
+import { Trash2, ArrowLeft, Search, Receipt, X, Eye, DollarSign, Hash, FileText, ChevronDown, Printer, ListChecks, List, Loader2 } from 'lucide-react';
 import { getFacturaServicioDocument, getCertificacionFacturaDocument } from './facturaDocumento';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
@@ -20,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { fetchCatalogInBatches } from './utils/paginated-cache';
 import { useMonedaContratoDeEtapa } from './hooks/useMonedaContrato';
 import { formatFecha, toISODateLocal} from '@/utils/fecha';
+import { FacturaPagosModal } from '@/features/pagos/ui/FacturaPagosModal';
 
 type View = 'list' | 'form';
 
@@ -168,6 +169,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
 
   const [filtroEtapa] = useState<number | null>(etapaParam ? Number(etapaParam) : null);
   const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: FacturaServicio | null }>({ isOpen: false, item: null });
+  const [facturaPagos, setFacturaPagos] = useState<FacturaServicio | null>(null);
 
   useEffect(() => {
     if (searchParams.has('_')) {
@@ -393,12 +395,12 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
   const handleDelete = async (item: FacturaServicio) => {
     setConfirmModal({
       isOpen: true,
-      title: '¿Eliminar factura?',
+      title: '¿Anular factura?',
       message: `¿Está seguro de eliminar la factura "${item.codigo_factura || 'Sin código'}"?`,
       onConfirm: async () => {
         try {
           await casosUso.deleteFacturaServicio(item.id_factura_servicio);
-          toast.success('Eliminado');
+          toast.success('Factura anulada');
           refreshAll();
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
@@ -436,7 +438,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
             loadItemsForDoc(item)
           ]);
           setTareasDeEtapa(tareas);
-          setSelectedTareas(facturaItems.map((fi: ItemFacturaServicio) => fi.id_tarea_etapa));
+          setSelectedTareas(facturaItems.map((fi: ItemFacturaServicio) => fi.id_tarea_etapa).filter((id): id is number => id != null));
         } catch (e) {
           console.error('Error loading items:', e);
         }
@@ -489,7 +491,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
   };
 
   const filteredDocs = useMemo(() => {
-    let result: FacturaServicio[] = facturasInfinitas.filter(f => f.estado === 'APROBADA');
+    let result: FacturaServicio[] = facturasInfinitas.filter(f => f.tipo === 'FACTURA' && ['APROBADA', 'EMITIDA'].includes(f.estado ?? ''));
 
     // Filter by etapa if filtroEtapa is set
     if (filtroEtapa) {
@@ -698,7 +700,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
           {(() => {
             const etapaActual = selectedEtapaId || filtroEtapa;
             // Verificar si la etapa seleccionada ya tiene una factura pagada
-            const facturaEtapa = etapaActual ? facturasInfinitas.find(f => f.id_etapa === etapaActual && f.estado === 'APROBADA') : null;
+            const facturaEtapa = etapaActual ? facturasInfinitas.find(f => f.id_etapa === etapaActual && f.tipo === 'FACTURA' && ['APROBADA', 'EMITIDA'].includes(f.estado ?? '')) : null;
             const facturaPagada = facturaEtapa && Number(facturaEtapa.pagado || 0) >= Number(facturaEtapa.importe || 0) && Number(facturaEtapa.importe || 0) > 0;
             // También verificar si hay alguna factura pagada entre las filtradas
             const algunaPagada = filteredDocs.some(f => Number(f.pagado || 0) >= Number(f.importe || 0) && Number(f.importe || 0) > 0 && f.id_etapa === etapaActual);
@@ -761,7 +763,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
                     <IconButton
                       label="Ver pagos"
                       icon={<DollarSign className="h-4 w-4" />}
-                      onClick={() => navigate(`/proyectos/pagos-factura-servicio?factura=${item.id_factura_servicio}`)}
+                      onClick={() => setFacturaPagos(item)}
                     />
                     <IconButton
                       label="Ver documento"
@@ -773,13 +775,9 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
                       icon={<Printer className="h-4 w-4" />}
                       onClick={() => handlePrintDirect(item)}
                     />
+
                     <IconButton
-                      label="Editar factura"
-                      icon={<Edit className="h-4 w-4" />}
-                      onClick={() => openForm(item)}
-                    />
-                    <IconButton
-                      label="Eliminar factura"
+                      label="Anular factura"
                       icon={<Trash2 className="h-4 w-4" />}
                       variant="danger"
                       onClick={() => handleDelete(item)}
@@ -914,21 +912,13 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
                           >
                             <Printer className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openForm(item)}
-                            className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
-                            title="Editar"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
+
                           <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => handleDelete(item)}
                             className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
-                            title="Eliminar"
+                            title="Anular"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -1365,6 +1355,19 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
         onConfirm={() => confirmModal.onConfirm()}
         onClose={() => setConfirmModal({ ...confirmModal, isOpen: false })}
       />
+      {facturaPagos && (
+        <FacturaPagosModal
+          isOpen={true}
+          onClose={() => setFacturaPagos(null)}
+          tipoOrigen="FACTURA_SERVICIO"
+          facturaId={facturaPagos.id_factura_servicio}
+          codigo={facturaPagos.codigo_factura || `Factura #${facturaPagos.id_factura_servicio}`}
+          moneda={getMonedaSymbol(facturaPagos.id_moneda)}
+          importe={facturaPagos.importe}
+          pagado={facturaPagos.pagado || 0}
+          onPagoCreado={refreshAll}
+        />
+      )}
       {detailModal.isOpen && detailModal.item && (
         <ModalOverlay
           isOpen={true}
@@ -1439,7 +1442,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
             <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-2">
               <Button
                 variant="outline"
-                onClick={() => navigate(`/proyectos/pagos-factura-servicio?factura=${detailModal.item?.id_factura_servicio}`)}
+                onClick={() => { setFacturaPagos(detailModal.item); setDetailModal({ isOpen: false, item: null }); }}
                 className="gap-2 text-brand-600 border-brand-200 hover:bg-brand-50"
               >
                 <DollarSign className="h-4 w-4" />

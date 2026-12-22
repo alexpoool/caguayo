@@ -1,52 +1,159 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy import text
 from sqlmodel.ext.asyncio.session import AsyncSession
-from typing import List
 from src.database.connection import get_session
-from src.services.pago_service import PagoService
-from src.dto.pago_dto import PagoCreate, PagoRead
-
+from src.dto.pago_dto import PagoCreate, PagoFacturaCreate, DevolucionCreate, EntregaDevolucionCreate
+from src.services.pago_service import PagoService, IdempotencyConflictError, PagoReferenciaDuplicadaError
+from src.services.auth_service import get_current_user
+from src.dto.auth_dto import UsuarioInfo
+from fastapi import Header
 
 router = APIRouter(prefix="/pagos", tags=["pagos"], redirect_slashes=False)
 
 
-@router.post("", response_model=PagoRead, status_code=201)
-async def crear_pago(
-    pago: PagoCreate,
-    db: AsyncSession = Depends(get_session),
-):
-    """Registrar un nuevo pago para una factura."""
+async def _usuario_actual(authorization: Optional[str], db: AsyncSession) -> UsuarioInfo:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Token de autenticación requerido")
+    user = await get_current_user(db, authorization.removeprefix("Bearer "))
+    if not user:
+        raise HTTPException(status_code=401, detail="Token inválido o expirado")
+    return user
+
+
+async def _exigir_funcionalidad(db: AsyncSession, user: UsuarioInfo, nombre: str) -> None:
+    id_grupo = user.grupo.id_grupo if user.grupo else None
+    if id_grupo is None:
+        raise HTTPException(status_code=403, detail="El usuario no tiene grupo asignado.")
+    allowed = (await db.execute(text("""
+        SELECT 1 FROM grupo_funcionalidad gf
+        JOIN funcionalidad f ON f.id_funcionalidad = gf.id_funcionalidad
+        WHERE gf.id_grupo = :id_grupo AND f.nombre = :nombre
+    """), {"id_grupo": id_grupo, "nombre": nombre})).scalar_one_or_none()
+    if not allowed:
+        raise HTTPException(status_code=403, detail=f"No tiene autorización para {nombre}.")
+
+
+
+@router.get("/factura/{tipo_origen}/{factura_id}/pagos")
+async def listar_pagos_factura(tipo_origen: str, factura_id: int, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_consultar")
     try:
-        return await PagoService.create(db, pago)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error al crear pago: {str(e)}")
+        return await PagoService.listar_pagos_factura(db, tipo_origen, factura_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
 
-@router.get("/factura/{factura_id}", response_model=List[PagoRead])
-async def obtener_pagos_por_factura(
-    factura_id: int,
-    db: AsyncSession = Depends(get_session),
-):
-    """Obtener todos los pagos de una factura."""
+@router.post("/factura/{tipo_origen}/{factura_id}/pagos", status_code=201)
+async def crear_pago_factura(tipo_origen: str, factura_id: int, data: PagoFacturaCreate, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_registrar")
     try:
-        return await PagoService.get_by_factura(db, factura_id)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error al obtener pagos: {str(e)}")
-
-
-@router.delete("/{pago_id}", status_code=204)
-async def eliminar_pago(
-    pago_id: int,
-    db: AsyncSession = Depends(get_session),
-):
-    """Eliminar un pago."""
-    try:
-        success = await PagoService.delete(db, pago_id)
-        if not success:
-            raise HTTPException(status_code=404, detail="Pago no encontrado")
-    except HTTPException:
-        raise
-    except Exception as e:
+        return await PagoService.crear_pago_factura(db, tipo_origen, factura_id, data, user.id_usuario)
+    except IdempotencyConflictError as error:
         await db.rollback()
-        raise HTTPException(status_code=500, detail="Error interno del servidor")
+        raise HTTPException(status_code=409, detail=str(error))
+    except PagoReferenciaDuplicadaError as error:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=str(error))
+    except ValueError as error:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(error))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Conflicto de integridad al registrar el pago.")
+
+
+@router.get("/facturas-pendientes")
+async def facturas_pendientes(id_cliente: int = Query(gt=0), id_moneda: int = Query(gt=0), authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_consultar")
+    return await PagoService.listar_facturas_pendientes(db, id_cliente, id_moneda)
+
+
+@router.get("")
+async def listar_pagos(id_cliente: Optional[int] = None, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_consultar")
+    return await PagoService.list(db, id_cliente)
+
+
+@router.get("/{id_pago}")
+async def obtener_pago(id_pago: int, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_consultar")
+    pago = await PagoService.get(db, id_pago)
+    if not pago:
+        raise HTTPException(status_code=404, detail="Pago no encontrado")
+    return pago
+
+
+@router.post("", status_code=201)
+async def crear_pago(data: PagoCreate, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_registrar")
+    try:
+        return await PagoService.create(db, data, user.id_usuario)
+    except IdempotencyConflictError as error:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=str(error))
+    except PagoReferenciaDuplicadaError as error:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=str(error))
+    except ValueError as error:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(error))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Conflicto de integridad al registrar el pago.")
+
+
+@router.get("/{id_pago}/devoluciones")
+async def listar_devoluciones(id_pago: int, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_consultar")
+    try:
+        return await PagoService.listar_devoluciones(db, id_pago)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.post("/{id_pago}/devoluciones", status_code=201)
+async def crear_devolucion(id_pago: int, data: DevolucionCreate, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    permiso = "pagos_anular" if data.tipo == "ANULACION" else "pagos_devolver"
+    await _exigir_funcionalidad(db, user, permiso)
+    try:
+        return await PagoService.crear_devolucion(db, id_pago, data, user.id_usuario)
+    except ValueError as error:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(error))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Conflicto al registrar la devolución.")
+
+
+@router.post("/devoluciones/{id_devolucion}/entregas", status_code=201)
+async def registrar_entrega_devolucion(id_devolucion: int, data: EntregaDevolucionCreate, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_devolver")
+    try:
+        return await PagoService.registrar_entrega_devolucion(db, id_devolucion, data, user.id_usuario)
+    except ValueError as error:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(error))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Conflicto al registrar la entrega de devolución.")
+
+
+@router.get("/factura/{tipo_origen}/{factura_id}/devoluciones")
+async def listar_devoluciones_factura(tipo_origen: str, factura_id: int, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "pagos_consultar")
+    try:
+        return await PagoService.listar_devoluciones_factura(db, tipo_origen, factura_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))

@@ -157,10 +157,11 @@ class TestPatchEndpointsWithoutToken:
     """Verifica que PATCH endpoints retornen 401 sin token."""
 
     def test_patch_anexos_sin_token(self, client):
-        """PATCH /api/v1/anexos/1 sin token → 401."""
+        """PATCH /api/v1/anexos/1 no está implementado: 405, no 401."""
         response = client.patch("/api/v1/anexos/1", json={})
-        assert response.status_code == 401, (
-            f"PATCH /anexos/1: esperado 401, obtenido {response.status_code} - {response.json()}"
+        assert response.status_code == 405, (
+            f"PATCH /anexos/1: esperado 405 por método no implementado, "
+            f"obtenido {response.status_code} - {response.text}"
         )
 
     def test_patch_convenios_sin_token(self, client):

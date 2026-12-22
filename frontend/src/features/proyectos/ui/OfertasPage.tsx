@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { CasosUsoProyectos } from '../application/casos-uso';
+import type { AuditoriaDocumental } from '@/types/servicio';
 import { useAuth } from '@/shared/ui/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label, DateInput, Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, ConfirmModal, ModalOverlay, FormModal,
@@ -10,7 +11,7 @@ import { SignToggle } from '@/shared/ui/components/SignToggle';
 import type { Etapa, TareaEtapa, ItemFacturaServicio, Certificacion, Oferta, OfertaCreate, OfertaUpdate, ItemOferta, FacturaServicio } from '../domain/proyectos';
 import type { Cuenta, Cliente } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';
-import { Trash2, Edit, ArrowLeft, Search, FileText, X, Eye, DollarSign, Hash, ChevronDown, Printer, ListChecks, Loader2, CheckCircle2 } from 'lucide-react';
+import { Trash2, Edit, ArrowLeft, Search, FileText, X, Eye, DollarSign, Hash, ChevronDown, Printer, ListChecks, Loader2, CheckCircle2, XCircle, History } from 'lucide-react';
 import { getFacturaServicioDocument } from './facturaDocumento';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
@@ -172,7 +173,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   } = useInfiniteList<Oferta>({
     queryKeyBase: 'ofertas',
     queryFn: (skip, limit, search, onTotal) =>
-      casosUso.getOfertas(skip, limit, 'PENDIENTE', onTotal, search),
+      casosUso.getOfertas(skip, limit, undefined, onTotal, search),
     extraQueryKeyParams: [etapaParam, solicitudParam],
   });
 
@@ -194,6 +195,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const [selectedEtapaId, setSelectedEtapaId] = useState<number | null>(etapaParam ? Number(etapaParam) : null);
 
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [isVersioning, setIsVersioning] = useState(false);
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSaving, setIsSaving] = useState(false);
 
@@ -205,6 +207,8 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
 
   const [filtroEtapa] = useState<number | null>(etapaParam ? Number(etapaParam) : null);
   const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: Oferta | null }>({ isOpen: false, item: null });
+  const [auditEntries, setAuditEntries] = useState<AuditoriaDocumental[]>([]);
+  const [auditModalOpen, setAuditModalOpen] = useState(false);
 
   useEffect(() => {
     if (searchParams.has('_')) {
@@ -398,6 +402,11 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
       const modifiers = Object.keys(tareaModifiers).length > 0 ? { tarea_modifiers: tareaModifiers } : {};
       const certAjustes = esCertificaciones ? { ajuste_porciento: certAjustePorciento, ajuste_valor: certAjusteValor } : {};
 
+      if (editingId && !formData.motivo?.trim()) {
+        toast.error('Indique el motivo del cambio para dejarlo registrado en la trazabilidad.');
+        return;
+      }
+
       if (editingId) {
         const data: OfertaUpdate = {
           id_etapa: formData.id_etapa ? Number(formData.id_etapa) : undefined,
@@ -407,10 +416,15 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           fecha: formData.fecha,
           descripcion: formData.descripcion,
           observaciones: formData.observaciones,
+          motivo: formData.motivo,
           cuenta_factura: formData.cuenta_factura || undefined,
           tareas_seleccionadas: selectedTareas.length > 0 ? selectedTareas : undefined
         };
-        await casosUso.updateOferta(editingId, { ...data, ...modifiers, ...certAjustes });
+        if (isVersioning) {
+          await casosUso.crearNuevaVersionOferta(editingId, { ...data, ...modifiers, ...certAjustes });
+        } else {
+          await casosUso.updateOferta(editingId, { ...data, ...modifiers, ...certAjustes });
+        }
       } else {
         const data: OfertaCreate = {
           id_etapa: selectedEtapaId || (etapaParam ? Number(etapaParam) : undefined),
@@ -425,7 +439,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         };
         await casosUso.createOferta({ ...data, ...modifiers, ...certAjustes });
       }
-      toast.success(editingId ? 'Actualizado' : 'Creado');
+      toast.success(isVersioning ? 'Nueva versión propuesta; requiere aprobación' : editingId ? 'Actualizado' : 'Creado');
       setView('list');
       resetForm();
       refresh();
@@ -436,12 +450,12 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const handleDelete = async (item: Oferta) => {
     setConfirmModal({
       isOpen: true,
-      title: '¿Eliminar oferta?',
-      message: `¿Está seguro de eliminar la oferta "${item.codigo_oferta || 'Sin código'}"?`,
+      title: '¿Cancelar oferta?',
+      message: `¿Está seguro de cancelar la oferta "${item.codigo_oferta || 'Sin código'}"?`,
       onConfirm: async () => {
         try {
           await casosUso.deleteOferta(item.id_oferta);
-          toast.success('Eliminado');
+          toast.success('Oferta cancelada');
           refresh();
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
@@ -449,8 +463,46 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     });
   };
 
+  const handleAccept = (item: Oferta) => {
+    if (item.estado !== 'PENDIENTE' && item.estado !== 'BORRADOR') return;
+    setConfirmModal({
+      isOpen: true,
+      title: '¿Aceptar oferta?',
+      message: 'La aceptación congelará esta versión. Después podrá generarse una única prefactura o factura completa.',
+      confirmText: 'Aceptar oferta',
+      type: 'info',
+      onConfirm: async () => {
+        try {
+          await casosUso.aceptarOferta(item.id_oferta);
+          toast.success('Oferta aceptada y versión registrada');
+          refresh();
+        } catch (error: any) { toast.error(error.message || 'Error'); }
+      },
+    });
+  };
+
+  const handleViewAudit = async (item: Oferta) => {
+    try {
+      const entries = await casosUso.obtenerAuditoriaDocumental('OFERTA', item.id_oferta);
+      setAuditEntries(entries);
+      setAuditModalOpen(true);
+    } catch (error: any) {
+      toast.error(error.message || 'No se pudo cargar el historial');
+    }
+  };
+
+  const handleReject = async (item: Oferta) => {
+    const motivo = window.prompt('Indique el motivo del rechazo de la oferta:');
+    if (!motivo?.trim()) return;
+    try {
+      await casosUso.rechazarOferta(item.id_oferta, motivo.trim());
+      toast.success('Oferta rechazada y motivo registrado');
+      refresh();
+    } catch (error: any) { toast.error(error.message || 'Error'); }
+  };
+
   const handleConfirm = (item: Oferta) => {
-    if (item.estado === 'CONFIRMADA') return;
+    if (item.estado !== 'ACEPTADA' || item.documento_emitido) return;
     setConfirmarOfertaModal({ isOpen: true, item });
   };
 
@@ -469,6 +521,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const resetForm = () => {
     setFormData({ fecha: toISODateLocal() });
     setEditingId(null);
+    setIsVersioning(false);
     setTareasDeEtapa([]);
     setSelectedTareas([]);
     setSelectedCertificacion(null);
@@ -480,7 +533,8 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
     }
   };
 
-  const openForm = async (item?: Oferta) => {
+  const openForm = async (item?: Oferta, versioning = false) => {
+    setIsVersioning(Boolean(item && versioning));
     if (item) {
       setEditingId(item.id_oferta);
       setFormData({
@@ -489,19 +543,29 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         fecha: item.fecha,
         descripcion: item.descripcion,
         observaciones: item.observaciones,
+        motivo: '',
         cuenta_factura: item.cuenta_factura || ''
       });
+      setSelectedCertificacion(item.id_certificacion ?? null);
       if (item.id_etapa) {
         setSelectedEtapaId(item.id_etapa);
         try {
-          const [tareas, ofertaItems] = await Promise.all([
-            casosUso.getTareasByEtapa(item.id_etapa),
-            casosUso.getItemsByOferta(item.id_oferta)
-          ]);
-          setTareasDeEtapa(tareas);
-          setSelectedTareas(ofertaItems.map((fi: ItemOferta) => fi.id_tarea_etapa));
+          const etapaOferta = etapas.find(e => e.id_etapa === item.id_etapa);
+          if (etapaOferta?.tipo_etapa === 'CERTIFICACIONES') {
+            const certificaciones = await casosUso.getCertificacionesByEtapa(item.id_etapa);
+            setCertificacionesDeEtapa(certificaciones);
+            setTareasDeEtapa([]);
+            setSelectedTareas([]);
+          } else {
+            const [tareas, ofertaItems] = await Promise.all([
+              casosUso.getTareasByEtapa(item.id_etapa),
+              casosUso.getItemsByOferta(item.id_oferta)
+            ]);
+            setTareasDeEtapa(tareas);
+            setSelectedTareas(ofertaItems.map((fi: ItemOferta) => fi.id_tarea_etapa).filter((id): id is number => id != null));
+          }
         } catch (e) {
-          console.error('Error loading items:', e);
+          console.error('Error loading offer details:', e);
         }
       }
     } else {
@@ -589,6 +653,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const getFormTitle = () => {
+    if (isVersioning) return 'Proponer nueva versión de oferta';
     const prefix = editingId ? 'Editar' : 'Nueva';
     return `${prefix} Oferta`;
   };
@@ -721,7 +786,7 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
           </div>
         ) : (
           filteredOfertas.map((item) => {
-            const confirmada = item.estado === 'CONFIRMADA';
+            const confirmada = item.estado === 'ACEPTADA' || item.estado === 'CONFIRMADA';
             return (
               <MobileRecordCard
                 key={item.id_oferta}
@@ -756,12 +821,44 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 openLabel={`Ver detalle de la oferta ${item.codigo_oferta || item.id_oferta}`}
                 actions={
                   <>
-                    {!confirmada && (
+                    {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
                       <IconButton
-                        label="Confirmar oferta"
+                        label="Aceptar oferta"
                         icon={<CheckCircle2 className="h-4 w-4" />}
                         className="text-green-600"
+                        onClick={() => handleAccept(item)}
+                      />
+                    )}
+                    {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                      <IconButton
+                        label="Rechazar oferta"
+                        icon={<XCircle className="h-4 w-4" />}
+                        className="text-red-600"
+                        onClick={() => handleReject(item)}
+                      />
+                    )}
+                    {item.estado === 'ACEPTADA' && !item.documento_emitido && (
+                      <IconButton
+                        label="Generar factura o prefactura"
+                        icon={<FileText className="h-4 w-4" />}
+                        className="text-blue-600"
                         onClick={() => handleConfirm(item)}
+                      />
+                    )}
+                    {item.estado === 'ACEPTADA' && !item.documento_emitido && (
+                      <IconButton
+                        label="Proponer nueva versión"
+                        icon={<Edit className="h-4 w-4" />}
+                        className="text-amber-600"
+                        onClick={() => openForm(item, true)}
+                      />
+                    )}
+                    {item.estado === 'ACEPTADA' && !item.documento_emitido && (
+                      <IconButton
+                        label="Cancelar oferta aceptada"
+                        icon={<Trash2 className="h-4 w-4" />}
+                        variant="danger"
+                        onClick={() => handleDelete(item)}
                       />
                     )}
                     <IconButton
@@ -775,18 +872,22 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       icon={<Printer className="h-4 w-4" />}
                       onClick={() => openDocument(item, true)}
                     />
-                    <IconButton
-                      label="Editar oferta"
-                      icon={<Edit className="h-4 w-4" />}
-                      className="text-green-600"
-                      onClick={() => openForm(item)}
-                    />
-                    <IconButton
-                      label="Eliminar oferta"
-                      icon={<Trash2 className="h-4 w-4" />}
-                      variant="danger"
-                      onClick={() => handleDelete(item)}
-                    />
+                    {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                      <IconButton
+                        label="Editar oferta"
+                        icon={<Edit className="h-4 w-4" />}
+                        className="text-green-600"
+                        onClick={() => openForm(item)}
+                      />
+                    )}
+                    {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                      <IconButton
+                        label="Cancelar oferta"
+                        icon={<Trash2 className="h-4 w-4" />}
+                        variant="danger"
+                        onClick={() => handleDelete(item)}
+                      />
+                    )}
                   </>
                 }
               />
@@ -841,7 +942,6 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </TableRow>
               ) : (
                 filteredOfertas.map((item) => {
-                  const confirmada = item.estado === 'CONFIRMADA';
                   return (
                     <TableRow key={item.id_oferta} className="hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => setDetailModal({ isOpen: true, item })}>
                       <TableCell>
@@ -858,15 +958,59 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       </TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end gap-2">
-                          {!confirmada && (
+                          {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleAccept(item)}
+                              className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
+                              title="Aceptar oferta"
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleReject(item)}
+                              className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
+                              title="Rechazar oferta"
+                            >
+                              <XCircle className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {item.estado === 'ACEPTADA' && !item.documento_emitido && (
                             <Button
                               variant="ghost"
                               size="icon"
                               onClick={() => handleConfirm(item)}
-                              className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
-                              title="Confirmar oferta"
+                              className="text-blue-600 hover:text-blue-800 hover:bg-blue-50 h-8 w-8"
+                              title="Generar factura o prefactura"
                             >
-                              <CheckCircle2 className="h-4 w-4" />
+                              <FileText className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {item.estado === 'ACEPTADA' && !item.documento_emitido && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openForm(item, true)}
+                              className="text-amber-600 hover:text-amber-800 hover:bg-amber-50 h-8 w-8"
+                              title="Proponer nueva versión"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {item.estado === 'ACEPTADA' && !item.documento_emitido && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(item)}
+                              className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
+                              title="Cancelar oferta aceptada"
+                            >
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           )}
                           <Button
@@ -887,24 +1031,28 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           >
                             <Printer className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openForm(item)}
-                            className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
-                            title="Editar"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(item)}
-                            className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
-                            title="Eliminar"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openForm(item)}
+                              className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
+                              title="Editar"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {(item.estado === 'PENDIENTE' || item.estado === 'BORRADOR') && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(item)}
+                              className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
+                              title="Cancelar oferta"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -1293,6 +1441,12 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               <Label className="text-sm font-medium">Observaciones</Label>
               <Input value={formData.observaciones || ''} onChange={(e: any) => setFormData({ ...formData, observaciones: e.target.value })} className="mt-1" placeholder="Observaciones" />
             </div>
+            {editingId && (
+              <div className="md:col-span-3">
+                <Label className="text-sm font-medium">Motivo del cambio (obligatorio)</Label>
+                <Input value={formData.motivo || ''} onChange={(e: any) => setFormData({ ...formData, motivo: e.target.value })} className="mt-1" placeholder="Explique por qué se modifica la oferta" required />
+              </div>
+            )}
           </div>
           <div className="mt-8 pt-6 border-t" />
       </div>
@@ -1353,9 +1507,9 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         >
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full animate-scale-in">
             <div className="p-4 md:p-6 border-b border-gray-200 bg-gradient-to-r from-amber-50 to-orange-50">
-              <h3 className="text-xl font-bold text-gray-900">Confirmar oferta</h3>
+              <h3 className="text-xl font-bold text-gray-900">Emitir documento de facturación</h3>
               <p className="text-sm text-gray-500 mt-1">
-                Se generará automáticamente una Pre-factura o Factura.<br/>Elije una.  
+                La oferta ya está aceptada. Se emitirá un único documento completo.<br/>Elige el tipo de documento.  
 
               </p>
             </div>
@@ -1411,9 +1565,9 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                   <p className="text-xs text-amber-600 uppercase tracking-wider mb-1">Importe Total</p>
                   <p className="font-bold text-amber-900 text-xl">{getMonedaSymbol(detailModal.item.id_moneda)} {formatCifra(detailModal.item.importe)}</p>
                 </div>
-                <div className={`p-4 rounded-xl border ${detailModal.item.estado === 'CONFIRMADA' ? 'bg-green-50 border-green-100' : 'bg-amber-50 border-amber-100'}`}>
-                  <p className={`text-xs uppercase tracking-wider mb-1 ${detailModal.item.estado === 'CONFIRMADA' ? 'text-green-600' : 'text-amber-600'}`}>Estado</p>
-                  <p className={`font-bold text-xl ${detailModal.item.estado === 'CONFIRMADA' ? 'text-green-700' : 'text-amber-700'}`}>{detailModal.item.estado === 'CONFIRMADA' ? 'Confirmada' : 'Pendiente'}</p>
+                <div className={`p-4 rounded-xl border ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'bg-green-50 border-green-100' : 'bg-amber-50 border-amber-100'}`}>
+                  <p className={`text-xs uppercase tracking-wider mb-1 ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'text-green-600' : 'text-amber-600'}`}>Estado</p>
+                  <p className={`font-bold text-xl ${['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'text-green-700' : 'text-amber-700'}`}>{detailModal.item.documento_emitido ? 'Documento emitido' : ['ACEPTADA', 'CONFIRMADA'].includes(detailModal.item.estado ?? '') ? 'Aceptada' : 'Pendiente de aceptación'}</p>
                 </div>
               </div>
             </div>
@@ -1443,7 +1597,15 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 </div>
               )}
             </div>
-            <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-2">
+            <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-2 flex-wrap">
+              <Button
+                variant="outline"
+                onClick={() => handleViewAudit(detailModal.item!)}
+                className="gap-2"
+              >
+                <History className="h-4 w-4" />
+                Historial
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => openDocument(detailModal.item!, false)}
@@ -1461,6 +1623,43 @@ export function OfertasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                 Imprimir
               </Button>
               <button onClick={() => setDetailModal({ isOpen: false, item: null })} className="px-6 py-3 text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium">Cerrar</button>
+            </div>
+          </div>
+        </ModalOverlay>
+      )}
+
+      {auditModalOpen && (
+        <ModalOverlay isOpen={true} onClose={() => setAuditModalOpen(false)}>
+          <div className="bg-white shadow-2xl max-w-3xl w-full max-h-[90dvh] overflow-auto rounded-2xl">
+            <div className="p-5 border-b border-gray-200 flex items-center justify-between">
+              <div>
+                <h3 className="text-xl font-bold text-gray-900">Historial de la oferta</h3>
+                <p className="text-sm text-gray-500">Eventos documentales registrados</p>
+              </div>
+              <button onClick={() => setAuditModalOpen(false)} className="p-2 hover:bg-gray-100 rounded-full">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              {auditEntries.length === 0 ? (
+                <p className="text-sm text-gray-500">No hay eventos de auditoría registrados.</p>
+              ) : auditEntries.map((entry) => (
+                <div key={entry.id_auditoria} className="border border-gray-200 rounded-xl p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-gray-900">{entry.evento}</p>
+                    <span className="text-xs text-gray-500">{new Date(entry.creado_en).toLocaleString()}</span>
+                  </div>
+                  <p className="text-sm text-gray-600">Responsable: {entry.id_usuario ?? 'No identificado'}</p>
+                  {entry.motivo && <p className="text-sm text-gray-700">Motivo: {entry.motivo}</p>}
+                  <details className="text-xs">
+                    <summary className="cursor-pointer font-medium text-gray-600">Ver valores anteriores y nuevos</summary>
+                    <pre className="mt-2 p-3 bg-gray-50 rounded-lg overflow-auto whitespace-pre-wrap">{JSON.stringify({ anteriores: entry.valores_anteriores, nuevos: entry.valores_nuevos }, null, 2)}</pre>
+                  </details>
+                </div>
+              ))}
+            </div>
+            <div className="p-4 border-t border-gray-200 flex justify-end">
+              <Button variant="outline" onClick={() => setAuditModalOpen(false)}>Cerrar</Button>
             </div>
           </div>
         </ModalOverlay>

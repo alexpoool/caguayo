@@ -3,7 +3,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from typing import List, Optional
 from sqlalchemy.exc import IntegrityError
 from src.core.exceptions import BusinessLogicError
-from src.database.connection import get_auth_session, get_session
+from src.database.connection import get_session
 from src.utils.auth import verify_auth
 
 import logging
@@ -16,10 +16,10 @@ from src.services.servicio_service import (
     TareaEtapaService,
     PersonaEtapaService,
     FacturaServicioService,
-    PagoFacturaServicioService,
     PersonaLiquidacionService,
     certificacion_service,
     OfertaServicioService,
+    listar_auditoria_documental,
 )
 from src.repository.servicio_repo import (
     factura_servicio_repo,
@@ -47,17 +47,13 @@ from src.dto.servicio_dto import (
     FacturaServicioCreate,
     FacturaServicioRead,
     FacturaServicioUpdate,
-    PagoFacturaServicioCreate,
-    PagoFacturaServicioRead,
     PersonaLiquidacionCreateInput,
     PersonaLiquidacionRead,
     ItemFacturaServicioRead,
     FacturaServicioWithItems,
     PersonaLiquidacionUpdateInput,
     PersonaLiquidacionConfirmar,
-    FacturaPagoValidacion,
     PersonaLiquidacionValidacion,
-    PagoDetalleRead,
     CertificacionCreate,
     CertificacionRead,
     CertificacionUpdate,
@@ -67,6 +63,7 @@ from src.dto.servicio_dto import (
     ItemOfertaRead,
     OfertaWithItems,
     ConfirmarOfertaRequest,
+    AuditoriaDocumentalRead,
 )
 from src.utils import _get_denominacion_from_token
 
@@ -341,6 +338,27 @@ async def create_etapa(data: EtapaCreate, db: AsyncSession = Depends(get_session
     return await EtapaService.create(db, data)
 
 
+@etapas_router.post("/{id}/concluir-trabajo", response_model=EtapaRead)
+async def concluir_trabajo_etapa(
+    id: int,
+    motivo: str = Query(..., min_length=1),
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    try:
+        usuario = await verify_auth(authorization, db)
+        result = await EtapaService.concluir_trabajo(
+            db, id, motivo=motivo, id_usuario=usuario["id_usuario"]
+        )
+    except HTTPException:
+        raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not result:
+        raise HTTPException(status_code=404, detail="Etapa no encontrada")
+    return result
+
+
 @etapas_router.put("/{id}", response_model=EtapaRead)
 async def update_etapa(
     id: int, data: EtapaUpdate, db: AsyncSession = Depends(get_session)
@@ -555,39 +573,48 @@ async def get_facturas_by_etapa(etapa_id: int, db: AsyncSession = Depends(get_se
     return await FacturaServicioService.get_by_etapa(db, etapa_id)
 
 
-@facturas_servicio_router.get(
-    "/etapa/{etapa_id}/validar-pago", response_model=FacturaPagoValidacion
-)
-async def validar_pago_factura_etapa(
-    etapa_id: int, db: AsyncSession = Depends(get_session)
-):
-    return await FacturaServicioService.validar_pago_etapa(db, etapa_id)
-
-
 @facturas_servicio_router.post("", response_model=FacturaServicioRead, status_code=201)
 async def create_factura_servicio(
     data: FacturaServicioCreate,
     db: AsyncSession = Depends(get_session),
     authorization: Optional[str] = Header(None),
 ):
+    usuario = await verify_auth(authorization, db)
     denominacion = await _get_denominacion_from_token(authorization)
-    return await FacturaServicioService.create(db, data, denominacion=denominacion)
+    try:
+        return await FacturaServicioService.create(
+            db, data, denominacion=denominacion, id_usuario=usuario["id_usuario"]
+        )
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @facturas_servicio_router.put("/{id}", response_model=FacturaServicioRead)
 async def update_factura_servicio(
-    id: int, data: FacturaServicioUpdate, db: AsyncSession = Depends(get_session)
+    id: int, data: FacturaServicioUpdate, db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
 ):
-    result = await FacturaServicioService.update(db, id, data)
+    usuario = await verify_auth(authorization, db)
+    try:
+        result = await FacturaServicioService.update(db, id, data, id_usuario=usuario["id_usuario"])
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     if not result:
         raise HTTPException(status_code=404, detail="Factura no encontrada")
     return result
 
 
 @facturas_servicio_router.delete("/{id}", status_code=204)
-async def delete_factura_servicio(id: int, db: AsyncSession = Depends(get_session)):
-    if not await FacturaServicioService.delete(db, id):
-        raise HTTPException(status_code=404, detail="Factura no encontrada")
+async def delete_factura_servicio(
+    id: int, db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    usuario = await verify_auth(authorization, db)
+    try:
+        if not await FacturaServicioService.delete(db, id, id_usuario=usuario["id_usuario"]):
+            raise HTTPException(status_code=404, detail="Factura no encontrada")
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=409, detail=str(e))
 
 
 @facturas_servicio_router.get(
@@ -613,10 +640,18 @@ async def get_factura_servicio_with_items(
     "/{id}/aprobar", response_model=FacturaServicioRead
 )
 async def aprobar_factura_servicio(
-    id: int, db: AsyncSession = Depends(get_session)
+    id: int,
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
 ):
     try:
-        result = await FacturaServicioService.aprobar_prefactura(db, id)
+        usuario = await verify_auth(authorization, db)
+        denominacion = await _get_denominacion_from_token(authorization)
+        result = await FacturaServicioService.aprobar_prefactura(
+            db, id, denominacion=denominacion, id_usuario=usuario["id_usuario"]
+        )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not result:
@@ -630,6 +665,20 @@ async def aprobar_factura_servicio(
 ofertas_router = APIRouter(
     prefix="/ofertas", tags=["ofertas"], redirect_slashes=False
 )
+
+
+@ofertas_router.get(
+    "/auditoria/{entidad_tipo}/{entidad_id}",
+    response_model=List[AuditoriaDocumentalRead],
+)
+async def obtener_auditoria_documental(
+    entidad_tipo: str,
+    entidad_id: int,
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    await verify_auth(authorization, db)
+    return await listar_auditoria_documental(db, entidad_tipo, entidad_id)
 
 
 @ofertas_router.get("", response_model=List[OfertaRead])
@@ -665,19 +714,26 @@ async def create_oferta(
     db: AsyncSession = Depends(get_session),
     authorization: Optional[str] = Header(None),
 ):
+    usuario = await verify_auth(authorization, db)
     denominacion = await _get_denominacion_from_token(authorization)
     try:
-        return await OfertaServicioService.create(db, data, denominacion=denominacion)
+        return await OfertaServicioService.create(
+            db, data, denominacion=denominacion, id_usuario=usuario["id_usuario"]
+        )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @ofertas_router.put("/{id}", response_model=OfertaRead)
 async def update_oferta(
-    id: int, data: OfertaUpdate, db: AsyncSession = Depends(get_session)
+    id: int, data: OfertaUpdate, db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
 ):
     try:
-        result = await OfertaServicioService.update(db, id, data)
+        usuario = await verify_auth(authorization, db)
+        result = await OfertaServicioService.update(db, id, data, id_usuario=usuario["id_usuario"])
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not result:
@@ -686,9 +742,16 @@ async def update_oferta(
 
 
 @ofertas_router.delete("/{id}", status_code=204)
-async def delete_oferta(id: int, db: AsyncSession = Depends(get_session)):
-    if not await OfertaServicioService.delete(db, id):
-        raise HTTPException(status_code=404, detail="Oferta no encontrada")
+async def delete_oferta(
+    id: int, db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    usuario = await verify_auth(authorization, db)
+    try:
+        if not await OfertaServicioService.delete(db, id, id_usuario=usuario["id_usuario"]):
+            raise HTTPException(status_code=404, detail="Oferta no encontrada")
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=409, detail=str(e))
 
 
 @ofertas_router.get("/{id}/items", response_model=List[ItemOfertaRead])
@@ -704,6 +767,69 @@ async def get_oferta_with_items(id: int, db: AsyncSession = Depends(get_session)
     return result
 
 
+@ofertas_router.post("/{id}/rechazar", response_model=OfertaRead)
+async def rechazar_oferta(
+    id: int,
+    motivo: str = Query(..., min_length=1),
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    try:
+        usuario = await verify_auth(authorization, db)
+        result = await OfertaServicioService.rechazar(
+            db, id, motivo=motivo, id_usuario=usuario["id_usuario"]
+        )
+    except HTTPException:
+        raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not result:
+        raise HTTPException(status_code=404, detail="Oferta no encontrada")
+    return result
+
+
+@ofertas_router.post("/{id}/nueva-version", response_model=OfertaRead)
+async def crear_nueva_version_oferta(
+    id: int,
+    data: OfertaUpdate,
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    try:
+        usuario = await verify_auth(authorization, db)
+        result = await OfertaServicioService.crear_nueva_version(
+            db, id, data, id_usuario=usuario["id_usuario"]
+        )
+    except HTTPException:
+        raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not result:
+        raise HTTPException(status_code=404, detail="Oferta no encontrada")
+    return result
+
+
+@ofertas_router.post("/{id}/aceptar", response_model=OfertaRead)
+async def aceptar_oferta(
+    id: int,
+    motivo: Optional[str] = Query(default=None),
+    db: AsyncSession = Depends(get_session),
+    authorization: Optional[str] = Header(None),
+):
+    try:
+        usuario = await verify_auth(authorization, db)
+        result = await OfertaServicioService.aceptar(
+            db, id, id_usuario=usuario["id_usuario"], motivo=motivo
+        )
+    except HTTPException:
+        raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not result:
+        raise HTTPException(status_code=404, detail="Oferta no encontrada")
+    return result
+
+
 @ofertas_router.post("/{id}/confirmar", response_model=FacturaServicioRead)
 async def confirmar_oferta(
     id: int,
@@ -711,71 +837,18 @@ async def confirmar_oferta(
     db: AsyncSession = Depends(get_session),
     authorization: Optional[str] = Header(None),
 ):
+    usuario = await verify_auth(authorization, db)
     denominacion = await _get_denominacion_from_token(authorization)
     tipo = (body.tipo or "FACTURA").upper()
     if tipo not in ("FACTURA", "PREFACTURA"):
         raise HTTPException(status_code=400, detail="tipo debe ser FACTURA o PREFACTURA")
     try:
-        result = await OfertaServicioService.confirmar(db, id, denominacion=denominacion, tipo=tipo)
+        result = await OfertaServicioService.confirmar(db, id, denominacion=denominacion, tipo=tipo, id_usuario=usuario["id_usuario"])
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not result:
         raise HTTPException(status_code=404, detail="Oferta no encontrada")
     return result
-
-
-# ==========================================
-# PAGOS FACTURA SERVICIO
-# ==========================================
-pagos_factura_servicio_router = APIRouter(
-    prefix="/pagos-factura-servicio",
-    tags=["pagos-factura-servicio"],
-    redirect_slashes=False,
-)
-
-
-@pagos_factura_servicio_router.get(
-    "/factura/{factura_id}", response_model=List[PagoFacturaServicioRead]
-)
-async def get_pagos_by_factura(
-    factura_id: int, db: AsyncSession = Depends(get_session)
-):
-    return await PagoFacturaServicioService.get_by_factura(db, factura_id)
-
-
-@pagos_factura_servicio_router.post(
-    "", response_model=PagoFacturaServicioRead, status_code=201
-)
-async def create_pago_factura(
-    data: PagoFacturaServicioCreate, db: AsyncSession = Depends(get_session)
-):
-    return await PagoFacturaServicioService.create(db, data)
-
-
-@pagos_factura_servicio_router.delete("/{id}", status_code=204)
-async def delete_pago_factura(
-    id: int,
-    db: AsyncSession = Depends(get_session),
-    authorization: Optional[str] = Header(None),
-):
-    try:
-        await verify_auth(authorization, db)
-        if not await PagoFacturaServicioService.delete(db, id):
-            raise HTTPException(status_code=404, detail="Pago no encontrado")
-    except HTTPException:
-        raise
-    except BusinessLogicError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail="No se puede eliminar: el pago tiene liquidaciones de persona asociadas",
-        )
-    except Exception:
-        await db.rollback()
-        logger.error("Error interno al eliminar", exc_info=True)
-        raise HTTPException(status_code=500, detail="Error interno del servidor")
 
 
 # ==========================================
@@ -795,17 +868,6 @@ async def get_liquidaciones(
 ):
     response.headers["X-Total-Count"] = str(await persona_liquidacion_repo.count(db))
     return await PersonaLiquidacionService.get_all(db, skip, limit)
-
-
-@persona_liquidacion_router.get(
-    "/pagos/etapa/{id_etapa}",
-    response_model=List[PagoDetalleRead],
-)
-async def get_pagos_disponibles_etapa(
-    id_etapa: int, db: AsyncSession = Depends(get_session)
-):
-    """Obtiene los pagos disponibles de una etapa para liquidar."""
-    return await PersonaLiquidacionService.get_pagos_disponibles_etapa(db, id_etapa)
 
 
 @persona_liquidacion_router.get(
@@ -834,7 +896,7 @@ async def validar_liquidar_persona(
     id_moneda: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_session),
 ):
-    """Valida si se puede liquidar a una persona en una etapa (verifica que la factura esté pagada)."""
+    """Valida el derecho pendiente y los cobros aplicados a facturas de la etapa."""
     return await PersonaLiquidacionService.validar_liquidar(
         db, id_etapa, id_persona, id_moneda
     )
@@ -881,7 +943,11 @@ async def create_liquidacion(
     authorization: Optional[str] = Header(None),
 ):
     denominacion = await _get_denominacion_from_token(authorization)
-    return await PersonaLiquidacionService.create(db, data, denominacion=denominacion)
+    try:
+        return await PersonaLiquidacionService.create(db, data, denominacion=denominacion)
+    except (ValueError, BusinessLogicError) as e:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @persona_liquidacion_router.put("/{id}", response_model=PersonaLiquidacionRead)
@@ -890,7 +956,11 @@ async def update_liquidacion(
     data: PersonaLiquidacionUpdateInput,
     db: AsyncSession = Depends(get_session),
 ):
-    result = await PersonaLiquidacionService.update(db, id, data)
+    try:
+        result = await PersonaLiquidacionService.update(db, id, data)
+    except (ValueError, BusinessLogicError) as e:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
     if not result:
         raise HTTPException(status_code=404, detail="Liquidación no encontrada")
     return result
@@ -910,9 +980,11 @@ async def confirmar_liquidacion(
         if not result:
             raise HTTPException(status_code=404, detail="Liquidación no encontrada")
         return result
-    except ValueError as e:
+    except (ValueError, BusinessLogicError) as e:
+        await db.rollback()
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
+        await db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 
 

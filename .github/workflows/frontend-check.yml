@@ -6,7 +6,7 @@ on:
       - "frontend/**"
       - ".github/workflows/frontend-check.yml"
   push:
-    branches: [dev, fix/grupos-modulos-headbar]
+    branches: [dev, fix/grupos-modulos-headbar, pre-contabilidad]
     paths:
       - "frontend/**"
       - ".github/workflows/frontend-check.yml"

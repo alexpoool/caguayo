@@ -1,0 +1,83 @@
+name: Facturación documental - PostgreSQL aislado
+
+on:
+  push:
+    branches: [pre-contabilidad]
+    paths:
+      - "backend/**"
+      - ".github/workflows/facturacion-documental-postgres.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: facturacion-documental-postgres-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-migrations:
+    name: Migraciones y pruebas documentales en PostgreSQL desechable
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: caguayo_documental_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d caguayo_documental_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/caguayo_documental_test
+      AUTH_DATABASE: caguayo_documental_test
+      SECRET_KEY: ci-only-not-for-production
+      ENVIRONMENT: test
+      KAFKA_ENABLED: "false"
+      CAGUAYO_FORCE_ALEMBIC_MIGRATIONS: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run the complete Alembic chain from an empty database
+        run: uv run alembic upgrade heads
+
+      - name: Verify Alembic has one final head
+        run: |
+          uv run alembic heads
+          test "$(uv run alembic heads | wc -l)" -eq 1
+
+      - name: Check Python syntax and focused lint
+        run: |
+          uv run python -m compileall -q src/services/servicio_service.py src/services/pago_service.py src/models/facturacion_documental.py tests/test_facturacion_documental_models.py tests/test_facturacion_documental_postgres.py
+          uv run ruff check src/services/servicio_service.py src/services/pago_service.py src/models/facturacion_documental.py tests/test_facturacion_documental_models.py tests/test_facturacion_documental_postgres.py
+
+      - name: Run documentary model and PostgreSQL migration tests
+        run: uv run pytest -q tests/test_facturacion_documental_models.py tests/test_facturacion_documental_postgres.py --junitxml=../facturacion-documental-postgres.xml
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: facturacion-documental-postgres
+          path: facturacion-documental-postgres.xml
+          if-no-files-found: warn
+          retention-days: 14

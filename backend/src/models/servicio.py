@@ -2,7 +2,7 @@ from typing import Optional, List
 from datetime import date
 from decimal import Decimal
 from sqlmodel import Field, SQLModel, Relationship
-from sqlalchemy import Column, ForeignKey, Index
+from sqlalchemy import Column, ForeignKey, Index, UniqueConstraint, text
 
 
 class Servicio(SQLModel, table=True):
@@ -80,6 +80,7 @@ class Etapa(SQLModel, table=True):
     valor: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     pagada: bool = Field(default=False)
+    trabajo_concluido: bool = Field(default=False)
     tipo_etapa: Optional[str] = Field(default="TAREAS", max_length=20)
 
     proyecto: "ProyectoServicio" = Relationship(back_populates="etapas")
@@ -172,6 +173,10 @@ class PersonaEtapa(SQLModel, table=True):
 
 class FacturaServicio(SQLModel, table=True):
     __tablename__ = "factura_servicio"
+    __table_args__ = (
+        UniqueConstraint("id_prefactura_origen", name="uq_factura_servicio_prefactura_origen"),
+        Index("uq_factura_servicio_oferta_emitida", "id_oferta", unique=True, postgresql_where=text("id_oferta IS NOT NULL")),
+    )
 
     id_factura_servicio: Optional[int] = Field(
         default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
@@ -180,6 +185,9 @@ class FacturaServicio(SQLModel, table=True):
     id_certificacion: Optional[int] = Field(
         default=None, foreign_key="certificacion.id_certificacion"
     )
+    id_oferta: Optional[int] = Field(default=None, foreign_key="oferta.id_oferta")
+    id_oferta_version: Optional[int] = Field(default=None, foreign_key="oferta_version.id_oferta_version")
+    id_prefactura_origen: Optional[int] = Field(default=None, foreign_key="factura_servicio.id_factura_servicio")
     alcance: Optional[str] = Field(default=None, max_length=20)
     codigo_factura: Optional[str] = Field(default=None, max_length=50)
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
@@ -195,9 +203,6 @@ class FacturaServicio(SQLModel, table=True):
 
     etapa: "Etapa" = Relationship(back_populates="facturas")
     certificacion: Optional["Certificacion"] = Relationship(back_populates="facturas")
-    pagos: List["PagoFacturaServicio"] = Relationship(
-        back_populates="factura", sa_relationship_kwargs={"lazy": "selectin"}
-    )
     items: List["ItemFacturaServicio"] = Relationship(
         back_populates="factura", sa_relationship_kwargs={"lazy": "selectin"}
     )
@@ -228,27 +233,6 @@ class Oferta(SQLModel, table=True):
     certificacion: Optional["Certificacion"] = Relationship(back_populates="ofertas")
     items: List["ItemOferta"] = Relationship(
         back_populates="oferta", sa_relationship_kwargs={"lazy": "selectin"}
-    )
-
-
-class PagoFacturaServicio(SQLModel, table=True):
-    __tablename__ = "pago_factura_servicio"
-
-    id_pago_factura_servicio: Optional[int] = Field(
-        default=None, primary_key=True, sa_column_kwargs={"autoincrement": True}
-    )
-    id_factura_servicio: Optional[int] = Field(
-        default=None, foreign_key="factura_servicio.id_factura_servicio"
-    )
-    monto: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
-    monto_disponible: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
-    id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
-    fecha: Optional[date] = None
-    doc_traza: Optional[str] = Field(default=None, max_length=100)
-
-    factura: "FacturaServicio" = Relationship(back_populates="pagos")
-    liquidaciones: List["PersonaLiquidacion"] = Relationship(
-        back_populates="pago", sa_relationship_kwargs={"lazy": "selectin"}
     )
 
 
@@ -284,11 +268,6 @@ class PersonaLiquidacion(SQLModel, table=True):
     gasto_empresa: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     observacion: Optional[str] = None
     confirmado: bool = Field(default=False)
-    id_pago: Optional[int] = Field(
-        default=None, foreign_key="pago_factura_servicio.id_pago_factura_servicio"
-    )
-
-    pago: Optional["PagoFacturaServicio"] = Relationship(back_populates="liquidaciones")
 
 
 class Certificacion(SQLModel, table=True):
@@ -349,12 +328,14 @@ class ItemFacturaServicio(SQLModel, table=True):
             nullable=False,
         )
     )
-    id_tarea_etapa: int = Field(
+    id_tarea_etapa: Optional[int] = Field(
+        default=None,
         sa_column=Column(
-            ForeignKey("tareas_etapa.id_tarea_etapa", ondelete="CASCADE"),
-            nullable=False,
-        )
+            ForeignKey("tareas_etapa.id_tarea_etapa", ondelete="SET NULL"),
+            nullable=True,
+        ),
     )
+    id_tarea_etapa_origen: Optional[int] = Field(default=None)
     codigo_extendido: Optional[str] = Field(default=None, max_length=100)
     concepto: Optional[str] = None
     unidad_medida: Optional[str] = Field(default=None, max_length=20)
@@ -382,12 +363,14 @@ class ItemOferta(SQLModel, table=True):
             ForeignKey("oferta.id_oferta", ondelete="CASCADE"), nullable=False
         )
     )
-    id_tarea_etapa: int = Field(
+    id_tarea_etapa: Optional[int] = Field(
+        default=None,
         sa_column=Column(
-            ForeignKey("tareas_etapa.id_tarea_etapa", ondelete="CASCADE"),
-            nullable=False,
-        )
+            ForeignKey("tareas_etapa.id_tarea_etapa", ondelete="SET NULL"),
+            nullable=True,
+        ),
     )
+    id_tarea_etapa_origen: Optional[int] = Field(default=None)
     codigo_extendido: Optional[str] = Field(default=None, max_length=100)
     concepto: Optional[str] = None
     unidad_medida: Optional[str] = Field(default=None, max_length=20)

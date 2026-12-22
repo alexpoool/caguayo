@@ -1,5 +1,5 @@
 from typing import Optional, List
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from sqlmodel import SQLModel, Field
 from pydantic import field_validator, model_validator
@@ -8,7 +8,7 @@ from src.core.rounding import round_to_two_decimals
 
 BUSINESS_DECIMAL_FIELDS = {
     "precio", "valor", "cantidad", "precio_ajustado", "cobro", "por_cobrar",
-    "importe", "pagado", "monto", "monto_disponible", "porcentaje_agencia",
+    "importe", "pagado", "monto", "porcentaje_agencia",
     "importe_agencia", "porciento_gestion", "caguayo_monto", "porciento_empresa", "devengado",
     "tributario", "tributario_monto", "comision_bancaria", "neto_pagar",
     "gasto_empresa", "a_cobrar", "impuesto_venta_onat", "ajuste_porciento",
@@ -153,6 +153,7 @@ class EtapaCreate(EtapaBase):
 class EtapaRead(EtapaBase):
     id_etapa: int
     id_proyecto_servicio: int
+    trabajo_concluido: bool = False
 
 
 class EtapaUpdate(BusinessDecimalDTO):
@@ -241,13 +242,15 @@ class PersonaEtapaUpdate(BusinessDecimalDTO):
 class FacturaServicioBase(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     id_certificacion: Optional[int] = None
+    id_oferta: Optional[int] = None
+    id_oferta_version: Optional[int] = None
+    id_prefactura_origen: Optional[int] = None
     alcance: Optional[str] = None
     codigo_factura: Optional[str] = None
     id_moneda: Optional[int] = None
     fecha: Optional[date] = None
     descripcion: Optional[str] = None
     importe: Decimal = Decimal("0.00")
-    pagado: Decimal = Decimal("0.00")
     observaciones: Optional[str] = None
     cuenta_factura: Optional[str] = None
     id_usuario: Optional[int] = None
@@ -264,6 +267,7 @@ class FacturaServicioCreate(FacturaServicioBase):
 
 class FacturaServicioRead(FacturaServicioBase):
     id_factura_servicio: int
+    pagado: Decimal = Decimal("0.00")
 
 
 class FacturaServicioUpdate(BusinessDecimalDTO):
@@ -274,7 +278,6 @@ class FacturaServicioUpdate(BusinessDecimalDTO):
     fecha: Optional[date] = None
     descripcion: Optional[str] = None
     importe: Optional[Decimal] = None
-    pagado: Optional[Decimal] = None
     observaciones: Optional[str] = None
     cuenta_factura: Optional[str] = None
     id_usuario: Optional[int] = None
@@ -291,7 +294,8 @@ class FacturaServicioUpdate(BusinessDecimalDTO):
 # ==========================================
 class ItemFacturaServicioBase(BusinessDecimalDTO):
     id_factura_servicio: int
-    id_tarea_etapa: int
+    id_tarea_etapa: Optional[int] = None
+    id_tarea_etapa_origen: Optional[int] = None
     codigo_extendido: Optional[str] = None
     concepto: Optional[str] = None
     unidad_medida: Optional[str] = None
@@ -317,6 +321,18 @@ class FacturaServicioWithItems(FacturaServicioRead):
 # ==========================================
 # OFERTA SERVICIO
 # ==========================================
+class AuditoriaDocumentalRead(SQLModel):
+    id_auditoria: int
+    entidad_tipo: str
+    entidad_id: int
+    evento: str
+    id_usuario: Optional[int] = None
+    motivo: Optional[str] = None
+    valores_anteriores: Optional[dict] = None
+    valores_nuevos: Optional[dict] = None
+    creado_en: datetime
+
+
 class OfertaBase(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     id_certificacion: Optional[int] = None
@@ -341,10 +357,14 @@ class OfertaCreate(OfertaBase):
 
 class OfertaRead(OfertaBase):
     id_oferta: int
+    documento_emitido: bool = False
+    id_factura_servicio_emitida: Optional[int] = None
 
 
 class OfertaUpdate(BusinessDecimalDTO):
+    motivo: Optional[str] = None
     id_etapa: Optional[int] = None
+    id_certificacion: Optional[int] = None
     alcance: Optional[str] = None
     codigo_oferta: Optional[str] = None
     id_moneda: Optional[int] = None
@@ -363,7 +383,8 @@ class OfertaUpdate(BusinessDecimalDTO):
 
 class ItemOfertaBase(BusinessDecimalDTO):
     id_oferta: int
-    id_tarea_etapa: int
+    id_tarea_etapa: Optional[int] = None
+    id_tarea_etapa_origen: Optional[int] = None
     codigo_extendido: Optional[str] = None
     concepto: Optional[str] = None
     unidad_medida: Optional[str] = None
@@ -388,26 +409,6 @@ class OfertaWithItems(OfertaRead):
 
 class ConfirmarOfertaRequest(BusinessDecimalDTO):
     tipo: Optional[str] = "FACTURA"
-
-
-# ==========================================
-# PAGO FACTURA SERVICIO
-# ==========================================
-class PagoFacturaServicioBase(BusinessDecimalDTO):
-    monto: Decimal = Decimal("0.00")
-    monto_disponible: Decimal = Decimal("0.00")
-    id_moneda: Optional[int] = None
-    fecha: Optional[date] = None
-    doc_traza: Optional[str] = None
-
-
-class PagoFacturaServicioCreate(PagoFacturaServicioBase):
-    id_factura_servicio: int
-
-
-class PagoFacturaServicioRead(PagoFacturaServicioBase):
-    id_pago_factura_servicio: int
-    id_factura_servicio: Optional[int] = None
 
 
 # ==========================================
@@ -440,14 +441,12 @@ class PersonaLiquidacionBase(BusinessDecimalDTO):
     gasto_empresa: Decimal = Decimal("0.00")
     observacion: Optional[str] = None
     confirmado: bool = False
-    id_pago: Optional[int] = None
 
 
 class PersonaLiquidacionCreateInput(BusinessDecimalDTO):
     numero: Optional[str] = None
     id_etapa: int = Field(gt=0)
     id_persona: int = Field(gt=0)
-    id_pago: Optional[int] = None
     importe: Optional[Decimal] = Field(default=None, ge=0)
     fecha_emision: date
     fecha_liquidacion: Optional[date] = None
@@ -499,7 +498,6 @@ class PersonaLiquidacionCreate(PersonaLiquidacionBase):
 class PersonaLiquidacionUpdateInput(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     id_persona: Optional[int] = None
-    id_pago: Optional[int] = None
     importe: Optional[float] = None
     fecha_emision: Optional[date] = None
     fecha_liquidacion: Optional[date] = None
@@ -523,7 +521,6 @@ class PersonaLiquidacionRead(PersonaLiquidacionBase):
 class PersonaLiquidacionUpdate(BusinessDecimalDTO):
     id_etapa: Optional[int] = None
     id_persona: Optional[int] = None
-    id_pago: Optional[int] = None
     fecha_emision: Optional[date] = None
     fecha_liquidacion: Optional[date] = None
     descripcion: Optional[str] = None
@@ -560,34 +557,10 @@ class PersonaLiquidacionConfirmar(BusinessDecimalDTO):
     factura: Optional[str] = Field(default=None, max_length=100)
 
 
-# ==========================================
-# VALIDACION PAGO FACTURA PARA LIQUIDACION
-# ==========================================
-class PagoDetalleRead(BusinessDecimalDTO):
-    id_pago_factura_servicio: int
-    monto: Decimal
-    monto_disponible: Decimal = Decimal("0.00")
-    id_moneda: Optional[int] = None
-    fecha: Optional[date] = None
-    doc_traza: Optional[str] = None
-    codigo_factura: Optional[str] = None
-
-
-class FacturaPagoValidacion(BusinessDecimalDTO):
-    id_factura_servicio: Optional[int] = None
-    codigo_factura: Optional[str] = None
-    importe: Decimal = Decimal("0.00")
-    pagado: Decimal = Decimal("0.00")
-    saldo: Decimal = Decimal("0.00")
-    esta_pagada: bool = False
-    pagos: List[PagoDetalleRead] = []
-
-
-class PersonaLiquidacionValidacion(BusinessDecimalDTO):
+class PersonaLiquidacionValidacion(SQLModel):
     puede_liquidar: bool
     id_etapa: int
     id_persona: int
-    factura: Optional[FacturaPagoValidacion] = None
     mensaje: Optional[str] = None
 
 

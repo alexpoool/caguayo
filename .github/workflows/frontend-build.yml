@@ -2,7 +2,7 @@ name: Frontend build
 
 on:
   pull_request:
-    branches: [dev]
+    branches: [dev, pre-contabilidad]
     paths:
       - "frontend/**"
       - ".github/workflows/frontend-build.yml"

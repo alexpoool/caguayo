@@ -1,50 +1,31 @@
-from sqlmodel import select
-from sqlmodel.ext.asyncio.session import AsyncSession
-from typing import List
-from decimal import Decimal
-from src.models.pago import Pago
-from src.dto.pago_dto import PagoCreate, PagoUpdate
-from src.repository.base import CRUDBase
+from typing import List, Optional
+from sqlalchemy import select, func
+from sqlalchemy.ext.asyncio import AsyncSession
+from src.models.pago import Pago, FacturaCobro, DistribucionPago
 
 
-class PagoRepository(CRUDBase[Pago, PagoCreate, PagoUpdate]):
-    async def get_by_factura(self, db: AsyncSession, id_factura: int) -> List[Pago]:
-        statement = (
-            select(Pago)
-            .where(Pago.id_factura == id_factura)
-            .order_by(Pago.fecha.desc(), Pago.id_pago.desc())
-        )
-        results = await db.exec(statement)
-        return results.all()
+class PagoRepository:
+    async def get(self, db: AsyncSession, id_pago: int, lock: bool = False) -> Optional[Pago]:
+        stmt = select(Pago).where(Pago.id_pago == id_pago)
+        if lock:
+            stmt = stmt.with_for_update()
+        return (await db.execute(stmt)).scalar_one_or_none()
 
-    async def get_total_pagado(self, db: AsyncSession, id_factura: int) -> Decimal:
-        pagos = await self.get_by_factura(db, id_factura)
-        total = sum(p.monto for p in pagos)
-        return total
+    async def list(self, db: AsyncSession, id_cliente: Optional[int] = None) -> List[Pago]:
+        stmt = select(Pago).order_by(Pago.fecha.desc(), Pago.id_pago.desc())
+        if id_cliente is not None:
+            stmt = stmt.where(Pago.id_cliente == id_cliente)
+        return list((await db.execute(stmt)).scalars().all())
 
-    async def create_pago(self, db: AsyncSession, data: PagoCreate) -> Pago:
-        pago_dict = {
-            "id_factura": data.id_factura,
-            "fecha": data.fecha,
-            "monto": data.monto or Decimal("0.00"),
-            "id_moneda": data.id_moneda,
-            "tipo_pago": data.tipo_pago,
-            "referencia": data.referencia,
-            "observaciones": data.observaciones,
-        }
-        pago = Pago(**pago_dict)
-        db.add(pago)
-        await db.commit()
-        await db.refresh(pago)
-        return pago
+    async def get_factura_cobro(self, db: AsyncSession, id_factura_cobro: int, lock: bool = False):
+        stmt = select(FacturaCobro).where(FacturaCobro.id_factura_cobro == id_factura_cobro)
+        if lock:
+            stmt = stmt.with_for_update()
+        return (await db.execute(stmt)).scalar_one_or_none()
 
-    async def delete_pago(self, db: AsyncSession, id_pago: int) -> bool:
-        pago = await db.get(Pago, id_pago)
-        if not pago:
-            return False
-        await db.delete(pago)
-        await db.commit()
-        return True
+    async def total_distribuido(self, db: AsyncSession, id_pago: int):
+        value = await db.scalar(select(func.coalesce(func.sum(DistribucionPago.monto_aplicado), 0)).where(DistribucionPago.id_pago == id_pago))
+        return value or 0
 
 
-pago_repo = PagoRepository(Pago)
+pago_repo = PagoRepository()

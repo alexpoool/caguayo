@@ -31,7 +31,6 @@ class Moneda(SQLModel, table=True):
         back_populates="moneda_venta_rel",
         sa_relationship_kwargs={"foreign_keys": "Productos.moneda_venta"},
     )
-    # Nuevas relaciones con movimientos
     movimientos_compra: List["Movimiento"] = Relationship(
         back_populates="moneda_compra_rel",
         sa_relationship_kwargs={"foreign_keys": "Movimiento.moneda_compra"},
@@ -50,3 +49,4 @@ class Moneda(SQLModel, table=True):
     items_venta_efectivo: List["ItemVentaEfectivo"] = Relationship(
         back_populates="moneda"
     )
+

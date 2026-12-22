@@ -3,6 +3,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database.connection import get_auth_session, get_session
@@ -20,11 +21,12 @@ def _paginate_preview(items, limit: Optional[int], offset: int):
     """Paginate only when a client explicitly requests it; preserve web defaults."""
     return items if limit is None else items[offset:offset + limit]
 
+
 async def get_current_user_required(
     authorization: Optional[str] = Header(None),
     db_auth: AsyncSession = Depends(get_auth_session),
 ) -> UsuarioInfo:
-    """Auth obligatoria para el reporte de creadores."""
+    """Auth obligatoria para las operaciones del módulo de proyectos."""
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=401, detail="Token de autenticación requerido"
@@ -36,6 +38,52 @@ async def get_current_user_required(
             status_code=401, detail="Token inválido o expirado"
         )
     return usuario
+
+
+async def get_current_user_required_proyectos(
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+) -> UsuarioInfo:
+    """Auth y grupo del usuario en la base de datos seleccionada."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=401, detail="Token de autenticación requerido"
+        )
+    token = authorization.replace("Bearer ", "")
+    usuario = await get_current_user(db, token)
+    if not usuario:
+        raise HTTPException(
+            status_code=401, detail="Token inválido o expirado"
+        )
+    return usuario
+
+
+async def _exigir_funcionalidad(
+    db: AsyncSession, usuario: UsuarioInfo, funcionalidad: str
+) -> None:
+    id_grupo = usuario.grupo.id_grupo if usuario.grupo else None
+    if id_grupo is None:
+        raise HTTPException(status_code=403, detail="El usuario no tiene grupo asignado.")
+    existe = (
+        await db.execute(
+            text(
+                """
+                SELECT 1
+                FROM grupo_funcionalidad AS gf
+                JOIN funcionalidad AS f
+                  ON f.id_funcionalidad = gf.id_funcionalidad
+                WHERE gf.id_grupo = :id_grupo
+                  AND f.nombre = :funcionalidad
+                """
+            ),
+            {"id_grupo": id_grupo, "funcionalidad": funcionalidad},
+        )
+    ).scalar_one_or_none()
+    if not existe:
+        raise HTTPException(
+            status_code=403,
+            detail="No tiene autorización para " + funcionalidad + ".",
+        )
 
 
 @router.get("/")

@@ -14,8 +14,7 @@ import type {
   Oferta,
   OfertaCreate,
   OfertaUpdate,
-  PagoFacturaServicio,
-  PagoFacturaServicioCreate,
+  AuditoriaDocumental,
   PersonaEtapa,
   PersonaEtapaCreate,
   PersonaEtapaUpdate,
@@ -78,8 +77,6 @@ export type {
   Oferta,
   OfertaCreate,
   OfertaUpdate,
-  PagoFacturaServicio,
-  PagoFacturaServicioCreate,
   PersonaEtapa,
   PersonaEtapaCreate,
   PersonaEtapaUpdate,
@@ -101,16 +98,6 @@ export type {
   TipoEntidad,
   Usuario,
 };
-
-export interface PagoDisponible {
-  id_pago_factura_servicio: number;
-  monto: number;
-  monto_disponible: number;
-  id_moneda?: number;
-  fecha: string;
-  doc_traza?: string;
-  codigo_factura?: string;
-}
 
 export interface ConfirmarLiquidacionInput {
   devengado?: number;
@@ -165,6 +152,7 @@ export interface ProyectosRepositorio {
   getEtapa(id: number): Promise<Etapa>;
   createEtapa(data: EtapaCreate): Promise<Etapa>;
   updateEtapa(id: number, data: EtapaUpdate): Promise<Etapa>;
+  concluirTrabajoEtapa(id: number, motivo: string): Promise<Etapa>;
   deleteEtapa(id: number): Promise<void>;
 
   getTareasByEtapa(etapaId: number): Promise<TareaEtapa[]>;
@@ -212,10 +200,10 @@ export interface ProyectosRepositorio {
     id: number,
     tipo?: 'FACTURA' | 'PREFACTURA',
   ): Promise<FacturaServicio>;
-
-  getPagosByFactura(facturaId: number): Promise<PagoFacturaServicio[]>;
-  createPago(data: PagoFacturaServicioCreate): Promise<PagoFacturaServicio>;
-  deletePago(id: number): Promise<void>;
+  aceptarOferta(id: number, motivo?: string): Promise<Oferta>;
+  crearNuevaVersionOferta(id: number, data: OfertaUpdate): Promise<Oferta>;
+  rechazarOferta(id: number, motivo: string): Promise<Oferta>;
+  obtenerAuditoriaDocumental(entidadTipo: string, entidadId: number): Promise<AuditoriaDocumental[]>;
 
   getCertificaciones(
     skip?: number,
@@ -253,11 +241,12 @@ export interface ProyectosRepositorio {
   validarLiquidar(
     idEtapa: number,
     idPersona: number,
+    idMoneda?: number,
   ): Promise<PersonaLiquidacionValidacion>;
-  getPagosDisponibles(idEtapa: number): Promise<PagoDisponible[]>;
   getDisponibleLiquidar(
     idEtapa: number,
     idPersona: number,
+    idMoneda?: number,
   ): Promise<{ disponible: number }>;
 
   getContratos(

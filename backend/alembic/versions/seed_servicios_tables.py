@@ -26,15 +26,35 @@ def upgrade() -> None:
     rp = conn.execute(sa.text("SELECT id_moneda FROM moneda ORDER BY id_moneda"))
     moneda_ids = [row[0] for row in rp.fetchall()]
 
-    rp = conn.execute(
+    # Esta revisión histórica carga datos de demostración, no datos necesarios
+    # para el esquema. En una instalación desde cero los catálogos todavía no
+    # están poblados (seed_generic_data se ejecuta más adelante). En ese caso,
+    # omitir las fixtures evita que la cadena dependa del orden de carga de
+    # catálogos o de nombres con distinta capitalización.
+    estado_row = conn.execute(
         sa.text(
-            "SELECT id_estado_contrato FROM estado_contrato WHERE nombre = 'Activo' LIMIT 1"
+            """
+            SELECT id_estado_contrato
+            FROM estado_contrato
+            WHERE lower(trim(nombre)) = 'activo'
+            ORDER BY id_estado_contrato
+            LIMIT 1
+            """
         )
-    )
-    estado_activo = rp.fetchone()[0]
+    ).fetchone()
+    tipo_row = conn.execute(
+        sa.text("SELECT id_tipo_contrato FROM tipo_contrato ORDER BY id_tipo_contrato LIMIT 1")
+    ).fetchone()
 
-    rp = conn.execute(sa.text("SELECT id_tipo_contrato FROM tipo_contrato LIMIT 1"))
-    tipo_contrato_default = rp.fetchone()[0]
+    if not moneda_ids or estado_row is None or tipo_row is None:
+        print(
+            "  ℹ️ Catálogos aún no inicializados; se omiten los datos "
+            "de demostración de servicios."
+        )
+        return
+
+    estado_activo = estado_row[0]
+    tipo_contrato_default = tipo_row[0]
 
     # ==========================================
     # 1. CREAR 5 NUEVOS CLIENTES + PERSONAS NATURALES

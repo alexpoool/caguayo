@@ -95,7 +95,7 @@ describe('crearCasosUsoVentas', () => {
     expect(repo.obtenerTiposContrato).toHaveBeenCalledOnce();
   });
 
-  it('delega suplementos, facturas y pagos', async () => {
+  it('delega suplementos y facturas', async () => {
     const repo = repoFalso();
     const casos = crearCasosUsoVentas(repo);
     const onTotal = vi.fn();
@@ -111,9 +111,6 @@ describe('crearCasosUsoVentas', () => {
     await casos.actualizarFactura(2, {} as never);
     await casos.eliminarFactura(2);
     await casos.aprobarFactura(2);
-    await casos.listarPagosFactura(2);
-    await casos.crearPago({} as never);
-    await casos.eliminarPago(5);
 
     expect(repo.listarSuplementos).toHaveBeenCalledWith(0, 50, onTotal, 'x');
     expect(repo.listarSuplementosPorContrato).toHaveBeenCalledWith(4, 0, 50, 'y');
@@ -121,8 +118,6 @@ describe('crearCasosUsoVentas', () => {
     expect(repo.listarFacturas).toHaveBeenCalledWith(0, 50, 'PREFACTURA');
     expect(repo.listarFacturasPorContrato).toHaveBeenCalledWith(4, 'FACTURA');
     expect(repo.aprobarFactura).toHaveBeenCalledWith(2);
-    expect(repo.listarPagosFactura).toHaveBeenCalledWith(2);
-    expect(repo.eliminarPago).toHaveBeenCalledWith(5);
   });
 
   it('delega ofertas, ventas efectivo y validaciones de stock', async () => {

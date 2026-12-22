@@ -82,10 +82,6 @@ import type {
   VentaEfectivoUpdate,
 } from '../types/contrato';
 import type {
-  Pago,
-  PagoCreate,
-} from '../types/pago';
-import type {
   Servicio, ServicioCreate, ServicioUpdate,
   ProyectoServicio, ProyectoServicioCreate, ProyectoServicioUpdate,
   Etapa, EtapaCreate, EtapaUpdate,
@@ -93,9 +89,8 @@ import type {
   PersonaEtapa, PersonaEtapaCreate,
   FacturaServicio, FacturaServicioCreate, FacturaServicioUpdate,
   ItemFacturaServicio,
-  Oferta, OfertaCreate, OfertaUpdate,
+  Oferta, OfertaCreate, OfertaUpdate, AuditoriaDocumental,
   ItemOferta,
-  PagoFacturaServicio, PagoFacturaServicioCreate,
   PersonaLiquidacion, PersonaLiquidacionCreate, PersonaLiquidacionUpdate,
   PersonaLiquidacionInput, PersonaLiquidacionInputUpdate,
   FacturaPagoValidacion, PersonaLiquidacionValidacion,
@@ -177,7 +172,7 @@ export const categoriasService = {
 export const clientesService = {
   async getClientes(
     skip = 0,
-    limit = 10000,
+    limit = 1000,
     tipoRelacion?: string,
     search?: string,
     onTotal?: (t: number | null) => void,
@@ -713,19 +708,7 @@ export const ofertasTiendaService = {
   }
 };
 
-export const pagosService = {
-  async getPagosByFactura(facturaId: number): Promise<Pago[]> {
-    return apiClient.get<Pago[]>(`/pagos/factura/${facturaId}`);
-  },
 
-  async createPago(data: PagoCreate): Promise<Pago> {
-    return apiClient.post<Pago>('/pagos', data);
-  },
-
-  async deletePago(id: number): Promise<void> {
-    return apiClient.delete<void>(`/pagos/${id}`);
-  }
-};
 
 export const serviciosProyectoService = {
   async getServicios(skip = 0, limit = 100, onTotal?: (t: number | null) => void, search?: string): Promise<Servicio[]> {
@@ -811,6 +794,9 @@ export const etapasProyectoService = {
   },
   async updateEtapa(id: number, data: EtapaUpdate): Promise<Etapa> {
     return apiClient.put<Etapa>(`/etapas/${id}`, data);
+  },
+  async concluirTrabajo(id: number, motivo: string): Promise<Etapa> {
+    return apiClient.post<Etapa>(`/etapas/${id}/concluir-trabajo?motivo=${encodeURIComponent(motivo)}`, {});
   },
   async deleteEtapa(id: number): Promise<void> {
     return apiClient.delete<void>(`/etapas/${id}`);
@@ -922,20 +908,23 @@ export const ofertasService = {
   },
   async confirmarOferta(id: number, tipo: 'FACTURA' | 'PREFACTURA' = 'FACTURA'): Promise<FacturaServicio> {
     return apiClient.post<FacturaServicio>(`/ofertas/${id}/confirmar`, { tipo });
+  },
+  async aceptarOferta(id: number, motivo?: string): Promise<Oferta> {
+    const query = motivo ? `?motivo=${encodeURIComponent(motivo)}` : '';
+    return apiClient.post<Oferta>(`/ofertas/${id}/aceptar${query}`, {});
+  },
+  async crearNuevaVersionOferta(id: number, data: OfertaUpdate): Promise<Oferta> {
+    return apiClient.post<Oferta>(`/ofertas/${id}/nueva-version`, data);
+  },
+  async rechazarOferta(id: number, motivo: string): Promise<Oferta> {
+    return apiClient.post<Oferta>(`/ofertas/${id}/rechazar?motivo=${encodeURIComponent(motivo)}`, {});
+  },
+  async obtenerAuditoriaDocumental(entidadTipo: string, entidadId: number): Promise<AuditoriaDocumental[]> {
+    return apiClient.get<AuditoriaDocumental[]>(`/ofertas/auditoria/${encodeURIComponent(entidadTipo)}/${entidadId}`);
   }
 };
 
-export const pagosFacturaServicioService = {
-  async getPagosByFactura(facturaId: number): Promise<PagoFacturaServicio[]> {
-    return apiClient.get<PagoFacturaServicio[]>(`/pagos-factura-servicio/factura/${facturaId}`);
-  },
-  async createPago(data: PagoFacturaServicioCreate): Promise<PagoFacturaServicio> {
-    return apiClient.post<PagoFacturaServicio>('/pagos-factura-servicio', data);
-  },
-  async deletePago(id: number): Promise<void> {
-    return apiClient.delete<void>(`/pagos-factura-servicio/${id}`);
-  }
-};
+
 
 import type { Certificacion, CertificacionCreate, CertificacionUpdate } from '../types/servicio';
 
@@ -989,8 +978,9 @@ export const personaLiquidacionService = {
   }): Promise<PersonaLiquidacion> {
     return apiClient.post<PersonaLiquidacion>(`/persona-liquidacion/${id}/confirmar`, data);
   },
-  async validarLiquidar(idEtapa: number, idPersona: number): Promise<PersonaLiquidacionValidacion> {
-    return apiClient.get<PersonaLiquidacionValidacion>(`/persona-liquidacion/validar/${idEtapa}/${idPersona}`);
+  async validarLiquidar(idEtapa: number, idPersona: number, idMoneda?: number): Promise<PersonaLiquidacionValidacion> {
+    const query = idMoneda ? `?id_moneda=${idMoneda}` : '';
+    return apiClient.get<PersonaLiquidacionValidacion>(`/persona-liquidacion/validar/${idEtapa}/${idPersona}${query}`);
   },
   async getLiquidacionesByEtapaPersona(idEtapa: number, idPersona: number): Promise<PersonaLiquidacion[]> {
     return apiClient.get<PersonaLiquidacion[]>(`/persona-liquidacion/etapa/${idEtapa}/persona/${idPersona}`);
@@ -998,19 +988,10 @@ export const personaLiquidacionService = {
   async getLiquidacionesByPersona(idPersona: number): Promise<PersonaLiquidacion[]> {
     return apiClient.get<PersonaLiquidacion[]>(`/persona-liquidacion/persona/${idPersona}`);
   },
-  async getPagosDisponibles(idEtapa: number): Promise<{
-    id_pago_factura_servicio: number;
-    monto: number;
-    monto_disponible: number;
-    id_moneda?: number;
-    fecha: string;
-    doc_traza?: string;
-    codigo_factura?: string;
-  }[]> {
-    return apiClient.get<any[]>(`/persona-liquidacion/pagos/etapa/${idEtapa}`);
-  },
-  async getDisponibleLiquidar(idEtapa: number, idPersona: number): Promise<{ disponible: number }> {
-    return apiClient.get<{ disponible: number }>(`/persona-liquidacion/disponible?id_etapa=${idEtapa}&id_persona=${idPersona}`);
+  async getDisponibleLiquidar(idEtapa: number, idPersona: number, idMoneda?: number): Promise<{ disponible: number }> {
+    const params = new URLSearchParams({ id_etapa: String(idEtapa), id_persona: String(idPersona) });
+    if (idMoneda) params.set('id_moneda', String(idMoneda));
+    return apiClient.get<{ disponible: number }>(`/persona-liquidacion/disponible?${params.toString()}`);
   }
 };
 
@@ -1311,8 +1292,6 @@ export type {
   FacturaServicio,
   FacturaServicioCreate,
   FacturaServicioUpdate,
-  PagoFacturaServicio,
-  PagoFacturaServicioCreate,
   PersonaLiquidacion,
   PersonaLiquidacionCreate,
   PersonaLiquidacionUpdate,

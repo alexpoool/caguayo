@@ -8,7 +8,6 @@ import {
   facturasService,
   monedaService,
   ofertasTiendaService,
-  pagosService,
   productosService,
   proyectosServicioService,
   suplementosService,
@@ -90,11 +89,6 @@ export const ventasApiRepositorio: VentasRepositorio = {
     facturasService.updateFactura(id, data),
   eliminarFactura: (id) => facturasService.deleteFactura(id),
   aprobarFactura: (id) => facturasService.aprobarFactura(id),
-
-  listarPagosFactura: (facturaId) =>
-    pagosService.getPagosByFactura(facturaId),
-  crearPago: (data) => pagosService.createPago(data),
-  eliminarPago: (id) => pagosService.deletePago(id),
 
   listarOfertas: (skip, limit, estado, onTotal) =>
     ofertasTiendaService.getOfertas(skip, limit, estado, onTotal),

@@ -50,7 +50,7 @@ class Movimiento(SQLModel, table=True):
     id_item_anexo: Optional[int] = Field(default=None)
     id_producto: int = Field(foreign_key="productos.id_producto")
     cantidad: Decimal = Field(decimal_places=2, max_digits=15)
-    fecha: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+    fecha: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     observacion: Optional[str] = None
     id_liquidacion: Optional[int] = Field(
         default=None, foreign_key="liquidacion.id_liquidacion"

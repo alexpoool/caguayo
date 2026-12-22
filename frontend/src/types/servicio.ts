@@ -86,6 +86,7 @@ export interface Etapa {
   valor: number;
   id_moneda?: number;
   pagada: boolean;
+  trabajo_concluido?: boolean;
   tipo_etapa?: 'TAREAS' | 'CERTIFICACIONES';
 }
 
@@ -240,8 +241,22 @@ export interface FacturaServicioUpdate {
   ajuste_valor?: number;
 }
 
+export interface AuditoriaDocumental {
+  id_auditoria: number;
+  entidad_tipo: string;
+  entidad_id: number;
+  evento: string;
+  id_usuario?: number | null;
+  motivo?: string | null;
+  valores_anteriores?: Record<string, unknown> | null;
+  valores_nuevos?: Record<string, unknown> | null;
+  creado_en: string;
+}
+
 export interface Oferta {
   id_oferta: number;
+  documento_emitido?: boolean;
+  id_factura_servicio_emitida?: number | null;
   id_etapa?: number;
   id_certificacion?: number;
   alcance?: string;
@@ -276,6 +291,7 @@ export interface OfertaCreate {
 }
 
 export interface OfertaUpdate {
+  motivo?: string;
   id_etapa?: number;
   id_certificacion?: number;
   alcance?: string;
@@ -297,7 +313,8 @@ export interface OfertaUpdate {
 export interface ItemOferta {
   id_item_oferta: number;
   id_oferta: number;
-  id_tarea_etapa: number;
+  id_tarea_etapa?: number | null;
+  id_tarea_etapa_origen?: number | null;
   codigo_extendido?: string;
   concepto?: string;
   unidad_medida?: string;
@@ -310,7 +327,8 @@ export interface ItemOferta {
 export interface ItemFacturaServicio {
   id_item_factura_servicio: number;
   id_factura_servicio: number;
-  id_tarea_etapa: number;
+  id_tarea_etapa?: number | null;
+  id_tarea_etapa_origen?: number | null;
   codigo_extendido?: string;
   concepto?: string;
   unidad_medida?: string;

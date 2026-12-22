@@ -906,6 +906,14 @@ class FacturaService:
     async def update(
         db: AsyncSession, id: int, data: FacturaUpdate
     ) -> FacturaReadWithDetails:
+        factura_actual = await factura_repo.get(db, id)
+        if not factura_actual:
+            return None
+        pagado_actual = factura_actual.pago_actual or Decimal("0")
+        if data.monto is not None and data.monto < pagado_actual:
+            raise BusinessLogicError("El importe de la factura no puede quedar por debajo de lo ya cobrado.")
+        if data.id_contrato is not None and data.id_contrato != factura_actual.id_contrato and pagado_actual > 0:
+            raise BusinessLogicError("No se puede cambiar el contrato de una factura con cobros aplicados.")
         data_dict = data.model_dump(exclude_none=True)
 
         if "items" in data_dict:

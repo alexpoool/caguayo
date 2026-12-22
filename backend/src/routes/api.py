@@ -39,7 +39,6 @@ from .servicios import (
     tareas_etapa_router,
     persona_etapa_router,
     facturas_servicio_router,
-    pagos_factura_servicio_router,
     persona_liquidacion_router,
     certificaciones_router,
     ofertas_router,
@@ -125,7 +124,6 @@ api_router.include_router(etapas_router)
 api_router.include_router(tareas_etapa_router)
 api_router.include_router(persona_etapa_router)
 api_router.include_router(facturas_servicio_router)
-api_router.include_router(pagos_factura_servicio_router)
 api_router.include_router(persona_liquidacion_router)
 api_router.include_router(certificaciones_router)
 api_router.include_router(ofertas_router)
@@ -196,7 +194,6 @@ async def api_info():
             "tareas_etapa": "/api/v1/tareas-etapa",
             "persona_etapa": "/api/v1/persona-etapa",
             "facturas_servicio": "/api/v1/facturas-servicio",
-            "pagos_factura_servicio": "/api/v1/pagos-factura-servicio",
             "persona_liquidacion": "/api/v1/persona-liquidacion",
             "ventas": "/api/v1/ventas",
             "compras": "/api/v1/compras",

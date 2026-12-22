@@ -9,7 +9,6 @@ import type {
   FiltrosProyectosServicio,
   OfertaCreate,
   OfertaUpdate,
-  PagoFacturaServicioCreate,
   PersonaEtapaCreate,
   PersonaEtapaUpdate,
   PersonaLiquidacionInput,
@@ -64,6 +63,8 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
     createEtapa: (data: EtapaCreate) => repositorio.createEtapa(data),
     updateEtapa: (id: number, data: EtapaUpdate) =>
       repositorio.updateEtapa(id, data),
+    concluirTrabajoEtapa: (id: number, motivo: string) =>
+      repositorio.concluirTrabajoEtapa(id, motivo),
     deleteEtapa: (id: number) => repositorio.deleteEtapa(id),
 
     getTareasByEtapa: (etapaId: number) =>
@@ -122,12 +123,14 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
       id: number,
       tipo: 'FACTURA' | 'PREFACTURA' = 'FACTURA',
     ) => repositorio.confirmarOferta(id, tipo),
-
-    getPagosByFactura: (facturaId: number) =>
-      repositorio.getPagosByFactura(facturaId),
-    createPago: (data: PagoFacturaServicioCreate) =>
-      repositorio.createPago(data),
-    deletePago: (id: number) => repositorio.deletePago(id),
+    aceptarOferta: (id: number, motivo?: string) =>
+      repositorio.aceptarOferta(id, motivo),
+    crearNuevaVersionOferta: (id: number, data: OfertaUpdate) =>
+      repositorio.crearNuevaVersionOferta(id, data),
+    rechazarOferta: (id: number, motivo: string) =>
+      repositorio.rechazarOferta(id, motivo),
+    obtenerAuditoriaDocumental: (entidadTipo: string, entidadId: number) =>
+      repositorio.obtenerAuditoriaDocumental(entidadTipo, entidadId),
 
     getCertificaciones: (
       skip = 0,
@@ -164,12 +167,10 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
       id: number,
       data: ConfirmarLiquidacionInput,
     ) => repositorio.confirmarLiquidacion(id, data),
-    validarLiquidar: (idEtapa: number, idPersona: number) =>
-      repositorio.validarLiquidar(idEtapa, idPersona),
-    getPagosDisponibles: (idEtapa: number) =>
-      repositorio.getPagosDisponibles(idEtapa),
-    getDisponibleLiquidar: (idEtapa: number, idPersona: number) =>
-      repositorio.getDisponibleLiquidar(idEtapa, idPersona),
+    validarLiquidar: (idEtapa: number, idPersona: number, idMoneda?: number) =>
+      repositorio.validarLiquidar(idEtapa, idPersona, idMoneda),
+    getDisponibleLiquidar: (idEtapa: number, idPersona: number, idMoneda?: number) =>
+      repositorio.getDisponibleLiquidar(idEtapa, idPersona, idMoneda),
 
     getContratos: (
       skip = 0,

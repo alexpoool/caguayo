@@ -91,85 +91,8 @@ def client():
         pass
 
 
-def pytest_sessionfinish(session, exitstatus):
-    """Borra los residuos de pruebas (fechas 2098 y empleados de prueba).
-
-    Varios tests crean datos en 2098 y limpian el empleado con `DELETE`, que
-    puede acabar en baja lógica. La FK en cascada no se dispara en ese caso,
-    así que estos registros quedarían en la BD real.
-    """
-    from sqlalchemy.engine import make_url
-    import psycopg2
-
-    try:
-        url = make_url(DATABASE_URL)
-        conn = psycopg2.connect(
-            host=url.host,
-            port=url.port or 5432,
-            user=url.username,
-            password=url.password,
-            dbname=url.database,
-        )
-        try:
-            with conn, conn.cursor() as cur:
-                # Los tests nombran sus empleados `Nombre<hash>` y Apellido<hash>.
-                # El supervisor apunta con NO ACTION: hay que soltarlo antes.
-                cur.execute(
-                    "UPDATE empleados SET supervisor = NULL "
-                    "WHERE supervisor IN ("
-                    "SELECT id FROM empleados "
-                    "WHERE nombre LIKE 'Nombre%' "
-                    "AND apellido LIKE 'Apellido%'"
-                    ")"
-                )
-                cur.execute(
-                    "DELETE FROM evaluaciones "
-                    "WHERE periodo LIKE '2098%' "
-                    "OR inicio_periodo >= DATE '2098-01-01'"
-                )
-                cur.execute(
-                    "DELETE FROM pago_x_resultado "
-                    "WHERE periodo_evaluacion_id IN ("
-                    "SELECT id_periodo_evaluacion FROM periodo_evaluaciones "
-                    "WHERE nombre LIKE '2098%'"
-                    ")"
-                )
-                cur.execute(
-                    "DELETE FROM periodo_evaluaciones WHERE nombre LIKE '2098%'"
-                )
-                cur.execute(
-                    "DELETE FROM objetivos "
-                    "WHERE periodo_inicio >= DATE '2098-01-01' "
-                    "OR periodo_fin >= DATE '2098-01-01'"
-                )
-                cur.execute(
-                    "DELETE FROM deducciones "
-                    "WHERE inicio_periodo >= DATE '2098-01-01' "
-                    "OR fin_periodo >= DATE '2098-01-01'"
-                )
-                cur.execute(
-                    "DELETE FROM bonificaciones "
-                    "WHERE inicio_periodo >= DATE '2098-01-01' "
-                    "OR fin_periodo >= DATE '2098-01-01'"
-                )
-                cur.execute(
-                    "DELETE FROM asistencia WHERE fecha >= DATE '2098-01-01'"
-                )
-                cur.execute(
-                    "DELETE FROM solicitudes "
-                    "WHERE fecha_inicio >= DATE '2098-01-01' "
-                    "OR fecha_fin >= DATE '2098-01-01'"
-                )
-                cur.execute(
-                    "DELETE FROM empleados "
-                    "WHERE nombre LIKE 'Nombre%' "
-                    "AND apellido LIKE 'Apellido%'"
-                )
-        finally:
-            conn.close()
-    except Exception:
-        # La limpieza no debe hacer fallar la sesión de tests.
-        pass
+# Hook global de limpieza de tablas de RRHH eliminado de la suite incluida.
+# RRHH está fuera de alcance y sus tablas no deben tocarse en pruebas.
 
 
 @pytest.fixture
@@ -218,3 +141,79 @@ def _sql_sesion(sql: str) -> list:
         return rows
 
     return asyncio.run(_go())
+
+
+# Informe automático para CUALQUIER ejecución de pytest que cargue esta suite.
+# Se genera incluso si hay fallos, errores o tests omitidos.
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    from datetime import datetime
+    from pathlib import Path
+
+    report_dir = Path(__file__).resolve().parent / "resultados"
+    report_dir.mkdir(parents=True, exist_ok=True)
+    report_path = report_dir / "resultado_ultima_ejecucion.md"
+
+    stats = terminalreporter.stats
+    categories = {
+        "Correctas": stats.get("passed", []),
+        "Fallidas": stats.get("failed", []),
+        "Errores de ejecución/colección": stats.get("error", []),
+        "Omitidas": stats.get("skipped", []),
+        "XFAIL": stats.get("xfailed", []),
+        "XPASS": stats.get("xpassed", []),
+    }
+
+    total = sum(len(items) for items in categories.values())
+    duration = getattr(terminalreporter._session, "testscollected", 0)
+    lines = [
+        "# Informe automático de pruebas — Caguayo",
+        "",
+        f"- **Fecha:** {datetime.now().astimezone().isoformat(timespec='seconds')}",
+        f"- **Directorio:** {Path.cwd()}",
+        f"- **Comando/argumentos:** `{' '.join(str(x) for x in config.invocation_params.args)}`",
+        f"- **Código de salida de pytest:** {exitstatus}",
+        f"- **Tests recogidos:** {duration}",
+        f"- **Resultados registrados:** {total}",
+        "",
+        "## Resumen",
+        "",
+        "| Resultado | Cantidad |",
+        "|---|---:|",
+    ]
+    for label, items in categories.items():
+        lines.append(f"| {label} | {len(items)} |")
+
+    lines.extend(["", "## Detalle por prueba", ""])
+    for label, items in categories.items():
+        if not items:
+            continue
+        lines.extend([f"### {label}", ""])
+        for item in items:
+            nodeid = getattr(item, "nodeid", "(identificador no disponible)")
+            report = item[-1] if isinstance(item, tuple) else item
+            elapsed = getattr(report, "duration", None)
+            suffix = f" — {elapsed:.3f} s" if isinstance(elapsed, (int, float)) else ""
+            lines.append(f"- `{nodeid}`{suffix}")
+            if label in ("Fallidas", "Errores de ejecución/colección"):
+                detail = getattr(report, "longreprtext", None)
+                if detail:
+                    # Evita informes desmesurados; el TXT del lanzador conserva
+                    # la salida completa de pytest para diagnósticos profundos.
+                    detail = detail.strip()
+                    if len(detail) > 5000:
+                        detail = detail[:5000] + "\\n… (detalle truncado; consultar la salida completa)"
+                    lines.extend(["", "  ```text", *[f"  {line}" for line in detail.splitlines()], "  ```"])
+
+    if not any(categories.values()):
+        lines.extend(["", "No se registraron resultados individuales. Puede haber ocurrido un error antes de iniciar la ejecución de pruebas."])
+
+    lines.extend([
+        "",
+        "## Cómo compartir",
+        "",
+        "Comparte este archivo junto con la salida completa de pytest si hubo errores.",
+        "El informe no incluye variables de entorno ni la URL de conexión.",
+        "",
+    ])
+    report_path.write_text("\\n".join(lines), encoding="utf-8")
+    terminalreporter.write_sep("=", f"Informe Markdown guardado en: {report_path}")

@@ -8,7 +8,6 @@ import {
   facturasServicioService,
   monedaService,
   ofertasService,
-  pagosFacturaServicioService,
   personaEtapaService,
   personaLiquidacionService,
   serviciosProyectoService,
@@ -46,6 +45,7 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
   getEtapa: (id) => etapasProyectoService.getEtapa(id),
   createEtapa: (data) => etapasProyectoService.createEtapa(data),
   updateEtapa: (id, data) => etapasProyectoService.updateEtapa(id, data),
+  concluirTrabajoEtapa: (id, motivo) => etapasProyectoService.concluirTrabajo(id, motivo),
   deleteEtapa: (id) => etapasProyectoService.deleteEtapa(id),
 
   getTareasByEtapa: (etapaId) =>
@@ -86,11 +86,11 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
   getItemsByOferta: (ofertaId) =>
     ofertasService.getItemsByOferta(ofertaId),
   confirmarOferta: (id, tipo) => ofertasService.confirmarOferta(id, tipo),
-
-  getPagosByFactura: (facturaId) =>
-    pagosFacturaServicioService.getPagosByFactura(facturaId),
-  createPago: (data) => pagosFacturaServicioService.createPago(data),
-  deletePago: (id) => pagosFacturaServicioService.deletePago(id),
+  aceptarOferta: (id, motivo) => ofertasService.aceptarOferta(id, motivo),
+  crearNuevaVersionOferta: (id, data) => ofertasService.crearNuevaVersionOferta(id, data),
+  rechazarOferta: (id, motivo) => ofertasService.rechazarOferta(id, motivo),
+  obtenerAuditoriaDocumental: (entidadTipo, entidadId) =>
+    ofertasService.obtenerAuditoriaDocumental(entidadTipo, entidadId),
 
   getCertificaciones: (...args) =>
     certificacionesService.getCertificaciones(...args),
@@ -115,12 +115,10 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
     personaLiquidacionService.deleteLiquidacion(id),
   confirmarLiquidacion: (id, data) =>
     personaLiquidacionService.confirmarLiquidacion(id, data),
-  validarLiquidar: (idEtapa, idPersona) =>
-    personaLiquidacionService.validarLiquidar(idEtapa, idPersona),
-  getPagosDisponibles: (idEtapa) =>
-    personaLiquidacionService.getPagosDisponibles(idEtapa),
-  getDisponibleLiquidar: (idEtapa, idPersona) =>
-    personaLiquidacionService.getDisponibleLiquidar(idEtapa, idPersona),
+  validarLiquidar: (idEtapa, idPersona, idMoneda) =>
+    personaLiquidacionService.validarLiquidar(idEtapa, idPersona, idMoneda),
+  getDisponibleLiquidar: (idEtapa, idPersona, idMoneda) =>
+    personaLiquidacionService.getDisponibleLiquidar(idEtapa, idPersona, idMoneda),
 
   getContratos: (...args) => contratosService.getContratos(...args),
   getContrato: (id) => contratosService.getContrato(id),

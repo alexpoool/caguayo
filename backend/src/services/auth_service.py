@@ -184,7 +184,7 @@ async def login(db: AsyncSession, login_data: LoginRequest) -> Optional[LoginRes
     from sqlmodel import Session, create_engine
 
     engine = create_engine(
-        "postgresql://",
+        "postgresql+psycopg2://",
         connect_args={
             "host": host,
             "port": puerto,
@@ -598,7 +598,7 @@ async def register(
 
     try:
         engine = create_engine(
-            "postgresql://",
+            "postgresql+psycopg2://",
             connect_args={
                 "host": host,
                 "port": puerto,

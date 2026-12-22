@@ -9,7 +9,7 @@ import { SignToggle } from '@/shared/ui/components/SignToggle';
 import type { FacturaServicio, FacturaServicioCreate, FacturaServicioUpdate, Etapa, TareaEtapa, ItemFacturaServicio, Certificacion } from '../domain/proyectos';
 import type { Cuenta, Cliente } from '../domain/proyectos';
 import type { Moneda } from '../domain/proyectos';
-import { Trash2, Edit, ArrowLeft, Search, FileText, X, Eye, DollarSign, Hash, Tag, ChevronDown, Printer, ListChecks, Loader2, CheckCircle2 } from 'lucide-react';
+import { Trash2, ArrowLeft, Search, FileText, X, Eye, DollarSign, Hash, Tag, ChevronDown, Printer, ListChecks, Loader2, CheckCircle2 } from 'lucide-react';
 import { getFacturaServicioDocument, getCertificacionFacturaDocument } from './facturaDocumento';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
@@ -388,12 +388,12 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   const handleDelete = async (item: FacturaServicio) => {
     setConfirmModal({
       isOpen: true,
-      title: '¿Eliminar pre-factura?',
-      message: `¿Está seguro de eliminar la pre-factura "${item.codigo_factura || 'Sin código'}"?`,
+      title: '¿Cancelar prefactura?',
+      message: `¿Está seguro de cancelar la prefactura "${item.codigo_factura || 'Sin código'}"?`,
       onConfirm: async () => {
         try {
           await casosUso.deleteFacturaServicio(item.id_factura_servicio);
-          toast.success('Eliminado');
+          toast.success('Prefactura cancelada');
           refresh();
         } catch (error: any) { toast.error(error.message || 'Error'); }
       },
@@ -402,17 +402,17 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const handleConfirm = (item: FacturaServicio) => {
-    if (item.estado === 'APROBADA') return;
+    if (item.estado === 'CONVERTIDA') return;
     setConfirmModal({
       isOpen: true,
-      title: '¿Aprobar pre-factura?',
-      message: 'Al aprobar la pre-factura las tareas pasarán a estado facturado. ¿Desea continuar?',
-      confirmText: 'Aprobar',
+      title: '¿Convertir prefactura en factura?',
+      message: 'Se creará una factura independiente. Los pagos y devoluciones permanecerán vinculados a la obligación de la prefactura. ¿Desea continuar?',
+      confirmText: 'Convertir',
       type: 'info',
       onConfirm: async () => {
         try {
           await casosUso.aprobarFacturaServicio(item.id_factura_servicio);
-          toast.success('Pre-factura aprobada');
+          toast.success('Prefactura convertida en factura');
           refresh();
         } catch (error: any) { toast.error(error.message || 'Error'); }
       }
@@ -452,7 +452,7 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
             casosUso.getItemsByFactura(item.id_factura_servicio)
           ]);
           setTareasDeEtapa(tareas);
-          setSelectedTareas(facturaItems.map((fi: ItemFacturaServicio) => fi.id_tarea_etapa));
+          setSelectedTareas(facturaItems.map((fi: ItemFacturaServicio) => fi.id_tarea_etapa).filter((id): id is number => id != null));
         } catch (e) {
           console.error('Error loading items:', e);
         }
@@ -505,7 +505,7 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   };
 
   const filteredDocs = useMemo(() => {
-    let result: FacturaServicio[] = facturasInfinitas.filter(f => f.estado === 'PENDIENTE' && f.tipo === 'PREFACTURA');
+    let result: FacturaServicio[] = facturasInfinitas.filter(f => ['EMITIDA', 'CONVERTIDA', 'PENDIENTE'].includes(f.estado ?? '') && f.tipo === 'PREFACTURA');
 
     if (filtroEtapa) {
       result = result.filter(f => f.id_etapa === filtroEtapa);
@@ -688,12 +688,14 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               openLabel={`Ver detalle de la pre-factura ${item.codigo_factura || item.id_factura_servicio}`}
               actions={
                 <>
-                  <IconButton
-                    label="Aprobar pre-factura"
-                    icon={<CheckCircle2 className="h-4 w-4" />}
-                    className="text-green-600"
-                    onClick={() => handleConfirm(item)}
-                  />
+                  {item.estado !== 'CONVERTIDA' && (
+                    <IconButton
+                      label="Convertir en factura"
+                      icon={<CheckCircle2 className="h-4 w-4" />}
+                      className="text-green-600"
+                      onClick={() => handleConfirm(item)}
+                    />
+                  )}
                   <IconButton
                     label="Ver documento"
                     icon={<Eye className="h-4 w-4" />}
@@ -705,18 +707,14 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                     icon={<Printer className="h-4 w-4" />}
                     onClick={() => openDocument(item, true)}
                   />
-                  <IconButton
-                    label="Editar pre-factura"
-                    icon={<Edit className="h-4 w-4" />}
-                    className="text-green-600"
-                    onClick={() => openForm(item)}
-                  />
-                  <IconButton
-                    label="Eliminar pre-factura"
-                    icon={<Trash2 className="h-4 w-4" />}
-                    variant="danger"
-                    onClick={() => handleDelete(item)}
-                  />
+                  {item.estado !== 'CONVERTIDA' && (
+                    <IconButton
+                      label="Cancelar prefactura"
+                      icon={<Trash2 className="h-4 w-4" />}
+                      variant="danger"
+                      onClick={() => handleDelete(item)}
+                    />
+                  )}
                 </>
               }
             />
@@ -797,15 +795,17 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       </TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleConfirm(item)}
-                            className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
-                            title="Aprobar pre-factura"
-                          >
-                            <CheckCircle2 className="h-4 w-4" />
-                          </Button>
+                          {item.estado !== 'CONVERTIDA' && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleConfirm(item)}
+                              className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
+                              title="Convertir en factura"
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="icon"
@@ -824,24 +824,17 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                           >
                             <Printer className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openForm(item)}
-                            className="text-green-600 hover:text-green-800 hover:bg-green-50 h-8 w-8"
-                            title="Editar"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(item)}
-                            className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
-                            title="Eliminar"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {item.estado !== 'CONVERTIDA' && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(item)}
+                              className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8"
+                              title="Cancelar prefactura"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

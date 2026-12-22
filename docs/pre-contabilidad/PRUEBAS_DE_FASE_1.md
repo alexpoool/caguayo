@@ -13,6 +13,23 @@
 
 ---
 
+## Exclusión expresa: módulo RRHH
+
+**RRHH está en desarrollo y queda fuera del proyecto de preparación contable actual.** No se utilizará ninguna información procedente de ese módulo.
+
+Quedan excluidos de este diagnóstico y de las fases posteriores, mientras no exista una autorización expresa de cambio de alcance:
+
+- Datos, tablas, modelos, DTO, endpoints, servicios, pantallas y reportes de RRHH.
+- Trabajadores, expedientes, contratos laborales, nóminas, períodos de nómina y cálculos asociados.
+- Pruebas unitarias, de integración, de aceptación y resultados de CI que correspondan exclusivamente a RRHH.
+- Relaciones, importaciones, ETL, eventos e integraciones cuyo origen o destino sea RRHH.
+- Suposiciones sobre reglas, estados, importes o procesos que todavía estén en desarrollo en RRHH.
+- Cualquier cifra o indicador consolidado que incorpore datos de RRHH.
+
+Si una prueba global falla exclusivamente por RRHH, se registrará como **fuera de alcance** y no se utilizará para calificar la preparación de los módulos incluidos. Si un componente compartido depende técnicamente de RRHH, se documentará esa dependencia sin incorporar datos ni reglas de RRHH al análisis contable.
+
+La exclusión no significa borrar, modificar, desactivar ni corregir RRHH. El módulo continúa su desarrollo de forma independiente y no se realizarán cambios sobre él como parte de este trabajo.
+
 ## 1. Objetivo y reglas de ejecución
 
 Este documento es el protocolo de pruebas y recolección de evidencias. No es una afirmación de que las pruebas estén aprobadas ni de que el sistema cumpla los criterios.
@@ -155,7 +172,7 @@ Antes de compartir resultados:
 | ARC-02 | Tecnologías | Frameworks, versiones y gestores de dependencias declarados. |
 | ARC-03 | Puntos de entrada | Aplicación backend, routers, frontend y aplicación Android. |
 | ARC-04 | Capas backend | Separación entre rutas, DTO/esquemas, servicios, repositorios, modelos y dominio. |
-| ARC-05 | Módulos de negocio | Facturación, ventas, contratos, pagos, compras, inventario, RRHH/nómina y tesorería. |
+| ARC-05 | Módulos de negocio | Facturación, ventas, contratos, pagos, compras, inventario y tesorería. **RRHH queda expresamente fuera del alcance.** |
 | ARC-06 | Dependencias cruzadas | Accesos directos de un módulo a tablas/repositorios de otro. |
 | ARC-07 | Configuración | Variables de entorno requeridas y valores por defecto, sin revelar secretos. |
 | ARC-08 | Servicios externos | PostgreSQL, colas, mensajería, almacenamiento, APIs y servicios de terceros. |
@@ -423,7 +440,7 @@ El diagnóstico estático anterior señaló que el router de pagos no mostraba u
 ### Criterios de aceptación
 
 - El pipeline se ejecuta sobre el commit esperado.
-- Los tres componentes (backend, frontend y Android) reportan estado real.
+- Los componentes incluidos en el alcance (backend, frontend y Android, cuando corresponda) reportan estado real. Las pruebas, datos, dependencias o resultados exclusivos de RRHH no se consideran.
 - Las pruebas usan dependencias y bases aisladas.
 - Los artefactos y logs permiten reproducir y analizar los fallos.
 - Las versiones de herramientas son coherentes y están justificadas.
@@ -477,7 +494,7 @@ Las pruebas de este bloque son principalmente de inspección y diseño. Las que 
 | ECO-25 | Movimiento fuera de orden | Recalcular saldos no produce divergencias. |
 | ECO-26 | Duplicidad | No se aplican dos veces movimientos o documentos. |
 
-### 9.4 Liquidaciones, nómina y tesorería
+### 9.4 Tesorería y flujos económicos incluidos
 
 | ID | Prueba | Resultado requerido |
 |---|---|---|

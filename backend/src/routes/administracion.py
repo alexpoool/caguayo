@@ -157,6 +157,35 @@ async def asegurar_funcionalidades(
                     )
                 )
 
+    # Los permisos del circuito de pagos también se habilitan al grupo
+    # administrador al incorporarse al catálogo, sin alterar otros grupos.
+    permisos_pago = [
+        existentes[nombre]
+        for nombre in ("pagos_consultar", "pagos_registrar")
+        if nombre in existentes
+    ]
+    if permisos_pago:
+        grupo_admin_result = await db.exec(
+            select(Grupo).where(Grupo.nombre == "ADMINISTRADOR")
+        )
+        grupo_admin = grupo_admin_result.first()
+        if grupo_admin:
+            for funcionalidad in permisos_pago:
+                asignacion_result = await db.exec(
+                    select(GrupoFuncionalidad).where(
+                        GrupoFuncionalidad.id_grupo == grupo_admin.id_grupo,
+                        GrupoFuncionalidad.id_funcionalidad
+                        == funcionalidad.id_funcionalidad,
+                    )
+                )
+                if asignacion_result.first() is None:
+                    db.add(
+                        GrupoFuncionalidad(
+                            id_grupo=grupo_admin.id_grupo,
+                            id_funcionalidad=funcionalidad.id_funcionalidad,
+                        )
+                    )
+
     await db.commit()
     for funcionalidad in existentes.values():
         await db.refresh(funcionalidad)
