@@ -14,6 +14,7 @@ class ItemFactura(SQLModel, table=True):
     __table_args__ = (
         Index("idx_item_factura_factura", "id_factura"),
         Index("idx_item_factura_producto", "id_producto"),
+        Index("ix_item_factura_item_anexo", "id_item_anexo"),
     )
 
     id_item_factura: Optional[int] = Field(
