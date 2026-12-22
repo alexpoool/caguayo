@@ -267,6 +267,7 @@ export interface ItemOfertaTienda {
   id_moneda: number;
   codigo?: string | null;
   id_anexo?: number | null;
+  id_item_anexo?: number | null;
   producto?: ProductoSimple;
 }
 
@@ -276,6 +277,7 @@ export interface ItemOfertaTiendaCreate {
   precio_venta: number;
   id_moneda: number;
   id_anexo?: number | null;
+  id_item_anexo?: number | null;
 }
 
 export interface OfertaTienda {
