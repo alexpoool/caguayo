@@ -1,4 +1,5 @@
 from typing import List, Optional
+from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -11,7 +12,7 @@ existencias_router = APIRouter(prefix="/existencias", tags=["existencias"])
 
 class ValidarDisponibilidadRequest(BaseModel):
     id_producto: int
-    cantidad: int
+    cantidad: Decimal
     id_dependencia: Optional[int] = None
     id_anexo: Optional[int] = None
 
@@ -25,9 +26,9 @@ class ValidarMultipleRequest(BaseModel):
 
 class ExistenciaResponse(BaseModel):
     id_producto: int
-    cantidad_entrada: int
-    cantidad_salida: int
-    stock: int
+    cantidad_entrada: Decimal
+    cantidad_salida: Decimal
+    stock: Decimal
     tipo: str
 
 
@@ -35,9 +36,9 @@ class ExistenciaHibridaResponse(BaseModel):
     id_producto: int
     nombre_producto: Optional[str] = None
     codigo: Optional[str] = None
-    cantidad_entrada: int
-    cantidad_salida: int
-    stock: int
+    cantidad_entrada: Decimal
+    cantidad_salida: Decimal
+    stock: Decimal
     tipo: str
 
 

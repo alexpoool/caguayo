@@ -14,9 +14,9 @@ from src.repository.contratos_repo import (
     item_factura_repo,
     item_venta_efectivo_repo,
 )
-from src.services.existencia_service import ExistenciaService
 from src.utils.nombres import nombres_completos_por_cliente
 from src.services.saldo_service import SaldoService
+from src.services.stock_service import StockService
 from src.models import (
     TipoContrato,
     EstadoContrato,
@@ -32,6 +32,7 @@ from src.models import (
     Anexo,
     Productos,
     ItemAnexo,
+    Stock,
     Convenio,
     ItemVentaEfectivo,
     ProyectoServicio,
@@ -348,11 +349,24 @@ class ContratoService:
         result = await db.exec(stmt_anexos)
         anexos = result.all()
 
+        stock_result = await db.exec(
+            select(Stock.id_item_anexo, func.sum(Stock.cantidad))
+            .where(Stock.id_item_anexo.is_not(None))
+            .group_by(Stock.id_item_anexo)
+        )
+        stock_por_item = {
+            id_item_anexo: Decimal(cantidad or 0)
+            for id_item_anexo, cantidad in stock_result.all()
+        }
+
         items_disponibles = []
         for anexo in anexos:
             for item in anexo.items_anexo:
                 producto = await db.get(Productos, item.id_producto)
                 if not producto:
+                    continue
+                stock_disponible = stock_por_item.get(item.id_item_anexo, Decimal("0.00"))
+                if stock_disponible <= 0:
                     continue
 
                 if item.id_moneda == moneda_contrato:
@@ -362,8 +376,8 @@ class ContratoService:
                             id_anexo=item.id_anexo,
                             nombre_anexo=anexo.nombre_anexo,
                             id_producto=item.id_producto,
-                            entrada=item.entrada,
-                            vendido=item.vendido,
+                            entrada=stock_disponible,
+                            vendido=Decimal("0.00"),
                             precio_venta=item.precio_venta,
                             precio_compra=item.precio_compra,
                             id_moneda=item.id_moneda,
@@ -391,8 +405,8 @@ class ContratoService:
                                 id_anexo=item.id_anexo,
                                 nombre_anexo=anexo.nombre_anexo,
                                 id_producto=item.id_producto,
-                                entrada=item.entrada,
-                                vendido=item.vendido,
+                                entrada=stock_disponible,
+                                vendido=Decimal("0.00"),
                                 precio_venta=precio_alt.precio_venta,
                                 precio_compra=precio_alt.precio_compra
                                 or item.precio_compra,
@@ -547,6 +561,7 @@ async def map_factura_to_read(
                 id_moneda=item.id_moneda,
                 codigo=item.codigo,
                 id_anexo=item.id_anexo,
+                id_item_anexo=item.id_item_anexo,
                 producto=ProductoSimpleRead(
                     id_producto=producto.id_producto,
                     codigo=producto.codigo,
@@ -628,25 +643,42 @@ async def crear_movimientos_venta_factura(
     id_dependencia: Optional[int],
     denominacion: Optional[str],
 ) -> None:
-    """Crea los movimientos de venta pendientes de una factura.
-
-    Al confirmarse descuentan stock. Se usa al crear una factura y al aprobar
-    una pre-factura (momento en que recién se reserva el stock).
-    """
+    """Create one pending sale movement per invoice line and validate its exact source."""
     stmt_tipo_mov = select(TipoMovimiento).where(TipoMovimiento.tipo == "venta")
-    result_tipo = await db.exec(stmt_tipo_mov)
-    tipo_mov = result_tipo.first()
-
-    if not items_data or not tipo_mov:
+    tipo_mov = (await db.exec(stmt_tipo_mov)).first()
+    if not items_data:
         return
+    if not tipo_mov:
+        raise BusinessLogicError("No está configurado el tipo de movimiento venta.")
+    if id_dependencia is None:
+        raise BusinessLogicError(
+            "Debe seleccionar la dependencia física antes de emitir la factura."
+        )
 
     for item in items_data:
         producto = await db.get(Productos, item["id_producto"])
         if not producto:
-            continue
+            raise BusinessLogicError(
+                f"El producto {item['id_producto']} no existe."
+            )
+
+        id_item_anexo = item.get("id_item_anexo")
+        id_anexo = item.get("id_anexo") or 1
+        if id_item_anexo is not None:
+            item_anexo = await db.get(ItemAnexo, id_item_anexo)
+            if (
+                item_anexo is None
+                or item_anexo.id_producto != item["id_producto"]
+                or (item.get("id_anexo") is not None and item_anexo.id_anexo != id_anexo)
+            ):
+                raise BusinessLogicError(
+                    "El artículo de origen seleccionado no corresponde al producto y anexo."
+                )
+            id_anexo = item_anexo.id_anexo
 
         db_movimiento = Movimiento(
             id_tipo_movimiento=tipo_mov.id_tipo_movimiento,
+            tipo_movimiento=tipo_mov,
             id_dependencia=id_dependencia,
             id_factura=factura.id_factura,
             id_contrato=factura.id_contrato,
@@ -658,11 +690,20 @@ async def crear_movimientos_venta_factura(
             moneda_compra=producto.moneda_compra,
             precio_venta=item["precio_venta"],
             moneda_venta=item["id_moneda"],
-            id_anexo=item.get("id_anexo"),
+            id_anexo=id_anexo,
+            id_item_anexo=id_item_anexo,
             estado="pendiente",
         )
         db.add(db_movimiento)
         await db.flush()
+
+        disponible = await StockService.validar_salida(db, db_movimiento)
+        if disponible < Decimal(db_movimiento.cantidad):
+            raise BusinessLogicError(
+                f"Stock insuficiente para el producto {item['id_producto']} "
+                f"en la dependencia {id_dependencia}, anexo {id_anexo}. "
+                f"Disponible: {disponible}; solicitado: {db_movimiento.cantidad}."
+            )
 
         if db_movimiento.id_movimiento:
             anio = datetime.now(timezone.utc).year
@@ -758,24 +799,6 @@ class FacturaService:
                     db, factura.id_factura, items_data
                 )
         else:
-            # Validar existencias antes de crear factura
-            if items_data:
-                productos_validar = [
-                    {"id_producto": item["id_producto"], "cantidad": item["cantidad"]}
-                    for item in items_data
-                ]
-
-                resultado_validacion = await ExistenciaService.validar_multiple(
-                    db, productos_validar, id_dependencia
-                )
-
-                if not resultado_validacion["valido"]:
-                    errores = resultado_validacion["errores"]
-                    mensaje = "\n".join(
-                        [f"Producto {e['id_producto']}: {e['mensaje']}" for e in errores]
-                    )
-                    raise BusinessLogicError(f"Stock insuficiente:\n{mensaje}")
-
             await crear_items_y_movimientos_venta(
                 db, factura, contrato, items_data, id_dependencia, denominacion
             )
@@ -801,7 +824,10 @@ class FacturaService:
         movimientos de venta pendientes con la dependencia del usuario que
         aprueba. La fila, sus items y sus pagos se conservan.
         """
-        factura = await factura_repo.get_by_id_with_details(db, id)
+        stmt_factura = select(Factura).where(Factura.id_factura == id)
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_factura = stmt_factura.with_for_update()
+        factura = (await db.exec(stmt_factura)).first()
         if not factura:
             return None
         if factura.estado == "ANULADA":
@@ -819,25 +845,10 @@ class FacturaService:
                 "precio_venta": it.precio_venta,
                 "id_moneda": it.id_moneda,
                 "id_anexo": it.id_anexo,
+                "id_item_anexo": it.id_item_anexo,
             }
             for it in items_db
         ]
-
-        # Validar existencias en el almacén de quien aprueba
-        if items_data:
-            productos_validar = [
-                {"id_producto": it["id_producto"], "cantidad": it["cantidad"]}
-                for it in items_data
-            ]
-            resultado = await ExistenciaService.validar_multiple(
-                db, productos_validar, id_dependencia_usuario
-            )
-            if not resultado["valido"]:
-                mensaje = "\n".join(
-                    f"Producto {e['id_producto']}: {e['mensaje']}"
-                    for e in resultado["errores"]
-                )
-                raise BusinessLogicError(f"Stock insuficiente:\n{mensaje}")
 
         # Renumerar a la serie de facturas (FT) conservando la fila y los pagos
         secuencia = await siguiente_secuencia_factura(
@@ -907,29 +918,80 @@ class FacturaService:
         db: AsyncSession, id: int, data: FacturaUpdate
     ) -> FacturaReadWithDetails:
         data_dict = data.model_dump(exclude_none=True)
+        stmt_factura = select(Factura).where(Factura.id_factura == id)
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_factura = stmt_factura.with_for_update()
+        factura = (await db.exec(stmt_factura)).first()
+        if not factura:
+            return None
 
-        if "items" in data_dict:
-            items_data = data_dict.pop("items", [])
-            if items_data:
-                # Eliminar items anteriores antes de crear nuevos
+        try:
+            if "items" in data_dict:
+                items_data = data_dict.pop("items") or []
+                stmt_movs = select(Movimiento).where(Movimiento.id_factura == id)
+                if db.get_bind().dialect.name != "sqlite":
+                    stmt_movs = stmt_movs.with_for_update()
+                movimientos = (await db.exec(stmt_movs)).all()
+                if (factura.tipo or "FACTURA").upper() != "PREFACTURA":
+                    if any(m.estado == "confirmado" for m in movimientos):
+                        raise BusinessLogicError(
+                            "No se pueden modificar las líneas: la factura ya tiene "
+                            "movimientos confirmados. Anule la factura y emita otra."
+                        )
+                    for mov in movimientos:
+                        if mov.estado == "pendiente":
+                            mov.estado = "cancelado"
+                            db.add(mov)
+
                 existing_items = await item_factura_repo.get_by_factura(db, id)
                 for old_item in existing_items:
                     await db.delete(old_item)
                 await db.flush()
 
-                await item_factura_repo.create_items(db, id, items_data)
-                total_monto = sum(
-                    Decimal(str(item["cantidad"])) * Decimal(str(item["precio_venta"]))
-                    for item in items_data
-                )
-                data_dict["monto"] = total_monto
+                if items_data:
+                    await item_factura_repo.create_items(db, id, items_data)
 
-        factura = await factura_repo.update(db, id, FacturaUpdate(**data_dict))
-        if not factura:
-            return None
-        # Recargar con items para evitar lazy-load fuera del contexto async
-        factura_con_detalles = await factura_repo.get_by_id_with_details(db, id)
-        return await map_factura_to_read(db, factura_con_detalles)
+                data_dict["monto"] = sum(
+                    (
+                        Decimal(str(item["cantidad"]))
+                        * Decimal(str(item["precio_venta"]))
+                        for item in items_data
+                    ),
+                    Decimal("0.00"),
+                )
+
+                if (
+                    items_data
+                    and (factura.tipo or "FACTURA").upper() != "PREFACTURA"
+                ):
+                    contrato = await validar_contrato_para_venta(
+                        db, data_dict.get("id_contrato", factura.id_contrato)
+                    )
+                    await crear_movimientos_venta_factura(
+                        db,
+                        factura,
+                        contrato,
+                        items_data,
+                        data_dict.get("id_dependencia")
+                        or next(
+                            (mov.id_dependencia for mov in movimientos if mov.id_dependencia),
+                            None,
+                        ),
+                        None,
+                    )
+
+            # La dependencia pertenece a los movimientos, no a la cabecera Factura.
+            data_dict.pop("id_dependencia", None)
+            factura = await factura_repo.update(
+                db, id, FacturaUpdate(**data_dict)
+            )
+            if not factura:
+                return None
+            factura_con_detalles = await factura_repo.get_by_id_with_details(db, id)
+            return await map_factura_to_read(db, factura_con_detalles)
+        except Exception:
+            await db.rollback()
+            raise
 
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
@@ -940,24 +1002,13 @@ class FacturaService:
         revierten (igual que el borrado físico anterior) para que no queden
         vendidos productos de una factura eliminada.
         """
-        factura = await factura_repo.get(db, id)
+        stmt_factura = select(Factura).where(Factura.id_factura == id)
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_factura = stmt_factura.with_for_update()
+        factura = (await db.exec(stmt_factura)).first()
         if not factura:
             return False
         from src.models import ProductosEnLiquidacion
-        from src.models.item_anexo import ItemAnexo
-
-        # 1) Revertir item_anexo.vendido usando los items de la factura.
-        #    En una pre-factura nunca se vendió: no se tocó `vendido`.
-        if (factura.tipo or "FACTURA").upper() != "PREFACTURA":
-            items = await item_factura_repo.get_by_factura(db, id)
-            for if_item in items:
-                if if_item.id_producto:
-                    stmt_ia = select(ItemAnexo).where(
-                        ItemAnexo.id_producto == if_item.id_producto
-                    )
-                    for ia in (await db.exec(stmt_ia)).all():
-                        ia.vendido = max(0, ia.vendido - if_item.cantidad)
-                        db.add(ia)
 
         # 2) Desvincular productos_en_liquidacion (columna nullable)
         stmt_liq = select(ProductosEnLiquidacion).where(
@@ -974,6 +1025,11 @@ class FacturaService:
         pares_saldo: set[tuple[int, int]] = set()
         for mov in result.all():
             if mov.estado == "confirmado":
+                if mov.stock_aplicado:
+                    tipo_mov = await db.get(TipoMovimiento, mov.id_tipo_movimiento)
+                    mov.tipo_movimiento = tipo_mov
+                    await StockService.aplicar_movimiento(db, mov, reverso=True)
+                    mov.stock_aplicado = False
                 pares_saldo.add((mov.id_producto, mov.id_dependencia))
             if mov.estado != "cancelado":
                 mov.estado = "cancelado"
@@ -1009,6 +1065,7 @@ async def map_venta_efectivo_to_read(
                 id_moneda=item.id_moneda,
                 codigo=item.codigo,
                 id_anexo=item.id_anexo,
+                id_item_anexo=item.id_item_anexo,
                 producto=ProductoSimpleRead(
                     id_producto=item.producto.id_producto,
                     codigo=item.producto.codigo,
@@ -1095,46 +1152,42 @@ class VentaEfectivoService:
         result_tipo = await db.exec(stmt_tipo_mov)
         tipo_mov = result_tipo.first()
 
-        # Validar existencias antes de crear venta en efectivo
         if items_data:
-            productos_validar = [
-                {"id_producto": item["id_producto"], "cantidad": item["cantidad"]}
-                for item in items_data
-            ]
+            from src.models.item_anexo import ItemAnexo
+            for item in items_data:
+                id_item_anexo = item.get("id_item_anexo")
+                id_anexo = item.get("id_anexo")
+                if id_item_anexo is not None:
+                    item_anexo = await db.get(ItemAnexo, id_item_anexo)
+                    if (
+                        item_anexo is None
+                        or item_anexo.id_producto != item["id_producto"]
+                        or (id_anexo is not None and item_anexo.id_anexo != id_anexo)
+                    ):
+                        raise BusinessLogicError(
+                            "El artículo de origen seleccionado no corresponde al producto y anexo."
+                        )
+                    item["id_anexo"] = item_anexo.id_anexo
+                else:
+                    item["id_anexo"] = id_anexo or 1
 
-            resultado_validacion = await ExistenciaService.validar_multiple(
-                db, productos_validar, venta.id_dependencia
-            )
+            if not tipo_mov:
+                raise BusinessLogicError("No está configurado el tipo de movimiento venta.")
 
-            if not resultado_validacion["valido"]:
-                errores = resultado_validacion["errores"]
-                mensaje = "\n".join(
-                    [f"Producto {e['id_producto']}: {e['mensaje']}" for e in errores]
-                )
-                raise BusinessLogicError(f"Stock insuficiente:\n{mensaje}")
-
-        if items_data and tipo_mov:
             await item_venta_efectivo_repo.create_items(
                 db, venta.id_venta_efectivo, items_data
             )
 
-            # Resolver id_anexo desde id_item_anexo
-            from src.models.item_anexo import ItemAnexo
-            for item in items_data:
-                if "id_anexo" not in item or item["id_anexo"] is None:
-                    id_item_anexo = item.get("id_item_anexo")
-                    if id_item_anexo is not None:
-                        item_anexo = await db.get(ItemAnexo, id_item_anexo)
-                        if item_anexo:
-                            item["id_anexo"] = item_anexo.id_anexo
-
             for item in items_data:
                 producto = await db.get(Productos, item["id_producto"])
                 if not producto:
-                    continue
+                    raise BusinessLogicError(
+                        f"El producto {item['id_producto']} no existe."
+                    )
 
                 db_movimiento = Movimiento(
                     id_tipo_movimiento=tipo_mov.id_tipo_movimiento,
+                    tipo_movimiento=tipo_mov,
                     id_dependencia=venta.id_dependencia,
                     id_venta_efectivo=venta.id_venta_efectivo,
                     id_producto=item["id_producto"],
@@ -1144,11 +1197,21 @@ class VentaEfectivoService:
                     moneda_compra=producto.moneda_compra,
                     precio_venta=item["precio_venta"],
                     moneda_venta=item["id_moneda"],
-                    id_anexo=item.get("id_anexo"),
+                    id_anexo=item["id_anexo"],
+                    id_item_anexo=item.get("id_item_anexo"),
                     estado="pendiente",
                 )
                 db.add(db_movimiento)
                 await db.flush()
+
+                disponible = await StockService.validar_salida(db, db_movimiento)
+                if disponible < Decimal(db_movimiento.cantidad):
+                    raise BusinessLogicError(
+                        f"Stock insuficiente para el producto {item['id_producto']} "
+                        f"en la dependencia {venta.id_dependencia}, "
+                        f"anexo {item['id_anexo']}. Disponible: {disponible}; "
+                        f"solicitado: {db_movimiento.cantidad}."
+                    )
 
                 if db_movimiento.id_movimiento:
                     anio = datetime.now(timezone.utc).year
@@ -1187,77 +1250,91 @@ class VentaEfectivoService:
         data_dict = data.model_dump(exclude_none=True)
         items_data = data_dict.pop("items", None)
 
-        venta = await db.get(VentaEfectivo, id)
+        statement = select(VentaEfectivo).where(
+            VentaEfectivo.id_venta_efectivo == id
+        )
+        if db.get_bind().dialect.name != "sqlite":
+            statement = statement.with_for_update()
+        venta = (await db.exec(statement)).first()
         if not venta:
             return None
 
-        if items_data is not None:
-            # 1) No permitir editar productos si ya hay movimientos confirmados
-            #    (el stock físico ya los aplicó; recrearlos duplicaría el efecto)
-            stmt_movs = select(Movimiento).where(
-                Movimiento.id_venta_efectivo == id
-            )
-            movs = (await db.exec(stmt_movs)).all()
-            n_confirmados = sum(1 for m in movs if m.estado == "confirmado")
-            if n_confirmados:
-                raise BusinessLogicError(
-                    "No se pueden modificar los productos: la venta tiene "
-                    "movimientos confirmados. Elimine la venta para volver a crearla."
+        try:
+            if items_data is not None:
+                stmt_movs = select(Movimiento).where(
+                    Movimiento.id_venta_efectivo == id
                 )
-
-            # 2) Validar existencias excluyendo los movimientos propios de la venta
-            if items_data:
-                productos_validar = [
-                    {"id_producto": i["id_producto"], "cantidad": i["cantidad"]}
-                    for i in items_data
-                ]
-                resultado_validacion = await ExistenciaService.validar_multiple(
-                    db, productos_validar, venta.id_dependencia,
-                    id_venta_efectivo=id,
-                )
-                if not resultado_validacion["valido"]:
-                    errores = resultado_validacion["errores"]
-                    mensaje = "\n".join(
-                        f"Producto {e['id_producto']}: {e['mensaje']}"
-                        for e in errores
+                if db.get_bind().dialect.name != "sqlite":
+                    stmt_movs = stmt_movs.with_for_update()
+                movs = (await db.exec(stmt_movs)).all()
+                if any(m.estado == "confirmado" for m in movs):
+                    raise BusinessLogicError(
+                        "No se pueden modificar los productos: la venta tiene "
+                        "movimientos confirmados. Anule la venta para rectificarla."
                     )
-                    raise BusinessLogicError(f"Stock insuficiente:\n{mensaje}")
 
-            # 3) Cancelar los movimientos pendientes propios (se recrean abajo)
-            for mov in movs:
-                if mov.estado == "pendiente":
-                    mov.estado = "cancelado"
-                    db.add(mov)
+                for mov in movs:
+                    if mov.estado == "pendiente":
+                        mov.estado = "cancelado"
+                        db.add(mov)
 
-            # 4) Reemplazar items
-            existing_items = await item_venta_efectivo_repo.get_by_venta(db, id)
-            for old_item in existing_items:
-                await db.delete(old_item)
-            await db.flush()
+                dependencia_mov = data_dict.get("id_dependencia", venta.id_dependencia)
+                from src.models.item_anexo import ItemAnexo
 
-            created_items = []
-            if items_data:
-                created_items = await item_venta_efectivo_repo.create_items(
-                    db, id, items_data
-                )
+                for item in items_data or []:
+                    id_item_anexo = item.get("id_item_anexo")
+                    id_anexo = item.get("id_anexo")
+                    if id_item_anexo is not None:
+                        item_anexo = await db.get(ItemAnexo, id_item_anexo)
+                        if (
+                            item_anexo is None
+                            or item_anexo.id_producto != item["id_producto"]
+                            or (
+                                id_anexo is not None
+                                and item_anexo.id_anexo != id_anexo
+                            )
+                        ):
+                            raise BusinessLogicError(
+                                "El artículo de origen seleccionado no corresponde "
+                                "al producto y anexo."
+                            )
+                        item["id_anexo"] = item_anexo.id_anexo
+                    else:
+                        item["id_anexo"] = id_anexo or 1
 
-            # 5) Recalcular monto
-            data_dict["monto"] = _calcular_monto_items(items_data)
+                existing_items = await item_venta_efectivo_repo.get_by_venta(db, id)
+                for old_item in existing_items:
+                    await db.delete(old_item)
+                await db.flush()
 
-            # 6) Recrear movimientos pendientes con los nuevos items
-            if created_items:
-                stmt_tipo_mov = select(TipoMovimiento).where(
-                    TipoMovimiento.tipo == "venta"
-                )
-                tipo_mov = (await db.exec(stmt_tipo_mov)).first()
-                if tipo_mov:
+                created_items = []
+                if items_data:
+                    created_items = await item_venta_efectivo_repo.create_items(
+                        db, id, items_data
+                    )
+
+                data_dict["monto"] = _calcular_monto_items(items_data or [])
+
+                if created_items:
+                    stmt_tipo_mov = select(TipoMovimiento).where(
+                        TipoMovimiento.tipo == "venta"
+                    )
+                    tipo_mov = (await db.exec(stmt_tipo_mov)).first()
+                    if not tipo_mov:
+                        raise BusinessLogicError(
+                            "No está configurado el tipo de movimiento venta."
+                        )
+
                     for db_item in created_items:
                         producto = await db.get(Productos, db_item.id_producto)
                         if not producto:
-                            continue
+                            raise BusinessLogicError(
+                                f"El producto {db_item.id_producto} no existe."
+                            )
                         db_movimiento = Movimiento(
                             id_tipo_movimiento=tipo_mov.id_tipo_movimiento,
-                            id_dependencia=venta.id_dependencia,
+                            tipo_movimiento=tipo_mov,
+                            id_dependencia=dependencia_mov,
                             id_venta_efectivo=id,
                             id_producto=db_item.id_producto,
                             cantidad=db_item.cantidad,
@@ -1267,10 +1344,23 @@ class VentaEfectivoService:
                             precio_venta=db_item.precio_venta,
                             moneda_venta=db_item.id_moneda,
                             id_anexo=db_item.id_anexo,
+                            id_item_anexo=db_item.id_item_anexo,
                             estado="pendiente",
                         )
                         db.add(db_movimiento)
                         await db.flush()
+
+                        disponible = await StockService.validar_salida(
+                            db, db_movimiento
+                        )
+                        if disponible < Decimal(db_movimiento.cantidad):
+                            raise BusinessLogicError(
+                                f"Stock insuficiente para el producto {db_item.id_producto} "
+                                f"en la dependencia {dependencia_mov}, "
+                                f"anexo {db_item.id_anexo}. Disponible: {disponible}; "
+                                f"solicitado: {db_movimiento.cantidad}."
+                            )
+
                         if db_movimiento.id_movimiento:
                             anio = datetime.now(timezone.utc).year
                             db_movimiento.codigo = (
@@ -1278,57 +1368,55 @@ class VentaEfectivoService:
                                 f".VE{id}.{db_item.id_producto}"
                             )
 
-        # 7) Actualizar cabecera (el repo hace commit de todo el flujo)
-        venta = await venta_efectivo_repo.update(db, id, VentaEfectivoUpdate(**data_dict))
-        if not venta:
-            return None
-        return await map_venta_efectivo_to_read(db, venta)
+            venta = await venta_efectivo_repo.update(
+                db, id, VentaEfectivoUpdate(**data_dict)
+            )
+            if not venta:
+                return None
+            return await map_venta_efectivo_to_read(db, venta)
+        except Exception:
+            await db.rollback()
+            raise
 
     @staticmethod
     async def delete(db: AsyncSession, id: int) -> bool:
-        venta = await venta_efectivo_repo.get(db, id)
+        stmt_venta = select(VentaEfectivo).where(
+            VentaEfectivo.id_venta_efectivo == id
+        )
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_venta = stmt_venta.with_for_update()
+        venta = (await db.exec(stmt_venta)).first()
         if not venta:
             return False
 
-        from src.models.item_anexo import ItemAnexo
-
-        # 1) Revertir item_anexo.vendido usando los items de la venta
         stmt_items = select(ItemVentaEfectivo).where(
             ItemVentaEfectivo.id_venta_efectivo == id
         )
         items_venta = (await db.exec(stmt_items)).all()
-        for iv in items_venta:
-            if iv.id_producto:
-                # Buscar item_anexo correspondiente
-                stmt_ia = select(ItemAnexo).where(
-                    ItemAnexo.id_producto == iv.id_producto
-                )
-                for ia in (await db.exec(stmt_ia)).all():
-                    ia.vendido = max(0, ia.vendido - iv.cantidad)
-                    db.add(ia)
 
-        # 2) Eliminar items de la venta
-        for iv in items_venta:
-            await db.delete(iv)
-
-        # 3) Cancelar y desvincular movimientos asociados: si se dejan con
-        #    id_venta_efectivo la FK bloquea el DELETE de la venta.
-        #    Los confirmados dejaban snapshots obsoletos en `saldos`: se
-        #    reconstruyen abajo.
         stmt = select(Movimiento).where(Movimiento.id_venta_efectivo == id)
-        result = await db.exec(stmt)
+        if db.get_bind().dialect.name != "sqlite":
+            stmt = stmt.with_for_update()
+        movimientos = (await db.exec(stmt)).all()
         pares_saldo: set[tuple[int, int]] = set()
-        for mov in result.all():
+        for mov in movimientos:
             if mov.estado == "confirmado":
+                if mov.stock_aplicado:
+                    tipo_mov = await db.get(TipoMovimiento, mov.id_tipo_movimiento)
+                    mov.tipo_movimiento = tipo_mov
+                    await StockService.aplicar_movimiento(db, mov, reverso=True)
+                    mov.stock_aplicado = False
                 pares_saldo.add((mov.id_producto, mov.id_dependencia))
             if mov.estado != "cancelado":
                 mov.estado = "cancelado"
-            if mov.id_venta_efectivo is not None:
-                mov.id_venta_efectivo = None
+            mov.id_venta_efectivo = None
             db.add(mov)
+
+        for item in items_venta:
+            await db.delete(item)
+
         for id_producto, id_dep in pares_saldo:
             await SaldoService.recalcular_cadena(db, id_producto, id_dep)
 
-        # 4) Eliminar la venta
         await venta_efectivo_repo.remove(db, id=id)
         return True

@@ -13,6 +13,7 @@ from src.models.detalle_compra import DetalleCompra
 from src.dto.compras_dto import CompraCreate, CompraRead, CompraUpdate
 from src.repository.compras_repo import compras_repo, detalle_compra_repo
 from src.core.exceptions import BusinessLogicError
+from src.services.documento_stock_service import registrar_lineas_en_stock
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,9 @@ class CompraService:
                     id_compra=compra.id_compra,
                     id_producto=detalle_data.id_producto,
                     cantidad=detalle_data.cantidad,
+                    id_dependencia=detalle_data.id_dependencia,
+                    id_anexo=detalle_data.id_anexo,
+                    id_item_anexo=detalle_data.id_item_anexo,
                     precio_unitario=detalle_data.precio_unitario,
                     subtotal=subtotal,
                 )
@@ -170,11 +174,15 @@ class CompraService:
     ) -> CompraRead:
         """Actualizar los campos de una compra existente."""
         try:
-            compra = await compras_repo.get(db, id_compra)
+            statement = select(Compra).where(Compra.id_compra == id_compra)
+            if db.get_bind().dialect.name != "sqlite":
+                statement = statement.with_for_update()
+            compra = (await db.exec(statement)).first()
             if not compra:
                 raise ValueError(f"Compra con ID {id_compra} no encontrada")
 
             # Validar transiciones de estado
+            estado_anterior = compra.estado
             new_estado = update_data.estado
             if new_estado and new_estado != compra.estado:
                 permitidos = TRANSICIONES_COMPRA.get(compra.estado, [])
@@ -189,6 +197,19 @@ class CompraService:
                 if value is not None and hasattr(compra, field):
                     setattr(compra, field, value)
 
+            # Al completar la compra, registrar cada línea como entrada
+            # confirmada en el origen y dependencia elegidos por el usuario.
+            if estado_anterior != "COMPLETADA" and compra.estado == "COMPLETADA":
+                detalles = await detalle_compra_repo.get_by_compra(db, id_compra)
+                await registrar_lineas_en_stock(
+                    db,
+                    detalles=detalles,
+                    tipo="compra",
+                    id_cliente=compra.id_cliente,
+                    fecha=compra.fecha,
+                    codigo_documento=f"COMPRA-{compra.id_compra}",
+                )
+
             compra.fecha_actualizacion = datetime.now(timezone.utc).replace(tzinfo=None)
             db.add(compra)
             await db.commit()
@@ -196,6 +217,7 @@ class CompraService:
 
             return await CompraService.get(db, compra.id_compra)
         except ValueError:
+            await db.rollback()
             raise
         except Exception:
             await db.rollback()

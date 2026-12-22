@@ -12,11 +12,10 @@ from src.dto.ventas_dto import (
     VentaCreate,
     VentaRead,
     VentaUpdate,
-    DetalleVentaCreate,
-    DetalleVentaRead,
 )
 from src.repository.ventas_clientes_repo import ventas_repo, detalle_venta_repo
 from src.core.exceptions import BusinessLogicError
+from src.services.documento_stock_service import registrar_lineas_en_stock
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +77,9 @@ class VentaService:
                     id_venta=venta.id_venta,
                     id_producto=detalle_data.id_producto,
                     cantidad=detalle_data.cantidad,
+                    id_dependencia=detalle_data.id_dependencia,
+                    id_anexo=detalle_data.id_anexo,
+                    id_item_anexo=detalle_data.id_item_anexo,
                     precio_unitario=detalle_data.precio_unitario,
                     subtotal=subtotal,
                 )
@@ -93,7 +95,7 @@ class VentaService:
             return await VentaService.get(db, venta.id_venta)
         except (ValueError, BusinessLogicError):
             raise
-        except Exception as e:
+        except Exception:
             await db.rollback()
             logger.error("Error al crear venta", exc_info=True)
             raise
@@ -130,7 +132,7 @@ class VentaService:
             results = await db.exec(statement)
             ventas = list(results.all())
             return [VentaRead.model_validate(v) for v in ventas]
-        except Exception as e:
+        except Exception:
             logger.error("Error al listar ventas", exc_info=True)
             raise
 
@@ -148,7 +150,7 @@ class VentaService:
             return VentaRead.model_validate(venta)
         except ValueError:
             raise
-        except Exception as e:
+        except Exception:
             logger.error("Error al obtener venta", exc_info=True)
             raise
 
@@ -160,11 +162,15 @@ class VentaService:
     ) -> VentaRead:
         """Actualizar los campos de una venta existente."""
         try:
-            venta = await ventas_repo.get(db, id_venta)
+            statement = select(Ventas).where(Ventas.id_venta == id_venta)
+            if db.get_bind().dialect.name != "sqlite":
+                statement = statement.with_for_update()
+            venta = (await db.exec(statement)).first()
             if not venta:
                 raise ValueError(f"Venta con ID {id_venta} no encontrada")
 
             # Validar transiciones de estado
+            estado_anterior = venta.estado
             new_estado = update_data.estado if hasattr(update_data, "estado") and update_data.estado else None
             if new_estado and new_estado != venta.estado:
                 permitidos = TRANSICIONES_VENTA_VALIDAS.get(venta.estado, [])
@@ -179,6 +185,19 @@ class VentaService:
                 if value is not None and hasattr(venta, field):
                     setattr(venta, field, value)
 
+            # Al completar la venta, cada línea descuenta exclusivamente
+            # del origen y dependencia seleccionados, sin FIFO.
+            if estado_anterior != "COMPLETADA" and venta.estado == "COMPLETADA":
+                detalles = await detalle_venta_repo.get_by_venta(db, id_venta)
+                await registrar_lineas_en_stock(
+                    db,
+                    detalles=detalles,
+                    tipo="venta",
+                    id_cliente=venta.id_cliente,
+                    fecha=venta.fecha,
+                    codigo_documento=f"VENTA-{venta.id_venta}",
+                )
+
             venta.fecha_actualizacion = datetime.now(timezone.utc).replace(tzinfo=None)
             db.add(venta)
             await db.commit()
@@ -186,8 +205,9 @@ class VentaService:
 
             return await VentaService.get(db, venta.id_venta)
         except (ValueError, BusinessLogicError):
+            await db.rollback()
             raise
-        except Exception as e:
+        except Exception:
             await db.rollback()
             logger.error("Error al actualizar venta", exc_info=True)
             raise
@@ -219,7 +239,7 @@ class VentaService:
             return True
         except (ValueError, BusinessLogicError):
             raise
-        except Exception as e:
+        except Exception:
             await db.rollback()
             logger.error("Error al eliminar venta", exc_info=True)
             raise

@@ -8,12 +8,12 @@ from sqlmodel import select, func
 from sqlalchemy.orm import selectinload
 import psycopg2
 from src.repository import movimiento_repo
-from src.repository.existencia_repo import existencia_repo
-from src.services.existencia_service import ExistenciaService
 from src.services.saldo_service import SaldoService
+from src.services.stock_service import StockService
 from src.services.productos_en_liquidacion_service import ProductosEnLiquidacionService
 from src.models import (
     Movimiento,
+    Stock,
     TipoMovimiento,
     TipoConvenio,
     Convenio,
@@ -52,41 +52,6 @@ class MovimientoService:
                     or movimiento.cliente.nombre
                 )
         return movimientos
-
-    @staticmethod
-    async def _revertir_devolucion_anexo(
-        db: AsyncSession, movimiento: Movimiento
-    ) -> bool:
-        """Restaura la `entrada` de un item cuando la devolucion ya la habia descontado.
-
-        Las devoluciones creadas desde la edicion de un anexo descuentan la
-        `entrada` de `item_anexo` en el momento de crearse y guardan el item
-        exacto en `movimiento.id_item_anexo`. Por eso confirmar NO debe volver a
-        aplicar el efecto, y cancelar o eliminar el movimiento deben devolver la
-        cantidad al item original (no mediante el FIFO de `vendido`, que puede
-        caer en otro anexo).
-
-        Returns True si se restauro algo.
-        """
-        if not movimiento.id_item_anexo:
-            return False
-
-        stmt = select(ItemAnexo).where(
-            ItemAnexo.id_item_anexo == movimiento.id_item_anexo
-        )
-        item = (await db.exec(stmt)).first()
-        if not item:
-            # El item fue borrado por mantenimiento: no hay nada que restaurar.
-            logger.warning(
-                "Devolucion %s referencia el item %s que ya no existe",
-                movimiento.id_movimiento,
-                movimiento.id_item_anexo,
-            )
-            return False
-
-        item.entrada += movimiento.cantidad
-        db.add(item)
-        return True
 
     @staticmethod
     async def create_movimiento(
@@ -251,8 +216,19 @@ class MovimientoService:
         Raises:
             ValueError: Si el movimiento no existe
         """
-        # Obtener el movimiento con sus relaciones
-        db_movimiento = await movimiento_repo.get(db, id=movimiento_id)
+        # Bloquear el movimiento para que dos confirmaciones concurrentes
+        # no apliquen dos veces el mismo delta al stock.
+        stmt_movimiento = (
+            select(Movimiento)
+            .options(
+                selectinload(Movimiento.tipo_movimiento),
+                selectinload(Movimiento.producto),
+            )
+            .where(Movimiento.id_movimiento == movimiento_id)
+        )
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_movimiento = stmt_movimiento.with_for_update()
+        db_movimiento = (await db.exec(stmt_movimiento)).first()
         if not db_movimiento:
             raise ValueError("Movimiento no encontrado")
 
@@ -271,37 +247,31 @@ class MovimientoService:
                 "No se puede confirmar un movimiento que ha sido cancelado"
             )
 
-        # Validar stock suficiente para movimientos de salida
+        # Resolver y validar el origen comercial antes de consultar disponibilidad.
         tipo = db_movimiento.tipo_movimiento
-        if tipo.factor < 0:
-            validacion = await existencia_repo.validar_disponibilidad(
-                db,
-                db_movimiento.id_producto,
-                db_movimiento.cantidad,
-                id_dependencia=db_movimiento.id_dependencia,
-                movimiento_id=db_movimiento.id_movimiento,
-            )
-            if not validacion["disponible"]:
-                disponible_real = validacion.get("stock", 0) - validacion.get(
-                    "stock_comprometido", 0
+        if db_movimiento.id_item_anexo is not None:
+            item_origen = await db.get(ItemAnexo, db_movimiento.id_item_anexo)
+            if (
+                item_origen is None
+                or item_origen.id_producto != db_movimiento.id_producto
+                or (
+                    db_movimiento.id_anexo is not None
+                    and item_origen.id_anexo != db_movimiento.id_anexo
                 )
+            ):
+                raise ValueError(
+                    "El artículo de origen no corresponde al producto y anexo del movimiento."
+                )
+            db_movimiento.id_anexo = item_origen.id_anexo
+        # Validar las salidas contra el origen exacto del stock unificado.
+        if tipo.factor < 0:
+            disponible = await StockService.validar_salida(db, db_movimiento)
+            if disponible < Decimal(db_movimiento.cantidad):
                 raise ValueError(
                     f"Stock insuficiente para '{db_movimiento.producto.nombre}'. "
-                    f"Disponible: {disponible_real}, "
+                    f"Disponible: {disponible}, "
                     f"Solicitado: {db_movimiento.cantidad}"
                 )
-
-        # Registrar venta en item_anexo (incrementa vendido).
-        # Las devoluciones creadas desde la edicion de un anexo ya descontaron la
-        # `entrada` de su item al crearse, asi que aqui se saltan para no
-        # contarlas dos veces. El stock global sigue bajando por el factor -1.
-        if (
-            tipo.tipo in ("venta", "DONACION", "MERMA", "DEVOLUCION")
-            and not db_movimiento.id_item_anexo
-        ):
-            await ExistenciaService.registrar_venta_en_anexo(
-                db, db_movimiento.id_producto, db_movimiento.cantidad, commit=False
-            )
 
         # Crear ProductosEnLiquidacion para ventas (factura y venta efectivo)
         if tipo.tipo == "venta" and db_movimiento.id_anexo:
@@ -335,29 +305,8 @@ class MovimientoService:
                 )
                 db.add(pel)
 
-        # Ajustar existencia en item_anexo para movimientos de ajuste
-        if tipo.tipo == "AJUSTE_QUITAR" and db_movimiento.id_anexo:
-            await ExistenciaService.ajustar_existencia_item_anexo(
-                db,
-                db_movimiento.id_anexo,
-                db_movimiento.id_producto,
-                db_movimiento.cantidad,
-                signo=-1,
-                commit=False,
-            )
-
-        if tipo.tipo == "AJUSTE_AGREGAR" and db_movimiento.id_anexo:
-            await ExistenciaService.ajustar_existencia_item_anexo(
-                db,
-                db_movimiento.id_anexo,
-                db_movimiento.id_producto,
-                db_movimiento.cantidad,
-                signo=1,
-                commit=False,
-            )
-
         # Si es movimiento de compra o recepción
-        if tipo.tipo in ("compra", "RECEPCION") and db_movimiento.id_anexo:
+        if tipo.tipo in ("compra", "RECEPCION") and db_movimiento.id_anexo and db_movimiento.id_anexo != 1:
             stmt = select(ItemAnexo).where(
                 ItemAnexo.id_anexo == db_movimiento.id_anexo,
                 ItemAnexo.id_producto == db_movimiento.id_producto,
@@ -383,21 +332,19 @@ class MovimientoService:
                 item_anexo = ItemAnexo(
                     id_anexo=db_movimiento.id_anexo,
                     id_producto=db_movimiento.id_producto,
-                    entrada=db_movimiento.cantidad,
+                    entrada=Decimal("0.00"),
                     precio_compra=db_movimiento.precio_compra or 0,
                     precio_venta=db_movimiento.precio_venta or 0,
                     id_moneda=db_movimiento.moneda_compra,
                     codigo=codigo_item,
                 )
                 db.add(item_anexo)
-            elif item_anexo and tipo.tipo == "RECEPCION":
-                # Acumular la entrada solo en el anexo base de recepciones
-                # para no duplicar cantidades sobre anexos de compra reales
-                anexo_base = await db.get(Anexo, db_movimiento.id_anexo)
-                if anexo_base and anexo_base.codigo_anexo == "ANEXO-BASE-REC":
-                    item_anexo.entrada += db_movimiento.cantidad
-
             if item_anexo is not None:
+                # El saldo se registra bajo el artículo comercial concreto,
+                # no bajo un origen genérico del anexo.
+                db_movimiento.id_item_anexo = item_anexo.id_item_anexo
+                await db.flush()
+
                 # Determinar si el convenio es COMPRA_VENTA
                 es_compra_venta = False
                 proveedor_id_compra = None
@@ -430,6 +377,10 @@ class MovimientoService:
                     )
                     db.add(pel)
 
+        # Aplicar el delta al saldo por producto + dependencia + origen.
+        await StockService.aplicar_movimiento(db, db_movimiento)
+        db_movimiento.stock_aplicado = True
+
         # Cambiar el estado a confirmado
         db_movimiento.estado = "confirmado"
 
@@ -458,11 +409,8 @@ class MovimientoService:
     ) -> MovimientoRead:
         """Cancelar un movimiento y revertir sus efectos secundarios.
 
-        Revierte:
-        - item_anexo.vendido (para ventas/MERMA/DONACION/DEVOLUCION)
-        - ProductosEnLiquidacion creados
-        - item_anexo.entrada/vendido (para ajustes)
-        - item_anexo.creado (para compras/RECEPCION)
+        Revierte el delta de stock si el movimiento fue aplicado y elimina
+        los registros de liquidación asociados a ventas.
 
         Args:
             db: Sesión de base de datos
@@ -474,7 +422,15 @@ class MovimientoService:
         Raises:
             ValueError: Si el movimiento no existe o no se puede cancelar
         """
-        db_movimiento = await movimiento_repo.get(db, id=movimiento_id)
+        # El bloqueo serializa cancelaciones con confirmaciones y entre sí.
+        stmt_movimiento = (
+            select(Movimiento)
+            .options(selectinload(Movimiento.tipo_movimiento))
+            .where(Movimiento.id_movimiento == movimiento_id)
+        )
+        if db.get_bind().dialect.name != "sqlite":
+            stmt_movimiento = stmt_movimiento.with_for_update()
+        db_movimiento = (await db.exec(stmt_movimiento)).first()
         if not db_movimiento:
             raise ValueError("Movimiento no encontrado")
 
@@ -494,35 +450,6 @@ class MovimientoService:
 
         tipo = db_movimiento.tipo_movimiento
 
-        # Devolucion creada desde la edicion del anexo: restaurar la `entrada` del
-        # item exacto, no el FIFO de `vendido`.
-        if db_movimiento.id_item_anexo:
-            await MovimientoService._revertir_devolucion_anexo(db, db_movimiento)
-        # Revertir efectos de ventas/MERMA/DONACION/DEVOLUCION en item_anexo
-        elif tipo.tipo in ("venta", "DONACION", "MERMA", "DEVOLUCION"):
-            from src.models.item_anexo import ItemAnexo
-            from sqlalchemy import select as sa_select
-
-            cantidad_restante = db_movimiento.cantidad
-            while cantidad_restante > 0:
-                stmt = (
-                    sa_select(ItemAnexo)
-                    .where(
-                        ItemAnexo.id_producto == db_movimiento.id_producto,
-                        ItemAnexo.vendido > 0,
-                    )
-                    .order_by(ItemAnexo.id_item_anexo.desc())
-                    .limit(1)
-                )
-                result = await db.exec(stmt)
-                item = result.scalars().first()
-                if not item:
-                    break
-                revertir = min(cantidad_restante, item.vendido)
-                item.vendido -= revertir
-                cantidad_restante -= revertir
-                db.add(item)
-
         # Revertir ProductosEnLiquidacion creados para este movimiento
         if tipo.tipo == "venta":
             stmt_pel = select(ProductosEnLiquidacion).where(
@@ -534,71 +461,13 @@ class MovimientoService:
             for pel in result_pel.all():
                 await db.delete(pel)
 
-        # Revertir ajustes en item_anexo
-        if tipo.tipo == "AJUSTE_QUITAR" and db_movimiento.id_anexo:
-            from src.models.item_anexo import ItemAnexo
-            from sqlalchemy import select as sa_select
-
-            stmt = (
-                sa_select(ItemAnexo)
-                .where(
-                    ItemAnexo.id_anexo == db_movimiento.id_anexo,
-                    ItemAnexo.id_producto == db_movimiento.id_producto,
-                )
-                .limit(1)
+        # Solo revertir movimientos que ya fueron aplicados al motor nuevo.
+        # Los confirmados históricos quedan pendientes de conciliación/backfill.
+        if db_movimiento.stock_aplicado:
+            await StockService.aplicar_movimiento(
+                db, db_movimiento, reverso=True
             )
-            result = await db.exec(stmt)
-            item = result.scalars().first()
-            if item:
-                item.vendido = max(Decimal("0"), item.vendido - db_movimiento.cantidad)
-                db.add(item)
-
-        if tipo.tipo == "AJUSTE_AGREGAR" and db_movimiento.id_anexo:
-            from src.models.item_anexo import ItemAnexo
-            from sqlalchemy import select as sa_select
-
-            stmt = (
-                sa_select(ItemAnexo)
-                .where(
-                    ItemAnexo.id_anexo == db_movimiento.id_anexo,
-                    ItemAnexo.id_producto == db_movimiento.id_producto,
-                )
-                .limit(1)
-            )
-            result = await db.exec(stmt)
-            item = result.scalars().first()
-            if item:
-                item.entrada = max(Decimal("0"), item.entrada - db_movimiento.cantidad)
-                db.add(item)
-
-        # Revertir item_anexo creado para compras/RECEPCION
-        if tipo.tipo in ("compra", "RECEPCION") and db_movimiento.id_anexo:
-            from src.models.item_anexo import ItemAnexo
-            from sqlalchemy import select as sa_select
-
-            stmt = (
-                sa_select(ItemAnexo)
-                .where(
-                    ItemAnexo.id_anexo == db_movimiento.id_anexo,
-                    ItemAnexo.id_producto == db_movimiento.id_producto,
-                )
-                .limit(1)
-            )
-            result = await db.exec(stmt)
-            item = result.scalars().first()
-            if item:
-                # Si es RECEPCION en anexo base, decrementar entrada
-                anexo = await db.get(Anexo, db_movimiento.id_anexo)
-                if anexo and anexo.codigo_anexo == "ANEXO-BASE-REC":
-                    item.entrada = max(Decimal("0"), item.entrada - db_movimiento.cantidad)
-                    db.add(item)
-                else:
-                    # Para compras, reducir entrada o eliminar item si queda en 0
-                    item.entrada -= db_movimiento.cantidad
-                    if item.entrada <= 0:
-                        await db.delete(item)
-                    else:
-                        db.add(item)
+            db_movimiento.stock_aplicado = False
 
         # Cambiar el estado a cancelado
         db_movimiento.estado = "cancelado"
@@ -648,11 +517,6 @@ class MovimientoService:
                 "Cancele el movimiento primero para revertir sus efectos."
             )
 
-        # Una devolucion pendiente ya habia descontado la `entrada` de su item al
-        # crearse, asi que hay que devolverla antes de borrar el movimiento.
-        if db_movimiento.estado == "pendiente":
-            await MovimientoService._revertir_devolucion_anexo(db, db_movimiento)
-
         await movimiento_repo.remove(db, id=movimiento_id)
         movimiento = MovimientoRead.from_orm(db_movimiento)
         return (
@@ -661,47 +525,37 @@ class MovimientoService:
 
     @staticmethod
     async def get_productos_by_anexo(db: AsyncSession, id_anexo: int) -> List[dict]:
-        """Obtener productos únicos disponibles en un anexo específico desde item_anexo.
-
-        Returns lista de productos con su cantidad, precios e info de convenio/anexo.
-        """
-        from src.models import Anexo
-
+        """Listar las particiones de stock disponibles en un anexo."""
         statement = (
-            select(ItemAnexo)
-            .options(selectinload(ItemAnexo.producto))
-            .where(ItemAnexo.id_anexo == id_anexo)
+            select(Stock, Productos, ItemAnexo)
+            .join(Productos, Productos.id_producto == Stock.id_producto)
+            .outerjoin(
+                ItemAnexo,
+                (ItemAnexo.id_item_anexo == Stock.id_item_anexo)
+                & (ItemAnexo.id_producto == Stock.id_producto)
+                & (ItemAnexo.id_anexo == Stock.id_anexo),
+            )
+            .where(Stock.id_anexo == id_anexo, Stock.cantidad > 0)
+            .order_by(Productos.nombre, Stock.id_dependencia, Stock.id_item_anexo)
         )
-        results = await db.exec(statement)
-        items_anexo = results.all()
-
-        anexo_statement = select(Anexo).where(Anexo.id_anexo == id_anexo)
-        anexo_result = await db.exec(anexo_statement)
-        anexo = anexo_result.first()
-        id_convenio = anexo.id_convenio if anexo else None
-
-        productos_list = []
-        for item in items_anexo:
-            if item.producto:
-                productos_list.append(
-                    {
-                        "id_producto": item.id_producto,
-                        "nombre": item.producto.nombre,
-                        "descripcion": item.producto.descripcion,
-                        "cantidad": item.cantidad,
-                        "codigo": item.producto.codigo,
-                        "precio_compra": float(item.precio_compra)
-                        if item.precio_compra
-                        else None,
-                        "precio_venta": float(item.precio_venta)
-                        if item.precio_venta
-                        else None,
-                        "id_anexo": item.id_anexo,
-                        "id_convenio": id_convenio,
-                    }
-                )
-
-        return productos_list
+        rows = (await db.exec(statement)).all()
+        anexo = await db.get(Anexo, id_anexo)
+        return [
+            {
+                "id_producto": stock.id_producto,
+                "nombre": producto.nombre,
+                "descripcion": producto.descripcion,
+                "cantidad": stock.cantidad,
+                "codigo": item.codigo if item and item.codigo else producto.codigo,
+                "precio_compra": item.precio_compra if item else producto.precio_compra,
+                "precio_venta": item.precio_venta if item else producto.precio_venta,
+                "id_anexo": stock.id_anexo,
+                "id_item_anexo": stock.id_item_anexo,
+                "id_dependencia": stock.id_dependencia,
+                "id_convenio": anexo.id_convenio if anexo else None,
+            }
+            for stock, producto, item in rows
+        ]
 
     @staticmethod
     async def get_productos_by_factura(db: AsyncSession, id_factura: int) -> List[dict]:
@@ -727,109 +581,104 @@ class MovimientoService:
 
     @staticmethod
     async def get_productos_con_stock(db: AsyncSession) -> List[dict]:
-        """Obtener productos que tienen stock disponible (movimientos confirmados).
+        """Devolver existencias agregadas por producto desde la tabla stock."""
+        statement = (
+            select(Stock, Productos, Anexo)
+            .join(Productos, Productos.id_producto == Stock.id_producto)
+            .join(Anexo, Anexo.id_anexo == Stock.id_anexo)
+            .where(Stock.cantidad > 0)
+        )
+        rows = (await db.exec(statement)).all()
+        agrupados: Dict[int, dict] = {}
+        anexos: Dict[int, set[int]] = {}
+        convenios: Dict[int, set[int]] = {}
+        for stock, producto, anexo in rows:
+            item = agrupados.setdefault(
+                stock.id_producto,
+                {
+                    "id_producto": stock.id_producto,
+                    "nombre": producto.nombre,
+                    "descripcion": producto.descripcion,
+                    "cantidad": Decimal("0.00"),
+                    "codigo": producto.codigo,
+                    "id_anexo": None,
+                    "id_convenio": None,
+                },
+            )
+            item["cantidad"] += stock.cantidad
+            anexos.setdefault(stock.id_producto, set()).add(stock.id_anexo)
+            if anexo.id_convenio is not None:
+                convenios.setdefault(stock.id_producto, set()).add(anexo.id_convenio)
 
-        Returns lista de productos con su cantidad total disponible e info de anexo/convenio.
-        Si el movimiento no tiene id_anexo/id_convenio, busca en item_anexo.
-        """
-        from src.models import Anexo
-
-        movimientos = await movimiento_repo.get_productos_con_stock(db)
-
-        productos_dict = {}
-        for mov in movimientos:
-            id_anexo = mov.id_anexo
-            id_convenio = mov.id_convenio
-
-            if not id_anexo or not id_convenio:
-                item_stmt = (
-                    select(ItemAnexo)
-                    .where(ItemAnexo.id_producto == mov.id_producto)
-                    .limit(1)
-                )
-                item_result = await db.exec(item_stmt)
-                item = item_result.first()
-                if item:
-                    id_anexo = id_anexo or item.id_anexo
-                    if not id_convenio:
-                        anexo_stmt = select(Anexo).where(
-                            Anexo.id_anexo == item.id_anexo
-                        )
-                        anexo_result = await db.exec(anexo_stmt)
-                        anexo = anexo_result.first()
-                        if anexo:
-                            id_convenio = anexo.id_convenio
-
-            cantidad_ajustada = mov.cantidad
-            if mov.id_producto not in productos_dict:
-                productos_dict[mov.id_producto] = {
-                    "id_producto": mov.id_producto,
-                    "nombre": mov.producto.nombre if mov.producto else "",
-                    "descripcion": mov.producto.descripcion if mov.producto else None,
-                    "cantidad": cantidad_ajustada,
-                    "codigo": mov.producto.codigo if mov.producto else None,
-                    "id_anexo": id_anexo,
-                    "id_convenio": id_convenio,
-                }
-            else:
-                productos_dict[mov.id_producto]["cantidad"] += cantidad_ajustada
-
-        return [p for p in productos_dict.values() if p["cantidad"] > 0]
+        for id_producto, item in agrupados.items():
+            if len(anexos.get(id_producto, set())) == 1:
+                item["id_anexo"] = next(iter(anexos[id_producto]))
+            if len(convenios.get(id_producto, set())) == 1:
+                item["id_convenio"] = next(iter(convenios[id_producto]))
+        return list(agrupados.values())
 
     @staticmethod
     async def get_productos_con_stock_item_anexo(db: AsyncSession) -> List[dict]:
-        """Obtener productos con stock desde item_anexo.
-        Retorna cada item_anexo como opción individual con stock > 0,
-        incluyendo precios, moneda y origen (anexo/convenio).
+        """List each positive stock origin as a selectable sale line.
+
+        Quantities come only from unified stock. Commercial item metadata is
+        optional; internal-company stock rows have no item_anexo.
         """
         from sqlalchemy import text
 
         query = text("""
             SELECT
-                ia.id_item_anexo,
-                ia.id_producto,
+                s.id_item_anexo,
+                s.id_producto,
                 p.nombre,
-                ia.codigo,
+                COALESCE(ia.codigo, p.codigo) AS codigo,
                 p.descripcion,
-                (ia.entrada - ia.vendido) AS stock,
-                ia.precio_compra,
-                ia.precio_venta,
-                ia.id_moneda,
+                s.cantidad AS stock,
+                COALESCE(ia.precio_compra, p.precio_compra) AS precio_compra,
+                COALESCE(ia.precio_venta, p.precio_venta) AS precio_venta,
+                COALESCE(ia.id_moneda, p.moneda_venta) AS id_moneda,
                 m.simbolo AS moneda_simbolo,
                 m.denominacion AS moneda_nombre,
-                ia.id_anexo,
+                s.id_anexo,
+                s.id_dependencia,
+                d.nombre AS nombre_dependencia,
+                a.nombre_anexo,
                 a.id_convenio,
-                ia.entrada,
-                ia.vendido
-            FROM item_anexo ia
-            JOIN productos p ON ia.id_producto = p.id_producto
-            JOIN anexo a ON ia.id_anexo = a.id_anexo
-            JOIN moneda m ON ia.id_moneda = m.id_moneda
-            WHERE (ia.entrada - ia.vendido) > 0
-              AND ia.a_vender = TRUE
-            ORDER BY p.nombre
+                ia.a_vender
+            FROM stock s
+            JOIN productos p ON p.id_producto = s.id_producto
+            JOIN anexo a ON a.id_anexo = s.id_anexo
+            JOIN dependencia d ON d.id_dependencia = s.id_dependencia
+            LEFT JOIN item_anexo ia
+              ON ia.id_item_anexo = s.id_item_anexo
+             AND ia.id_producto = s.id_producto
+             AND ia.id_anexo = s.id_anexo
+            LEFT JOIN moneda m
+              ON m.id_moneda = COALESCE(ia.id_moneda, p.moneda_venta)
+            WHERE s.cantidad > 0
+              AND (s.id_item_anexo IS NULL OR ia.a_vender = TRUE)
+            ORDER BY p.nombre, a.id_anexo, s.id_item_anexo
         """)
         result = await db.exec(query)
         rows = result.mappings().all()
 
-        # Load alternative prices for all items
-        precios_query = text("""
-            SELECT id_item_anexo, id_moneda, precio_venta, precio_compra
-            FROM precio_item_anexo
-        """)
-        precios_result = await db.exec(precios_query)
-        precios_rows = precios_result.mappings().all()
-
         precios_by_item: Dict[int, List[dict]] = {}
-        for pr in precios_rows:
-            item_id = pr.id_item_anexo
-            if item_id not in precios_by_item:
-                precios_by_item[item_id] = []
-            precios_by_item[item_id].append({
-                "id_moneda": pr.id_moneda,
-                "precio_venta": float(pr.precio_venta) if pr.precio_venta else None,
-                "precio_compra": float(pr.precio_compra) if pr.precio_compra else None,
-            })
+        item_ids = [r.id_item_anexo for r in rows if r.id_item_anexo is not None]
+        if item_ids:
+            precios_query = text("""
+                SELECT id_item_anexo, id_moneda, precio_venta, precio_compra
+                FROM precio_item_anexo
+                WHERE id_item_anexo = ANY(:item_ids)
+            """)
+            precios_result = await db.exec(
+                precios_query, params={"item_ids": item_ids}
+            )
+            for pr in precios_result.mappings().all():
+                precios_by_item.setdefault(pr.id_item_anexo, []).append({
+                    "id_moneda": pr.id_moneda,
+                    "precio_venta": float(pr.precio_venta) if pr.precio_venta is not None else None,
+                    "precio_compra": float(pr.precio_compra) if pr.precio_compra is not None else None,
+                })
 
         return [
             {
@@ -838,13 +687,16 @@ class MovimientoService:
                 "nombre": r.nombre,
                 "codigo": r.codigo,
                 "descripcion": r.descripcion,
-                "cantidad": r.stock,
-                "precio_compra": float(r.precio_compra) if r.precio_compra else None,
-                "precio_venta": float(r.precio_venta) if r.precio_venta else None,
+                "cantidad": float(r.stock),
+                "precio_compra": float(r.precio_compra) if r.precio_compra is not None else None,
+                "precio_venta": float(r.precio_venta) if r.precio_venta is not None else None,
                 "id_moneda": r.id_moneda,
                 "moneda_simbolo": r.moneda_simbolo,
                 "moneda_nombre": r.moneda_nombre,
                 "id_anexo": r.id_anexo,
+                "id_dependencia": r.id_dependencia,
+                "nombre_dependencia": r.nombre_dependencia,
+                "nombre_anexo": r.nombre_anexo,
                 "id_convenio": r.id_convenio,
                 "precios": precios_by_item.get(r.id_item_anexo, []),
             }
@@ -855,76 +707,56 @@ class MovimientoService:
     async def get_productos_con_stock_por_dependencia(
         db: AsyncSession, id_dependencia: int
     ) -> List[dict]:
-        """Obtener productos con movimientos de entrada en una dependencia específica.
-
-        Returns lista de productos con cantidad del último movimiento RECEPCION/compra.
-        """
-        from src.models import Anexo
-
-        movimientos = await movimiento_repo.get_productos_con_stock_por_dependencia(
-            db, id_dependencia
+        """Listar existencias positivas agregadas por producto y dependencia."""
+        statement = (
+            select(Stock, Productos, Anexo)
+            .join(Productos, Productos.id_producto == Stock.id_producto)
+            .join(Anexo, Anexo.id_anexo == Stock.id_anexo)
+            .where(
+                Stock.id_dependencia == id_dependencia,
+                Stock.cantidad > 0,
+            )
         )
+        rows = (await db.exec(statement)).all()
+        agrupados: Dict[int, dict] = {}
+        anexos: Dict[int, set[int]] = {}
+        convenios: Dict[int, set[int]] = {}
+        for stock, producto, anexo in rows:
+            item = agrupados.setdefault(
+                stock.id_producto,
+                {
+                    "id_producto": stock.id_producto,
+                    "nombre": producto.nombre,
+                    "descripcion": producto.descripcion,
+                    "cantidad": Decimal("0.00"),
+                    "codigo": producto.codigo,
+                    "id_anexo": None,
+                    "id_convenio": None,
+                },
+            )
+            item["cantidad"] += stock.cantidad
+            anexos.setdefault(stock.id_producto, set()).add(stock.id_anexo)
+            if anexo.id_convenio is not None:
+                convenios.setdefault(stock.id_producto, set()).add(anexo.id_convenio)
 
-        productos_dict = {}
-        for mov in movimientos:
-            id_anexo = mov.id_anexo
-            id_convenio = mov.id_convenio
-
-            if not id_anexo or not id_convenio:
-                item_stmt = (
-                    select(ItemAnexo)
-                    .where(ItemAnexo.id_producto == mov.id_producto)
-                    .limit(1)
-                )
-                item_result = await db.exec(item_stmt)
-                item = item_result.first()
-                if item:
-                    id_anexo = id_anexo or item.id_anexo
-                    if not id_convenio:
-                        anexo_stmt = select(Anexo).where(
-                            Anexo.id_anexo == item.id_anexo
-                        )
-                        anexo_result = await db.exec(anexo_stmt)
-                        anexo = anexo_result.first()
-                        if anexo:
-                            id_convenio = anexo.id_convenio
-
-            if mov.id_producto not in productos_dict:
-                productos_dict[mov.id_producto] = {
-                    "id_producto": mov.id_producto,
-                    "nombre": mov.producto.nombre if mov.producto else "",
-                    "descripcion": mov.producto.descripcion if mov.producto else None,
-                    "cantidad": mov.cantidad,
-                    "codigo": mov.producto.codigo if mov.producto else None,
-                    "id_anexo": id_anexo,
-                    "id_convenio": id_convenio,
-                }
-            else:
-                productos_dict[mov.id_producto]["cantidad"] += mov.cantidad
-
-        return list(productos_dict.values())
+        for id_producto, item in agrupados.items():
+            if len(anexos.get(id_producto, set())) == 1:
+                item["id_anexo"] = next(iter(anexos[id_producto]))
+            if len(convenios.get(id_producto, set())) == 1:
+                item["id_convenio"] = next(iter(convenios[id_producto]))
+        return list(agrupados.values())
 
     @staticmethod
     async def get_stock_producto_dependencia(
         db: AsyncSession, producto_id: int, dependencia_id: int
-    ) -> int:
-        """Obtener el stock de un producto en una dependencia específica.
-
-        Calcula usando factor de tipo_movimiento:
-        stock = SUM(cantidad * factor) para movimientos confirmados.
-        """
-        statement = (
-            select(func.sum(Movimiento.cantidad * TipoMovimiento.factor))
-            .join(TipoMovimiento)
-            .where(
-                Movimiento.id_producto == producto_id,
-                Movimiento.id_dependencia == dependencia_id,
-                Movimiento.estado == "confirmado",
-            )
+    ) -> Decimal:
+        """Obtener la cantidad actual desde el saldo unificado de stock."""
+        statement = select(func.coalesce(func.sum(Stock.cantidad), 0)).where(
+            Stock.id_producto == producto_id,
+            Stock.id_dependencia == dependencia_id,
         )
         result = await db.exec(statement)
-        total = result.one_or_none()
-        return int(total) if total else 0
+        return Decimal(result.one() or 0)
 
     @staticmethod
     async def get_origen_recepcion(
@@ -1131,43 +963,69 @@ class MovimientoService:
                 raise ValueError("Movimiento de origen no encontrado")
             if origen.estado != "confirmado":
                 raise ValueError("El movimiento de origen debe estar confirmado")
-            if cantidad_total_destinos > origen.cantidad:
-                raise ValueError(
-                    f"La cantidad total en destinos ({cantidad_total_destinos}) "
-                    f"no puede exceder la cantidad en origen ({origen.cantidad})"
-                )
-        elif ajuste.id_producto and ajuste.id_dependencia_origen:
-            stmt = (
-                select(Movimiento)
-                .where(
-                    Movimiento.id_producto == ajuste.id_producto,
-                    Movimiento.id_dependencia == ajuste.id_dependencia_origen,
-                    Movimiento.estado == "confirmado",
-                )
-                .order_by(Movimiento.fecha.desc())
-                .limit(1)
+            tipo_origen = await db.get(TipoMovimiento, origen.id_tipo_movimiento)
+            if not tipo_origen or tipo_origen.factor <= 0:
+                raise ValueError("El movimiento de origen debe ser una entrada de stock")
+            disponible_origen = await StockService.obtener_cantidad(
+                db,
+                id_producto=origen.id_producto,
+                id_dependencia=origen.id_dependencia,
+                id_anexo=origen.id_anexo or 1,
+                id_item_anexo=origen.id_item_anexo,
             )
-            result = await db.exec(stmt)
-            origen = result.first()
-            if not origen:
-                stmt2 = (
+        elif ajuste.id_producto and ajuste.id_dependencia_origen:
+            stock_origenes = (
+                await db.exec(
+                    select(Stock).where(
+                        Stock.id_producto == ajuste.id_producto,
+                        Stock.id_dependencia == ajuste.id_dependencia_origen,
+                        Stock.cantidad > 0,
+                    )
+                )
+            ).all()
+            if not stock_origenes:
+                raise ValueError(
+                    "No hay stock disponible del producto en la dependencia de origen"
+                )
+            if len(stock_origenes) > 1:
+                raise ValueError(
+                    "El producto tiene varios orígenes en esa dependencia. "
+                    "Seleccione el movimiento de origen exacto."
+                )
+            stock_origen = stock_origenes[0]
+            origen = (
+                await db.exec(
                     select(Movimiento)
+                    .join(
+                        TipoMovimiento,
+                        TipoMovimiento.id_tipo_movimiento == Movimiento.id_tipo_movimiento,
+                    )
                     .where(
-                        Movimiento.id_producto == ajuste.id_producto,
+                        TipoMovimiento.factor > 0,
+                        Movimiento.id_producto == stock_origen.id_producto,
+                        Movimiento.id_dependencia == stock_origen.id_dependencia,
+                        func.coalesce(Movimiento.id_anexo, 1) == stock_origen.id_anexo,
+                        Movimiento.id_item_anexo == stock_origen.id_item_anexo,
                         Movimiento.estado == "confirmado",
                     )
                     .order_by(Movimiento.fecha.desc())
                     .limit(1)
                 )
-                result2 = await db.exec(stmt2)
-                origen = result2.first()
-                if not origen:
-                    raise ValueError(
-                        "No se encontró movimiento de origen para el producto seleccionado"
-                    )
+            ).first()
+            if not origen:
+                raise ValueError(
+                    "No se encontró un movimiento confirmado para el origen seleccionado"
+                )
+            disponible_origen = stock_origen.cantidad
         else:
             raise ValueError(
                 "Debe proporcionar id_movimiento_origen o id_producto + id_dependencia_origen"
+            )
+
+        if cantidad_total_destinos > disponible_origen:
+            raise ValueError(
+                f"La cantidad total en destinos ({cantidad_total_destinos}) "
+                f"no puede exceder el stock del origen ({disponible_origen})"
             )
 
         # Obtener tipos de movimiento AJUSTE_QUITAR y AJUSTE_AGREGAR
@@ -1202,6 +1060,7 @@ class MovimientoService:
             id_tipo_movimiento=tipo_quitar.id_tipo_movimiento,
             id_dependencia=origen.id_dependencia,
             id_anexo=origen.id_anexo,
+            id_item_anexo=origen.id_item_anexo,
             id_producto=origen.id_producto,
             cantidad=cantidad_total_destinos,
             fecha=fecha,
@@ -1243,6 +1102,7 @@ class MovimientoService:
                 id_tipo_movimiento=tipo_agregar.id_tipo_movimiento,
                 id_dependencia=destino.id_dependencia,
                 id_anexo=origen.id_anexo,
+                id_item_anexo=origen.id_item_anexo,
                 id_producto=origen.id_producto,
                 cantidad=destino.cantidad,
                 fecha=fecha,

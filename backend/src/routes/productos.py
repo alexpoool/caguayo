@@ -138,7 +138,7 @@ async def get_productos_con_stock_item_anexo(
         productos = await MovimientoService.get_productos_con_stock_item_anexo(db)
         return productos
     except Exception as e:
-        logger.error(f"Error al obtener productos desde item_anexo: {e}")
+        logger.error(f"Error al obtener orígenes vendibles desde stock: {e}")
         raise HTTPException(
             status_code=500, detail=f"Error al obtener productos: {str(e)}"
         )

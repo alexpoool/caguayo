@@ -1,103 +1,68 @@
-from sqlmodel import select, func
-from sqlmodel.ext.asyncio.session import AsyncSession
-from typing import List, Optional, Dict, Any
+"""Consultas de existencias sobre la fuente única `stock`."""
+from decimal import Decimal
+from typing import Any, Dict, List, Optional
+
 from sqlalchemy import text
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 
 class ExistenciaRepository:
-    """Repository para calcular existencias de productos.
-
-    Sistema híbrido que combina:
-    - CONSIGNACION: desde ItemAnexo y ProductosEnLiquidacion
-    - OTROS FLUJOS: desde Movimiento confirmado
-    """
+    """Consultas compatibles con los endpoints antiguos, respaldadas por stock."""
 
     async def get_existencias_consignacion(
         self, db: AsyncSession, id_anexo: Optional[int] = None
     ) -> List[Dict[str, Any]]:
-        """Obtiene existencias por konsignación (ItemAnexo -> ProductosEnLiquidacion)."""
-        base = """
-            SELECT 
-                ia.id_producto,
-                ia.id_anexo,
-                a.nombre_anexo,
-                ia.entrada as cantidad_entrada,
-                COALESCE(ia.vendido, 0) as vendido,
-                ia.entrada - COALESCE(ia.vendido, 0) as stock
-            FROM item_anexo ia
-            JOIN anexo a ON ia.id_anexo = a.id_anexo
+        sql = """
+            SELECT s.id_producto, s.id_anexo, a.nombre_anexo,
+                   SUM(s.cantidad) AS cantidad_entrada,
+                   0::numeric AS vendido, SUM(s.cantidad) AS stock
+            FROM stock s
+            JOIN anexo a ON a.id_anexo = s.id_anexo
+            WHERE s.cantidad > 0
+              AND (:id_anexo IS NULL OR s.id_anexo = :id_anexo)
+            GROUP BY s.id_producto, s.id_anexo, a.nombre_anexo
+            ORDER BY s.id_producto, s.id_anexo
         """
-
-        params = {}
-        where_clause = ""
-        if id_anexo:
-            where_clause = "WHERE ia.id_anexo = :id_anexo"
-            params = {"id_anexo": id_anexo}
-
-        query = text(f"{base} {where_clause} ORDER BY ia.id_producto")
-
-        result = await db.exec(query, params=params)
-        rows = result.all()
-
-        existencias = []
-        for row in rows:
-            existencias.append(
-                {
-                    "id_producto": row[0],
-                    "id_anexo": row[1],
-                    "nombre_anexo": row[2],
-                    "cantidad_entrada": row[3] or 0,
-                    "vendido": row[4] or 0,
-                    "stock": row[5] or 0,
-                    "tipo": "CONSIGNACION",
-                }
-            )
-
-        return existencias
+        result = await db.exec(text(sql), params={"id_anexo": id_anexo})
+        return [
+            {
+                "id_producto": row.id_producto,
+                "id_anexo": row.id_anexo,
+                "nombre_anexo": row.nombre_anexo,
+                "cantidad_entrada": Decimal(row.cantidad_entrada or 0),
+                "vendido": Decimal("0.00"),
+                "stock": Decimal(row.stock or 0),
+                "tipo": "STOCK",
+            }
+            for row in result.mappings().all()
+        ]
 
     async def get_existencias_movimientos(
         self, db: AsyncSession, id_dependencia: Optional[int] = None
     ) -> List[Dict[str, Any]]:
-        """Obtiene existencias por movimientos (entradas - salidas confirmadas)."""
-
-        base_query = """
-            SELECT 
-                m.id_producto,
-                m.id_dependencia,
-                SUM(CASE WHEN tm.factor > 0 THEN m.cantidad ELSE 0 END) as cantidad_entrada,
-                SUM(CASE WHEN tm.factor < 0 THEN m.cantidad ELSE 0 END) as cantidad_salida,
-                SUM(CASE WHEN tm.factor > 0 THEN m.cantidad ELSE -m.cantidad END) as stock
-            FROM movimiento m
-            JOIN tipo_movimiento tm ON m.id_tipo_movimiento = tm.id_tipo_movimiento
-            WHERE m.estado = 'confirmado'
+        sql = """
+            SELECT id_producto, id_dependencia,
+                   SUM(cantidad) AS cantidad_entrada,
+                   0::numeric AS cantidad_salida,
+                   SUM(cantidad) AS stock
+            FROM stock
+            WHERE cantidad > 0
+              AND (:id_dependencia IS NULL OR id_dependencia = :id_dependencia)
+            GROUP BY id_producto, id_dependencia
+            ORDER BY id_producto, id_dependencia
         """
-
-        if id_dependencia:
-            base_query += " AND m.id_dependencia = :id_dependencia"
-
-        base_query += " GROUP BY m.id_producto, m.id_dependencia"
-
-        params = {}
-        if id_dependencia:
-            params = {"id_dependencia": id_dependencia}
-
-        result = await db.exec(text(base_query), params=params)
-        rows = result.all()
-
-        existencias = []
-        for row in rows:
-            existencias.append(
-                {
-                    "id_producto": row[0],
-                    "id_dependencia": row[1],
-                    "cantidad_entrada": row[2] or 0,
-                    "cantidad_salida": row[3] or 0,
-                    "stock": row[4] or 0,
-                    "tipo": "MOVIMIENTO",
-                }
-            )
-
-        return existencias
+        result = await db.exec(text(sql), params={"id_dependencia": id_dependencia})
+        return [
+            {
+                "id_producto": row.id_producto,
+                "id_dependencia": row.id_dependencia,
+                "cantidad_entrada": Decimal(row.cantidad_entrada or 0),
+                "cantidad_salida": Decimal("0.00"),
+                "stock": Decimal(row.stock or 0),
+                "tipo": "STOCK",
+            }
+            for row in result.mappings().all()
+        ]
 
     async def get_existencia_hibrida(
         self,
@@ -105,55 +70,34 @@ class ExistenciaRepository:
         id_dependencia: Optional[int] = None,
         id_anexo: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
-        """Obtiene existencias combinadas (consignación + movimientos)."""
-        from src.models.producto import Productos
-
-        # Obtener konsignación
-        konsignacion = await self.get_existencias_consignacion(db, id_anexo)
-
-        # Obtener movimientos
-        movimientos = await self.get_existencias_movimientos(db, id_dependencia)
-
-        # Combinar por producto
-        productos_stmt = select(Productos)
-        result = await db.exec(productos_stmt)
-        productos = result.all()
-
-        existencias_hibridas = []
-
-        for prod in productos:
-            prod_id = prod.id_producto
-
-            kons_rows = [k for k in konsignacion if k["id_producto"] == prod_id]
-            mov = next((m for m in movimientos if m["id_producto"] == prod_id), None)
-
-            stock_kons = sum(k["stock"] for k in kons_rows) if kons_rows else 0
-
-            stock_mov = (mov["cantidad_entrada"] if mov else 0) - (
-                mov["cantidad_salida"] if mov else 0
-            )
-
-            tiene_konsignacion = len(kons_rows) > 0
-            if tiene_konsignacion:
-                stock_total = stock_kons
-            else:
-                stock_total = stock_mov
-
-            if stock_total > 0:
-                existencias_hibridas.append(
-                    {
-                        "id_producto": prod_id,
-                        "nombre_producto": prod.nombre,
-                        "codigo": prod.codigo,
-                        "cantidad_entrada": stock_kons
-                        + (mov["cantidad_entrada"] if mov else 0),
-                        "cantidad_salida": (mov["cantidad_salida"] if mov else 0),
-                        "stock": stock_total,
-                        "tipo": "HIBRIDO",
-                    }
-                )
-
-        return existencias_hibridas
+        sql = """
+            SELECT p.id_producto, p.nombre AS nombre_producto, p.codigo,
+                   SUM(s.cantidad) AS stock
+            FROM stock s
+            JOIN productos p ON p.id_producto = s.id_producto
+            WHERE s.cantidad > 0
+              AND (:id_dependencia IS NULL OR s.id_dependencia = :id_dependencia)
+              AND (:id_anexo IS NULL OR s.id_anexo = :id_anexo)
+            GROUP BY p.id_producto, p.nombre, p.codigo
+            HAVING SUM(s.cantidad) > 0
+            ORDER BY p.nombre
+        """
+        result = await db.exec(
+            text(sql),
+            params={"id_dependencia": id_dependencia, "id_anexo": id_anexo},
+        )
+        return [
+            {
+                "id_producto": row.id_producto,
+                "nombre_producto": row.nombre_producto,
+                "codigo": row.codigo,
+                "cantidad_entrada": Decimal(row.stock or 0),
+                "cantidad_salida": Decimal("0.00"),
+                "stock": Decimal(row.stock or 0),
+                "tipo": "STOCK",
+            }
+            for row in result.mappings().all()
+        ]
 
     async def get_existencia_producto(
         self,
@@ -162,169 +106,83 @@ class ExistenciaRepository:
         id_dependencia: Optional[int] = None,
         id_anexo: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """Obtiene existencia de un producto específico.
-
-        Usa la misma lógica que get_existencia_hibrida para mantener consistencia:
-        - Konsignación: entrada - vendido (directo de item_anexo)
-        - Movimientos: entradas - salidas confirmadas
+        sql = """
+            SELECT COALESCE(SUM(cantidad), 0) AS stock
+            FROM stock
+            WHERE id_producto = :id_producto
+              AND (:id_dependencia IS NULL OR id_dependencia = :id_dependencia)
+              AND (:id_anexo IS NULL OR id_anexo = :id_anexo)
         """
-
-        # Konsignación - stock = entrada - vendido
-
-        konsignacion_query = text("""
-            SELECT 
-                COALESCE(SUM(ia.entrada), 0) - COALESCE(SUM(ia.vendido), 0) as stock
-            FROM item_anexo ia
-            WHERE ia.id_producto = :id_producto
-        """)
-
-        params = {"id_producto": id_producto}
-        if id_anexo:
-            konsignacion_query = text(f"""
-                {konsignacion_query.text} AND ia.id_anexo = :id_anexo
-            """)
-            params["id_anexo"] = id_anexo
-
-        kons_result = await db.exec(konsignacion_query, params=params)
-        stock_kons = kons_result.scalar() or 0
-
-        # Movimientos - misma lógica que get_existencia_hibrida
-        mov_params = {"id_producto": id_producto}
-        mov_query = """
-            SELECT COALESCE(SUM(
-                CASE WHEN tm.factor > 0 THEN m.cantidad ELSE -m.cantidad END
-            ), 0) as stock
-            FROM movimiento m
-            JOIN tipo_movimiento tm ON m.id_tipo_movimiento = tm.id_tipo_movimiento
-            WHERE m.id_producto = :id_producto AND m.estado = 'confirmado'
-        """
-
-        if id_dependencia:
-            mov_query += " AND m.id_dependencia = :id_dependencia"
-            mov_params["id_dependencia"] = id_dependencia
-
-        mov_result = await db.exec(text(mov_query), params=mov_params)
-        stock_mov = mov_result.scalar() or 0
-
-        tiene_konsignacion = await self._producto_tiene_item_anexo(db, id_producto)
-
-        if tiene_konsignacion:
-            stock_total = stock_kons
-        else:
-            stock_total = stock_mov
-
+        result = await db.exec(
+            text(sql),
+            params={
+                "id_producto": id_producto,
+                "id_dependencia": id_dependencia,
+                "id_anexo": id_anexo,
+            },
+        )
+        stock = Decimal(result.scalar() or 0)
         return {
             "id_producto": id_producto,
-            "stock_konsignacion": stock_kons,
-            "stock_movimientos": stock_mov,
-            "stock_total": stock_total,
-            "usa_konsignacion": tiene_konsignacion,
+            "stock_konsignacion": Decimal("0.00"),
+            "stock_movimientos": stock,
+            "stock_total": stock,
+            "usa_konsignacion": False,
         }
-
-    async def _producto_tiene_item_anexo(
-        self, db: AsyncSession, id_producto: int
-    ) -> bool:
-        from src.models.item_anexo import ItemAnexo
-
-        stmt = select(func.count(ItemAnexo.id_item_anexo)).where(
-            ItemAnexo.id_producto == id_producto
-        )
-        result = await db.exec(stmt)
-        return (result.first() or 0) > 0
 
     async def validar_disponibilidad(
         self,
         db: AsyncSession,
         id_producto: int,
-        cantidad: int,
+        cantidad: Decimal,
         id_dependencia: Optional[int] = None,
         id_anexo: Optional[int] = None,
         movimiento_id: Optional[int] = None,
         id_venta_efectivo: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """Valida si hay suficiente existencia para una transacción.
-
-        Considera:
-        - Stock físico (consignación o movimientos confirmados)
-        - Stock comprometido (movimientos pendientes de tipo salida excepto el propio)
-
-        `id_venta_efectivo`: al editar una venta en efectivo, excluye sus
-        propios movimientos pendientes del comprometido y devuelve su cantidad
-        ya confirmada, para no auto-descontarse dos veces.
-        """
-
-        data = await self.get_existencia_producto(
+        existencia = await self.get_existencia_producto(
             db, id_producto, id_dependencia, id_anexo
         )
-
-        stock_total = data["stock_total"]
-
-        # Stock comprometido: movimientos pendientes con factor negativo (salidas)
-        # Excluye el movimiento que se está confirmando (movimiento_id) para no auto-descontarse
-        comprometido_query = text("""
+        comprometido_sql = """
             SELECT COALESCE(SUM(m.cantidad), 0)
             FROM movimiento m
-            JOIN tipo_movimiento tm ON m.id_tipo_movimiento = tm.id_tipo_movimiento
+            JOIN tipo_movimiento tm
+              ON tm.id_tipo_movimiento = m.id_tipo_movimiento
             WHERE m.id_producto = :id_producto
               AND m.estado = 'pendiente'
               AND tm.factor < 0
-        """)
-        comprometido_params = {"id_producto": id_producto}
-        if id_dependencia:
-            comprometido_query = text(
-                f"{comprometido_query.text} AND m.id_dependencia = :id_dependencia"
-            )
-            comprometido_params["id_dependencia"] = id_dependencia
-        if movimiento_id is not None:
-            comprometido_query = text(
-                f"{comprometido_query.text} AND m.id_movimiento != :movimiento_id"
-            )
-            comprometido_params["movimiento_id"] = movimiento_id
-        if id_venta_efectivo is not None:
-            # Excluir los movimientos pendientes de la propia venta en edición
-            comprometido_query = text(
-                f"{comprometido_query.text}"
-                " AND (m.id_venta_efectivo IS NULL"
-                " OR m.id_venta_efectivo != :id_venta_efectivo)"
-            )
-            comprometido_params["id_venta_efectivo"] = id_venta_efectivo
-
-        comp_result = await db.exec(comprometido_query, params=comprometido_params)
-        stock_comprometido = comp_result.scalar() or 0
-
-        # Cantidad que esta venta ya tiene confirmada (ya descuenta del stock
-        # físico); se suma de vuelta para no auto-descontarla al revalidarla.
-        own_confirmado = 0
-        if id_venta_efectivo is not None:
-            own_query = text("""
-                SELECT COALESCE(SUM(m.cantidad), 0)
-                FROM movimiento m
-                JOIN tipo_movimiento tm ON m.id_tipo_movimiento = tm.id_tipo_movimiento
-                WHERE m.id_producto = :id_producto
-                  AND m.id_venta_efectivo = :id_venta_efectivo
-                  AND m.estado = 'confirmado'
-                  AND tm.factor < 0
-            """)
-            own_result = await db.exec(
-                own_query,
-                params={
-                    "id_producto": id_producto,
-                    "id_venta_efectivo": id_venta_efectivo,
-                },
-            )
-            own_confirmado = own_result.scalar() or 0
-
-        disponible = stock_total + own_confirmado - stock_comprometido
-
+              AND (:id_dependencia IS NULL OR m.id_dependencia = :id_dependencia)
+              AND (:id_anexo IS NULL OR COALESCE(m.id_anexo, 1) = :id_anexo)
+              AND (:movimiento_id IS NULL OR m.id_movimiento != :movimiento_id)
+              AND (:id_venta_efectivo IS NULL
+                   OR m.id_venta_efectivo IS DISTINCT FROM :id_venta_efectivo)
+        """
+        result = await db.exec(
+            text(comprometido_sql),
+            params={
+                "id_producto": id_producto,
+                "id_dependencia": id_dependencia,
+                "id_anexo": id_anexo,
+                "movimiento_id": movimiento_id,
+                "id_venta_efectivo": id_venta_efectivo,
+            },
+        )
+        comprometido = Decimal(result.scalar() or 0)
+        stock = existencia["stock_total"]
+        disponible = stock - comprometido
+        solicitado = Decimal(str(cantidad))
         return {
             "id_producto": id_producto,
-            "cantidad_solicitada": cantidad,
-            "stock": stock_total,
-            "stock_comprometido": stock_comprometido,
-            "disponible": disponible >= cantidad,
+            "cantidad_solicitada": solicitado,
+            "stock": stock,
+            "stock_comprometido": comprometido,
+            "disponible": disponible >= solicitado,
             "mensaje": "Disponibilidad OK"
-            if disponible >= cantidad
-            else f"Insuficiente. Disponible: {disponible} (físico: {stock_total}, comprometido: {stock_comprometido})",
+            if disponible >= solicitado
+            else (
+                f"Insuficiente. Disponible: {disponible} "
+                f"(físico: {stock}, comprometido: {comprometido})"
+            ),
         }
 
 

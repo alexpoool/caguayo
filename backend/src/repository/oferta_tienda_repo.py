@@ -9,7 +9,6 @@ from sqlalchemy import text
 from src.repository.base import CRUDBase
 from src.models.oferta_tienda import OfertaTienda, ItemOfertaTienda
 from src.models.producto import Productos
-from src.models.contrato import Factura
 from src.dto.oferta_tienda_dto import OfertaTiendaCreate, OfertaTiendaUpdate, ItemOfertaTiendaCreate
 from src.repository.contratos_repo import normalize_id
 from src.utils.codigos_entidad import generar_codigo_item_oferta_tienda
@@ -163,6 +162,7 @@ class ItemOfertaTiendaRepository(CRUDBase[ItemOfertaTienda, ItemOfertaTiendaCrea
                     "precio_venta": item["precio_venta"],
                     "id_moneda": item["id_moneda"],
                     "id_anexo": item.get("id_anexo"),
+                    "id_item_anexo": item.get("id_item_anexo"),
                 }
                 db_item = ItemOfertaTienda(**item_dict)
                 db.add(db_item)

@@ -5,6 +5,7 @@ La documentación del backend se mantiene como espejo de la implementación real
 ## Documentos principales
 
 - [Backend.md](Backend.md): stack, arquitectura, responsabilidades, persistencia multibase, API, seguridad, pruebas y convenciones generales.
+- [Inventario unificado](modulos/inventario-stock.md): motor transaccional, partición por origen/dependencia, confirmación y reversión de movimientos, y pendientes de migración.
 - [modulos/](modulos/): documentación funcional y técnica de cada módulo del ERP.
 - [arquitectura/](arquitectura/): documentación transversal de arquitectura cuando exista contenido que no corresponda al documento general.
 - [base-datos/](base-datos/): modelo de datos, relaciones y migraciones cuando requieran documentación detallada.
