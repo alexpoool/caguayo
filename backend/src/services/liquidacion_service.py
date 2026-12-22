@@ -111,22 +111,23 @@ class LiquidacionService:
         # Validar existencias usando el servicio de existencias
         # Solo para productos de consignación (sin factura/venta asociada)
         # Los productos de factura/venta ya descontaron stock al crearse la transacción
-        productos_validar = [
-            {"id_producto": prod.id_producto, "cantidad": prod.cantidad}
-            for prod in productos_db
-            if prod.tipo_compra not in ("FACTURA", "VENTA_EFECTIVO")
-        ]
-
-        resultado_validacion = await ExistenciaService.validar_multiple(
-            db, productos_validar
-        )
-
-        if not resultado_validacion["valido"]:
-            errores = resultado_validacion["errores"]
-            mensaje = "\n".join(
-                [f"Producto {e['id_producto']}: {e['mensaje']}" for e in errores]
+        errores_stock = []
+        for prod in productos_db:
+            if prod.tipo_compra in ("FACTURA", "VENTA_EFECTIVO"):
+                continue
+            resultado = await ExistenciaService.validar_disponibilidad(
+                db,
+                prod.id_producto,
+                prod.cantidad,
+                id_anexo=prod.id_anexo,
             )
-            raise ValueError(f"Stock insuficiente:\n{mensaje}")
+            if not resultado["disponible"]:
+                errores_stock.append(
+                    f"Producto {prod.id_producto}, anexo {prod.id_anexo}: "
+                    f"{resultado['mensaje']}"
+                )
+        if errores_stock:
+            raise ValueError("Stock insuficiente:\n" + "\n".join(errores_stock))
 
         importe = Decimal("0.00")
         for prod in productos_db:
