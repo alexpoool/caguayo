@@ -9,7 +9,6 @@ from sqlalchemy import text
 from src.repository.base import CRUDBase
 from src.models.oferta_tienda import OfertaTienda, ItemOfertaTienda
 from src.models.producto import Productos
-from src.models.contrato import Factura
 from src.dto.oferta_tienda_dto import OfertaTiendaCreate, OfertaTiendaUpdate, ItemOfertaTiendaCreate
 from src.repository.contratos_repo import normalize_id
 from src.utils.codigos_entidad import generar_codigo_item_oferta_tienda
