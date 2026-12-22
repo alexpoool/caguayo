@@ -83,7 +83,7 @@ jobs:
             exit 0
           fi
           changed_files="$(git diff --name-only "$BASE_SHA" "$GITHUB_SHA" -- backend/src backend/tests)"
-          changed_files="$(printf '%s\n' "$changed_files" | grep '\.py | sed 's#^backend/##')"
+          changed_files="$(printf '%s\n' "$changed_files" | grep -F '.py' | sed 's#^backend/##')"
           if [ -n "$changed_files" ]; then
             printf '%s\n' "$changed_files"
             printf '%s\n' "$changed_files" | xargs uv run ruff check
