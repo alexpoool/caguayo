@@ -1,7 +1,7 @@
 """Track whether a confirmed movement has been applied to unified stock.
 
-Revision ID: inventario_movimiento_stock_aplicado
-Revises: inventario_item_origen_venta_fase2
+Revision ID: inv_mov_stock_aplicado_f2
+Revises: inv_item_origen_venta_f2
 """
 from typing import Sequence, Union
 
@@ -9,8 +9,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision: str = "inventario_movimiento_stock_aplicado"
-down_revision: Union[str, None] = "inventario_item_origen_venta_fase2"
+revision: str = "inv_mov_stock_aplicado_f2"
+down_revision: Union[str, None] = "inv_item_origen_venta_f2"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
