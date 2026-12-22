@@ -14,6 +14,7 @@ class ItemVentaEfectivo(SQLModel, table=True):
     __table_args__ = (
         Index("idx_item_venta_efectivo_producto", "id_producto"),
         Index("idx_item_venta_efectivo_venta", "id_venta_efectivo"),
+        Index("ix_item_venta_efectivo_item_anexo", "id_item_anexo"),
     )
 
     id_item_venta_efectivo: Optional[int] = Field(
