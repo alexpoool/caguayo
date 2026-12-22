@@ -963,7 +963,8 @@ class MovimientoService:
                 raise ValueError("Movimiento de origen no encontrado")
             if origen.estado != "confirmado":
                 raise ValueError("El movimiento de origen debe estar confirmado")
-            if not origen.tipo_movimiento or origen.tipo_movimiento.factor <= 0:
+            tipo_origen = await db.get(TipoMovimiento, origen.id_tipo_movimiento)
+            if not tipo_origen or tipo_origen.factor <= 0:
                 raise ValueError("El movimiento de origen debe ser una entrada de stock")
             disponible_origen = await StockService.obtener_cantidad(
                 db,
