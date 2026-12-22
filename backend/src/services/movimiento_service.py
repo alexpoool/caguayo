@@ -8,8 +8,6 @@ from sqlmodel import select, func
 from sqlalchemy.orm import selectinload
 import psycopg2
 from src.repository import movimiento_repo
-from src.repository.existencia_repo import existencia_repo
-from src.services.existencia_service import ExistenciaService
 from src.services.saldo_service import SaldoService
 from src.services.stock_service import StockService
 from src.services.productos_en_liquidacion_service import ProductosEnLiquidacionService
