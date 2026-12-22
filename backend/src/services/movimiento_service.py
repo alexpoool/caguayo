@@ -1076,6 +1076,7 @@ class MovimientoService:
                 id_tipo_movimiento=tipo_agregar.id_tipo_movimiento,
                 id_dependencia=destino.id_dependencia,
                 id_anexo=origen.id_anexo,
+                id_item_anexo=origen.id_item_anexo,
                 id_producto=origen.id_producto,
                 cantidad=destino.cantidad,
                 fecha=fecha,
