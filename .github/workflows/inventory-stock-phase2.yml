@@ -20,6 +20,9 @@ on:
       - "backend/src/models/movimiento.py"
       - "backend/src/models/detalle_compra.py"
       - "backend/src/models/detalle_venta.py"
+      - "backend/src/models/item_factura.py"
+      - "backend/src/models/item_venta_efectivo.py"
+      - "backend/src/models/oferta_tienda.py"
       - "backend/alembic/versions/inventario_*.py"
       - "backend/tests/test_stock_service.py"
       - "backend/tests/test_documento_stock_service.py"
@@ -105,6 +108,9 @@ jobs:
             src/models/movimiento.py \
             src/models/detalle_compra.py \
             src/models/detalle_venta.py \
+            src/models/item_factura.py \
+            src/models/item_venta_efectivo.py \
+            src/models/oferta_tienda.py \
             tests/test_stock_service.py \
             tests/test_documento_stock_service.py
 
