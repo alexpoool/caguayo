@@ -298,15 +298,6 @@ class MovimientoService:
                     "El artículo de origen no corresponde al producto y anexo del movimiento."
                 )
             db_movimiento.id_anexo = item_origen.id_anexo
-        elif db_movimiento.id_anexo and db_movimiento.id_anexo != 1:
-            stmt_origen = select(ItemAnexo).where(
-                ItemAnexo.id_anexo == db_movimiento.id_anexo,
-                ItemAnexo.id_producto == db_movimiento.id_producto,
-            )
-            item_origen = (await db.exec(stmt_origen)).first()
-            if item_origen is not None:
-                db_movimiento.id_item_anexo = item_origen.id_item_anexo
-
         # Validar las salidas contra el origen exacto del stock unificado.
         if tipo.factor < 0:
             disponible = await StockService.validar_salida(db, db_movimiento)
@@ -696,8 +687,7 @@ class MovimientoService:
                 d.nombre AS nombre_dependencia,
                 a.nombre_anexo,
                 a.id_convenio,
-                ia.entrada,
-                ia.vendido
+                ia.a_vender
             FROM stock s
             JOIN productos p ON p.id_producto = s.id_producto
             JOIN anexo a ON a.id_anexo = s.id_anexo
