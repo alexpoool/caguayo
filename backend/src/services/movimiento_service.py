@@ -996,7 +996,7 @@ class MovimientoService:
                     .where(
                         Movimiento.id_producto == stock_origen.id_producto,
                         Movimiento.id_dependencia == stock_origen.id_dependencia,
-                        Movimiento.id_anexo == stock_origen.id_anexo,
+                        func.coalesce(Movimiento.id_anexo, 1) == stock_origen.id_anexo,
                         Movimiento.id_item_anexo == stock_origen.id_item_anexo,
                         Movimiento.estado == "confirmado",
                     )
