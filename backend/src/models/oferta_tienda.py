@@ -56,6 +56,7 @@ class ItemOfertaTienda(SQLModel, table=True):
     __table_args__ = (
         Index("idx_item_oferta_tienda_oferta", "id_oferta_tienda"),
         Index("idx_item_oferta_tienda_producto", "id_producto"),
+        Index("ix_item_oferta_tienda_item_anexo", "id_item_anexo"),
     )
 
     id_item_oferta_tienda: Optional[int] = Field(
