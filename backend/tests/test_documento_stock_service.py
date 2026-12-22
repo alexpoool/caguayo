@@ -119,7 +119,7 @@ async def test_venta_sin_dependencia_no_crea_movimientos(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_venta_valida_stock_del_origen_exacto(monkeypatch):
-    tipo = SimpleNamespace(id_tipo_movimiento=2, factor=-1)
+    tipo = TipoMovimiento(id_tipo_movimiento=2, tipo="venta", factor=-1)
     records = {
         ("Dependencia", 10): SimpleNamespace(id_dependencia=10),
         ("Anexo", 7): SimpleNamespace(id_anexo=7),
