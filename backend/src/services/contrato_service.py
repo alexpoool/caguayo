@@ -32,6 +32,7 @@ from src.models import (
     Anexo,
     Productos,
     ItemAnexo,
+    Stock,
     Convenio,
     ItemVentaEfectivo,
     ProyectoServicio,
@@ -348,11 +349,24 @@ class ContratoService:
         result = await db.exec(stmt_anexos)
         anexos = result.all()
 
+        stock_result = await db.exec(
+            select(Stock.id_item_anexo, func.sum(Stock.cantidad))
+            .where(Stock.id_item_anexo.is_not(None))
+            .group_by(Stock.id_item_anexo)
+        )
+        stock_por_item = {
+            id_item_anexo: Decimal(cantidad or 0)
+            for id_item_anexo, cantidad in stock_result.all()
+        }
+
         items_disponibles = []
         for anexo in anexos:
             for item in anexo.items_anexo:
                 producto = await db.get(Productos, item.id_producto)
                 if not producto:
+                    continue
+                stock_disponible = stock_por_item.get(item.id_item_anexo, Decimal("0.00"))
+                if stock_disponible <= 0:
                     continue
 
                 if item.id_moneda == moneda_contrato:
@@ -362,8 +376,8 @@ class ContratoService:
                             id_anexo=item.id_anexo,
                             nombre_anexo=anexo.nombre_anexo,
                             id_producto=item.id_producto,
-                            entrada=item.entrada,
-                            vendido=item.vendido,
+                            entrada=stock_disponible,
+                            vendido=Decimal("0.00"),
                             precio_venta=item.precio_venta,
                             precio_compra=item.precio_compra,
                             id_moneda=item.id_moneda,
@@ -391,8 +405,8 @@ class ContratoService:
                                 id_anexo=item.id_anexo,
                                 nombre_anexo=anexo.nombre_anexo,
                                 id_producto=item.id_producto,
-                                entrada=item.entrada,
-                                vendido=item.vendido,
+                                entrada=stock_disponible,
+                                vendido=Decimal("0.00"),
                                 precio_venta=precio_alt.precio_venta,
                                 precio_compra=precio_alt.precio_compra
                                 or item.precio_compra,
