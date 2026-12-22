@@ -1,7 +1,7 @@
 """Add foreign keys for commercial source references on inventory document lines.
 
 Revision ID: inventario_origen_fk_fase2
-Revises: inventario_movimiento_stock_aplicado
+Revises: inv_mov_stock_aplicado_f2
 """
 from typing import Sequence, Union
 
@@ -9,7 +9,7 @@ from alembic import op
 
 
 revision: str = "inventario_origen_fk_fase2"
-down_revision: Union[str, None] = "inventario_movimiento_stock_aplicado"
+down_revision: Union[str, None] = "inv_mov_stock_aplicado_f2"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
