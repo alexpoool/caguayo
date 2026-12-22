@@ -20,6 +20,9 @@ export const PRODUCTO = {
   logo: '/producto/itemli-logo.png',
 } as const;
 
+/** Logo de la empresa para documentos. Subir la versión al reemplazar el PNG. */
+export const LOGO_EMPRESA = '/empresa/logo-black.png?v=2026-12-18';
+
 export interface Empresa {
   /** Nombre corto para la interfaz (sidebar, saludos). */
   nombre: string;

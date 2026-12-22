@@ -36,7 +36,7 @@ import { DEFAULTS } from '@/config/defaults';
 import { useInfiniteList } from '@/shared/ui/hooks/useInfiniteList';
 import { formatFecha } from '@/utils/fecha';
 import { CrearLiquidacionForm } from './CrearLiquidacionForm';
-import { empresaActual } from '@/config/branding';
+import { empresaActual, LOGO_EMPRESA } from '@/config/branding';
 
 type TabType = 'todas' | 'pendientes' | 'liquidadas';
 
@@ -323,7 +323,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoCompra }) {
     <div class="print-header">
     <div class="header-tcp">
         <div class="header-logo">
-            <img src="/empresa/logo-black.png" alt="Logo empresa" />
+            <img src="${LOGO_EMPRESA}" alt="Logo empresa" />
         </div>
         <div class="header-center">
             <div class="tcp-title">${empresaActual().razonSocial.toUpperCase()}</div>

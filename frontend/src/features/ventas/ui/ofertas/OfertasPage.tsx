@@ -30,7 +30,7 @@ import { useOfertas, type EstadoOfertaFiltro } from "./hooks/useOfertas";
 import { useProductSelection } from "../facturas/hooks/useProductSelection";
 import { formatFecha } from "@/utils/fecha";
 import { nombreMostrado } from "@/utils/nombre";
-import { empresaActual } from '@/config/branding';
+import { empresaActual, LOGO_EMPRESA } from '@/config/branding';
 
 const OFERTA_FORM_ID = "oferta-form";
 
@@ -141,7 +141,7 @@ export function getOfertaDocumento(
   <div class="documento texto">
     <div class="header-tcp">
       <div class="header-logo">
-        <img src="/empresa/logo-black.png" alt="Logo empresa" />
+        <img src="${LOGO_EMPRESA}" alt="Logo empresa" />
       </div>
       <div class="header-center">
         <div class="tcp-title">${empresaNombre.toUpperCase()}</div>

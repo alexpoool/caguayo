@@ -48,7 +48,7 @@ import type {
 } from '../domain/proyectos';
 import { formatFecha, toISODateLocal} from '@/utils/fecha';
 import { escapeHtml } from '@/utils/sanitize';
-import { empresaActual } from '@/config/branding';
+import { empresaActual, LOGO_EMPRESA } from '@/config/branding';
 
 type View = 'list' | 'form';
 type TabType = 'todas' | 'pendientes' | 'liquidadas';
@@ -878,7 +878,7 @@ export function LiquidacionesPage({ casosUso }: { casosUso: CasosUsoProyectos })
     <div class="print-header">
     <div class="header-tcp">
         <div class="header-logo">
-            <img src="/empresa/logo-black.png" alt="Logo empresa" />
+            <img src="${LOGO_EMPRESA}" alt="Logo empresa" />
         </div>
         <div class="header-center">
             <div class="tcp-title">${empresaActual().razonSocial.toUpperCase()}</div>
