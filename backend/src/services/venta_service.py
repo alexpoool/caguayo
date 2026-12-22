@@ -12,8 +12,6 @@ from src.dto.ventas_dto import (
     VentaCreate,
     VentaRead,
     VentaUpdate,
-    DetalleVentaCreate,
-    DetalleVentaRead,
 )
 from src.repository.ventas_clientes_repo import ventas_repo, detalle_venta_repo
 from src.core.exceptions import BusinessLogicError
@@ -97,7 +95,7 @@ class VentaService:
             return await VentaService.get(db, venta.id_venta)
         except (ValueError, BusinessLogicError):
             raise
-        except Exception as e:
+        except Exception:
             await db.rollback()
             logger.error("Error al crear venta", exc_info=True)
             raise
@@ -134,7 +132,7 @@ class VentaService:
             results = await db.exec(statement)
             ventas = list(results.all())
             return [VentaRead.model_validate(v) for v in ventas]
-        except Exception as e:
+        except Exception:
             logger.error("Error al listar ventas", exc_info=True)
             raise
 
@@ -152,7 +150,7 @@ class VentaService:
             return VentaRead.model_validate(venta)
         except ValueError:
             raise
-        except Exception as e:
+        except Exception:
             logger.error("Error al obtener venta", exc_info=True)
             raise
 
@@ -209,7 +207,7 @@ class VentaService:
         except (ValueError, BusinessLogicError):
             await db.rollback()
             raise
-        except Exception as e:
+        except Exception:
             await db.rollback()
             logger.error("Error al actualizar venta", exc_info=True)
             raise
@@ -241,7 +239,7 @@ class VentaService:
             return True
         except (ValueError, BusinessLogicError):
             raise
-        except Exception as e:
+        except Exception:
             await db.rollback()
             logger.error("Error al eliminar venta", exc_info=True)
             raise
