@@ -82,7 +82,9 @@ jobs:
             uv run ruff check src tests
             exit 0
           fi
-          changed_files="$(git diff --name-only "$BASE_SHA" "$GITHUB_SHA" -- backend/src backend/tests | grep -E '^(backend/src|backend/tests)/.*[.]py          if [ -n "$changed_files" ]; then
+          changed_files="$(git diff --name-only "$BASE_SHA" "$GITHUB_SHA" -- backend/src backend/tests)"
+          changed_files="$(printf '%s\n' "$changed_files" | grep '\\.py$' | sed 's#^backend/##')"
+          if [ -n "$changed_files" ]; then
             printf '%s\n' "$changed_files"
             printf '%s\n' "$changed_files" | xargs uv run ruff check
           else
