@@ -5,7 +5,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.database.connection import get_auth_session, get_session
+from src.database.connection import get_session
 from src.dto.ventas_dto import VentaCreate, VentaRead, VentaUpdate
 from src.services.venta_service import VentaService
 from src.utils.auth import verify_auth
