@@ -1,6 +1,6 @@
 """Persist the selected commercial stock origin on store-offer lines.
 
-Revision ID: inventario_item_oferta_origen_fase2
+Revision ID: inv_oferta_origen_f2
 Revises: inventario_origen_fk_fase2
 """
 from typing import Sequence, Union
@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision: str = "inventario_item_oferta_origen_fase2"
+revision: str = "inv_oferta_origen_f2"
 down_revision: Union[str, None] = "inventario_origen_fk_fase2"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
