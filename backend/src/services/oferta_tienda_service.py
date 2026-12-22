@@ -50,6 +50,7 @@ async def map_oferta_to_read(
                 id_moneda=item.id_moneda,
                 codigo=item.codigo,
                 id_anexo=item.id_anexo,
+                id_item_anexo=item.id_item_anexo,
                 producto=ProductoSimpleRead(
                     id_producto=item.producto.id_producto,
                     codigo=item.producto.codigo,
@@ -291,6 +292,7 @@ class OfertaTiendaService:
                 "precio_venta": it.precio_venta,
                 "id_moneda": it.id_moneda,
                 "id_anexo": it.id_anexo,
+                "id_item_anexo": it.id_item_anexo,
             }
             for it in items
         ]
