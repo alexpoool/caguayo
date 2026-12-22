@@ -7,7 +7,6 @@ if TYPE_CHECKING:
     from .contrato import Factura
     from .producto import Productos
     from .moneda import Moneda
-    from .anexo import Anexo
 
 
 class ItemFactura(SQLModel, table=True):
