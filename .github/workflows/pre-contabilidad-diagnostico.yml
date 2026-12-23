@@ -77,6 +77,10 @@ jobs:
       SECRET_KEY: pre-contabilidad-ci-only-not-for-production
       ENVIRONMENT: test
       KAFKA_ENABLED: "false"
+      ADMIN_DB_HOST: localhost
+      ADMIN_DB_PORT: "5432"
+      ADMIN_DB_USER: postgres
+      ADMIN_DB_PASSWORD: postgres
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -109,7 +113,11 @@ jobs:
 
       - name: Initialize disposable PostgreSQL schema
         if: always()
-        run: uv run alembic upgrade heads
+        run: uv run alembic upgrade head
+
+      - name: Initialize base catalogs separately from migrations
+        if: always()
+        run: uv run python -m scripts.init_catalogs caguayo_test
 
       - name: Run backend tests
         run: uv run pytest -q --junitxml=../diagnostico-backend-junit.xml

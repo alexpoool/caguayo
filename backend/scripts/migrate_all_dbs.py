@@ -2,6 +2,7 @@
 
 import os
 import re
+from urllib.parse import quote
 from alembic.config import Config
 from alembic import command
 import psycopg2
@@ -81,6 +82,7 @@ def db_state(conn, db_name: str) -> str:
 def main():
     databases = get_all_databases()
     print(f"Migrating {len(databases)} database(s)...")
+    fallos = []
     for db_name in databases:
         conn = psycopg2.connect(
             host=ADMIN_DB_HOST,
@@ -92,28 +94,35 @@ def main():
         state = db_state(conn, db_name)
         conn.close()
 
+        if state == "has_tables":
+            print(
+                f"  ❌ {db_name}: base preexistente sin alembic_version; "
+                "no se marca automáticamente. Requiere conciliación manual."
+            )
+            fallos.append(db_name)
+            continue
+
         db_url = (
-            f"postgresql+asyncpg://{ADMIN_DB_USER}:{ADMIN_DB_PASSWORD}"
+            f"postgresql+asyncpg://{quote(ADMIN_DB_USER, safe='')}:"
+            f"{quote(ADMIN_DB_PASSWORD or '', safe='')}"
             f"@{ADMIN_DB_HOST}:{ADMIN_DB_PORT}/{db_name}"
         )
         alembic_cfg = Config(ALEMBIC_CFG_PATH)
         alembic_cfg.set_main_option("sqlalchemy.url", db_url)
+        os.environ["DATABASE_URL"] = db_url
+        os.environ["AUTH_DATABASE"] = db_name
 
         try:
-            if state == "has_alembic":
-                command.upgrade(alembic_cfg, "head")
-                print(f"  ✅ {db_name} (migrated)")
-            elif state == "has_tables":
-                command.stamp(alembic_cfg, "head")
-                print(f"  ✅ {db_name} (stamped as head, tables already exist)")
-            else:
-                command.upgrade(alembic_cfg, "head")
-                print(f"  ✅ {db_name} (created from scratch)")
+            command.upgrade(alembic_cfg, "head")
+            estado = "migrated" if state == "has_alembic" else "created from scratch"
+            print(f"  ✅ {db_name} ({estado})")
         except Exception as e:
             print(f"  ❌ {db_name}: {e}")
+            fallos.append(db_name)
 
     print("Done.")
+    return 1 if fallos else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

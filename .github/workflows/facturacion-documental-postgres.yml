@@ -41,7 +41,10 @@ jobs:
       SECRET_KEY: ci-only-not-for-production
       ENVIRONMENT: test
       KAFKA_ENABLED: "false"
-      CAGUAYO_FORCE_ALEMBIC_MIGRATIONS: "1"
+      ADMIN_DB_HOST: localhost
+      ADMIN_DB_PORT: "5432"
+      ADMIN_DB_USER: postgres
+      ADMIN_DB_PASSWORD: postgres
     steps:
       - uses: actions/checkout@v4
 
@@ -58,7 +61,10 @@ jobs:
         run: uv sync --frozen
 
       - name: Run the complete Alembic chain from an empty database
-        run: uv run alembic upgrade heads
+        run: uv run alembic upgrade head
+
+      - name: Initialize base catalogs separately from migrations
+        run: uv run python -m scripts.init_catalogs caguayo_documental_test
 
       - name: Verify Alembic has one final head
         run: |

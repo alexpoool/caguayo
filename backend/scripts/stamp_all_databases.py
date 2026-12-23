@@ -1,10 +1,14 @@
-"""Stamp alembic head en todas las bases de datos que no tienen alembic_version.
+"""Detecta bases sin ``alembic_version`` sin marcar revisiones automáticamente.
 
-Este script es para migrar bases de datos existentes que fueron creadas
-con init.sql o new.sql y nunca usaron alembic.
+Este script ya NO ejecuta ``alembic stamp``: una base con tablas y sin historia
+Alembic requiere conciliación manual, y una base vacía debe migrarse con
+``alembic upgrade head``.
 
 Uso:
     uv run python -m scripts.stamp_all_databases [--dry-run]
+
+Se conserva el nombre del comando por compatibilidad, pero su conducta es de
+diagnóstico y no modifica ninguna base.
 """
 
 from __future__ import annotations
@@ -19,11 +23,6 @@ from dotenv import load_dotenv
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 load_dotenv()
-
-ALEMBIC_CFG_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "alembic.ini",
-)
 
 
 def _connect_admin():
@@ -93,55 +92,53 @@ def get_alembic_version(db_name: str) -> str | None:
         return None
 
 
+def _has_public_tables(db_name: str) -> bool:
+    try:
+        with _connect(db_name) as conn:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT 1 FROM information_schema.tables "
+                "WHERE table_schema = 'public' LIMIT 1"
+            )
+            exists = cur.fetchone() is not None
+            cur.close()
+        return exists
+    except Exception:
+        return False
+
+
 def stamp_database(db_name: str, dry_run: bool = False) -> dict:
-    """Hace stamp head en una base de datos."""
+    """Diagnostica una base; nunca ejecuta stamp ni modifica el esquema."""
     result = {"db": db_name, "status": "unknown", "version": None, "error": None}
 
     if has_alembic_version(db_name):
-        version = get_alembic_version(db_name)
         result["status"] = "already_stamped"
-        result["version"] = version
+        result["version"] = get_alembic_version(db_name)
         return result
 
-    if dry_run:
-        result["status"] = "would_stamp"
+    if _has_public_tables(db_name):
+        result["status"] = "manual_required"
+        result["error"] = (
+            "Base preexistente sin alembic_version; requiere conciliación manual "
+            "(no se hace stamp automático)."
+        )
         return result
 
-    try:
-        from alembic import command
-        from alembic.config import Config
-
-        user = os.getenv("ADMIN_DB_USER", "postgres")
-        password = os.getenv("ADMIN_DB_PASSWORD", "")
-        host = os.getenv("ADMIN_DB_HOST", "localhost")
-        port = os.getenv("ADMIN_DB_PORT", "5432")
-        db_url = f"postgresql+asyncpg://{user}:{password}@{host}:{port}/{db_name}"
-
-        cfg = Config(os.path.abspath(ALEMBIC_CFG_PATH))
-        cfg.set_main_option("sqlalchemy.url", db_url)
-
-        command.stamp(cfg, "head")
-
-        version = get_alembic_version(db_name)
-        result["status"] = "stamped"
-        result["version"] = version
-    except Exception as e:
-        result["status"] = "error"
-        result["error"] = str(e)
-
+    result["status"] = "empty_not_stamped"
+    result["error"] = "Base vacía; aplica 'alembic upgrade head'."
     return result
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="stamp_all_databases",
-        description="Stamp alembic head en todas las BDs que no lo tienen.",
+        description="Detecta bases sin alembic_version; no ejecuta stamp automático.",
     )
     parser.add_argument(
         "--dry-run", action="store_true",
-        help="Mostrar qué se haría sin ejecutar nada",
+        help="Modo de solo diagnóstico (el comando ya no modifica bases)",
     )
-    args = parser.parse_args(argv)
+    parser.parse_args(argv)
 
     print("=" * 60)
     print("==> Buscando bases de datos...")
@@ -153,13 +150,13 @@ def main(argv=None) -> int:
 
     results = []
     for db in databases:
-        result = stamp_database(db, dry_run=args.dry_run)
+        result = stamp_database(db)
         results.append(result)
 
         icon = {
             "already_stamped": "✓",
-            "stamped": "+",
-            "would_stamp": "~",
+            "manual_required": "!",
+            "empty_not_stamped": "~",
             "error": "✗",
             "unknown": "?",
         }.get(result["status"], "?")

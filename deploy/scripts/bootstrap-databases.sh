@@ -59,7 +59,10 @@ PY
   echo "Aplicando migraciones en $db..."
   (
     cd "$ROOT_DIR/backend"
-    DATABASE_URL="$DB_URL" AUTH_DATABASE="$AUTH_DATABASE" uv run --offline alembic upgrade heads
+    DATABASE_URL="$DB_URL" AUTH_DATABASE="$AUTH_DATABASE" uv run --offline alembic upgrade head
+    ADMIN_DB_HOST="$ADMIN_HOST" ADMIN_DB_PORT="$ADMIN_PORT" \
+      ADMIN_DB_USER="$ADMIN_USER" ADMIN_DB_PASSWORD="$ADMIN_PASSWORD" \
+      uv run --offline python -m scripts.init_catalogs "$db"
     ADMIN_DB_HOST="$ADMIN_HOST" ADMIN_DB_PORT="$ADMIN_PORT" \
       ADMIN_DB_USER="$ADMIN_USER" ADMIN_DB_PASSWORD="$ADMIN_PASSWORD" \
       uv run --offline python -m scripts.init_office "$db"

@@ -93,6 +93,8 @@ def bootstrap(env, url):
         credential = dev.STATE / f"bootstrap-{name}-{secrets.token_hex(6)}.txt"
         with credential.open("x") as output:
             output.write("alias: admin\npassword: " + password + "\n")
+        subprocess.run([sys.executable, "-m", "scripts.init_catalogs", name],
+                       cwd=dev.BACKEND, env=child, check=True)
         subprocess.run([sys.executable, "-m", "scripts.init_office", name],
                        cwd=dev.BACKEND, env=child, check=True)
         dev.say(f"[OK] {name}: credenciales iniciales en {credential} (archivo privado)")

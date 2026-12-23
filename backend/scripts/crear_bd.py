@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Crea una nueva base de datos tenant, configura FDW y aplica alembic stamp.
+"""Crea una nueva base de datos tenant, configura FDW y ejecuta migraciones reales.
 
 Uso:
     uv run python scripts/crear_bd.py <nombre_bd>
@@ -21,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+from urllib.parse import quote
 
 import psycopg2
 from dotenv import load_dotenv
@@ -155,80 +156,59 @@ def configurar_fdw(nombre: str) -> None:
         cur.close()
 
 
-def copiar_esquema(nombre: str) -> None:
-    """Copia el esquema desde la BD central usando pg_dump | psql."""
-    print("  3/6  Copiando esquema desde la BD central...")
-    central_url = (
-        f"postgresql://{ADMIN_DB_USER}:{ADMIN_DB_PASSWORD}"
-        f"@{ADMIN_DB_HOST}:{ADMIN_DB_PORT}/{CENTRAL_DB}"
-    )
-    target_url = (
-        f"postgresql://{ADMIN_DB_USER}:{ADMIN_DB_PASSWORD}"
-        f"@{ADMIN_DB_HOST}:{ADMIN_DB_PORT}/{nombre}"
-    )
-
-    dump_cmd = [
-        "pg_dump", central_url,
-        "--schema-only", "--no-owner", "--no-privileges",
-        "--no-publications", "--no-subscriptions",
-        "--no-security-labels", "--no-tablespaces",
-        "--no-comments",
-    ]
-    psql_cmd = ["psql", target_url, "-v", "ON_ERROR_STOP=0"]
-
-    dump_proc = subprocess.Popen(
-        dump_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
-    )
-    psql_proc = subprocess.Popen(
-        psql_cmd,
-        stdin=dump_proc.stdout,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    dump_proc.stdout.close()
-    stdout, stderr = psql_proc.communicate(timeout=120)
-
-    if psql_proc.returncode != 0 and "already exists" not in (stderr or ""):
-        # Warning, no error — tablas que ya existen son OK
-        print(f"       ⚠ pg_dump/psql warnings: {(stderr or '')[:300]}")
-    else:
-        print("       ✓ Esquema copiado exitosamente")
-
-
-def alembic_stamp(nombre: str) -> None:
-    """Hace stamp head en la BD con alembic."""
-    print("  4/6  Ejecutando alembic stamp head...")
+def aplicar_migraciones(nombre: str) -> None:
+    """Ejecuta la cadena real de Alembic (upgrade head) sobre la BD nueva."""
+    print("  3/6  Ejecutando alembic upgrade head...")
     db_url = (
-        f"postgresql+asyncpg://{ADMIN_DB_USER}:{ADMIN_DB_PASSWORD}"
+        f"postgresql+asyncpg://{quote(ADMIN_DB_USER, safe='')}:{quote(ADMIN_DB_PASSWORD, safe='')}"
         f"@{ADMIN_DB_HOST}:{ADMIN_DB_PORT}/{nombre}"
     )
 
     env = os.environ.copy()
     env["DATABASE_URL"] = db_url
+    env["AUTH_DATABASE"] = nombre
+    env["KAFKA_ENABLED"] = "false"
+    env["SQL_ECHO"] = "false"
 
     result = subprocess.run(
         [
             sys.executable, "-m", "alembic",
             "-c", os.path.abspath(ALEMBIC_CFG_PATH),
-            "stamp", "head",
+            "upgrade", "head",
         ],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=600,
         env=env,
         cwd=BACKEND_DIR,
     )
 
     if result.returncode != 0:
-        print(f"       ⚠ Alembic stamp warnings: {result.stderr[:300]}")
-    else:
-        print("       ✓ Alembic stamphead completado")
+        detalle = (result.stderr or result.stdout or "").strip()[-1000:]
+        raise RuntimeError(f"alembic upgrade head falló: {detalle}")
+    print("       ✓ Migraciones aplicadas hasta head")
+
+
+def init_catalogs_seed(nombre: str) -> None:
+    """Inicializa catálogos base idempotentes separados de las migraciones."""
+    print("  4/6  Inicializando catálogos base (init_catalogs)...")
+    from scripts.init_catalogs import init_catalogs
+
+    db_url = (
+        f"postgresql+psycopg2://{quote(ADMIN_DB_USER, safe='')}:"
+        f"{quote(ADMIN_DB_PASSWORD or '', safe='')}"
+        f"@{ADMIN_DB_HOST}:{ADMIN_DB_PORT}/{nombre}"
+    )
+    counts = init_catalogs(nombre, db_url=db_url)
+    print(
+        "       ✓ Catálogos base listos: "
+        + ", ".join(f"{tabla}={total}" for tabla, total in counts.items())
+    )
 
 
 def init_office_seed(nombre: str) -> None:
     """Ejecuta init_office.py para insertar datos semilla en la BD tenant."""
-    print("  5/6  Insertando datos semilla (init_office)...")
+    print("  5/6  Insertando datos de oficina (init_office)...")
     try:
         from scripts.init_office import init_office
         inserted, errors = init_office(nombre)
@@ -347,9 +327,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"DRY RUN — Se crearía la base de datos '{nombre}' con:")
         print(f"  1. CREATE DATABASE {nombre}")
         print(f"  2. Configurar FDW (postgres_fdw + servidor_central)")
-        print(f"  3. Copiar esquema desde '{CENTRAL_DB}'")
-        print(f"  4. Alembic stamp head")
-        print(f"  5. Insertar datos semilla (init_office)")
+        print(f"  3. Ejecutar la cadena real alembic upgrade head")
+        print(f"  4. Inicializar catálogos base (init_catalogs)")
+        print(f"  5. Insertar datos de oficina (init_office)")
         if not args.no_register:
             print(f"  6. Registrar en conexion_database")
         return 0
@@ -370,13 +350,13 @@ def main(argv: list[str] | None = None) -> int:
         # 2. Configurar FDW
         configurar_fdw(nombre)
 
-        # 3. Copiar esquema
-        copiar_esquema(nombre)
+        # 3. Ejecutar migraciones reales
+        aplicar_migraciones(nombre)
 
-        # 4. Alembic stamp
-        alembic_stamp(nombre)
+        # 4. Catálogos base (separados de Alembic)
+        init_catalogs_seed(nombre)
 
-        # 5. Datos semilla
+        # 5. Datos de oficina
         init_office_seed(nombre)
 
         # 6. Registrar en conexion_database
