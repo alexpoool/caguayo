@@ -199,10 +199,34 @@ async def _borrar_nomina_db(nomina_id: int) -> None:
     try:
         async with engine.begin() as conn:
             await conn.execute(
+                text("DELETE FROM stock_vacaciones WHERE id_nomina = :id"),
+                {"id": nomina_id},
+            )
+            await conn.execute(
                 text("DELETE FROM nomina WHERE id = :id"), {"id": nomina_id}
             )
     finally:
         await engine.dispose()
+
+
+async def _consultar_stock_vacaciones(nomina_id: int, empleado_id: int):
+    engine = create_async_engine(DATABASE_URL, poolclass=NullPool)
+    try:
+        async with engine.connect() as conn:
+            result = await conn.execute(
+                text(
+                    "SELECT dias, valor FROM stock_vacaciones "
+                    "WHERE id_nomina = :nomina_id AND id_empleado = :empleado_id"
+                ),
+                {"nomina_id": nomina_id, "empleado_id": empleado_id},
+            )
+            return result.first()
+    finally:
+        await engine.dispose()
+
+
+def _consultar_stock(nomina_id, empleado_id):
+    return asyncio.run(_consultar_stock_vacaciones(nomina_id, empleado_id))
 
 
 def _limpiar_nomina(nomina_id):
@@ -1264,6 +1288,41 @@ def test_editar_dias_trabajados_no_modifica_importes_nomina(client):
             campo: Decimal(str(candidato[campo]))
             for campo in importes_antes
         } == importes_antes
+    finally:
+        _limpiar_nomina(nomina["id"])
+        _limpiar_asistencias(client, emp["id"])
+        _limpiar_empleado(client, emp["id"])
+
+
+def test_vacaciones_se_acumulan_al_confirmar_nomina(client):
+    emp = _crear_empleado(client, salario=2400, horas_a_trabajar=8, dias_a_trabajar=30)
+    nomina = _crear_nomina(client)
+    try:
+        _marcar(client, emp["id"], "2098-01-05", "08:00:00", "16:00:00")
+        _marcar(client, emp["id"], "2098-01-06", "08:00:00", "16:00:00")
+
+        candidato = _candidato(client, nomina["id"], emp["id"])
+        assert Decimal(str(candidato["vacaciones"])) == Decimal("0.1818")
+
+        seleccion = _seleccionar(client, nomina["id"], [emp["id"]])
+        assert seleccion.status_code == 200, seleccion.text
+        confirmacion = client.post(
+            f"/api/v1/rrhh/nomina/{nomina['id']}/confirmar"
+        )
+        assert confirmacion.status_code == 200, confirmacion.text
+        empleado_nomina = confirmacion.json()["empleados"][0]
+        assert Decimal(str(empleado_nomina["vacaciones"])) == Decimal("0.1818")
+
+        stock = _consultar_stock(nomina["id"], emp["id"])
+        assert stock is not None
+        assert stock.dias == 2
+        assert Decimal(str(stock.valor)) == Decimal("0.1818")
+
+        # La confirmación repetida no crea un segundo registro.
+        assert client.post(
+            f"/api/v1/rrhh/nomina/{nomina['id']}/confirmar"
+        ).status_code == 409
+        assert _consultar_stock(nomina["id"], emp["id"]) is not None
     finally:
         _limpiar_nomina(nomina["id"])
         _limpiar_asistencias(client, emp["id"])
