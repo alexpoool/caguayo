@@ -1227,3 +1227,44 @@ def test_pat_congela_tarifa_y_recalcula_con_importes_aplicados(client):
         _limpiar_asistencias(client, emp["id"])
         _limpiar_empleado(client, emp["id"])
 
+
+
+def test_editar_dias_trabajados_no_modifica_importes_nomina(client):
+    emp = _crear_empleado(
+        client, salario=2400, horas_a_trabajar=8, dias_a_trabajar=30
+    )
+    nomina = _crear_nomina(client)
+    try:
+        seleccion = _seleccionar(client, nomina["id"], [emp["id"]])
+        assert seleccion.status_code == 200, seleccion.text
+        antes = _candidato(client, nomina["id"], emp["id"])
+        importes_antes = {
+            campo: Decimal(str(antes[campo]))
+            for campo in ("salario_base", "horas_extras", "devengado", "impuesto", "deducciones", "neto_a_cobrar")
+        }
+
+        actualizado = client.put(
+            f"/api/v1/rrhh/nomina/{nomina['id']}/empleados/{emp['id']}/conceptos",
+            json={"dias_trabajados": 12},
+        )
+        assert actualizado.status_code == 200, actualizado.text
+        fila = next(
+            x for x in actualizado.json()["empleados"]
+            if x["empleado_id"] == emp["id"]
+        )
+        assert fila["dias_trabajados"] == 12
+        assert {
+            campo: Decimal(str(fila[campo]))
+            for campo in importes_antes
+        } == importes_antes
+
+        candidato = _candidato(client, nomina["id"], emp["id"])
+        assert candidato["dias_trabajados"] == 12
+        assert {
+            campo: Decimal(str(candidato[campo]))
+            for campo in importes_antes
+        } == importes_antes
+    finally:
+        _limpiar_nomina(nomina["id"])
+        _limpiar_asistencias(client, emp["id"])
+        _limpiar_empleado(client, emp["id"])
