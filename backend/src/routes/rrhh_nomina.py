@@ -29,6 +29,7 @@ from src.dto import (
     RrhhCondicionExtraCreate,
     RrhhCondicionExtraRead,
     RrhhNominaEmpleadoConceptosUpdate,
+    RrhhNominaCondicionExtraRead,
 )
 from src.services.rrhh_nomina_service import rrhh_nomina_service
 from src.services.rrhh_nomina_pdf import generar_recibo_pdf
@@ -110,6 +111,11 @@ async def listar_pagos(
         desde=desde,
         hasta=hasta,
     )
+
+
+@rrhh_nomina_router.get("/{nomina_id}/empleados/{empleado_id}/condiciones-extra", response_model=List[RrhhNominaCondicionExtraRead])
+async def listar_condiciones_extra_empleado(nomina_id: int, empleado_id: int, db: AsyncSession = Depends(get_session)):
+    return await rrhh_nomina_service.listar_condiciones_extra_empleado(db, nomina_id, empleado_id)
 
 
 @rrhh_nomina_router.put("/{nomina_id}/empleados/{empleado_id}/conceptos", response_model=RrhhNominaDetalle)

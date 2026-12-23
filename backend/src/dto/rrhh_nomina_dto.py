@@ -172,6 +172,15 @@ class RrhhNominaCondicionExtraItem(SQLModel):
     cantidad_horas: Decimal = Field(decimal_places=2, max_digits=10, ge=0)
 
 
+class RrhhNominaCondicionExtraRead(SQLModel):
+    id: int
+    condicion_extra_id: int
+    nombre: str
+    cantidad_horas: Decimal
+    tarifa_hora_aplicada: Decimal
+    pago: Decimal
+
+
 class RrhhNominaEmpleadoConceptosUpdate(SQLModel):
     bonificaciones: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=12, ge=0)
     deducciones: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=12, ge=0)
@@ -276,6 +285,7 @@ __all__ = [
     "RrhhCondicionExtraRead",
     "RrhhNominaCondicionExtraItem",
     "RrhhNominaEmpleadoConceptosUpdate",
+    "RrhhNominaCondicionExtraRead",
     "RrhhNominaPagoItem",
     "RrhhNominaPagosEntrada",
     "RrhhPagoListado",

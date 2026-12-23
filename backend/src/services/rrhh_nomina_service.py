@@ -943,6 +943,22 @@ class RrhhNominaService:
             )
         return acumulado
 
+    async def listar_condiciones_extra_empleado(self, db: AsyncSession, nomina_id: int, empleado_id: int):
+        nomina = await self._buscar_o_404(db, nomina_id)
+        result = await db.exec(
+            select(RrhhNominaEmpleadoCondicionExtra, RrhhCondicionExtra)
+            .join(RrhhCondicionExtra, RrhhCondicionExtra.id == RrhhNominaEmpleadoCondicionExtra.id_condicion_extra)
+            .where(RrhhNominaEmpleadoCondicionExtra.id_nomina == nomina.id,
+                   RrhhNominaEmpleadoCondicionExtra.id_empleado == empleado_id)
+            .order_by(RrhhCondicionExtra.nombre)
+        )
+        return [
+            {"id": item.id, "condicion_extra_id": condicion.id, "nombre": condicion.nombre,
+             "cantidad_horas": item.cantidad_horas, "tarifa_hora_aplicada": item.tarifa_hora_aplicada,
+             "pago": item.pago}
+            for item, condicion in result.all()
+        ]
+
     async def listar_condiciones_extra(self, db: AsyncSession):
         result = await db.exec(select(RrhhCondicionExtra).where(RrhhCondicionExtra.activo == True).order_by(RrhhCondicionExtra.nombre))  # noqa: E712
         return result.all()
@@ -1001,6 +1017,9 @@ class RrhhNominaService:
                 total_pat += pago
             fila.pat = redondear(total_pat)
             fila.pat_ajustado = False
+        if cambios.get("pat") is not None:
+            fila.pat = redondear(cambios["pat"])
+            fila.pat_ajustado = True
         devengado = redondear(fila.salario_base + fila.horas_extras + fila.bonificaciones + fila.pat)
         fila.devengado = devengado
         fila.impuesto = impuesto_sobre_promedio(devengado, nomina.porcentaje_impuesto)
