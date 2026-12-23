@@ -32,7 +32,6 @@ class RrhhNominaEmpleadoBase(SQLModel):
     """Importes congelados de un empleado dentro de la nómina."""
 
     empleado_id: int
-    dias_trabajados: int = Field(default=0, ge=0)
     salario_base: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
     horas_extras: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
     deducciones: Decimal = Field(decimal_places=2, max_digits=12, ge=0)

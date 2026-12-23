@@ -625,6 +625,7 @@ function Columnas() {
       <span>Nombre</span>
       <span>Puesto</span>
       <span className="text-right">A cobrar</span>
+      <span className="text-right">Días trab.</span>
       <span className="text-right">Bon</span>
       <span className="text-right">P.A.T.</span>
       <span className="text-right">Deven</span>
@@ -749,10 +750,10 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         tono="text-green-600"
       />
       <CeldaImporte etiqueta="P.A.T." valor={fila.pat} tono="text-green-600" />
-      <CeldaImporte etiqueta="Devengado" valor={fila.devengado} />
-      <CeldaImporte etiqueta="Impuesto" valor={fila.impuesto} />
+      <CeldaImporte etiqueta="Deven" valor={fila.devengado} />
+      <CeldaImporte etiqueta="Impu" valor={fila.impuesto} />
       <CeldaImporte
-        etiqueta="Deducciones"
+        etiqueta="Deduc"
         valor={fila.deducciones}
         tono="text-red-600"
       />
