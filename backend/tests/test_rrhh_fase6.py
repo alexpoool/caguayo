@@ -1180,6 +1180,15 @@ def test_pat_congela_tarifa_y_recalcula_con_importes_aplicados(client):
         assert Decimal(str(fila["deducciones"])) == Decimal("30.00")
         assert Decimal(str(fila["neto_a_cobrar"])) == Decimal("180.00")
 
+        # La tabla de candidatos debe reflejar los importes guardados,
+        # no volver a mostrar los cálculos base del empleado.
+        candidato_actualizado = _candidato(client, nomina["id"], emp["id"])
+        assert Decimal(str(candidato_actualizado["bonificaciones"])) == Decimal("100.00")
+        assert Decimal(str(candidato_actualizado["deducciones"])) == Decimal("30.00")
+        assert Decimal(str(candidato_actualizado["pat"])) == Decimal("30.00")
+        assert Decimal(str(candidato_actualizado["devengado"])) == Decimal("210.00")
+        assert Decimal(str(candidato_actualizado["neto_a_cobrar"])) == Decimal("180.00")
+
         aplicadas = client.get(
             f"/api/v1/rrhh/nomina/{nomina['id']}/empleados/{emp['id']}/condiciones-extra"
         )
