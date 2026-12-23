@@ -1022,6 +1022,7 @@ class RrhhNominaService:
                     tarifa_hora_aplicada=condicion.tarifa_x_hora, pago=pago,
                 ))
                 total_pat += pago
+            fila.pat_calculado = redondear(total_pat)
             fila.pat = redondear(total_pat)
             fila.pat_ajustado = False
         if cambios.get("pat") is not None:
