@@ -152,6 +152,7 @@ class RrhhNominaEmpleado(SQLModel, table=True):
     bonificaciones_calculadas: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12)
     deducciones_calculadas: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12)
     pat_calculado: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12)
+    dias_trabajados: int = Field(default=0, ge=0)
     # Alias del neto: se guarda el mismo valor que `neto_a_cobrar` para
     # conservar las columnas pedidas por el usuario.
     salario_neto: Decimal = Field(

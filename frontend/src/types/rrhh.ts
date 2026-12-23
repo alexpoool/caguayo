@@ -512,7 +512,7 @@ export interface RrhhNominaCreate {
 
 export type RrhhNominaUpdate = Partial<RrhhNominaCreate>;
 
-export interface RrhhNominaConceptosUpdate { bonificaciones?: number; deducciones?: number; pat?: number; condiciones_extra?: { condicion_extra_id: number; cantidad_horas: number }[]; }
+export interface RrhhNominaConceptosUpdate { bonificaciones?: number; deducciones?: number; dias_trabajados?: number; condiciones_extra?: { condicion_extra_id: number; cantidad_horas: number }[]; }
 export interface RrhhNominaCondicionExtraRead { id: number; condicion_extra_id: number; nombre: string; cantidad_horas: number | string; tarifa_hora_aplicada: number | string; pago: number | string; }
 
 export interface RrhhCondicionExtra { id: number; nombre: string; tarifa_x_hora: number | string; descripcion: string | null; activo: boolean; }
