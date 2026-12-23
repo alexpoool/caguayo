@@ -62,6 +62,8 @@ from src.models import (
     RrhhContrato,
     RrhhNomina,
     RrhhNominaEmpleado,
+    RrhhCondicionExtra,
+    RrhhNominaEmpleadoCondicionExtra,
     RrhhEmpleado,
     RrhhDepartamento,
     RrhhPuesto,
@@ -352,6 +354,8 @@ class RrhhNominaService:
                 departamento_nombre=departamentos.get(depto_id) if depto_id else None,
                 salario_base=fila.salario_base, horas_extras=fila.horas_extras,
                 deducciones=fila.deducciones, bonificaciones=fila.bonificaciones,
+                pat=fila.pat, bonificaciones_ajustadas=fila.bonificaciones_ajustadas,
+                deducciones_ajustadas=fila.deducciones_ajustadas, pat_ajustado=fila.pat_ajustado,
                 salario_neto=fila.salario_neto, devengado=fila.devengado,
                 impuesto=fila.impuesto, neto_a_cobrar=fila.neto_a_cobrar,
                 fecha_pago=fila.fecha_pago, monto=fila.monto, metodo_id=fila.metodo_id,
@@ -692,6 +696,12 @@ class RrhhNominaService:
                 )
             else:
                 for campo, valor in valores.items():
+                    if campo == "bonificaciones" and fila.bonificaciones_ajustadas:
+                        continue
+                    if campo == "deducciones" and fila.deducciones_ajustadas:
+                        continue
+                    if campo == "pat" and fila.pat_ajustado:
+                        continue
                     setattr(fila, campo, valor)
                 fila.updated_at = datetime.now()
             db.add(fila)
@@ -732,6 +742,12 @@ class RrhhNominaService:
             if valores is None:
                 continue
             for campo, valor in valores.items():
+                if campo == "bonificaciones" and fila.bonificaciones_ajustadas:
+                    continue
+                if campo == "deducciones" and fila.deducciones_ajustadas:
+                    continue
+                if campo == "pat" and fila.pat_ajustado:
+                    continue
                 setattr(fila, campo, valor)
             fila.updated_at = datetime.now()
             db.add(fila)
@@ -831,7 +847,14 @@ class RrhhNominaService:
 
             total_bonificaciones = bonificaciones.get(empleado.id, CERO)
             total_deducciones = deducciones.get(empleado.id, CERO)
-            devengado = redondear(base + extras + total_bonificaciones)
+            res_pat = await db.exec(
+                select(RrhhNominaEmpleadoCondicionExtra).where(
+                    RrhhNominaEmpleadoCondicionExtra.id_empleado == empleado.id,
+                    RrhhNominaEmpleadoCondicionExtra.id_nomina == nomina.id,
+                )
+            )
+            total_pat = redondear(sum((x.pago for x in res_pat.all()), CERO))
+            devengado = redondear(base + extras + total_bonificaciones + total_pat)
             impuesto = impuesto_sobre_promedio(
                 devengado, nomina.porcentaje_impuesto
             )
@@ -841,6 +864,7 @@ class RrhhNominaService:
                 "horas_extras": extras,
                 "deducciones": total_deducciones,
                 "bonificaciones": total_bonificaciones,
+                "pat": total_pat,
                 "salario_neto": neto,
                 "devengado": devengado,
                 "impuesto": impuesto,
@@ -909,6 +933,71 @@ class RrhhNominaService:
                 acumulado.get(empleado.id, CERO) + monto
             )
         return acumulado
+
+    async def listar_condiciones_extra(self, db: AsyncSession):
+        result = await db.exec(select(RrhhCondicionExtra).where(RrhhCondicionExtra.activo == True).order_by(RrhhCondicionExtra.nombre))  # noqa: E712
+        return result.all()
+
+    async def crear_condicion_extra(self, db: AsyncSession, datos):
+        condicion = RrhhCondicionExtra(**datos.model_dump())
+        db.add(condicion)
+        await db.commit()
+        await db.refresh(condicion)
+        return condicion
+
+    async def actualizar_conceptos_empleado(self, db: AsyncSession, nomina_id: int, empleado_id: int, datos):
+        nomina = await self._buscar_o_404(db, nomina_id)
+        self._exigir_pre_nomina(nomina, "editar conceptos")
+        result = await db.exec(select(RrhhNominaEmpleado).where(
+            RrhhNominaEmpleado.nomina_id == nomina_id,
+            RrhhNominaEmpleado.empleados_id == empleado_id,
+        ))
+        fila = result.first()
+        if not fila:
+            raise HTTPException(status_code=404, detail="El empleado no pertenece a esta nómina")
+        cambios = datos.model_dump(exclude_unset=True)
+        if cambios.get("bonificaciones") is not None:
+            fila.bonificaciones = redondear(cambios["bonificaciones"])
+            fila.bonificaciones_ajustadas = True
+        if cambios.get("deducciones") is not None:
+            fila.deducciones = redondear(cambios["deducciones"])
+            fila.deducciones_ajustadas = True
+        if "condiciones_extra" in cambios:
+            result = await db.exec(select(RrhhNominaEmpleadoCondicionExtra).where(
+                RrhhNominaEmpleadoCondicionExtra.id_nomina == nomina_id,
+                RrhhNominaEmpleadoCondicionExtra.id_empleado == empleado_id,
+            ))
+            for anterior in result.all():
+                await db.delete(anterior)
+            ids = [x["condicion_extra_id"] for x in cambios["condiciones_extra"]]
+            catalogo = {}
+            if ids:
+                result = await db.exec(select(RrhhCondicionExtra).where(RrhhCondicionExtra.id.in_(ids), RrhhCondicionExtra.activo == True))  # noqa: E712
+                catalogo = {x.id: x for x in result.all()}
+            if len(catalogo) != len(set(ids)):
+                raise HTTPException(status_code=422, detail="Una condición extra no existe o está inactiva")
+            total_pat = CERO
+            for item in cambios["condiciones_extra"]:
+                condicion = catalogo[item["condicion_extra_id"]]
+                horas = redondear(item["cantidad_horas"])
+                pago = redondear(horas * condicion.tarifa_x_hora)
+                db.add(RrhhNominaEmpleadoCondicionExtra(
+                    id_empleado=empleado_id, id_condicion_extra=condicion.id,
+                    id_nomina=nomina_id, cantidad_horas=horas,
+                    tarifa_hora_aplicada=condicion.tarifa_x_hora, pago=pago,
+                ))
+                total_pat += pago
+            fila.pat = redondear(total_pat)
+            fila.pat_ajustado = False
+        devengado = redondear(fila.salario_base + fila.horas_extras + fila.bonificaciones + fila.pat)
+        fila.devengado = devengado
+        fila.impuesto = impuesto_sobre_promedio(devengado, nomina.porcentaje_impuesto)
+        fila.neto_a_cobrar = neto_a_cobrar(devengado, fila.impuesto, fila.deducciones)
+        fila.salario_neto = fila.neto_a_cobrar
+        fila.updated_at = datetime.now()
+        db.add(fila)
+        await db.commit()
+        return await self.get(db, nomina_id)
 
     # ── Pagos ───────────────────────────────────────────────────────────────
 

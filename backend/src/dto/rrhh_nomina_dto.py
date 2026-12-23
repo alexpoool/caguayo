@@ -36,6 +36,10 @@ class RrhhNominaEmpleadoBase(SQLModel):
     horas_extras: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
     deducciones: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
     bonificaciones: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
+    pat: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12, ge=0)
+    bonificaciones_ajustadas: bool = False
+    deducciones_ajustadas: bool = False
+    pat_ajustado: bool = False
     salario_neto: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
     devengado: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
     impuesto: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
@@ -57,6 +61,7 @@ class RrhhNominaEmpleadoRead(RrhhNominaEmpleadoBase):
     metodo_id: Optional[int] = None
     metodo_nombre: Optional[str] = None
     referencia: Optional[str] = None
+    pat_condiciones: list["RrhhNominaCondicionExtraRead"] = Field(default_factory=list)
 
 
 class RrhhNominaCandidato(RrhhNominaEmpleadoRead):
@@ -145,6 +150,32 @@ class RrhhNominaListado(RrhhNominaRead):
     total_neto: Decimal = Decimal("0.00")
     total_pagado: Decimal = Decimal("0.00")
     cantidad_pagos: int = 0
+
+
+class RrhhCondicionExtraBase(SQLModel):
+    nombre: str = Field(min_length=1, max_length=120)
+    tarifa_x_hora: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
+    descripcion: Optional[str] = Field(default=None, max_length=500)
+
+
+class RrhhCondicionExtraCreate(RrhhCondicionExtraBase):
+    pass
+
+
+class RrhhCondicionExtraRead(RrhhCondicionExtraBase):
+    id: int
+    activo: bool = True
+
+
+class RrhhNominaCondicionExtraItem(SQLModel):
+    condicion_extra_id: int = Field(ge=1)
+    cantidad_horas: Decimal = Field(decimal_places=2, max_digits=10, ge=0)
+
+
+class RrhhNominaEmpleadoConceptosUpdate(SQLModel):
+    bonificaciones: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=12, ge=0)
+    deducciones: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=12, ge=0)
+    condiciones_extra: list[RrhhNominaCondicionExtraItem] = Field(default_factory=list)
 
 
 class RrhhNominaSeleccion(SQLModel):
@@ -239,6 +270,11 @@ __all__ = [
     "RrhhNominaListado",
     "RrhhNominaDetalle",
     "RrhhNominaSeleccion",
+    "RrhhCondicionExtraBase",
+    "RrhhCondicionExtraCreate",
+    "RrhhCondicionExtraRead",
+    "RrhhNominaCondicionExtraItem",
+    "RrhhNominaEmpleadoConceptosUpdate",
     "RrhhNominaPagoItem",
     "RrhhNominaPagosEntrada",
     "RrhhPagoListado",
