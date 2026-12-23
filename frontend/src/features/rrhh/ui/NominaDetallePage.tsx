@@ -217,10 +217,16 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   });
 
   const diasMutation = useMutation({
-    mutationFn: ({ empleadoId, dias }: { empleadoId: number; dias: number }) =>
-      casosUso.actualizarConceptosNomina(nominaId, empleadoId, {
+    mutationFn: async ({ empleadoId, dias }: { empleadoId: number; dias: number }) => {
+      // La fila aún puede no existir si el empleado acaba de seleccionarse.
+      await casosUso.guardarEmpleadosNomina(
+        nominaId,
+        [...seleccion].sort((a, b) => a - b)
+      );
+      return casosUso.actualizarConceptosNomina(nominaId, empleadoId, {
         dias_trabajados: dias,
-      }),
+      });
+    },
     onSuccess: async () => {
       toast.success('Días trabajados actualizados');
       await queryClient.invalidateQueries({ queryKey: ['rrhh', 'nomina'] });
