@@ -17,7 +17,7 @@ import {
   CheckCircle2,
   CircleDollarSign,
   Loader2,
-  MoreHorizontal,
+  MoreVertical,
   MinusCircle,
   Pencil,
   Percent,
@@ -624,8 +624,8 @@ function Columnas({ conOpciones = false }: { conOpciones?: boolean }) {
       <span />
       <span>Nombre</span>
       <span>Puesto</span>
-      <span className="text-right">A cobrar</span>
       <span className="text-right">Días trab.</span>
+      <span className="text-right">A cobrar</span>
       <span className="text-right">Bon</span>
       <span className="text-right">P.A.T.</span>
       <span className="text-right">Deven</span>
@@ -670,18 +670,16 @@ function FilaCandidato({
   puedeEditar: boolean;
 }) {
   return (
-    <label
-      className={`grid cursor-pointer grid-cols-1 gap-2 border-b border-gray-100 px-4 py-3 transition-colors last:border-b-0 hover:bg-gray-50/70 md:items-center md:gap-3 ${COLUMNAS} ${
+    <div
+      className={`grid grid-cols-1 gap-2 border-b border-gray-100 px-4 py-3 transition-colors last:border-b-0 hover:bg-gray-50/70 md:items-center md:gap-3 ${COLUMNAS} ${
         marcada ? 'bg-brand-50/40' : ''
       }`}
     >
-      <input
-        type="checkbox"
-        checked={marcada}
-        onChange={onToggle}
-        className="sr-only"
-      />
-      <div
+      <button
+        type="button"
+        aria-label={marcada ? "Quitar empleado de la nómina" : "Incluir empleado en la nómina"}
+        aria-pressed={marcada}
+        onClick={onToggle}
         className={`flex h-5 w-5 items-center justify-center rounded border ${
           marcada
             ? 'border-brand-500 bg-brand-500'
@@ -689,7 +687,7 @@ function FilaCandidato({
         }`}
       >
         {marcada && <Check className="h-3 w-3 text-white" />}
-      </div>
+      </button>
       <div className="min-w-0">
         <p className="truncate font-medium text-gray-900">
           {fila.empleado_nombre ?? '—'}
@@ -701,8 +699,8 @@ function FilaCandidato({
       <div className="truncate text-sm text-gray-600">
         {fila.puesto_nombre ?? '—'}
       </div>
-      <CeldaImporte etiqueta="A cobrar" valor={aCobrar(fila)} />
       <CeldaImporte etiqueta="Días trab." valor={fila.dias_trabajados} />
+      <CeldaImporte etiqueta="A cobrar" valor={aCobrar(fila)} />
       <CeldaImporte
         etiqueta="Bon"
         valor={fila.bonificaciones}
@@ -721,8 +719,17 @@ function FilaCandidato({
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      {puedeEditar && <button type="button" title="Editar conceptos" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }} className="inline-flex items-center justify-center rounded-md p-1.5 text-gray-500 hover:bg-gray-100"><MoreHorizontal className="h-4 w-4" /></button>}
-    </label>
+      <button
+        type="button"
+        title={puedeEditar ? "Editar conceptos" : "Incluye al empleado en la nómina para editar sus conceptos"}
+        aria-label={puedeEditar ? `Editar conceptos de ${fila.empleado_nombre ?? "empleado"}` : "Opciones no disponibles: empleado no incluido"}
+        disabled={!puedeEditar}
+        onClick={onEdit}
+        className="inline-flex min-h-8 min-w-8 items-center justify-center justify-self-end rounded-md p-1.5 text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <MoreVertical className="h-5 w-5" />
+      </button>
+    </div>
   );
 }
 
@@ -743,8 +750,8 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
       <div className="truncate text-sm text-gray-600">
         {fila.puesto_nombre ?? '—'}
       </div>
-      <CeldaImporte etiqueta="A cobrar" valor={aCobrar(fila)} />
       <CeldaImporte etiqueta="Días trab." valor={fila.dias_trabajados} />
+      <CeldaImporte etiqueta="A cobrar" valor={aCobrar(fila)} />
       <CeldaImporte
         etiqueta="Bon"
         valor={fila.bonificaciones}
