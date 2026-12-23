@@ -33,6 +33,7 @@ class RrhhNominaEmpleadoBase(SQLModel):
 
     empleado_id: int
     dias_trabajados: int = Field(default=0, ge=0)
+    vacaciones: Decimal = Field(default=Decimal("0.0000"), decimal_places=4, max_digits=12, ge=0)
     salario_base: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
     horas_extras: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
     deducciones: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
