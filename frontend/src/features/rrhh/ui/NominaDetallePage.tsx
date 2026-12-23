@@ -841,7 +841,7 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      <CeldaImporte etiqueta="VAC" valor={fmtDiasVacaciones(fila.vacaciones)} tono="font-medium text-brand-700" />
+      <CeldaImporte etiqueta="VAC" valor={fila.vacaciones} formateado={fmtDiasVacaciones(fila.vacaciones)} tono="font-medium text-brand-700" />
     </div>
   );
 }
