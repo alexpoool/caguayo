@@ -98,7 +98,7 @@ function agruparPorDepartamento<
 
 const COLUMNAS =
   'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(8,minmax(0,1fr))]';
-const COLUMNAS_DETALLE = 'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(7,minmax(0,1fr))]';
+const COLUMNAS_DETALLE = 'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(8,minmax(0,1fr))]';
 
 export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const { id } = useParams<{ id: string }>();
@@ -625,11 +625,11 @@ function Columnas() {
       <span>Nombre</span>
       <span>Puesto</span>
       <span className="text-right">A cobrar</span>
-      <span className="text-right">Bonificaciones</span>
+      <span className="text-right">Bon</span>
       <span className="text-right">P.A.T.</span>
-      <span className="text-right">Devengado</span>
-      <span className="text-right">Impuesto</span>
-      <span className="text-right">Deducciones</span>
+      <span className="text-right">Deven</span>
+      <span className="text-right">Impu</span>
+      <span className="text-right">Deduc</span>
       <span className="text-right">Neto a cobrar</span>
     </div>
   );
@@ -700,16 +700,17 @@ function FilaCandidato({
         {fila.puesto_nombre ?? '—'}
       </div>
       <CeldaImporte etiqueta="A cobrar" valor={aCobrar(fila)} />
+      <CeldaImporte etiqueta="Días trab." valor={fila.dias_trabajados} />
       <CeldaImporte
-        etiqueta="Bonificaciones"
+        etiqueta="Bon"
         valor={fila.bonificaciones}
         tono="text-green-600"
       />
       <CeldaImporte etiqueta="P.A.T." valor={fila.pat} tono="text-green-600" />
-      <CeldaImporte etiqueta="Devengado" valor={fila.devengado} />
-      <CeldaImporte etiqueta="Impuesto" valor={fila.impuesto} />
+      <CeldaImporte etiqueta="Deven" valor={fila.devengado} />
+      <CeldaImporte etiqueta="Impu" valor={fila.impuesto} />
       <CeldaImporte
-        etiqueta="Deducciones"
+        etiqueta="Deduc"
         valor={fila.deducciones}
         tono="text-red-600"
       />
@@ -741,8 +742,9 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         {fila.puesto_nombre ?? '—'}
       </div>
       <CeldaImporte etiqueta="A cobrar" valor={aCobrar(fila)} />
+      <CeldaImporte etiqueta="Días trab." valor={fila.dias_trabajados} />
       <CeldaImporte
-        etiqueta="Bonificaciones"
+        etiqueta="Bon"
         valor={fila.bonificaciones}
         tono="text-green-600"
       />
