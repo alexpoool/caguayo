@@ -446,7 +446,7 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                         </span>
                       </label>
 
-                      <Columnas />
+                      <Columnas conOpciones />
                       {grupo.filas.map((fila) => (
                         <FilaCandidato
                           key={fila.empleado_id}
@@ -616,10 +616,10 @@ function CheckVisual({
   );
 }
 
-function Columnas() {
+function Columnas({ conOpciones = false }: { conOpciones?: boolean }) {
   return (
     <div
-      className={`hidden gap-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid md:items-center ${COLUMNAS_DETALLE}`}
+      className={`hidden gap-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid md:items-center ${conOpciones ? COLUMNAS : COLUMNAS_DETALLE}`}
     >
       <span />
       <span>Nombre</span>
@@ -632,6 +632,7 @@ function Columnas() {
       <span className="text-right">Impu</span>
       <span className="text-right">Deduc</span>
       <span className="text-right">Neto a cobrar</span>
+      {conOpciones && <span className="text-right">Opciones</span>}
     </div>
   );
 }
@@ -702,7 +703,6 @@ function FilaCandidato({
       </div>
       <CeldaImporte etiqueta="A cobrar" valor={aCobrar(fila)} />
       <CeldaImporte etiqueta="Días trab." valor={fila.dias_trabajados} />
-      <CeldaImporte etiqueta="Días trab." valor={fila.dias_trabajados} />
       <CeldaImporte
         etiqueta="Bon"
         valor={fila.bonificaciones}
@@ -744,6 +744,7 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         {fila.puesto_nombre ?? '—'}
       </div>
       <CeldaImporte etiqueta="A cobrar" valor={aCobrar(fila)} />
+      <CeldaImporte etiqueta="Días trab." valor={fila.dias_trabajados} />
       <CeldaImporte
         etiqueta="Bon"
         valor={fila.bonificaciones}
