@@ -97,7 +97,7 @@ function agruparPorDepartamento<
 }
 
 const COLUMNAS =
-  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(8,minmax(0,1fr))]';
+  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(9,minmax(0,1fr))]';
 const COLUMNAS_DETALLE = 'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(7,minmax(0,1fr))]';
 
 export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
