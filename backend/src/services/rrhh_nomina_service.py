@@ -706,6 +706,7 @@ class RrhhNominaService:
                         continue
                     setattr(fila, campo, valor)
                 fila.updated_at = datetime.now()
+            self._recalcular_importes_aplicados(fila, nomina)
             db.add(fila)
 
         # Los que ya no están seleccionados salen del lote.
@@ -757,8 +758,22 @@ class RrhhNominaService:
                 if campo == "pat" and fila.pat_ajustado:
                     continue
                 setattr(fila, campo, valor)
+            self._recalcular_importes_aplicados(fila, nomina)
             fila.updated_at = datetime.now()
             db.add(fila)
+
+    @staticmethod
+    def _recalcular_importes_aplicados(fila: RrhhNominaEmpleado, nomina: RrhhNomina) -> None:
+        """Recalcula los totales derivados usando los importes realmente aplicados."""
+        devengado = redondear(
+            fila.salario_base + fila.horas_extras + fila.bonificaciones + fila.pat
+        )
+        impuesto = impuesto_sobre_promedio(devengado, nomina.porcentaje_impuesto)
+        neto = neto_a_cobrar(devengado, impuesto, fila.deducciones)
+        fila.devengado = devengado
+        fila.impuesto = impuesto
+        fila.neto_a_cobrar = neto
+        fila.salario_neto = neto
 
     async def _calcular_para(
         self, db: AsyncSession, nomina: RrhhNomina, empleados: List[RrhhEmpleado]

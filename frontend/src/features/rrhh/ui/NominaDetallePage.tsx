@@ -453,6 +453,7 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                           marcada={seleccion.has(fila.empleado_id)}
                           onToggle={() => alternar(fila.empleado_id)}
                           onEdit={() => setConceptosEmpleado(fila)}
+                          puedeEditar={actuales.has(fila.empleado_id)}
                         />
                       ))}
                     </div>
@@ -657,11 +658,13 @@ function FilaCandidato({
   marcada,
   onToggle,
   onEdit,
+  puedeEditar,
 }: {
   fila: RrhhNominaCandidato;
   marcada: boolean;
   onToggle: () => void;
   onEdit: () => void;
+  puedeEditar: boolean;
 }) {
   return (
     <label
@@ -714,7 +717,7 @@ function FilaCandidato({
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      <button type="button" title="Editar conceptos" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }} className="inline-flex items-center justify-center rounded-md p-1.5 text-gray-500 hover:bg-gray-100"><MoreHorizontal className="h-4 w-4" /></button>
+      {puedeEditar && <button type="button" title="Editar conceptos" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }} className="inline-flex items-center justify-center rounded-md p-1.5 text-gray-500 hover:bg-gray-100"><MoreHorizontal className="h-4 w-4" /></button>}
     </label>
   );
 }
