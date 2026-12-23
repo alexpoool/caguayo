@@ -64,6 +64,7 @@ from src.models import (
     RrhhNominaEmpleado,
     RrhhCondicionExtra,
     RrhhNominaEmpleadoCondicionExtra,
+    StockVacaciones,
     RrhhEmpleado,
     RrhhDepartamento,
     RrhhPuesto,
@@ -367,6 +368,7 @@ class RrhhNominaService:
                 departamento_nombre=departamentos.get(depto_id) if depto_id else None,
                 salario_base=fila.salario_base, horas_extras=fila.horas_extras,
                 dias_trabajados=fila.dias_trabajados,
+                vacaciones=Decimal(fila.dias_trabajados) * Decimal("0.0909"),
                 deducciones=fila.deducciones, bonificaciones=fila.bonificaciones,
                 deducciones_calculadas=fila.deducciones_calculadas,
                 bonificaciones_calculadas=fila.bonificaciones_calculadas,
@@ -549,9 +551,10 @@ class RrhhNominaService:
             .join(RrhhEmpleado, RrhhEmpleado.id == RrhhNominaEmpleado.empleados_id)
             .where(RrhhNominaEmpleado.nomina_id == id)
         )
+        filas_seleccionadas = seleccion.all()
         empleados_no_elegibles = [
             fila.empleados_id
-            for fila, empleado in seleccion.all()
+            for fila, empleado in filas_seleccionadas
             if not empleado.activo or empleado.estado not in ("activo", "vacaciones")
         ]
         if empleados_no_elegibles:
@@ -572,6 +575,17 @@ class RrhhNominaService:
                 status_code=400,
                 detail="Selecciona al menos un empleado antes de confirmar la nómina",
             )
+        # Registrar la acumulación en la misma transacción que confirma el lote.
+        # La restricción única empleado/nómina protege frente a duplicados.
+        db.add_all([
+            StockVacaciones(
+                id_empleado=fila.empleados_id,
+                id_nomina=id,
+                dias=fila.dias_trabajados,
+                valor=Decimal(fila.dias_trabajados) * Decimal("0.0909"),
+            )
+            for fila, _empleado in filas_seleccionadas
+        ])
         nomina.estado = "nomina"
         nomina.updated_at = datetime.now()
         db.add(nomina)
@@ -661,6 +675,9 @@ class RrhhNominaService:
                     "neto_a_cobrar": neto,
                     "salario_neto": neto,
                 })
+            valores["vacaciones"] = (
+                Decimal(str(valores["dias_trabajados"])) * Decimal("0.0909")
+            )
             salida.append(
                 RrhhNominaCandidato(
                     id_nomina_empleado=(fila_guardada.id_nomina_empleado if fila_guardada else None),

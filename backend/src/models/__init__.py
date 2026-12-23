@@ -65,7 +65,7 @@ from .rrhh_evaluacion import RrhhEvaluacion, RrhhObjetivo, RrhhEvaluacionObjetiv
 from .rrhh_solicitud import RrhhSolicitud
 from .rrhh_nomina import (
     RrhhNomina, RrhhNominaEmpleado, RrhhCondicionExtra,
-    RrhhNominaEmpleadoCondicionExtra,
+    RrhhNominaEmpleadoCondicionExtra, StockVacaciones,
 )
 from .rrhh_pago_resultado import RrhhPagoResultado, RrhhPagoResultadoEmpleado
 from .rrhh_capacitacion import (
@@ -204,6 +204,7 @@ __all__ = [
     "RrhhNominaEmpleado",
     "RrhhCondicionExtra",
     "RrhhNominaEmpleadoCondicionExtra",
+    "StockVacaciones",
     "RrhhCurso", "RrhhCursoCompetencia", "RrhhInstructor", "RrhhConvocatoria",
     "RrhhConvocatoriaInstructor", "RrhhSesionCapacitacion", "RrhhInscripcionCapacitacion",
     "RrhhAsistenciaCapacitacion", "RrhhAsistenciaConvocatoria", "RrhhResultadoCapacitacion", "RrhhCertificacionEmpleado",

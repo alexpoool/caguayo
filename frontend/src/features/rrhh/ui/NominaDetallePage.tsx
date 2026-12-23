@@ -53,6 +53,14 @@ const fmtNumero = (v: number | string | null | undefined) =>
         Number(v)
       );
 
+const fmtDiasVacaciones = (v: number | string | null | undefined) =>
+  v === null || v === undefined || v === ''
+    ? '—'
+    : getCachedNumberFormat('es-CU', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(Number(v));
+
 /** `2026-10-01` → `01/10/2026`. Devuelve el original si no es una fecha ISO. */
 const fmtFecha = (v: string | null | undefined) => {
   if (!v) return '—';
@@ -97,8 +105,8 @@ function agruparPorDepartamento<
 }
 
 const COLUMNAS =
-  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(9,minmax(0,1fr))]';
-const COLUMNAS_DETALLE = 'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(8,minmax(0,1fr))]';
+  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(10,minmax(0,1fr))]';
+const COLUMNAS_DETALLE = 'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(9,minmax(0,1fr))]';
 
 export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const { id } = useParams<{ id: string }>();
@@ -670,6 +678,7 @@ function Columnas({ conOpciones = false }: { conOpciones?: boolean }) {
       <span className="text-right">Impu</span>
       <span className="text-right">Deduc</span>
       <span className="text-right">Neto a cobrar</span>
+      <span className="text-right">VAC</span>
       {conOpciones && <span className="text-right">Opciones</span>}
     </div>
   );
@@ -679,17 +688,19 @@ function CeldaImporte({
   etiqueta,
   valor,
   tono = 'text-gray-700',
+  formateado,
 }: {
   etiqueta: string;
   valor: number | string;
   tono?: string;
+  formateado?: string;
 }) {
   return (
     <div className={`text-right text-sm tabular-nums ${tono}`}>
       <span className="block text-[11px] font-medium uppercase tracking-wide text-gray-400 md:hidden">
         {etiqueta}
       </span>
-      {fmtMoneda(valor)}
+      {formateado ?? fmtMoneda(valor)}
     </div>
   );
 }
@@ -778,6 +789,7 @@ function FilaCandidato({
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
+      <CeldaImporte etiqueta="VAC" valor={fila.vacaciones} formateado={fmtDiasVacaciones(fila.vacaciones)} tono="font-medium text-brand-700" />
       <button
         type="button"
         title={puedeEditar ? "Editar conceptos" : "Incluye al empleado en la nómina para editar sus conceptos"}
@@ -829,6 +841,7 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
+      <CeldaImporte etiqueta="VAC" valor={fila.vacaciones} formateado={fmtDiasVacaciones(fila.vacaciones)} tono="font-medium text-brand-700" />
     </div>
   );
 }

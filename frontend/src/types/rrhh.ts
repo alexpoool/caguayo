@@ -460,6 +460,7 @@ export interface RrhhNominaEmpleadoRead {
   departamento_id: number | null;
   departamento_nombre: string | null;
   dias_trabajados: number;
+  vacaciones: number | string;
   salario_base: number | string;
   horas_extras: number | string;
   deducciones: number | string;
