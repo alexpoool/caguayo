@@ -827,7 +827,7 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
   );
 }
 
-function EditarConceptosModal({ casosUso, nominaId, fila, isPending, onClose, onSave }: { casosUso: CasosUsoRrhh; nominaId: number; fila: RrhhNominaCandidato; isPending: boolean; onClose: () => void; onSave: (v: { bonificaciones: number; deducciones: number; pat: number; condiciones_extra: { condicion_extra_id: number; cantidad_horas: number }[] }) => void }) {
+function EditarConceptosModal({ casosUso, nominaId, fila, isPending, onClose, onSave }: { casosUso: CasosUsoRrhh; nominaId: number; fila: RrhhNominaCandidato; isPending: boolean; onClose: () => void; onSave: (v: { bonificaciones: number; deducciones: number; condiciones_extra: { condicion_extra_id: number; cantidad_horas: number }[] }) => void }) {
   const { data: catalogo = [] } = useQuery({ queryKey: ["rrhh","nomina","condiciones-extra"], queryFn: () => casosUso.listarCondicionesExtra() });
   const { data: aplicadas = [] } = useQuery({ queryKey: ["rrhh","nomina",nominaId,"empleado",fila.empleado_id,"condiciones-extra"], queryFn: () => casosUso.obtenerCondicionesExtraNomina(nominaId,fila.empleado_id) });
   const [bonificaciones, setBonificaciones] = useState(String(fila.bonificaciones ?? 0));
