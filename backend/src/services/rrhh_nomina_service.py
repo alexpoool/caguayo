@@ -720,10 +720,12 @@ class RrhhNominaService:
                 fila = RrhhNominaEmpleado(
                     nomina_id=id,
                     empleados_id=empleado.id,
-                    **valores,
+                    **{k: v for k, v in valores.items() if k != "dias_trabajados"},
                 )
             else:
                 for campo, valor in valores.items():
+                    if campo == "dias_trabajados":
+                        continue
                     if campo == "bonificaciones" and fila.bonificaciones_ajustadas:
                         continue
                     if campo == "deducciones" and fila.deducciones_ajustadas:
@@ -777,6 +779,8 @@ class RrhhNominaService:
             if valores is None:
                 continue
             for campo, valor in valores.items():
+                if campo == "dias_trabajados":
+                    continue
                 if campo == "bonificaciones" and fila.bonificaciones_ajustadas:
                     continue
                 if campo == "deducciones" and fila.deducciones_ajustadas:
