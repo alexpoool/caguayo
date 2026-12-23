@@ -839,9 +839,8 @@ class BackupJobManager:
     def _alembic_upgrade(self, base_datos: str) -> Tuple[int, str]:
         """Ejecuta `alembic upgrade head` contra una BD concreta.
 
-        Patrón idéntico al `stamp head` que DatabaseService.crear_base_datos
-        usa al crear una BD de tenant: URL asyncpg con credenciales admin por
-        env var, alembic.ini del backend, subprocess aislado.
+        URL asyncpg con credenciales admin por env var, alembic.ini del backend,
+        subprocess aislado.
         """
         user = os.getenv("ADMIN_DB_USER", "postgres")
         password = os.getenv("ADMIN_DB_PASSWORD", "")

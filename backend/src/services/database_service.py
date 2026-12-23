@@ -2,6 +2,8 @@ import os
 import sys
 import re
 import logging
+import subprocess
+from urllib.parse import quote
 from typing import List
 import psycopg2
 import contextlib
@@ -131,6 +133,12 @@ class DatabaseService:
                 cur.close()
 
         # 2. Configurar extensiones y servidor FDW
+        admin_user = os.getenv("ADMIN_DB_USER", "postgres")
+        admin_password = os.getenv("ADMIN_DB_PASSWORD")
+        admin_host = os.getenv("ADMIN_DB_HOST", "localhost")
+        admin_port = os.getenv("ADMIN_DB_PORT", "5432")
+        central_db = os.environ.get("CENTRAL_DATABASE")
+
         with get_db_connection(base_datos) as conn:
             conn.autocommit = True
             cur = conn.cursor()
@@ -141,84 +149,82 @@ class DatabaseService:
             except Exception as e:
                 logger.warning("Error creating postgres_fdw extension: %s", e)
 
-            admin_user = os.getenv("ADMIN_DB_USER", "postgres")
-            admin_password = os.getenv("ADMIN_DB_PASSWORD")
-            try:
-                cur.execute("DROP SERVER IF EXISTS servidor_central CASCADE;")
-                central_db_fdw = os.environ["CENTRAL_DATABASE"]
-                cur.execute("""
-                    CREATE SERVER servidor_central
-                    FOREIGN DATA WRAPPER postgres_fdw
-                    OPTIONS (
-                        host %s,
-                        dbname %s,
-                        port %s
-                    );
-                """, (admin_host, central_db_fdw, str(admin_port)))
-                cur.execute(
-                    "CREATE USER MAPPING IF NOT EXISTS FOR CURRENT_USER "
-                    "SERVER servidor_central "
-                    "OPTIONS (user %s, password %s)",
-                    (admin_user, admin_password),
-                )
-                logger.info("Server and user mapping created in %s", base_datos)
-            except Exception as e:
-                logger.error("Error creating server in %s: %s", base_datos, e)
+            if central_db:
+                try:
+                    cur.execute("DROP SERVER IF EXISTS servidor_central CASCADE;")
+                    cur.execute("""
+                        CREATE SERVER servidor_central
+                        FOREIGN DATA WRAPPER postgres_fdw
+                        OPTIONS (
+                            host %s,
+                            dbname %s,
+                            port %s
+                        );
+                    """, (admin_host, central_db, str(admin_port)))
+                    cur.execute(
+                        "CREATE USER MAPPING IF NOT EXISTS FOR CURRENT_USER "
+                        "SERVER servidor_central "
+                        "OPTIONS (user %s, password %s)",
+                        (admin_user, admin_password),
+                    )
+                    logger.info("Server and user mapping created in %s", base_datos)
+                except Exception as e:
+                    logger.error("Error creating server in %s: %s", base_datos, e)
 
             cur.close()
 
-        # 3. Create schema via pg_dump from central database, then stamp alembic
-        central_db = os.environ["CENTRAL_DATABASE"]
-        admin_user = os.getenv("ADMIN_DB_USER", "postgres")
-        admin_password = os.getenv("ADMIN_DB_PASSWORD", "")
-        admin_host = os.getenv("ADMIN_DB_HOST", "localhost")
-        admin_port = os.getenv("ADMIN_DB_PORT", "5432")
-
+        # 3. Crear el esquema ejecutando la cadena real de migraciones Alembic.
+        # No se copia esquema con pg_dump ni se hace stamp head.
         try:
-            central_url = f"postgresql://{admin_user}:{admin_password}@{admin_host}:{admin_port}/{central_db}"
-            target_url = f"postgresql://{admin_user}:{admin_password}@{admin_host}:{admin_port}/{base_datos}"
-
-            import subprocess
-            # Pipe pg_dump directly into psql for reliable execution
-            dump_cmd = [
-                "pg_dump", central_url,
-                "--schema-only", "--no-owner", "--no-privileges",
-                "--no-publications", "--no-subscriptions",
-                "--no-security-labels", "--no-tablespaces",
-                "--no-comments",
-            ]
-            psql_cmd = ["psql", target_url, "-v", "ON_ERROR_STOP=0"]
-
-            dump_proc = subprocess.Popen(dump_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-            psql_proc = subprocess.Popen(psql_cmd, stdin=dump_proc.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-            dump_proc.stdout.close()
-            stdout, stderr = psql_proc.communicate(timeout=120)
-
-            if psql_proc.returncode != 0 and 'already exists' not in stderr:
-                logger.warning("psql warnings for %s: %s", base_datos, stderr[:500])
-            logger.info("Schema created from central database via pg_dump for %s", base_datos)
-
-            # Stamp alembic at head via subprocess (avoids asyncio.run conflict in async context)
-            db_url_async = f"postgresql+asyncpg://{admin_user}:{admin_password}@{admin_host}:{admin_port}/{base_datos}"
-            alembic_ini = os.path.abspath(ALEMBIC_CFG_PATH)
+            db_url_async = (
+                f"postgresql+asyncpg://{quote(admin_user, safe='')}:"
+                f"{quote(admin_password or '', safe='')}"
+                f"@{admin_host}:{admin_port}/{base_datos}"
+            )
             env = os.environ.copy()
-            env["DATABASE_URL"] = db_url_async
+            env.update(
+                DATABASE_URL=db_url_async,
+                AUTH_DATABASE=base_datos,
+                KAFKA_ENABLED="false",
+                SQL_ECHO="false",
+            )
             result = subprocess.run(
-                [sys.executable, "-m", "alembic", "-c", alembic_ini, "stamp", "head"],
-                capture_output=True, text=True, timeout=120, env=env,
+                [
+                    sys.executable, "-m", "alembic",
+                    "-c", os.path.abspath(ALEMBIC_CFG_PATH),
+                    "upgrade", "head",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=1800,
+                env=env,
+                cwd=os.path.dirname(ALEMBIC_CFG_PATH),
             )
             if result.returncode != 0:
-                logger.warning("Alembic stamp warnings for %s: %s", base_datos, result.stderr[:300])
-            logger.info("Alembic stamped at head for %s", base_datos)
+                detalle = (result.stderr or result.stdout or "").strip()[-1000:]
+                raise RuntimeError(f"alembic upgrade head falló: {detalle}")
+            logger.info("Alembic migrations applied to %s", base_datos)
 
-            # Replicate catalog data from central database
-            DatabaseService.replicar_datos_desde_central(base_datos)
-            logger.info("Catalog data replicated from central to %s", base_datos)
+            # 4. Inicializar catálogos base de forma explícita e idempotente.
+            from scripts.init_catalogs import init_catalogs as do_init_catalogs
+
+            db_url_sync = (
+                f"postgresql+psycopg2://{quote(admin_user, safe='')}:"
+                f"{quote(admin_password or '', safe='')}"
+                f"@{admin_host}:{admin_port}/{base_datos}"
+            )
+            counts = do_init_catalogs(base_datos, db_url=db_url_sync)
+            logger.info("Base catalogs initialized in %s: %s", base_datos, counts)
+
+            # Replicar catálogos personalizados desde la BD central si existe.
+            if central_db:
+                DatabaseService.replicar_datos_desde_central(base_datos)
+                logger.info("Catalog data replicated from central to %s", base_datos)
         except Exception as e:
             logger.error("Schema creation failed for %s: %s", base_datos, e)
             raise
 
-        # 4. Inicializar datos de oficina principal (opcional)
+        # 5. Inicializar datos de oficina principal (opcional)
         if init_office:
             try:
                 from scripts.init_office import init_office as do_init_office
