@@ -175,7 +175,8 @@ class RrhhNominaCondicionExtraItem(SQLModel):
 class RrhhNominaEmpleadoConceptosUpdate(SQLModel):
     bonificaciones: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=12, ge=0)
     deducciones: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=12, ge=0)
-    condiciones_extra: list[RrhhNominaCondicionExtraItem] = Field(default_factory=list)
+    pat: Optional[Decimal] = Field(default=None, decimal_places=2, max_digits=12, ge=0)
+    condiciones_extra: Optional[list[RrhhNominaCondicionExtraItem]] = None
 
 
 class RrhhNominaSeleccion(SQLModel):

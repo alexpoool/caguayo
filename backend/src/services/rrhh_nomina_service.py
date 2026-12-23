@@ -708,6 +708,12 @@ class RrhhNominaService:
 
         # Los que ya no están seleccionados salen del lote.
         for fila in existentes.values():
+            condiciones = await db.exec(select(RrhhNominaEmpleadoCondicionExtra).where(
+                RrhhNominaEmpleadoCondicionExtra.id_nomina == id,
+                RrhhNominaEmpleadoCondicionExtra.id_empleado == fila.empleados_id,
+            ))
+            for condicion in condiciones.all():
+                await db.delete(condicion)
             await db.delete(fila)
 
         await db.commit()
@@ -847,13 +853,16 @@ class RrhhNominaService:
 
             total_bonificaciones = bonificaciones.get(empleado.id, CERO)
             total_deducciones = deducciones.get(empleado.id, CERO)
-            res_pat = await db.exec(
-                select(RrhhNominaEmpleadoCondicionExtra).where(
-                    RrhhNominaEmpleadoCondicionExtra.id_empleado == empleado.id,
-                    RrhhNominaEmpleadoCondicionExtra.id_nomina == nomina.id,
+            if empleado.id in ids:
+                res_pat = await db.exec(
+                    select(RrhhNominaEmpleadoCondicionExtra).where(
+                        RrhhNominaEmpleadoCondicionExtra.id_empleado == empleado.id,
+                        RrhhNominaEmpleadoCondicionExtra.id_nomina == nomina.id,
+                    )
                 )
-            )
-            total_pat = redondear(sum((x.pago for x in res_pat.all()), CERO))
+                total_pat = redondear(sum((x.pago for x in res_pat.all()), CERO))
+            else:
+                total_pat = CERO
             devengado = redondear(base + extras + total_bonificaciones + total_pat)
             impuesto = impuesto_sobre_promedio(
                 devengado, nomina.porcentaje_impuesto
@@ -962,7 +971,10 @@ class RrhhNominaService:
         if cambios.get("deducciones") is not None:
             fila.deducciones = redondear(cambios["deducciones"])
             fila.deducciones_ajustadas = True
-        if "condiciones_extra" in cambios:
+        if cambios.get("pat") is not None:
+            fila.pat = redondear(cambios["pat"])
+            fila.pat_ajustado = True
+        if cambios.get("condiciones_extra") is not None:
             result = await db.exec(select(RrhhNominaEmpleadoCondicionExtra).where(
                 RrhhNominaEmpleadoCondicionExtra.id_nomina == nomina_id,
                 RrhhNominaEmpleadoCondicionExtra.id_empleado == empleado_id,
