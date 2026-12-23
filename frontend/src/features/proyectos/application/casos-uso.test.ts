@@ -203,7 +203,7 @@ describe('crearCasosUsoProyectos', () => {
     expect(repo.confirmarLiquidacion).toHaveBeenCalledWith(6, {
       devengado: 100,
     });
-    expect(repo.getDisponibleLiquidar).toHaveBeenCalledWith(4, 7);
+    expect(repo.getDisponibleLiquidar).toHaveBeenCalledWith(4, 7, undefined);
     expect(repo.getContratos).toHaveBeenCalledWith(0, 20, 3, 'c', onTotal);
     expect(repo.getSuplementosByContrato).toHaveBeenCalledWith(3, 0, 20, 's');
     expect(repo.getClientes).toHaveBeenCalledWith(
