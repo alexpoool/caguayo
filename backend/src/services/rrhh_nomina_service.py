@@ -611,7 +611,7 @@ class RrhhNominaService:
             )
         )
         seleccionados = {
-            fila.empleados_id: fila.id_nomina_empleado for fila in res.all()
+            fila.empleados_id: fila for fila in res.all()
         }
 
         contratos = await contratos_vigentes(db, {e.id for e in empleados}, nomina.fin_periodo)
@@ -631,11 +631,39 @@ class RrhhNominaService:
             contrato = contratos.get(empleado.id)
             puesto_id = contrato.puesto_id if contrato else empleado.puesto_id
             departamento_id = contrato.departamento_id if contrato else empleado.departamento_id
-            valores = calculos[empleado.id]
+            valores = dict(calculos[empleado.id])
+            fila_guardada = seleccionados.get(empleado.id)
+            if fila_guardada is not None:
+                # Los importes aplicados en el detalle persistido prevalecen
+                # sobre el cálculo base de candidatos, igual que en el detalle.
+                valores.update({
+                    "bonificaciones": fila_guardada.bonificaciones,
+                    "deducciones": fila_guardada.deducciones,
+                    "pat": fila_guardada.pat,
+                    "pat_calculado": fila_guardada.pat_calculado,
+                    "bonificaciones_calculadas": fila_guardada.bonificaciones_calculadas,
+                    "deducciones_calculadas": fila_guardada.deducciones_calculadas,
+                })
+                devengado = redondear(
+                    valores["salario_base"] + valores["horas_extras"]
+                    + fila_guardada.bonificaciones + fila_guardada.pat
+                )
+                impuesto = impuesto_sobre_promedio(
+                    devengado, nomina.porcentaje_impuesto
+                )
+                neto = neto_a_cobrar(
+                    devengado, impuesto, fila_guardada.deducciones
+                )
+                valores.update({
+                    "devengado": devengado,
+                    "impuesto": impuesto,
+                    "neto_a_cobrar": neto,
+                    "salario_neto": neto,
+                })
             salida.append(
                 RrhhNominaCandidato(
-                    id_nomina_empleado=seleccionados.get(empleado.id),
-                    seleccionado=empleado.id in seleccionados,
+                    id_nomina_empleado=(fila_guardada.id_nomina_empleado if fila_guardada else None),
+                    seleccionado=fila_guardada is not None,
                     empleado_id=empleado.id,
                     empleado_codigo=empleado.codigo_empleado,
                     empleado_nombre=self._nombre_completo(empleado),
@@ -1072,7 +1100,7 @@ class RrhhNominaService:
             fila.pat_calculado = redondear(total_pat)
             fila.pat = redondear(total_pat)
             fila.pat_ajustado = False
-        if cambios.get("pat") is not None:
+        if cambios.get("pat") is not None and cambios.get("condiciones_extra") is None:
             fila.pat = redondear(cambios["pat"])
             fila.pat_ajustado = True
         devengado = redondear(fila.salario_base + fila.horas_extras + fila.bonificaciones + fila.pat)
