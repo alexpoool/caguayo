@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   CircleDollarSign,
   Loader2,
+  MoreHorizontal,
   MinusCircle,
   Pencil,
   Percent,
@@ -95,7 +96,8 @@ function agruparPorDepartamento<
 }
 
 const COLUMNAS =
-  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(6,minmax(0,1fr))]';
+  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(8,minmax(0,1fr))]';
+const COLUMNAS_DETALLE = 'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(7,minmax(0,1fr))]';
 
 export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const { id } = useParams<{ id: string }>();
@@ -104,6 +106,7 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const queryClient = useQueryClient();
 
   const [editarOpen, setEditarOpen] = useState(false);
+  const [conceptosEmpleado, setConceptosEmpleado] = useState<RrhhNominaCandidato | null>(null);
   const [confirmarOpen, setConfirmarOpen] = useState(false);
   const [seleccion, setSeleccion] = useState<Set<number>>(new Set());
   const inicializado = useRef<number | null>(null);
@@ -187,6 +190,12 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
         err instanceof Error ? err.message : 'No se pudo guardar la selección'
       );
     },
+  });
+
+  const conceptosMutation = useMutation({
+    mutationFn: (v: { empleadoId: number; bonificaciones: number; deducciones: number; pat: number }) => casosUso.actualizarConceptosNomina(nominaId, v.empleadoId, { bonificaciones: v.bonificaciones, deducciones: v.deducciones, pat: v.pat }),
+    onSuccess: () => { toast.success('Conceptos actualizados'); setConceptosEmpleado(null); invalidate(); refetchCandidatos(); },
+    onError: (err: unknown) => toast.error(err instanceof Error ? err.message : 'No se pudieron actualizar los conceptos'),
   });
 
   const confirmarMutation = useMutation({
@@ -443,6 +452,7 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                           fila={fila}
                           marcada={seleccion.has(fila.empleado_id)}
                           onToggle={() => alternar(fila.empleado_id)}
+                          onEdit={() => setConceptosEmpleado(fila)}
                         />
                       ))}
                     </div>
@@ -520,6 +530,8 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
           )}
         </CardContent>
       </Card>
+
+      {conceptosEmpleado && <EditarConceptosModal fila={conceptosEmpleado} isPending={conceptosMutation.isPending} onClose={() => setConceptosEmpleado(null)} onSave={(v) => conceptosMutation.mutate({ empleadoId: conceptosEmpleado.empleado_id, ...v })} />}
 
       <NominaFormModal
         casosUso={casosUso}
@@ -605,13 +617,14 @@ function CheckVisual({
 function Columnas() {
   return (
     <div
-      className={`hidden gap-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid md:items-center ${COLUMNAS}`}
+      className={`hidden gap-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid md:items-center ${COLUMNAS_DETALLE}`}
     >
       <span />
       <span>Nombre</span>
       <span>Puesto</span>
       <span className="text-right">A cobrar</span>
       <span className="text-right">Bonificaciones</span>
+      <span className="text-right">P.A.T.</span>
       <span className="text-right">Devengado</span>
       <span className="text-right">Impuesto</span>
       <span className="text-right">Deducciones</span>
@@ -643,10 +656,12 @@ function FilaCandidato({
   fila,
   marcada,
   onToggle,
+  onEdit,
 }: {
   fila: RrhhNominaCandidato;
   marcada: boolean;
   onToggle: () => void;
+  onEdit: () => void;
 }) {
   return (
     <label
@@ -686,6 +701,7 @@ function FilaCandidato({
         valor={fila.bonificaciones}
         tono="text-green-600"
       />
+      <CeldaImporte etiqueta="P.A.T." valor={fila.pat} tono="text-green-600" />
       <CeldaImporte etiqueta="Devengado" valor={fila.devengado} />
       <CeldaImporte etiqueta="Impuesto" valor={fila.impuesto} />
       <CeldaImporte
@@ -698,6 +714,7 @@ function FilaCandidato({
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
+      <button type="button" title="Editar conceptos" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }} className="inline-flex items-center justify-center rounded-md p-1.5 text-gray-500 hover:bg-gray-100"><MoreHorizontal className="h-4 w-4" /></button>
     </label>
   );
 }
@@ -739,6 +756,14 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
       />
     </div>
   );
+}
+
+function EditarConceptosModal({ fila, isPending, onClose, onSave }: { fila: RrhhNominaCandidato; isPending: boolean; onClose: () => void; onSave: (v: { bonificaciones: number; deducciones: number; pat: number }) => void }) {
+  const [bonificaciones, setBonificaciones] = useState(String(fila.bonificaciones ?? 0));
+  const [deducciones, setDeducciones] = useState(String(fila.deducciones ?? 0));
+  const [pat, setPat] = useState(String(fila.pat ?? 0));
+  const campo = (label: string, value: string, change: (v: string) => void) => <label className="block text-sm font-medium text-gray-700">{label}<input type="number" min="0" step="0.01" value={value} onChange={(e) => change(e.target.value)} className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2" /></label>;
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true"><div className="w-full max-w-lg space-y-4 rounded-xl bg-white p-5 shadow-xl"><h2 className="font-semibold">Conceptos de {fila.empleado_nombre}</h2><p className="text-sm text-gray-500">Los ajustes manuales se conservan al recalcular la pre-nómina.</p>{campo("Bonificaciones",bonificaciones,setBonificaciones)}{campo("Deducciones",deducciones,setDeducciones)}{campo("P.A.T.",pat,setPat)}<div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={isPending}>Cancelar</Button><Button onClick={() => onSave({bonificaciones:Number(bonificaciones),deducciones:Number(deducciones),pat:Number(pat)})} disabled={isPending || [bonificaciones,deducciones,pat].some(v => !v.trim() || !Number.isFinite(Number(v)) || Number(v)<0)}>Guardar</Button></div></div></div>;
 }
 
 function LoadingRows() {

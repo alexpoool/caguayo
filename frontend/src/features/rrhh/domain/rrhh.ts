@@ -44,6 +44,8 @@ import type {
   RrhhEvaluacionUpdate,
   RrhhMovimientoUpdate,
   RrhhNominaCandidato,
+  RrhhNominaConceptosUpdate,
+  RrhhCondicionExtra,
   RrhhNominaCreate,
   RrhhNominaDetalle,
   RrhhNominaListado,
@@ -193,6 +195,8 @@ export interface RrhhRepositorio {
   confirmarNomina: (id: number) => Promise<RrhhNominaDetalle>;
   candidatosNomina: (id: number) => Promise<RrhhNominaCandidato[]>;
   guardarEmpleadosNomina: (id: number, empleadoIds: number[]) => Promise<RrhhNominaDetalle>;
+  actualizarConceptosNomina: (nominaId: number, empleadoId: number, data: RrhhNominaConceptosUpdate) => Promise<RrhhNominaDetalle>;
+  listarCondicionesExtra: () => Promise<RrhhCondicionExtra[]>;
   listarPagos: (params?: { skip?: number; limit?: number; nomina_id?: number; metodo_id?: number; desde?: string; hasta?: string; }) => Promise<RrhhPagoListado[]>;
   guardarPagosNomina: (id: number, pagos: RrhhNominaPagoItem[]) => Promise<RrhhNominaDetalle>;
   reporteCosto: (params?: { desde?: string; hasta?: string; departamento_id?: number; }) => Promise<RrhhReporteCosto>;
