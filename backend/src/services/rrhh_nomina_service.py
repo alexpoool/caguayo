@@ -1007,7 +1007,10 @@ class RrhhNominaService:
         if cambios.get("deducciones") is not None:
             fila.deducciones = redondear(cambios["deducciones"])
             fila.deducciones_ajustadas = True
-        if cambios.get("pat") is not None:
+        # Cuando el cliente envía la lista de condiciones, esta es la fuente
+        # autoritativa del P.A.T. No aplicar el valor pat que el formulario
+        # conserva de una lectura anterior: podría duplicar A cobrar.
+        if cambios.get("condiciones_extra") is None and cambios.get("pat") is not None:
             fila.pat = redondear(cambios["pat"])
             fila.pat_ajustado = True
         if cambios.get("condiciones_extra") is not None:
