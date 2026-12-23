@@ -366,7 +366,7 @@ class RrhhNominaService:
                 departamento_id=depto_id,
                 departamento_nombre=departamentos.get(depto_id) if depto_id else None,
                 salario_base=fila.salario_base, horas_extras=fila.horas_extras,
-                dias_trabajados=asistencias_por_fila.get(fila.id_nomina_empleado, 0),
+                dias_trabajados=fila.dias_trabajados,
                 deducciones=fila.deducciones, bonificaciones=fila.bonificaciones,
                 deducciones_calculadas=fila.deducciones_calculadas,
                 bonificaciones_calculadas=fila.bonificaciones_calculadas,
@@ -637,6 +637,7 @@ class RrhhNominaService:
                 # Los importes aplicados en el detalle persistido prevalecen
                 # sobre el cálculo base de candidatos, igual que en el detalle.
                 valores.update({
+                    "dias_trabajados": fila_guardada.dias_trabajados,
                     "bonificaciones": fila_guardada.bonificaciones,
                     "deducciones": fila_guardada.deducciones,
                     "pat": fila_guardada.pat,
@@ -736,6 +737,7 @@ class RrhhNominaService:
                 fila = RrhhNominaEmpleado(
                     nomina_id=id,
                     empleados_id=empleado.id,
+                    dias_trabajados=valores.get("dias_trabajados", 0),
                     **{k: v for k, v in valores.items() if k != "dias_trabajados"},
                 )
             else:
@@ -1058,6 +1060,13 @@ class RrhhNominaService:
         if not fila:
             raise HTTPException(status_code=404, detail="El empleado no pertenece a esta nómina")
         cambios = datos.model_dump(exclude_unset=True)
+        if cambios.get("dias_trabajados") is not None:
+            fila.dias_trabajados = cambios["dias_trabajados"]
+            if set(cambios).issubset({"dias_trabajados"}):
+                fila.updated_at = datetime.now()
+                db.add(fila)
+                await db.commit()
+                return await self.get(db, nomina_id)
         if cambios.get("bonificaciones") is not None:
             fila.bonificaciones = redondear(cambios["bonificaciones"])
             fila.bonificaciones_ajustadas = True
@@ -1067,9 +1076,6 @@ class RrhhNominaService:
         # Cuando el cliente envía la lista de condiciones, esta es la fuente
         # autoritativa del P.A.T. No aplicar el valor pat que el formulario
         # conserva de una lectura anterior: podría duplicar A cobrar.
-        if cambios.get("condiciones_extra") is None and cambios.get("pat") is not None:
-            fila.pat = redondear(cambios["pat"])
-            fila.pat_ajustado = True
         if cambios.get("condiciones_extra") is not None:
             result = await db.exec(select(RrhhNominaEmpleadoCondicionExtra).where(
                 RrhhNominaEmpleadoCondicionExtra.id_nomina == nomina_id,
@@ -1100,9 +1106,6 @@ class RrhhNominaService:
             fila.pat_calculado = redondear(total_pat)
             fila.pat = redondear(total_pat)
             fila.pat_ajustado = False
-        if cambios.get("pat") is not None and cambios.get("condiciones_extra") is None:
-            fila.pat = redondear(cambios["pat"])
-            fila.pat_ajustado = True
         devengado = redondear(fila.salario_base + fila.horas_extras + fila.bonificaciones + fila.pat)
         fila.devengado = devengado
         fila.impuesto = impuesto_sobre_promedio(devengado, nomina.porcentaje_impuesto)
