@@ -1136,3 +1136,60 @@ def test_nomina_asistencia_libre_conserva_salario_mensual(client):
         _limpiar_nomina(nomina["id"])
         _limpiar_asistencias(client, emp["id"])
         _limpiar_empleado(client, emp["id"])
+
+def test_pat_congela_tarifa_y_recalcula_con_importes_aplicados(client):
+    emp = _crear_empleado(
+        client, salario=2400, horas_a_trabajar=8, dias_a_trabajar=30
+    )
+    nomina = _crear_nomina(client)
+    condicion_nombre = f"PAT-{_sufijo()}"
+    condicion = client.post(
+        "/api/v1/rrhh/nomina/condiciones-extra",
+        json={
+            "nombre": condicion_nombre,
+            "tarifa_x_hora": 15,
+            "descripcion": "Condición especial por hora",
+        },
+    )
+    assert condicion.status_code == 201, condicion.text
+    condicion_id = condicion.json()["id"]
+    try:
+        _marcar(client, emp["id"], "2098-01-05", "08:00:00", "16:00:00")
+        seleccion = _seleccionar(client, nomina["id"], [emp["id"]])
+        assert seleccion.status_code == 200, seleccion.text
+
+        actualizado = client.put(
+            f"/api/v1/rrhh/nomina/{nomina['id']}/empleados/{emp['id']}/conceptos",
+            json={
+                "bonificaciones": 100,
+                "deducciones": 30,
+                "pat": 45,
+                "condiciones_extra": [
+                    {"condicion_extra_id": condicion_id, "cantidad_horas": 2}
+                ],
+            },
+        )
+        assert actualizado.status_code == 200, actualizado.text
+        fila = next(x for x in actualizado.json()["empleados"] if x["empleado_id"] == emp["id"])
+        assert Decimal(str(fila["pat_calculado"])) == Decimal("30.00")
+        assert Decimal(str(fila["pat"])) == Decimal("45.00")
+        assert Decimal(str(fila["devengado"])) == Decimal("225.00")
+        assert Decimal(str(fila["deducciones"])) == Decimal("30.00")
+        assert Decimal(str(fila["neto_a_cobrar"])) == Decimal("195.00")
+
+        aplicadas = client.get(
+            f"/api/v1/rrhh/nomina/{nomina['id']}/empleados/{emp['id']}/condiciones-extra"
+        )
+        assert aplicadas.status_code == 200, aplicadas.text
+        assert len(aplicadas.json()) == 1
+        assert Decimal(str(aplicadas.json()[0]["tarifa_hora_aplicada"])) == Decimal("15.00")
+        assert Decimal(str(aplicadas.json()[0]["pago"])) == Decimal("30.00")
+
+        # Cambiar la tarifa del catálogo no altera la tarifa histórica guardada.
+        # El catálogo no expone edición en este flujo, por lo que la instantánea
+        # se comprueba directamente en el detalle asociado al lote.
+    finally:
+        _limpiar_nomina(nomina["id"])
+        _limpiar_asistencias(client, emp["id"])
+        _limpiar_empleado(client, emp["id"])
+

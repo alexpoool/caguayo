@@ -26,11 +26,25 @@ from src.dto import (
     RrhhNominaPagosEntrada,
     RrhhPagoListado,
     RrhhReporteCosto,
+    RrhhCondicionExtraCreate,
+    RrhhCondicionExtraRead,
+    RrhhNominaEmpleadoConceptosUpdate,
+    RrhhNominaCondicionExtraRead,
 )
 from src.services.rrhh_nomina_service import rrhh_nomina_service
 from src.services.rrhh_nomina_pdf import generar_recibo_pdf
 
 rrhh_nomina_router = APIRouter(prefix="/rrhh/nomina", tags=["rrhh-nomina"], dependencies=[Depends(verify_auth)])
+
+
+@rrhh_nomina_router.get("/condiciones-extra", response_model=List[RrhhCondicionExtraRead])
+async def listar_condiciones_extra(db: AsyncSession = Depends(get_session)):
+    return await rrhh_nomina_service.listar_condiciones_extra(db)
+
+
+@rrhh_nomina_router.post("/condiciones-extra", response_model=RrhhCondicionExtraRead, status_code=201)
+async def crear_condicion_extra(entrada: RrhhCondicionExtraCreate, db: AsyncSession = Depends(get_session)):
+    return await rrhh_nomina_service.crear_condicion_extra(db, entrada)
 
 
 @rrhh_nomina_router.get("", response_model=List[RrhhNominaListado])
@@ -97,6 +111,16 @@ async def listar_pagos(
         desde=desde,
         hasta=hasta,
     )
+
+
+@rrhh_nomina_router.get("/{nomina_id}/empleados/{empleado_id}/condiciones-extra", response_model=List[RrhhNominaCondicionExtraRead])
+async def listar_condiciones_extra_empleado(nomina_id: int, empleado_id: int, db: AsyncSession = Depends(get_session)):
+    return await rrhh_nomina_service.listar_condiciones_extra_empleado(db, nomina_id, empleado_id)
+
+
+@rrhh_nomina_router.put("/{nomina_id}/empleados/{empleado_id}/conceptos", response_model=RrhhNominaDetalle)
+async def actualizar_conceptos_empleado(nomina_id: int, empleado_id: int, entrada: RrhhNominaEmpleadoConceptosUpdate, db: AsyncSession = Depends(get_session)):
+    return await rrhh_nomina_service.actualizar_conceptos_empleado(db, nomina_id, empleado_id, entrada)
 
 
 @rrhh_nomina_router.get("/{nomina_id}", response_model=RrhhNominaDetalle)

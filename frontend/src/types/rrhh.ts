@@ -463,6 +463,13 @@ export interface RrhhNominaEmpleadoRead {
   horas_extras: number | string;
   deducciones: number | string;
   bonificaciones: number | string;
+  bonificaciones_calculadas: number | string;
+  deducciones_calculadas: number | string;
+  pat_calculado: number | string;
+  pat: number | string;
+  bonificaciones_ajustadas?: boolean;
+  deducciones_ajustadas?: boolean;
+  pat_ajustado?: boolean;
   /** Alias de `neto_a_cobrar`; no se muestran ambos. */
   salario_neto: number | string;
   devengado: number | string;
@@ -503,6 +510,11 @@ export interface RrhhNominaCreate {
 }
 
 export type RrhhNominaUpdate = Partial<RrhhNominaCreate>;
+
+export interface RrhhNominaConceptosUpdate { bonificaciones?: number; deducciones?: number; pat?: number; condiciones_extra?: { condicion_extra_id: number; cantidad_horas: number }[]; }
+export interface RrhhNominaCondicionExtraRead { id: number; condicion_extra_id: number; nombre: string; cantidad_horas: number | string; tarifa_hora_aplicada: number | string; pago: number | string; }
+
+export interface RrhhCondicionExtra { id: number; nombre: string; tarifa_x_hora: number | string; descripcion: string | null; activo: boolean; }
 
 /** Pago de un empleado de la nómina (los campos vacíos quitan el pago). */
 export interface RrhhNominaPagoItem {

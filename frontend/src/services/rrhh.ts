@@ -54,6 +54,9 @@ import type {
 	RrhhNominaCreate,
 	RrhhNominaUpdate,
 	RrhhNominaCandidato,
+	RrhhNominaConceptosUpdate,
+	RrhhNominaCondicionExtraRead,
+	RrhhCondicionExtra,
 	RrhhNominaPagoItem,
 	RrhhPagoListado,
 	RrhhReporteCosto,
@@ -536,6 +539,10 @@ export const rrhhService = {
 			empleado_ids: empleadoIds,
 		});
 	},
+
+	actualizarConceptosNomina: async (nominaId: number, empleadoId: number, data: RrhhNominaConceptosUpdate): Promise<RrhhNominaDetalle> => apiClient.put(`/rrhh/nomina/${nominaId}/empleados/${empleadoId}/conceptos`, data),
+	listarCondicionesExtra: async (): Promise<RrhhCondicionExtra[]> => apiClient.get("/rrhh/nomina/condiciones-extra"),
+	obtenerCondicionesExtraNomina: async (nominaId: number, empleadoId: number): Promise<RrhhNominaCondicionExtraRead[]> => apiClient.get(`/rrhh/nomina/${nominaId}/empleados/${empleadoId}/condiciones-extra`),
 
 	/** Pagos por empleado de las nóminas confirmadas. */
 	listarPagos: async (params?: {
