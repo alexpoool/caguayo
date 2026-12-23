@@ -8,7 +8,8 @@ Create Date: 2026-06-03
 
 from typing import Sequence, Union
 from alembic import op
-from sqlalchemy import text
+import sqlalchemy as sa
+from sqlalchemy import inspect, text
 
 revision: str = "migrate_codes_to_new_format"
 down_revision: Union[str, None] = "cf42c599529a"
@@ -74,6 +75,14 @@ def upgrade() -> None:
         )
 
     # 3. solicitud_servicio.codigo_proyecto: PROY-26-1 → {nit}.{año}.{seq_x_contrato}
+    columnas_solicitud = {
+        col["name"] for col in inspect(conn).get_columns("solicitud_servicio")
+    }
+    if "codigo_proyecto" not in columnas_solicitud:
+        op.add_column(
+            "solicitud_servicio",
+            sa.Column("codigo_proyecto", sa.String(length=50), nullable=True),
+        )
     if nit:
         conn.execute(
             text("""

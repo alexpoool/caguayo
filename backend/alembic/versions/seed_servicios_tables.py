@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 
 revision = "seed_servicios_tables"
-down_revision = "add_servicios_tables"
+down_revision = "certificacion_table_int_20261222"
 branch_labels = None
 depends_on = None
 
@@ -28,9 +28,9 @@ def upgrade() -> None:
 
     # Esta revisión histórica carga datos de demostración, no datos necesarios
     # para el esquema. En una instalación desde cero los catálogos todavía no
-    # están poblados (seed_generic_data se ejecuta más adelante). En ese caso,
-    # omitir las fixtures evita que la cadena dependa del orden de carga de
-    # catálogos o de nombres con distinta capitalización.
+    # están poblados (se inicializan fuera de Alembic con init_catalogs). En ese
+    # caso, omitir las fixtures evita que la cadena dependa del orden de carga
+    # de catálogos o de nombres con distinta capitalización.
     estado_row = conn.execute(
         sa.text(
             """

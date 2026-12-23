@@ -18,11 +18,21 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "dependencia",
-        sa.Column("nit", sa.String(20), unique=True, nullable=True),
-    )
+    conn = op.get_bind()
+    from sqlalchemy import inspect
+
+    columns = {col["name"] for col in inspect(conn).get_columns("dependencia")}
+    if "nit" not in columns:
+        op.add_column(
+            "dependencia",
+            sa.Column("nit", sa.String(20), unique=True, nullable=True),
+        )
 
 
 def downgrade() -> None:
-    op.drop_column("dependencia", "nit")
+    conn = op.get_bind()
+    from sqlalchemy import inspect
+
+    columns = {col["name"] for col in inspect(conn).get_columns("dependencia")}
+    if "nit" in columns:
+        op.drop_column("dependencia", "nit")

@@ -18,6 +18,7 @@ Create Date: 2026-11-19
 from typing import Sequence, Union
 
 from alembic import op
+import sqlalchemy as sa
 from sqlalchemy import text
 
 
@@ -88,13 +89,23 @@ def _renumerar(conn, tabla: str, campo: str, pk: str) -> None:
 def upgrade() -> None:
     conn = op.get_bind()
     _renumerar(conn, "contrato", "codigo", "id_contrato")
+    # rename_proyectos_servicio pertenece a otra rama paralela que converge en
+    # merge_all_heads_20261130. Según el orden de aplicación puede haberse
+    # ejecutado antes que esta revisión, por lo que se usan los nombres reales.
+    inspector = sa.inspect(conn)
+    if inspector.has_table("solicitud_servicio"):
+        tabla = "solicitud_servicio"
+        pk = "id_solicitud_servicio"
+    else:
+        tabla = "proyectos_servicio"
+        pk = "id_proyecto_servicio"
     _renumerar(
-        conn, "solicitud_servicio", "codigo_solicitud",
-        "id_solicitud_servicio",
+        conn, tabla, "codigo_solicitud",
+        pk,
     )
     _renumerar(
-        conn, "solicitud_servicio", "codigo_proyecto",
-        "id_solicitud_servicio",
+        conn, tabla, "codigo_proyecto",
+        pk,
     )
 
 

@@ -14,6 +14,7 @@ Create Date: 2026-10-27
 from typing import Sequence, Union
 
 from alembic import op
+import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
@@ -30,9 +31,29 @@ def upgrade() -> None:
         "ALTER TABLE nomina ADD CONSTRAINT chk_nomina_estado CHECK "
         "(estado IN ('pre_nomina','nomina','anulada'))"
     )
+    # Estado de evaluaciones: drop_evaluacion_estado quitó la columna anterior
+    # y esta revisión debe reponerla con activa/anulada según el modelo actual.
+    inspector = sa.inspect(op.get_bind())
+    if inspector.has_table("evaluaciones"):
+        columnas = {c["name"] for c in inspector.get_columns("evaluaciones")}
+        if "estado" not in columnas:
+            op.add_column(
+                "evaluaciones",
+                sa.Column(
+                    "estado",
+                    sa.String(length=20),
+                    nullable=False,
+                    server_default="activa",
+                ),
+            )
 
 
 def downgrade() -> None:
+    inspector = sa.inspect(op.get_bind())
+    if inspector.has_table("evaluaciones"):
+        columnas = {c["name"] for c in inspector.get_columns("evaluaciones")}
+        if "estado" in columnas:
+            op.drop_column("evaluaciones", "estado")
     op.execute("ALTER TABLE nomina DROP CONSTRAINT IF EXISTS chk_nomina_estado")
     op.execute(
         "ALTER TABLE nomina ADD CONSTRAINT chk_nomina_estado CHECK "

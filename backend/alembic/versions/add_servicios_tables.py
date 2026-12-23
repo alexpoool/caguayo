@@ -12,7 +12,7 @@ import sqlmodel
 
 
 revision = "add_servicios_tables"
-down_revision = "71dfb26e6097"
+down_revision = "legacy_base_tables_int_20261222"
 branch_labels = None
 depends_on = None
 

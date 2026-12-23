@@ -11,9 +11,9 @@ WARNING en `migracion_log`.
 
 Idempotente por `simbolo`, que es UNIQUE: si ya está, no hace nada.
 
-`alembic/env.py` ya siembra CUP en las bases nuevas (ahí las migraciones ni se
-corren, se crea todo desde los modelos y se stampa), así que esta revisión sólo
-afecta a las bases que ya existían.
+La cadena real de migraciones crea el esquema y esta revisión histórica
+completa CUP si falta. En instalaciones nuevas, `scripts/init_catalogs` también
+siembra CUP de forma idempotente tras ejecutar `alembic upgrade head`.
 
 Revision ID: moneda_cup
 Revises: clientes_valido_server_default

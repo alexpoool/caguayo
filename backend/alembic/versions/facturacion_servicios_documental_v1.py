@@ -21,6 +21,13 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # El id de esta revisión (35 caracteres) supera VARCHAR(32), longitud por
+    # defecto de alembic_version en bases creadas solo con Alembic. Se amplía
+    # antes de que Alembic registre la revisión; ensanchar no altera datos.
+    op.execute(
+        "ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(255)"
+    )
+
     op.create_table(
         "oferta_version",
         sa.Column("id_oferta_version", sa.Integer(), primary_key=True, autoincrement=True),
