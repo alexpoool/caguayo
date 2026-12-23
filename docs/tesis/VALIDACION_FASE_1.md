@@ -11,9 +11,10 @@ Crear una base desechable y configurar DATABASE_URL, AUTH_DATABASE y SECRET_KEY
 de prueba. El conftest general contiene limpieza SQL de RRHH: **nunca ejecutar
 pytest contra producción**. Usar una copia sin datos reales.
 Desde backend, instalar dependencias: uv sync --extra messaging --group dev.
-Comprobar alembic heads y alembic upgrade head con la BD desechable. Una BD
-vacía usa create_all + stamp en env.py; probar también una BD previa compatible
-para ejercer la nueva migración incremental. Verificar tipos UUID y JSONB.
+Comprobar alembic heads y alembic upgrade head con la BD desechable. La cadena
+real de migraciones construye el esquema desde una base vacía; los catálogos se
+inicializan después con scripts.init_catalogs. Una BD previa sin historia
+Alembic válida se rechaza y requiere conciliación manual. Verificar tipos UUID y JSONB.
 
 ```bash
 cd backend

@@ -95,7 +95,7 @@ El script solicita sudo cuando lo necesita y realiza el proceso completo:
 4. Instala las dependencias frontend desde el store offline.
 5. Compila React con VITE_API_BASE_URL=/api/v1.
 6. Crea las bases configuradas si no existen.
-7. Ejecuta alembic upgrade heads e inicializa los datos de oficina de cada base.
+7. Ejecuta `alembic upgrade head`, inicializa catálogos base con `scripts.init_catalogs` y datos de oficina con `scripts.init_office` en cada base.
 8. Instala/configura el servicio FastAPI de systemd y el sitio Nginx.
 9. Genera la CA local y el certificado HTTPS para el dominio configurado (por defecto, `caguayo.erp`).
 10. Habilita y arranca PostgreSQL, backend y Nginx.

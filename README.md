@@ -49,12 +49,16 @@ cliente puede pisarla editando solo eso.
    `AUTH_DATABASE` (y credenciales admin si usará respaldos).
 4. `frontend/.env` con `VITE_API_BASE_URL`.
 5. `frontend/public/empresa/` con los logos del cliente.
-6. `cd backend && uv run alembic upgrade head` (crea el esquema).
-7. `cd backend && uv run python -m scripts.init_office micliente_erp`
-   (datos base: monedas, dependencias, funcionalidades).
-8. Crear el grupo administrador + usuarios del cliente.
-9. Arrancar: `scripts/dev.sh` (start).
-10. El módulo `etl/` es migration de datos desde el legacy de una
+6. `cd backend && uv run alembic upgrade head` (crea el esquema mediante la
+   cadena real de migraciones).
+7. `cd backend && uv run python -m scripts.init_catalogs micliente_erp`
+   (inicializa catálogos base: monedas, provincias, municipios, grupos y
+   funcionalidades; es idempotente).
+8. `cd backend && uv run python -m scripts.init_office micliente_erp`
+   (datos de oficina: dependencia, usuario admin y convenio base).
+9. Crear el grupo administrador + usuarios del cliente.
+10. Arrancar: `scripts/dev.sh` (start).
+11. El módulo `etl/` es migration de datos desde el legacy de una
     instalación concreta: ignorarlo para nuevos clientes.
 
 Los nombres de BD como `caguayo_sa` que aparecen más abajo son los de
@@ -142,18 +146,23 @@ Para crear el esquema y datos iniciales:
 # 1. Crear la base de datos (si no existe)
 psql -U postgres -h localhost -c "CREATE DATABASE caguayo_sa;"
 
-# 2. Ejecutar migraciones de Alembic (crea tablas + seeds genéricos)
+# 2. Ejecutar migraciones de Alembic (crea el esquema; no siembra catálogos)
 cd backend
 uv run alembic upgrade head
 
-# 3. Inicializar datos de oficina principal (admin, convenio base)
+# 3. Inicializar catálogos base (monedas, provincias, grupos, funcionalidades)
+uv run python -m scripts.init_catalogs caguayo_sa
+
+# 4. Inicializar datos de oficina principal (admin, convenio base)
 uv run python -m scripts.init_office caguayo_sa
 ```
 
 **Notas:**
 
 - El nombre de la base de datos (`caguayo_sa`) debe coincidir con el de `backend/.env` (variable `DATABASE_URL`).
-- Las migraciones de Alembic crean todas las tablas e insertan los seeds genéricos (monedas, provincias, municipios, tipos, etc).
+- `alembic upgrade head` ejecuta la cadena real de migraciones. Los catálogos genéricos ya no se siembran durante las migraciones.
+- `scripts.init_catalogs` inserta catálogos base de forma idempotente y requiere que el esquema ya esté migrado.
+- Una base con tablas pero sin `alembic_version` no se trata como vacía ni se marca con `stamp`; requiere conciliación manual.
 - `init_office.py` crea los datos específicos de la oficina principal (dependencia matriz, usuario admin, convenio base).
 - Para re-inicializar desde cero:
 
@@ -161,6 +170,7 @@ uv run python -m scripts.init_office caguayo_sa
   psql -U postgres -h localhost -d caguayo_sa -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
   cd backend
   uv run alembic upgrade head
+  uv run python -m scripts.init_catalogs caguayo_sa
   uv run python -m scripts.init_office caguayo_sa
   ```
 
@@ -203,12 +213,14 @@ cp .env.example .env
 psql -U postgres -c "CREATE DATABASE caguayo;"
 psql -U postgres -c "CREATE DATABASE caguayo_sa;"
 
-# 3. Aplicar migraciones
+# 3. Aplicar migraciones reales
 cd backend
 DATABASE_URL="postgresql+asyncpg://user:pass@localhost:5432/caguayo_sa" uv run alembic upgrade head
 DATABASE_URL="postgresql+asyncpg://user:pass@localhost:5432/caguayo" uv run alembic upgrade head
 
-# 4. Inicializar datos de oficina
+# 4. Inicializar catálogos y datos de oficina en cada base
+uv run python -m scripts.init_catalogs caguayo_sa
+uv run python -m scripts.init_catalogs caguayo
 uv run python -m scripts.init_office caguayo_sa
 uv run python -m scripts.init_office caguayo
 
@@ -246,9 +258,9 @@ DatabaseService.crear_base_datos('caguayo_sa', init_office=True)
 
 Esto ejecuta:
 1. `CREATE DATABASE caguayo_sa`
-2. `pg_dump --schema-only` desde BD central → crea esquema
-3. `alembic stamp head` (marca sin ejecutar migraciones)
-4. Replicar catálogos (monedas, tipos, provincias, etc.)
+2. Ejecuta la cadena real de migraciones (`alembic upgrade head`)
+3. Inicializa los catálogos base (`scripts.init_catalogs`)
+4. Replica catálogos personalizados desde la BD central si está configurada
 5. `init_office` (admin user, dependencia matriz)
 
 ## Usuario Superadministrador
@@ -290,17 +302,18 @@ The application uses PostgreSQL as the database. The schema and seed data are cr
 During setup, the following runs automatically:
 
 1. Creates the database
-2. Runs `alembic upgrade head` (creates all tables + generic seeds)
-3. Executes `init_office.py` (creates admin user, main office data)
+2. Runs `alembic upgrade head` (applies the real migration chain; no generic seed insertion)
+3. Runs `scripts.init_catalogs` (idempotent base catalogs)
+4. Executes `scripts.init_office` (creates admin user, main office data)
 
-The seed data is split into two parts:
+The data is split into two steps, both outside the Alembic chain:
 
-**Generic seeds** (applied by Alembic migration `seed_generic_data`):
-- Monedas (USD, EUR)
+**Base catalogs** (applied by `scripts.init_catalogs`):
+- Monedas (USD, EUR, CUP)
 - Tipos de contrato, convenio, movimiento
 - Estados de contrato
 - Provincias y municipios de Cuba
-- Grupo ADMINISTRADOR with all permissions
+- Grupos ADMINISTRADOR y LECTOR with their permissions
 - Funcionalidades del sistema
 
 **Office data** (applied by `scripts/init_office.py`):
@@ -323,13 +336,15 @@ The seed data is split into two parts:
 Si tienes bases de datos creadas con `init.sql` que nunca usaron Alembic:
 
 ```bash
-# Ver qué BDs faltan por stamp
+# Diagnóstico: informa bases con/sin alembic_version; no modifica ninguna base
 cd backend
 uv run python -m scripts.stamp_all_databases --dry-run
-
-# Ejecutar stamp real
-uv run python -m scripts.stamp_all_databases
 ```
+
+Una base preexistente con tablas y sin `alembic_version` (o con la tabla vacía)
+requiere conciliación manual antes de aplicar migraciones: Alembic la rechaza y
+nunca la marca con `stamp` automáticamente. Las bases vacías se inicializan con
+`alembic upgrade head` seguido de `scripts.init_catalogs` e `scripts.init_office`.
 
 ### Ejecutar el sistema
 
@@ -360,8 +375,9 @@ Usa el script interactivo `scripts/dev.sh` — menú con Start / Stop / Restart 
    uv run alembic upgrade head
    ```
 
-4. Initialize office data (admin user, main dependency):
+4. Initialize catalogs and office data (admin user, main dependency):
    ```bash
+   uv run python -m scripts.init_catalogs caguayo_sa
    uv run python -m scripts.init_office caguayo_sa
    ```
 

@@ -170,7 +170,7 @@ Comandos (desde backend/):
 uv run alembic current
 uv run alembic heads
 uv run alembic history
-uv run alembic upgrade heads
+uv run alembic upgrade head
 uv run alembic downgrade -1
 ```
 
@@ -296,7 +296,8 @@ uv run ruff format --check .
 uv run alembic current
 uv run alembic heads
 uv run alembic history
-uv run alembic upgrade heads
+uv run alembic upgrade head
+uv run python -m scripts.init_catalogs <db_name>
 
 # Crear revisión (revisar manualmente antes de aplicar)
 uv run alembic revision --autogenerate -m "descripcion_del_cambio"

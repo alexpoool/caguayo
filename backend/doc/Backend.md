@@ -86,6 +86,8 @@ uv run ruff check .
 uv run alembic current
 uv run alembic heads
 uv run alembic history
+uv run python -m scripts.init_catalogs <db_name>
+uv run python -m scripts.init_office <db_name>
 ```
 
 Ejecutar únicamente las verificaciones pertinentes al cambio y reportar con precisión cuáles se ejecutaron. No afirmar que una prueba pasó si no se ejecutó.
