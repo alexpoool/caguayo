@@ -194,7 +194,7 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   });
 
   const conceptosMutation = useMutation({
-    mutationFn: async (v: { empleadoId: number; bonificaciones: number; deducciones: number; pat: number; condiciones_extra: { condicion_extra_id: number; cantidad_horas: number }[] }) => {
+    mutationFn: async (v: { empleadoId: number; bonificaciones: number; deducciones: number; condiciones_extra: { condicion_extra_id: number; cantidad_horas: number }[] }) => {
       // La selección visual puede incluir empleados que aún no están en
       // nomina_empleados. Persistirla antes de guardar sus conceptos.
       await casosUso.guardarEmpleadosNomina(
@@ -204,7 +204,6 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
       return casosUso.actualizarConceptosNomina(nominaId, v.empleadoId, {
         bonificaciones: v.bonificaciones,
         deducciones: v.deducciones,
-        pat: v.pat,
         condiciones_extra: v.condiciones_extra,
       });
     },
