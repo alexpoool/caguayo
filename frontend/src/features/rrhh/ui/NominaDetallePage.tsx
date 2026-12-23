@@ -702,6 +702,7 @@ function FilaCandidato({
       </div>
       <CeldaImporte etiqueta="A cobrar" valor={aCobrar(fila)} />
       <CeldaImporte etiqueta="Días trab." valor={fila.dias_trabajados} />
+      <CeldaImporte etiqueta="Días trab." valor={fila.dias_trabajados} />
       <CeldaImporte
         etiqueta="Bon"
         valor={fila.bonificaciones}
@@ -743,7 +744,6 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         {fila.puesto_nombre ?? '—'}
       </div>
       <CeldaImporte etiqueta="A cobrar" valor={aCobrar(fila)} />
-      <CeldaImporte etiqueta="Días trab." valor={fila.dias_trabajados} />
       <CeldaImporte
         etiqueta="Bon"
         valor={fila.bonificaciones}

@@ -491,6 +491,7 @@ def test_candidatos_calcula_horas_y_extras(client):
         fila = _candidato(client, nomina["id"], emp["id"])
         assert Decimal(str(fila["salario_base"])) == Decimal("160.00")
         assert Decimal(str(fila["horas_extras"])) == Decimal("20.00")
+        assert fila["dias_trabajados"] == 2
         assert Decimal(str(fila["devengado"])) == Decimal("180.00")
         assert Decimal(str(fila["impuesto"])) == Decimal("0.00")
         assert Decimal(str(fila["neto_a_cobrar"])) == Decimal("180.00")

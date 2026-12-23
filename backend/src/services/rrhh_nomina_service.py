@@ -326,6 +326,19 @@ class RrhhNominaService:
             return []
         empleados = await self._empleados_por_id(db, {f.empleados_id for f in filas})
         nominas_por_id = {n.id: n for n in nominas}
+        res_dias = await db.exec(
+            select(RrhhNominaEmpleado.id_nomina_empleado, func.count(RrhhAsistencia.id))
+            .join(RrhhNomina, RrhhNomina.id == RrhhNominaEmpleado.nomina_id)
+            .join(RrhhAsistencia, and_(
+                RrhhAsistencia.empleado_id == RrhhNominaEmpleado.empleados_id,
+                RrhhAsistencia.fecha >= RrhhNomina.inicio_periodo,
+                RrhhAsistencia.fecha <= RrhhNomina.fin_periodo,
+                RrhhAsistencia.estado.in_(("presente", "tardanza")),
+            ))
+            .where(RrhhNominaEmpleado.id_nomina_empleado.in_([f.id_nomina_empleado for f in filas]))
+            .group_by(RrhhNominaEmpleado.id_nomina_empleado)
+        )
+        asistencias_por_fila = {row[0]: int(row[1]) for row in res_dias.all()}
         referencias = [
             SimpleNamespace(
                 id=f.id_nomina_empleado, empleado_id=f.empleados_id,
@@ -353,6 +366,7 @@ class RrhhNominaService:
                 departamento_id=depto_id,
                 departamento_nombre=departamentos.get(depto_id) if depto_id else None,
                 salario_base=fila.salario_base, horas_extras=fila.horas_extras,
+                dias_trabajados=asistencias_por_fila.get(fila.id_nomina_empleado, 0),
                 deducciones=fila.deducciones, bonificaciones=fila.bonificaciones,
                 deducciones_calculadas=fila.deducciones_calculadas,
                 bonificaciones_calculadas=fila.bonificaciones_calculadas,
@@ -694,10 +708,12 @@ class RrhhNominaService:
                 fila = RrhhNominaEmpleado(
                     nomina_id=id,
                     empleados_id=empleado.id,
-                    **valores,
+                    **{k: v for k, v in valores.items() if k != "dias_trabajados"},
                 )
             else:
                 for campo, valor in valores.items():
+                    if campo == "dias_trabajados":
+                        continue
                     if campo == "bonificaciones" and fila.bonificaciones_ajustadas:
                         continue
                     if campo == "deducciones" and fila.deducciones_ajustadas:
@@ -751,6 +767,8 @@ class RrhhNominaService:
             if valores is None:
                 continue
             for campo, valor in valores.items():
+                if campo == "dias_trabajados":
+                    continue
                 if campo == "bonificaciones" and fila.bonificaciones_ajustadas:
                     continue
                 if campo == "deducciones" and fila.deducciones_ajustadas:
@@ -796,6 +814,16 @@ class RrhhNominaService:
 
         minutos_trabajados: dict[int, int] = {}
         minutos_extras: dict[int, int] = {}
+        res_dias = await db.exec(
+            select(RrhhAsistencia.empleado_id, func.count(RrhhAsistencia.id))
+            .where(
+                RrhhAsistencia.empleado_id.in_(ids),
+                RrhhAsistencia.fecha >= nomina.inicio_periodo,
+                RrhhAsistencia.fecha <= nomina.fin_periodo,
+                RrhhAsistencia.estado.in_(("presente", "tardanza")),
+            ).group_by(RrhhAsistencia.empleado_id)
+        )
+        dias_trabajados = {row[0]: int(row[1]) for row in res_dias.all()}
         # Solo se consultan marcaciones para empleados con jornada FIJA.
         fijos = []
         for empleado in empleados:
@@ -886,6 +914,7 @@ class RrhhNominaService:
             )
             neto = neto_a_cobrar(devengado, impuesto, total_deducciones)
             salida[empleado.id] = {
+                "dias_trabajados": dias_trabajados.get(empleado.id, 0),
                 "salario_base": base,
                 "horas_extras": extras,
                 "deducciones": total_deducciones,
