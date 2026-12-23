@@ -688,17 +688,19 @@ function CeldaImporte({
   etiqueta,
   valor,
   tono = 'text-gray-700',
+  formateado,
 }: {
   etiqueta: string;
   valor: number | string;
   tono?: string;
+  formateado?: string;
 }) {
   return (
     <div className={`text-right text-sm tabular-nums ${tono}`}>
       <span className="block text-[11px] font-medium uppercase tracking-wide text-gray-400 md:hidden">
         {etiqueta}
       </span>
-      {fmtMoneda(valor)}
+      {formateado ?? fmtMoneda(valor)}
     </div>
   );
 }
@@ -787,7 +789,7 @@ function FilaCandidato({
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      <CeldaImporte etiqueta="VAC" valor={fmtDiasVacaciones(fila.vacaciones)} tono="font-medium text-brand-700" />
+      <CeldaImporte etiqueta="VAC" valor={fila.vacaciones} formateado={fmtDiasVacaciones(fila.vacaciones)} tono="font-medium text-brand-700" />
       <button
         type="button"
         title={puedeEditar ? "Editar conceptos" : "Incluye al empleado en la nómina para editar sus conceptos"}
