@@ -197,6 +197,39 @@ class RrhhNominaEmpleado(SQLModel, table=True):
     )
 
 
+class StockVacaciones(SQLModel, table=True):
+    """Acumulación de días de vacaciones generada por cada nómina confirmada."""
+
+    __tablename__ = "stock_vacaciones"
+    __table_args__ = (
+        UniqueConstraint("id_empleado", "id_nomina", name="uq_stock_vacaciones_empleado_nomina"),
+        CheckConstraint("dias >= 0", name="chk_stock_vacaciones_dias"),
+        CheckConstraint("valor >= 0", name="chk_stock_vacaciones_valor"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    id_empleado: int = Field(
+        sa_column=Column(
+            Integer,
+            ForeignKey("empleados.id", ondelete="RESTRICT"),
+            nullable=False,
+        )
+    )
+    id_nomina: int = Field(
+        sa_column=Column(
+            Integer,
+            ForeignKey("nomina.id", ondelete="RESTRICT"),
+            nullable=False,
+        )
+    )
+    # Días trabajados que sirven como base del cálculo.
+    dias: int = Field(ge=0)
+    # Días de vacaciones acumulados: dias * 0.0909.
+    valor: Decimal = Field(
+        default=Decimal("0.0000"), decimal_places=4, max_digits=12, ge=0
+    )
+
+
 class RrhhCondicionExtra(SQLModel, table=True):
     """Catálogo de condiciones especiales remuneradas por hora."""
 
