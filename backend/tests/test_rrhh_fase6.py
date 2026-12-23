@@ -1172,10 +1172,12 @@ def test_pat_congela_tarifa_y_recalcula_con_importes_aplicados(client):
         assert actualizado.status_code == 200, actualizado.text
         fila = next(x for x in actualizado.json()["empleados"] if x["empleado_id"] == emp["id"])
         assert Decimal(str(fila["pat_calculado"])) == Decimal("30.00")
-        assert Decimal(str(fila["pat"])) == Decimal("45.00")
-        assert Decimal(str(fila["devengado"])) == Decimal("225.00")
+        # La lista de condiciones prevalece sobre el pat obsoleto enviado
+        # por el formulario.
+        assert Decimal(str(fila["pat"])) == Decimal("30.00")
+        assert Decimal(str(fila["devengado"])) == Decimal("210.00")
         assert Decimal(str(fila["deducciones"])) == Decimal("30.00")
-        assert Decimal(str(fila["neto_a_cobrar"])) == Decimal("195.00")
+        assert Decimal(str(fila["neto_a_cobrar"])) == Decimal("180.00")
 
         aplicadas = client.get(
             f"/api/v1/rrhh/nomina/{nomina['id']}/empleados/{emp['id']}/condiciones-extra"
@@ -1184,6 +1186,28 @@ def test_pat_congela_tarifa_y_recalcula_con_importes_aplicados(client):
         assert len(aplicadas.json()) == 1
         assert Decimal(str(aplicadas.json()[0]["tarifa_hora_aplicada"])) == Decimal("15.00")
         assert Decimal(str(aplicadas.json()[0]["pago"])) == Decimal("30.00")
+
+        # Al quitar todas las condiciones, un pat antiguo enviado por el
+        # formulario no debe reaparecer como P.A.T.
+        sin_condiciones = client.put(
+            f"/api/v1/rrhh/nomina/{nomina['id']}/empleados/{emp['id']}/conceptos",
+            json={"pat": 45, "condiciones_extra": []},
+        )
+        assert sin_condiciones.status_code == 200, sin_condiciones.text
+        fila_sin_pat = next(
+            x for x in sin_condiciones.json()["empleados"]
+            if x["empleado_id"] == emp["id"]
+        )
+        assert Decimal(str(fila_sin_pat["pat_calculado"])) == Decimal("0.00")
+        assert Decimal(str(fila_sin_pat["pat"])) == Decimal("0.00")
+        assert fila_sin_pat["pat_ajustado"] is False
+        assert Decimal(str(fila_sin_pat["devengado"])) == Decimal("180.00")
+
+        aplicadas_vacias = client.get(
+            f"/api/v1/rrhh/nomina/{nomina['id']}/empleados/{emp['id']}/condiciones-extra"
+        )
+        assert aplicadas_vacias.status_code == 200, aplicadas_vacias.text
+        assert aplicadas_vacias.json() == []
 
         # Cambiar la tarifa del catálogo no altera la tarifa histórica guardada.
         # El catálogo no expone edición en este flujo, por lo que la instantánea
