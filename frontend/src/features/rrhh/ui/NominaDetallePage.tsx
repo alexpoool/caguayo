@@ -454,7 +454,7 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                           marcada={seleccion.has(fila.empleado_id)}
                           onToggle={() => alternar(fila.empleado_id)}
                           onEdit={() => setConceptosEmpleado(fila)}
-                          puedeEditar={actuales.has(fila.empleado_id)}
+                          puedeEditar={seleccion.has(fila.empleado_id)}
                         />
                       ))}
                     </div>
