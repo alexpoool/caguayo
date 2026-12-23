@@ -354,7 +354,9 @@ class RrhhNominaService:
                 departamento_nombre=departamentos.get(depto_id) if depto_id else None,
                 salario_base=fila.salario_base, horas_extras=fila.horas_extras,
                 deducciones=fila.deducciones, bonificaciones=fila.bonificaciones,
-                pat=fila.pat, bonificaciones_ajustadas=fila.bonificaciones_ajustadas,
+                deducciones_calculadas=fila.deducciones_calculadas,
+                bonificaciones_calculadas=fila.bonificaciones_calculadas,
+                pat_calculado=fila.pat_calculado, pat=fila.pat, bonificaciones_ajustadas=fila.bonificaciones_ajustadas,
                 deducciones_ajustadas=fila.deducciones_ajustadas, pat_ajustado=fila.pat_ajustado,
                 salario_neto=fila.salario_neto, devengado=fila.devengado,
                 impuesto=fila.impuesto, neto_a_cobrar=fila.neto_a_cobrar,
@@ -873,6 +875,9 @@ class RrhhNominaService:
                 "horas_extras": extras,
                 "deducciones": total_deducciones,
                 "bonificaciones": total_bonificaciones,
+                "deducciones_calculadas": total_deducciones,
+                "bonificaciones_calculadas": total_bonificaciones,
+                "pat_calculado": total_pat,
                 "pat": total_pat,
                 "salario_neto": neto,
                 "devengado": devengado,
@@ -998,6 +1003,8 @@ class RrhhNominaService:
             for anterior in result.all():
                 await db.delete(anterior)
             ids = [x["condicion_extra_id"] for x in cambios["condiciones_extra"]]
+            if len(ids) != len(set(ids)):
+                raise HTTPException(status_code=422, detail="No repitas una condición extra en el mismo empleado")
             catalogo = {}
             if ids:
                 result = await db.exec(select(RrhhCondicionExtra).where(RrhhCondicionExtra.id.in_(ids), RrhhCondicionExtra.activo == True))  # noqa: E712

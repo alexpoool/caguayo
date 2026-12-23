@@ -13,6 +13,9 @@ depends_on = None
 
 
 def upgrade():
+    op.add_column("nomina_empleados", sa.Column("bonificaciones_calculadas", sa.Numeric(12, 2), nullable=False, server_default="0"))
+    op.add_column("nomina_empleados", sa.Column("deducciones_calculadas", sa.Numeric(12, 2), nullable=False, server_default="0"))
+    op.add_column("nomina_empleados", sa.Column("pat_calculado", sa.Numeric(12, 2), nullable=False, server_default="0"))
     op.add_column("nomina_empleados", sa.Column("pat", sa.Numeric(12, 2), nullable=False, server_default="0"))
     op.add_column("nomina_empleados", sa.Column("bonificaciones_ajustadas", sa.Boolean(), nullable=False, server_default=sa.false()))
     op.add_column("nomina_empleados", sa.Column("deducciones_ajustadas", sa.Boolean(), nullable=False, server_default=sa.false()))
@@ -46,6 +49,9 @@ def downgrade():
     op.drop_table("empleados_condiciones_extra")
     op.drop_table("condiciones_extra")
     op.drop_column("nomina_empleados", "pat_ajustado")
+    op.drop_column("nomina_empleados", "pat_calculado")
+    op.drop_column("nomina_empleados", "deducciones_calculadas")
+    op.drop_column("nomina_empleados", "bonificaciones_calculadas")
     op.drop_column("nomina_empleados", "deducciones_ajustadas")
     op.drop_column("nomina_empleados", "bonificaciones_ajustadas")
     op.drop_column("nomina_empleados", "pat")

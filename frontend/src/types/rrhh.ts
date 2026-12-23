@@ -463,6 +463,9 @@ export interface RrhhNominaEmpleadoRead {
   horas_extras: number | string;
   deducciones: number | string;
   bonificaciones: number | string;
+  bonificaciones_calculadas: number | string;
+  deducciones_calculadas: number | string;
+  pat_calculado: number | string;
   pat: number | string;
   bonificaciones_ajustadas?: boolean;
   deducciones_ajustadas?: boolean;

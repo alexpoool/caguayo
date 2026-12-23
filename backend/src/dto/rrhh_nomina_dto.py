@@ -36,6 +36,9 @@ class RrhhNominaEmpleadoBase(SQLModel):
     horas_extras: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
     deducciones: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
     bonificaciones: Decimal = Field(decimal_places=2, max_digits=12, ge=0)
+    bonificaciones_calculadas: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12, ge=0)
+    deducciones_calculadas: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12, ge=0)
+    pat_calculado: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12, ge=0)
     pat: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12, ge=0)
     bonificaciones_ajustadas: bool = False
     deducciones_ajustadas: bool = False
@@ -61,7 +64,6 @@ class RrhhNominaEmpleadoRead(RrhhNominaEmpleadoBase):
     metodo_id: Optional[int] = None
     metodo_nombre: Optional[str] = None
     referencia: Optional[str] = None
-    pat_condiciones: list["RrhhNominaCondicionExtraRead"] = Field(default_factory=list)
 
 
 class RrhhNominaCandidato(RrhhNominaEmpleadoRead):
