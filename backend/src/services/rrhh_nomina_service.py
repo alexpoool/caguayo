@@ -748,8 +748,6 @@ class RrhhNominaService:
                         continue
                     if campo == "deducciones" and fila.deducciones_ajustadas:
                         continue
-                    if campo == "pat" and fila.pat_ajustado:
-                        continue
                     setattr(fila, campo, valor)
                 fila.updated_at = datetime.now()
             self._recalcular_importes_aplicados(fila, nomina)
@@ -802,8 +800,6 @@ class RrhhNominaService:
                 if campo == "bonificaciones" and fila.bonificaciones_ajustadas:
                     continue
                 if campo == "deducciones" and fila.deducciones_ajustadas:
-                    continue
-                if campo == "pat" and fila.pat_ajustado:
                     continue
                 setattr(fila, campo, valor)
             self._recalcular_importes_aplicados(fila, nomina)
