@@ -40,6 +40,24 @@ def upgrade() -> None:
         ),
     )
 
+    # Recuperar el acumulado de las nóminas que ya estaban confirmadas.
+    # Las anuladas se conservan fuera del saldo activo.
+    op.execute(
+        sa.text(
+            """
+            INSERT INTO stock_vacaciones (id_empleado, id_nomina, dias, valor)
+            SELECT
+                ne.empleados_id,
+                ne.nomina_id,
+                ne.dias_trabajados,
+                CAST(ne.dias_trabajados AS NUMERIC(12, 4)) * 0.0909
+            FROM nomina_empleados AS ne
+            JOIN nomina AS n ON n.id = ne.nomina_id
+            WHERE n.estado = 'nomina'
+            """
+        )
+    )
+
 
 def downgrade() -> None:
     op.drop_table("stock_vacaciones")
