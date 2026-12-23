@@ -53,6 +53,14 @@ const fmtNumero = (v: number | string | null | undefined) =>
         Number(v)
       );
 
+const fmtDiasVacaciones = (v: number | string | null | undefined) =>
+  v === null || v === undefined || v === ''
+    ? '—'
+    : getCachedNumberFormat('es-CU', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(Number(v));
+
 /** `2026-10-01` → `01/10/2026`. Devuelve el original si no es una fecha ISO. */
 const fmtFecha = (v: string | null | undefined) => {
   if (!v) return '—';
@@ -779,7 +787,7 @@ function FilaCandidato({
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      <CeldaImporte etiqueta="VAC" valor={Number(fila.vacaciones).toFixed(2)} tono="font-medium text-brand-700" />
+      <CeldaImporte etiqueta="VAC" valor={fmtDiasVacaciones(fila.vacaciones)} tono="font-medium text-brand-700" />
       <button
         type="button"
         title={puedeEditar ? "Editar conceptos" : "Incluye al empleado en la nómina para editar sus conceptos"}
@@ -831,7 +839,7 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      <CeldaImporte etiqueta="VAC" valor={Number(fila.vacaciones).toFixed(2)} tono="font-medium text-brand-700" />
+      <CeldaImporte etiqueta="VAC" valor={fmtDiasVacaciones(fila.vacaciones)} tono="font-medium text-brand-700" />
     </div>
   );
 }
