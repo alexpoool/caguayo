@@ -702,6 +702,7 @@ function FilaCandidato({
         tono="text-green-600"
       />
       <CeldaImporte etiqueta="P.A.T." valor={fila.pat} tono="text-green-600" />
+      <CeldaImporte etiqueta="P.A.T." valor={fila.pat} tono="text-green-600" />
       <CeldaImporte etiqueta="Devengado" valor={fila.devengado} />
       <CeldaImporte etiqueta="Impuesto" valor={fila.impuesto} />
       <CeldaImporte
@@ -722,7 +723,7 @@ function FilaCandidato({
 function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
   return (
     <div
-      className={`grid grid-cols-1 gap-2 border-b border-gray-100 px-4 py-3 last:border-b-0 md:items-center md:gap-3 ${COLUMNAS}`}
+      className={`grid grid-cols-1 gap-2 border-b border-gray-100 px-4 py-3 last:border-b-0 md:items-center md:gap-3 ${COLUMNAS_DETALLE}`}
     >
       <span />
       <div className="min-w-0">
