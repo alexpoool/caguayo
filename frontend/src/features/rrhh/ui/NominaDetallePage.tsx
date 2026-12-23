@@ -702,7 +702,6 @@ function FilaCandidato({
         tono="text-green-600"
       />
       <CeldaImporte etiqueta="P.A.T." valor={fila.pat} tono="text-green-600" />
-      <CeldaImporte etiqueta="P.A.T." valor={fila.pat} tono="text-green-600" />
       <CeldaImporte etiqueta="Devengado" valor={fila.devengado} />
       <CeldaImporte etiqueta="Impuesto" valor={fila.impuesto} />
       <CeldaImporte
@@ -743,6 +742,7 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         valor={fila.bonificaciones}
         tono="text-green-600"
       />
+      <CeldaImporte etiqueta="P.A.T." valor={fila.pat} tono="text-green-600" />
       <CeldaImporte etiqueta="Devengado" valor={fila.devengado} />
       <CeldaImporte etiqueta="Impuesto" valor={fila.impuesto} />
       <CeldaImporte
