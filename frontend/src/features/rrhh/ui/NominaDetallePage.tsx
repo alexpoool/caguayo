@@ -97,8 +97,8 @@ function agruparPorDepartamento<
 }
 
 const COLUMNAS =
-  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(9,minmax(0,1fr))]';
-const COLUMNAS_DETALLE = 'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(8,minmax(0,1fr))]';
+  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(10,minmax(0,1fr))]';
+const COLUMNAS_DETALLE = 'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(9,minmax(0,1fr))]';
 
 export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const { id } = useParams<{ id: string }>();
@@ -670,6 +670,7 @@ function Columnas({ conOpciones = false }: { conOpciones?: boolean }) {
       <span className="text-right">Impu</span>
       <span className="text-right">Deduc</span>
       <span className="text-right">Neto a cobrar</span>
+      <span className="text-right">VAC</span>
       {conOpciones && <span className="text-right">Opciones</span>}
     </div>
   );
@@ -778,6 +779,7 @@ function FilaCandidato({
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
+      <CeldaImporte etiqueta="VAC" valor={Number(fila.vacaciones).toFixed(2)} tono="font-medium text-brand-700" />
       <button
         type="button"
         title={puedeEditar ? "Editar conceptos" : "Incluye al empleado en la nómina para editar sus conceptos"}
@@ -829,6 +831,7 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
+      <CeldaImporte etiqueta="VAC" valor={Number(fila.vacaciones).toFixed(2)} tono="font-medium text-brand-700" />
     </div>
   );
 }
