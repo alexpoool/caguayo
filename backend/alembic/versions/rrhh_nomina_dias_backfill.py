@@ -27,7 +27,7 @@ def upgrade():
                     detalle.id_nomina_empleado,
                     COUNT(a.id)::integer AS cantidad
                 FROM nomina_empleados AS detalle
-                JOIN nominas AS n
+                JOIN nomina AS n
                     ON n.id = detalle.nomina_id
                 JOIN asistencia AS a
                     ON a.empleado_id = detalle.empleados_id
