@@ -1,3 +1,8 @@
+from pydantic import BaseModel, Field
+from decimal import Decimal
+from sqlalchemy import select
+from src.models.facturacion_documental import AuditoriaDocumental
+from src.services.pago_service import PagoService
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from sqlmodel.ext.asyncio.session import AsyncSession
 from typing import List, Optional
@@ -556,6 +561,41 @@ async def get_facturas_servicio(
 ):
     response.headers["X-Total-Count"] = str(await factura_servicio_repo.count(db))
     return await FacturaServicioService.get_all(db, skip, limit)
+
+
+class RectificacionServicio(BaseModel):
+    importe: Decimal = Field(ge=0, max_digits=15, decimal_places=2)
+    motivo: str = Field(min_length=1)
+    clave_idempotencia: str = Field(min_length=1, max_length=100)
+
+
+@facturas_servicio_router.post("/{id}/rectificaciones", status_code=201)
+async def rectificar_servicio(id: int, datos: RectificacionServicio,
+                             db: AsyncSession = Depends(get_session),
+                             authorization: Optional[str] = Header(None)):
+    usuario = await verify_auth(authorization, db)
+    try:
+        return await PagoService.rectificar_factura_servicio(
+            db, id, datos.importe, datos.motivo, datos.clave_idempotencia,
+            usuario["id_usuario"],
+        )
+    except ValueError as e:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        await db.rollback()
+        raise
+
+
+@facturas_servicio_router.get("/{id}/historial")
+async def historial_servicio(id: int, db: AsyncSession = Depends(get_session),
+                             authorization: Optional[str] = Header(None)):
+    await verify_auth(authorization, db)
+    registros = (await db.execute(select(AuditoriaDocumental).where(
+        AuditoriaDocumental.entidad_tipo == "FACTURA_SERVICIO",
+        AuditoriaDocumental.entidad_id == id,
+    ).order_by(AuditoriaDocumental.id_auditoria))).scalars().all()
+    return [r.model_dump() for r in registros]
 
 
 @facturas_servicio_router.get("/{id}", response_model=FacturaServicioRead)
