@@ -193,6 +193,7 @@ export interface FacturaServicio {
   fecha?: string;
   descripcion?: string;
   importe: number;
+  importe_vigente?: number | null;
   pagado: number;
   observaciones?: string;
   cuenta_factura?: string;
