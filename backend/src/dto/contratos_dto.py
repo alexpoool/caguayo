@@ -198,6 +198,7 @@ class FacturaCreate(FacturaBase):
 class FacturaRead(FacturaBase):
     id_factura: int
     pago_actual: Decimal = Field(default=Decimal("0.00"), ge=0)
+    importe_vigente: Optional[Decimal] = None
     estado: str = "ACTIVA"
     tipo: str = "FACTURA"
 
