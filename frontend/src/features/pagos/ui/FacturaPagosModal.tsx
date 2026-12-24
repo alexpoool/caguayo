@@ -39,6 +39,7 @@ export function FacturaPagosModal({
   onPagoCreado?: () => void;
 }) {
   const navigate = useNavigate();
+  const [pagadoActual, setPagadoActual] = useState(() => numero(pagado));
   const [pagos, setPagos] = useState<Pago[]>([]);
   const [devoluciones, setDevoluciones] = useState<DevolucionFactura[]>([]);
   const [cargando, setCargando] = useState(false);
@@ -50,6 +51,8 @@ export function FacturaPagosModal({
   const [referencia, setReferencia] = useState('');
   const [observaciones, setObservaciones] = useState('');
   const [clave, setClave] = useState(() => crypto.randomUUID());
+
+  useEffect(() => { setPagadoActual(numero(pagado)); }, [facturaId, pagado]);
 
   const cargar = useCallback(async () => {
     if (!facturaId) return;
@@ -83,7 +86,7 @@ export function FacturaPagosModal({
   const registrar = async (event: FormEvent) => {
     event.preventDefault();
     const valor = Math.round(numero(monto) * 100) / 100;
-    const saldo = Math.round((numero(importe) - numero(pagado)) * 100) / 100;
+    const saldo = Math.round((numero(importe) - pagadoActual) * 100) / 100;
     if (valor <= 0 || valor > saldo) {
       toast.error('El importe debe ser mayor que cero y no puede superar el saldo pendiente.');
       return;
@@ -99,6 +102,7 @@ export function FacturaPagosModal({
         clave_idempotencia: clave, observaciones: observaciones.trim() || undefined,
       });
       toast.success('Pago registrado y aplicado a la factura.');
+      setPagadoActual(actual => Math.round((actual + valor) * 100) / 100);
       cerrarNuevo();
       await cargar();
       onPagoCreado?.();
@@ -132,7 +136,7 @@ export function FacturaPagosModal({
         <form id="pago-directo-factura" onSubmit={registrar} className="space-y-4 p-4">
           <div className="rounded-lg bg-gray-50 p-3 text-sm">
             <div className="flex justify-between"><span>Importe de factura</span><b>{moneda} {formato(importe)}</b></div>
-            <div className="flex justify-between"><span>Pagado anteriormente</span><b>{moneda} {formato(pagado)}</b></div>
+            <div className="flex justify-between"><span>Pagado anteriormente</span><b>{moneda} {formato(pagadoActual)}</b></div>
             <div className="flex justify-between text-red-700"><span>Saldo pendiente</span><b>{moneda} {formato(saldo)}</b></div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
