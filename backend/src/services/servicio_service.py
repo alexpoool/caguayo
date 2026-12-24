@@ -1325,6 +1325,18 @@ class FacturaServicioService:
                  "items": [item.model_dump() for item in items_convertidos],
                  "id_prefactura_origen": prefactura.id_factura_servicio},
             )
+            await crear_version_factura(
+                db, "FACTURA_SERVICIO", prefactura.id_factura_servicio,
+                await _snapshot_factura_servicio(db, prefactura),
+                "CONVERSION_A_FACTURA", "Prefactura convertida; conserva su historial",
+                id_usuario or prefactura.id_usuario,
+            )
+            await crear_version_factura(
+                db, "FACTURA_SERVICIO", factura.id_factura_servicio,
+                await _snapshot_factura_servicio(db, factura),
+                "EMISION_POR_CONVERSION", "Factura definitiva generada desde prefactura",
+                id_usuario or prefactura.id_usuario,
+            )
             await db.commit()
             await db.refresh(factura)
             return FacturaServicioRead(**factura.model_dump())
