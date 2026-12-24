@@ -4,6 +4,7 @@ from sqlmodel import SQLModel
 # Importa los modelos para registrar todas las tablas en el metadata.
 from src.models.facturacion_documental import (
     AuditoriaDocumental,
+    FacturaVersion,
     ItemOfertaVersion,
 )
 from src.models.servicio import FacturaServicio, ItemFacturaServicio, ItemOferta
@@ -14,6 +15,7 @@ def test_modelos_documentales_registrados_en_metadata():
     assert "oferta_version" in tablas
     assert "items_oferta_version" in tablas
     assert "auditoria_documental" in tablas
+    assert "factura_version" in tablas
 
 
 def test_version_de_oferta_conserva_partidas_sin_fk_a_tareas():
@@ -66,3 +68,19 @@ def test_auditoria_documental_contiene_responsable_y_snapshots():
     tabla = AuditoriaDocumental.__table__
     assert {"entidad_tipo", "entidad_id", "evento", "id_usuario",
             "motivo", "valores_anteriores", "valores_nuevos", "creado_en"} <= set(tabla.c.keys())
+
+
+
+def test_factura_version_es_inmutable_y_unica_por_documento():
+    tabla = FacturaVersion.__table__
+    assert {"entidad_tipo", "entidad_id", "numero_version", "snapshot",
+            "motivo", "id_usuario", "tipo_evento", "creado_en"} <= set(tabla.c.keys())
+    restricciones = [
+        constraint for constraint in tabla.constraints
+        if isinstance(constraint, UniqueConstraint)
+    ]
+    assert any(
+        tuple(column.name for column in constraint.columns)
+        == ("entidad_tipo", "entidad_id", "numero_version")
+        for constraint in restricciones
+    )
