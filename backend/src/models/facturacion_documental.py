@@ -111,6 +111,12 @@ async def crear_version_factura(db, entidad_tipo: str, entidad_id: int, snapshot
     """Guarda un snapshot completo. Debe invocarse dentro de la transacción del cambio."""
     from sqlmodel import select
     tipo = entidad_tipo.upper()
+    # Serializa la numeración por documento para evitar colisiones concurrentes.
+    if db.get_bind().dialect.name == "postgresql":
+        await db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+            {"lock_key": f"factura_version:{tipo}:{entidad_id}"},
+        )
     ultima = (await db.exec(
         select(FacturaVersion)
         .where(FacturaVersion.entidad_tipo == tipo, FacturaVersion.entidad_id == entidad_id)
