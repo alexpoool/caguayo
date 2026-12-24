@@ -57,6 +57,11 @@ export function FacturaDetailModal({
   onRectificada,
 }: FacturaDetailModalProps) {
   const [historial, setHistorial] = useState<Awaited<ReturnType<typeof facturasService.historialFactura>>>([]);
+  const [versiones, setVersiones] = useState<Array<Record<string, any>>>([]);
+  const [desdeVersion, setDesdeVersion] = useState('');
+  const [hastaVersion, setHastaVersion] = useState('');
+  const [comparacion, setComparacion] = useState<Record<string, any> | null>(null);
+  const [comparando, setComparando] = useState(false);
   const [error, setError] = useState('');
   const [rectificando, setRectificando] = useState(false);
   const [importeNuevo, setImporteNuevo] = useState('');
@@ -67,12 +72,35 @@ export function FacturaDetailModal({
   useEffect(() => {
     if (!isOpen || !idFactura) return;
     let activo = true;
-    setHistorial([]); setError(''); setRectificando(false);
-    facturasService.historialFactura(idFactura).then(rows => {
-      if (activo) setHistorial(rows);
+    setHistorial([]); setVersiones([]); setComparacion(null); setError(''); setRectificando(false);
+    Promise.all([
+      facturasService.historialFactura(idFactura),
+      facturasService.versionesFactura(idFactura),
+    ]).then(([rows, versionesRows]) => {
+      if (activo) {
+        setHistorial(rows);
+        setVersiones(versionesRows);
+        if (versionesRows.length >= 2) {
+          setDesdeVersion(String(versionesRows[0].numero_version));
+          setHastaVersion(String(versionesRows[versionesRows.length - 1].numero_version));
+        }
+      }
     }).catch(() => { if (activo) setError('No se pudo cargar el historial documental.'); });
     return () => { activo = false; };
   }, [isOpen, idFactura]);
+
+  async function compararVersiones() {
+    if (!factura || !desdeVersion || !hastaVersion) return;
+    setComparando(true); setError('');
+    try {
+      const resultado = await facturasService.compararVersionesFactura(
+        factura.id_factura, Number(desdeVersion), Number(hastaVersion),
+      );
+      setComparacion(resultado);
+    } catch (e: any) {
+      setError(e?.message || 'No se pudieron comparar las versiones.');
+    } finally { setComparando(false); }
+  }
 
   async function guardarRectificacion() {
     if (!factura || guardando) return;
@@ -245,6 +273,55 @@ export function FacturaDetailModal({
               {error && <p role="alert" className="text-red-700">{error}</p>}
             </div>
           )}
+          <div className="border rounded-xl p-4 space-y-3">
+            <h4 className="font-semibold">Historial de versiones documentales</h4>
+            {versiones.length === 0 ? (
+              <p className="text-sm text-gray-500">No hay versiones registradas para este documento.</p>
+            ) : (
+              <>
+                <ol className="space-y-2">
+                  {versiones.map(version => (
+                    <li key={version.id_factura_version} className="text-sm border-l-2 border-brand-300 pl-3 py-1">
+                      <p className="font-medium">Versión {version.numero_version} · {version.tipo_evento}</p>
+                      <p className="text-gray-500">{version.creado_en} · Usuario #{version.id_usuario ?? 'N/D'}</p>
+                      {version.motivo && <p className="text-gray-700">{version.motivo}</p>}
+                    </li>
+                  ))}
+                </ol>
+                {versiones.length >= 2 && (
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="text-sm">Desde
+                      <select className="block border rounded p-2" value={desdeVersion} onChange={e => setDesdeVersion(e.target.value)}>
+                        {versiones.map(v => <option key={v.numero_version} value={v.numero_version}>Versión {v.numero_version}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-sm">Hasta
+                      <select className="block border rounded p-2" value={hastaVersion} onChange={e => setHastaVersion(e.target.value)}>
+                        {versiones.map(v => <option key={v.numero_version} value={v.numero_version}>Versión {v.numero_version}</option>)}
+                      </select>
+                    </label>
+                    <Button variant="outline" onClick={compararVersiones} disabled={comparando || desdeVersion === hastaVersion}>
+                      {comparando ? 'Comparando…' : 'Comparar versiones'}
+                    </Button>
+                  </div>
+                )}
+                {comparacion && (
+                  <div className="space-y-2 bg-gray-50 rounded-lg p-3">
+                    <p className="font-medium text-sm">Diferencias: versión {comparacion.desde} → {comparacion.hasta}</p>
+                    {Object.keys(comparacion.diferencias || {}).length === 0 ? (
+                      <p className="text-sm text-gray-500">No se detectaron diferencias.</p>
+                    ) : Object.entries(comparacion.diferencias).map(([campo, valores]: [string, any]) => (
+                      <div key={campo} className="text-sm border-b last:border-0 py-1">
+                        <p className="font-medium">{campo}</p>
+                        <p className="text-gray-600">Anterior: {JSON.stringify(valores.anterior)}</p>
+                        <p className="text-gray-800">Nuevo: {JSON.stringify(valores.nuevo)}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
           {/* Items */}
           <div className="border border-gray-200 rounded-xl overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 text-sm">
