@@ -563,7 +563,10 @@ async def map_factura_to_read(
             )
             items_con_producto.append(item_read)
 
+    from src.services.pago_service import PagoService
+    importe_vigente = await PagoService._importe_factura(db, factura)
     return FacturaReadWithDetails(
+        importe_vigente=importe_vigente,
         id_factura=factura.id_factura,
         id_contrato=factura.id_contrato,
         codigo_factura=factura.codigo_factura,
