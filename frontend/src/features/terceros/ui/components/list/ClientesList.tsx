@@ -425,7 +425,7 @@ export function ClientesList({
                               navigate(`/terceros/estado-financiero?cliente=${cliente.id_cliente}`);
                             }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-brand-50">
                               <DollarSign className="h-4 w-4 text-brand-600" /> Estado financiero
-                            </button>
+                            </button>}
                             <button type="button" onClick={() => {
                               setOpcionesAbiertas(null);
                               navigate(isProveedorView ? `${rutaProveedor("cuentas")}?proveedor=${cliente.id_cliente}` : `/ventas/cuentas?cliente=${cliente.id_cliente}`);
