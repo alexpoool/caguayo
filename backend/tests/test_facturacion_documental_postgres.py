@@ -136,3 +136,19 @@ def test_factura_version_rechaza_update_y_delete(engine):
                 DELETE FROM factura_version
                 WHERE id_factura_version = :id
             """), {"id": version_id})
+
+
+
+def test_factura_version_impide_repetir_numero_en_mismo_documento(engine):
+    with pytest.raises(DBAPIError):
+        with engine.begin() as connection:
+            connection.execute(sa.text("""
+                INSERT INTO factura_version
+                    (entidad_tipo, entidad_id, numero_version, snapshot, tipo_evento)
+                VALUES ('TEST_UNICIDAD', -20, 1, '{}'::json, 'PRUEBA_UNICIDAD')
+            """))
+            connection.execute(sa.text("""
+                INSERT INTO factura_version
+                    (entidad_tipo, entidad_id, numero_version, snapshot, tipo_evento)
+                VALUES ('TEST_UNICIDAD', -20, 1, '{}'::json, 'PRUEBA_UNICIDAD_DUPLICADA')
+            """))
