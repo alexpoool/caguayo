@@ -864,7 +864,7 @@ export function FacturasPage({
             facturaId={facturaPagos.id_factura}
             codigo={facturaPagos.codigo_factura || `Factura #${facturaPagos.id_factura}`}
             moneda={contratos.find((item) => item.id_contrato === facturaPagos.id_contrato)?.moneda?.simbolo || monedas.find((item: any) => item.id_moneda === facturaPagos.id_moneda)?.simbolo || "$"}
-            importe={facturaPagos.monto}
+            importe={facturaPagos.importe_vigente ?? facturaPagos.monto}
             pagado={facturaPagos.pago_actual}
             onPagoCreado={() => { queryClient.invalidateQueries({ queryKey: ["facturas"] }); }}
           />
