@@ -45,7 +45,7 @@ jobs:
         run: pnpm typecheck
 
       - name: Run focused project-service use-case tests
-        run: pnpm exec vitest run src/features/proyectos/application/casos-uso.test.ts
+        run: pnpm exec vitest run src/features/proyectos/application/casos-uso.test.ts src/features/proyectos/ui/HistorialVersionesFacturaServicio.test.tsx
 
       - name: Build
         run: pnpm build
