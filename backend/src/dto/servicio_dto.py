@@ -266,6 +266,7 @@ class FacturaServicioCreate(FacturaServicioBase):
 
 
 class FacturaServicioRead(FacturaServicioBase):
+    importe_vigente: Optional[Decimal] = None
     id_factura_servicio: int
     pagado: Decimal = Decimal("0.00")
 
