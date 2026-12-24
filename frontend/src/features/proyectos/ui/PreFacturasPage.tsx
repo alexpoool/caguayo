@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { CasosUsoProyectos } from '../application/casos-uso';
+import { FacturaPagosModal } from '@/features/pagos/ui/FacturaPagosModal';
 import { useAuth } from '@/shared/ui/auth';
 import { Button, Input, Label, DateInput, Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, ConfirmModal, ModalOverlay, FormModal,
   CreateButton, IconButton, MobileRecordCard,
@@ -167,6 +168,7 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
   }, [monedaContrato]);
 
   const [filtroEtapa] = useState<number | null>(etapaParam ? Number(etapaParam) : null);
+  const [facturaPagos, setFacturaPagos] = useState<FacturaServicio | null>(null);
   const [detailModal, setDetailModal] = useState<{ isOpen: boolean; item: FacturaServicio | null }>({ isOpen: false, item: null });
 
   useEffect(() => {
@@ -688,6 +690,7 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               openLabel={`Ver detalle de la pre-factura ${item.codigo_factura || item.id_factura_servicio}`}
               actions={
                 <>
+                  <IconButton label="Ver pagos" icon={<DollarSign className="h-4 w-4" />} onClick={() => setFacturaPagos(item)} />
                   {item.estado !== 'CONVERTIDA' && (
                     <IconButton
                       label="Convertir en factura"
@@ -795,6 +798,7 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
                       </TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end gap-2">
+                          <Button variant="ghost" size="icon" title="Ver pagos" onClick={() => setFacturaPagos(item)}><DollarSign className="h-4 w-4" /></Button>
                           {item.estado !== 'CONVERTIDA' && (
                             <Button
                               variant="ghost"
@@ -1269,6 +1273,19 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
         onClose={() => setConfirmModal({ ...confirmModal, isOpen: false })}
       />
 
+      {facturaPagos && (
+        <FacturaPagosModal
+          isOpen={true}
+          onClose={() => setFacturaPagos(null)}
+          tipoOrigen="FACTURA_SERVICIO"
+          facturaId={facturaPagos.id_factura_servicio}
+          codigo={facturaPagos.codigo_factura || `Prefactura #${facturaPagos.id_factura_servicio}`}
+          moneda={getMonedaSymbol(facturaPagos.id_moneda)}
+          importe={facturaPagos.importe}
+          pagado={facturaPagos.pagado || 0}
+          onPagoCreado={() => { void refresh(); }}
+        />
+      )}
       {detailModal.isOpen && detailModal.item && (
         <ModalOverlay
           isOpen={true}
@@ -1338,6 +1355,7 @@ export function PreFacturasPage({ casosUso }: { casosUso: CasosUsoProyectos }) {
               )}
             </div>
             <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => { setFacturaPagos(detailModal.item); setDetailModal({ isOpen: false, item: null }); }}><DollarSign className="h-4 w-4" /> Pagos</Button>
               <Button
                 variant="outline"
                 onClick={() => openDocument(detailModal.item!, false)}
