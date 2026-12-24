@@ -105,6 +105,10 @@ export function crearCasosUsoProyectos(repositorio: ProyectosRepositorio) {
       repositorio.getItemsByFactura(facturaId),
     aprobarFacturaServicio: (id: number) =>
       repositorio.aprobarFacturaServicio(id),
+    versionesFacturaServicio: (id: number) =>
+      repositorio.versionesFacturaServicio(id),
+    compararVersionesFacturaServicio: (id: number, desde: number, hasta: number) =>
+      repositorio.compararVersionesFacturaServicio(id, desde, hasta),
 
     getOfertas: (
       skip = 0,
