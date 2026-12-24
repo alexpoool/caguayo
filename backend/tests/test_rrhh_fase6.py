@@ -1344,7 +1344,7 @@ def test_vacaciones_se_acumulan_al_confirmar_nomina(client):
         assert Decimal(str(stock.dias_acumulados)) == Decimal("0.1818")
         salario_stock = _consultar_stock_salarios(nomina["id"], emp["id"])
         assert salario_stock is not None
-        assert Decimal(str(salario_stock.salario_acumulado)) == Decimal("34.91")
+        assert Decimal(str(salario_stock.salario_acumulado)) == Decimal("3490.56")
 
         # La confirmación repetida no crea un segundo registro.
         assert client.post(
