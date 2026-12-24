@@ -1198,6 +1198,13 @@ class FacturaServicioService:
                     id_usuario or factura.id_usuario, "Anulación formal sin borrar el documento",
                     {"estado": estado_anterior}, {"estado": factura.estado},
                 )
+                await crear_version_factura(
+                    db, "FACTURA_SERVICIO", id,
+                    await _snapshot_factura_servicio(db, factura),
+                    "ANULACION" if factura.tipo == "FACTURA" else "CANCELACION_PREFACTURA",
+                    "Anulación o cancelación formal del documento",
+                    id_usuario or factura.id_usuario,
+                )
                 await db.commit()
                 return True
             estado_anterior = factura.estado
@@ -1206,6 +1213,13 @@ class FacturaServicioService:
                 db, "FACTURA_SERVICIO", id, "DOCUMENTO_CANCELADO",
                 id_usuario or factura.id_usuario, "Cancelación de documento en preparación",
                 {"estado": estado_anterior}, {"estado": factura.estado},
+            )
+            await crear_version_factura(
+                db, "FACTURA_SERVICIO", id,
+                await _snapshot_factura_servicio(db, factura),
+                "CANCELACION_PREPARACION",
+                "Cancelación de documento en preparación",
+                id_usuario or factura.id_usuario,
             )
             await db.commit()
             return True
