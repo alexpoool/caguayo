@@ -20,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { fetchCatalogInBatches } from './utils/paginated-cache';
 import { useMonedaContratoDeEtapa } from './hooks/useMonedaContrato';
 import { formatFecha, toISODateLocal} from '@/utils/fecha';
+import { RectificacionServicio } from './RectificacionServicio';
 import { FacturaPagosModal } from '@/features/pagos/ui/FacturaPagosModal';
 
 type View = 'list' | 'form';
@@ -1392,7 +1393,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
             </div>
             <div className="p-4 md:p-6 space-y-4">
               {(() => {
-                const importe = Number(detailModal.item.importe || 0);
+                const importe = Number(detailModal.item.importe_vigente ?? detailModal.item.importe ?? 0);
                 const pagado = Number(detailModal.item.pagado || 0);
                 const saldo = importe - pagado;
                 return (
@@ -1439,6 +1440,15 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
                 </div>
               )}
             </div>
+            {detailModal.item.tipo === 'FACTURA' && ['APROBADA', 'EMITIDA'].includes(detailModal.item.estado || '') && (
+              <div className="p-4">
+                <RectificacionServicio key={detailModal.item.id_factura_servicio}
+                  id={detailModal.item.id_factura_servicio}
+                  importe={Number(detailModal.item.importe_vigente ?? detailModal.item.importe)}
+                  onGuardado={() => { refresh(); setDetailModal({ isOpen: false, item: null }); }}
+                />
+              </div>
+            )}
             <div className="p-4 md:p-6 border-t border-gray-200 bg-gray-50 flex justify-end gap-2">
               <Button
                 variant="outline"
