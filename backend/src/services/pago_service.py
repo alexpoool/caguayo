@@ -8,6 +8,8 @@ from src.models.contrato import Factura, Contrato
 from src.models.servicio import FacturaServicio, Etapa, ProyectoServicio, Certificacion
 from src.dto.pago_dto import PagoCreate, DevolucionCreate, EntregaDevolucionCreate
 from src.repository.pago_repo import pago_repo
+from src.models.facturacion_documental import AuditoriaDocumental
+from datetime import date
 
 
 CENT = Decimal("0.01")
@@ -30,6 +32,103 @@ class PagoReferenciaDuplicadaError(ValueError):
 
 
 class PagoService:
+    @staticmethod
+    async def _ultima_rectificacion(db: AsyncSession, id_factura: int):
+        return (await db.execute(select(AuditoriaDocumental).where(
+            AuditoriaDocumental.entidad_tipo == "FACTURA",
+            AuditoriaDocumental.entidad_id == id_factura,
+            AuditoriaDocumental.evento == "RECTIFICACION",
+        ).order_by(AuditoriaDocumental.id_auditoria.desc()).limit(1))).scalar_one_or_none()
+
+    @staticmethod
+    async def _importe_factura(db: AsyncSession, factura: Factura):
+        ultima = await PagoService._ultima_rectificacion(db, factura.id_factura)
+        return _money(ultima.valores_nuevos["importe_rectificado"] if ultima else factura.monto)
+
+    @staticmethod
+    async def rectificar_factura_proyecto(db: AsyncSession, id_factura: int,
+                                         importe: Decimal, motivo: str,
+                                         clave: str, id_usuario: int):
+        importe = _money(importe)
+        motivo, clave = motivo.strip(), clave.strip()
+        if importe < 0 or not motivo or not clave or len(clave) > 100:
+            raise ValueError("Indique importe no negativo, motivo y clave de idempotencia.")
+        cobro = (await db.execute(select(FacturaCobro).where(
+            FacturaCobro.id_factura == id_factura
+        ).with_for_update())).scalar_one_or_none()
+        if not cobro:
+            raise ValueError("La factura no tiene obligación cobrable.")
+        factura = await db.get(Factura, id_factura, populate_existing=True)
+        if not factura or factura.tipo != "FACTURA" or factura.estado != "ACTIVA":
+            raise ValueError("Solo se rectifican facturas de proyecto emitidas y activas.")
+        historial = (await db.execute(select(AuditoriaDocumental).where(
+            AuditoriaDocumental.entidad_tipo == "FACTURA",
+            AuditoriaDocumental.entidad_id == id_factura,
+            AuditoriaDocumental.evento == "RECTIFICACION",
+        ))).scalars().all()
+        for registro in historial:
+            datos = registro.valores_nuevos or {}
+            if datos.get("clave_idempotencia") == clave:
+                if (_money(datos["importe_rectificado"]) != importe
+                    or registro.motivo != motivo or registro.id_usuario != id_usuario):
+                    raise IdempotencyConflictError("La clave ya se usó con otros datos.")
+                return registro.model_dump()
+        anterior = await PagoService._importe_factura(db, factura)
+        pagado = _money(factura.pago_actual or 0)
+        exceso = max(Decimal("0.00"), pagado - importe)
+        restante = exceso
+        devoluciones = []
+        if exceso:
+            filas = (await db.execute(select(DistribucionPago).where(
+                DistribucionPago.id_factura_cobro == cobro.id_factura_cobro
+            ).order_by(DistribucionPago.id_distribucion.desc()))).scalars().all()
+            for dist in filas:
+                if restante <= 0:
+                    break
+                revertido = (await db.execute(select(func.coalesce(
+                    func.sum(ReversionDistribucionPago.monto_revertido), 0
+                )).where(ReversionDistribucionPago.id_distribucion == dist.id_distribucion))).scalar_one()
+                disponible = _money(dist.monto_aplicado) - _money(revertido)
+                valor = min(restante, disponible)
+                if valor <= 0:
+                    continue
+                pago = await pago_repo.get(db, dist.id_pago, lock=True)
+                if not pago:
+                    raise ValueError("No se encontró el pago de origen.")
+                devolucion = DevolucionPago(
+                    id_pago=dist.id_pago, tipo="PARCIAL", fecha=date.today(),
+                    monto=valor, razon="Pago indebido por rectificación: " + motivo,
+                    id_usuario=id_usuario,
+                )
+                db.add(devolucion)
+                await db.flush()
+                db.add(ReversionDistribucionPago(
+                    id_devolucion=devolucion.id_devolucion,
+                    id_distribucion=dist.id_distribucion, monto_revertido=valor,
+                ))
+                devoluciones.append({"id_devolucion": devolucion.id_devolucion,
+                                     "id_pago": dist.id_pago, "monto": str(valor)})
+                restante -= valor
+            if restante:
+                raise ValueError("El cobro registrado no coincide con sus distribuciones vigentes.")
+            factura.pago_actual = pagado - exceso
+            db.add(factura)
+        registro = AuditoriaDocumental(
+            entidad_tipo="FACTURA", entidad_id=id_factura, evento="RECTIFICACION",
+            id_usuario=id_usuario, motivo=motivo,
+            valores_anteriores={"importe": str(anterior), "importe_original": str(factura.monto),
+                                "pagado": str(pagado)},
+            valores_nuevos={"importe_rectificado": str(importe),
+                            "diferencia": str(importe - anterior),
+                            "pago_indebido": str(exceso), "devoluciones": devoluciones,
+                            "clave_idempotencia": clave},
+        )
+        db.add(registro)
+        await db.flush()
+        resultado = registro.model_dump()
+        await db.commit()
+        return resultado
+
     @staticmethod
     async def _cobro_servicio_por_documento(db: AsyncSession, factura_id: int):
         documento = await db.get(FacturaServicio, factura_id)
@@ -57,7 +156,7 @@ class PagoService:
             if factura.tipo != "FACTURA" or factura.estado != "ACTIVA":
                 raise ValueError("Solo se pueden cobrar facturas generales activas y aprobadas.")
             contrato = await db.get(Contrato, factura.id_contrato)
-            return factura, contrato.id_cliente, factura.id_moneda if hasattr(factura, "id_moneda") else contrato.id_moneda, _money(factura.monto), _money(factura.pago_actual or 0), factura.codigo_factura
+            return factura, contrato.id_cliente, factura.id_moneda if hasattr(factura, "id_moneda") else contrato.id_moneda, await PagoService._importe_factura(db, factura), _money(factura.pago_actual or 0), factura.codigo_factura
         factura = await db.get(FacturaServicio, cobro.id_factura_servicio)
         if not factura:
             raise ValueError("La factura de servicio indicada no existe.")
@@ -99,7 +198,7 @@ class PagoService:
             cobro = (await db.execute(select(FacturaCobro).where(FacturaCobro.id_factura == factura.id_factura))).scalar_one_or_none()
             if not cobro:
                 continue
-            total = _money(factura.monto)
+            total = await PagoService._importe_factura(db, factura)
             pagado = _money(factura.pago_actual or 0)
             if total > pagado:
                 resultado.append({"id_factura_cobro": cobro.id_factura_cobro, "tipo_origen": "FACTURA", "codigo_factura": factura.codigo_factura, "importe": total, "pagado": pagado, "saldo": total-pagado})
@@ -335,7 +434,7 @@ class PagoService:
             if cobro.tipo_origen == "FACTURA":
                 factura = await db.get(Factura, cobro.id_factura)
                 codigo = factura.codigo_factura if factura else None
-                importe = _money(factura.monto) if factura else Decimal("0.00")
+                importe = await PagoService._importe_factura(db, factura) if factura else Decimal("0.00")
                 pagado = _money(factura.pago_actual or 0) if factura else Decimal("0.00")
             else:
                 factura = await db.get(FacturaServicio, cobro.id_factura_servicio)
