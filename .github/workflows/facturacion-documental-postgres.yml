@@ -80,7 +80,7 @@ jobs:
           uv run ruff check --per-file-ignores 'src/services/servicio_service.py:E712' src/services/servicio_service.py src/services/contrato_service.py src/services/pago_service.py src/models/facturacion_documental.py tests/test_facturacion_documental_models.py tests/test_facturacion_documental_postgres.py
 
       - name: Run documentary model and PostgreSQL migration tests
-        run: uv run pytest -q tests/test_facturacion_documental_models.py tests/test_facturacion_documental_postgres.py --junitxml=../facturacion-documental-postgres.xml
+        run: uv run pytest -q tests/test_facturacion_documental_models.py tests/test_facturacion_documental_postgres.py tests/test_factura_creacion_regresion.py tests/test_pago_unificado_dto.py tests/test_prefacturas_factura.py --junitxml=../facturacion-documental-postgres.xml
 
       - name: Upload test report
         if: always()
