@@ -8,8 +8,9 @@ from src.models.contrato import Factura, Contrato
 from src.models.servicio import FacturaServicio, Etapa, ProyectoServicio, Certificacion
 from src.dto.pago_dto import PagoCreate, DevolucionCreate, EntregaDevolucionCreate
 from src.repository.pago_repo import pago_repo
-from src.models.facturacion_documental import AuditoriaDocumental
+from src.models.facturacion_documental import AuditoriaDocumental, crear_version_factura
 from datetime import date
+from fastapi.encoders import jsonable_encoder
 
 
 CENT = Decimal("0.01")
@@ -137,6 +138,35 @@ class PagoService:
         )
         db.add(registro)
         await db.flush()
+        from src.models.item_factura import ItemFactura
+        items_version = (await db.execute(
+            select(ItemFactura).where(ItemFactura.id_factura == id_factura)
+        )).scalars().all()
+        await crear_version_factura(
+            db, "FACTURA", id_factura,
+            jsonable_encoder({
+                "cabecera": factura.model_dump(),
+                "items": [item.model_dump() for item in items_version],
+                "importe_vigente": str(importe),
+                "rectificacion": registro.valores_nuevos,
+            }),
+            "RECTIFICACION", motivo, id_usuario,
+        )
+        items_version = (await db.execute(
+            select(ItemFacturaServicio).where(
+                ItemFacturaServicio.id_factura_servicio == id_factura
+            )
+        )).scalars().all()
+        await crear_version_factura(
+            db, "FACTURA_SERVICIO", id_factura,
+            jsonable_encoder({
+                "cabecera": factura.model_dump(),
+                "items": [item.model_dump() for item in items_version],
+                "importe_vigente": str(importe),
+                "rectificacion": registro.valores_nuevos,
+            }),
+            "RECTIFICACION", motivo, id_usuario,
+        )
         resultado = registro.model_dump()
         await db.commit()
         return resultado
