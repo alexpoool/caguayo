@@ -1320,6 +1320,44 @@ def test_editar_dias_trabajados_no_modifica_importes_nomina(client):
         _limpiar_empleado(client, emp["id"])
 
 
+
+def test_editar_dias_y_conceptos_en_una_operacion_actualiza_toda_la_fila(client):
+    emp = _crear_empleado(
+        client, salario=2400, horas_a_trabajar=8, dias_a_trabajar=30
+    )
+    nomina = _crear_nomina(client)
+    try:
+        _seleccionar(client, nomina["id"], [emp["id"]])
+        actualizado = client.put(
+            f"/api/v1/rrhh/nomina/{nomina['id']}/empleados/{emp['id']}/conceptos",
+            json={
+                "dias_trabajados": 12,
+                "bonificaciones": 25,
+                "deducciones": 5,
+            },
+        )
+        assert actualizado.status_code == 200, actualizado.text
+        fila = next(
+            x for x in actualizado.json()["empleados"]
+            if x["empleado_id"] == emp["id"]
+        )
+        assert fila["dias_trabajados"] == 12
+        assert Decimal(str(fila["vacaciones"])) == Decimal("1.0908")
+        assert Decimal(str(fila["bonificaciones"])) == Decimal("25.00")
+        assert Decimal(str(fila["deducciones"])) == Decimal("5.00")
+        assert Decimal(str(fila["devengado"])) == Decimal("25.00")
+        assert Decimal(str(fila["neto_a_cobrar"])) == Decimal("20.00")
+
+        candidato = _candidato(client, nomina["id"], emp["id"])
+        assert candidato["dias_trabajados"] == 12
+        assert Decimal(str(candidato["vacaciones"])) == Decimal("1.0908")
+        assert Decimal(str(candidato["devengado"])) == Decimal("25.00")
+        assert Decimal(str(candidato["neto_a_cobrar"])) == Decimal("20.00")
+    finally:
+        _limpiar_nomina(nomina["id"])
+        _limpiar_empleado(client, emp["id"])
+
+
 def test_vacaciones_se_acumulan_al_confirmar_nomina(client):
     emp = _crear_empleado(client, salario=2400, horas_a_trabajar=8, dias_a_trabajar=30)
     nomina = _crear_nomina(client)
