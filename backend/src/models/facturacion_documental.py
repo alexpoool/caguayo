@@ -84,3 +84,48 @@ def _proteger_tabla_historial_append_only(target, connection, **kwargs):
 event.listen(OfertaVersion.__table__, "after_create", _proteger_tabla_historial_append_only)
 event.listen(ItemOfertaVersion.__table__, "after_create", _proteger_tabla_historial_append_only)
 event.listen(AuditoriaDocumental.__table__, "after_create", _proteger_tabla_historial_append_only)
+
+
+class FacturaVersion(SQLModel, table=True):
+    """Snapshot inmutable de una versión completa de factura o prefactura."""
+    __tablename__ = "factura_version"
+    __table_args__ = (
+        UniqueConstraint("entidad_tipo", "entidad_id", "numero_version", name="uq_factura_version_documento_numero"),
+        Index("idx_factura_version_documento", "entidad_tipo", "entidad_id", "numero_version"),
+    )
+
+    id_factura_version: Optional[int] = Field(default=None, primary_key=True)
+    entidad_tipo: str = Field(sa_column=Column(String(40), nullable=False))
+    entidad_id: int = Field(sa_column=Column(Integer, nullable=False))
+    numero_version: int = Field(sa_column=Column(Integer, nullable=False))
+    snapshot: dict = Field(sa_column=Column(JSON, nullable=False))
+    motivo: Optional[str] = Field(default=None, sa_column=Column(Text))
+    id_usuario: Optional[int] = Field(default=None, foreign_key="usuarios.id_usuario")
+    tipo_evento: str = Field(sa_column=Column(String(60), nullable=False))
+    creado_en: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), sa_column=Column(DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")))
+
+
+async def crear_version_factura(db, entidad_tipo: str, entidad_id: int, snapshot: dict,
+                                tipo_evento: str, motivo: Optional[str] = None,
+                                id_usuario: Optional[int] = None) -> FacturaVersion:
+    """Guarda un snapshot completo. Debe invocarse dentro de la transacción del cambio."""
+    from sqlmodel import select
+    tipo = entidad_tipo.upper()
+    ultima = (await db.exec(
+        select(FacturaVersion)
+        .where(FacturaVersion.entidad_tipo == tipo, FacturaVersion.entidad_id == entidad_id)
+        .order_by(FacturaVersion.numero_version.desc())
+        .limit(1)
+    )).first()
+    version = FacturaVersion(
+        entidad_tipo=tipo, entidad_id=entidad_id,
+        numero_version=(ultima.numero_version if ultima else 0) + 1,
+        snapshot=snapshot, motivo=motivo, id_usuario=id_usuario,
+        tipo_evento=tipo_evento,
+    )
+    db.add(version)
+    await db.flush()
+    return version
+
+
+event.listen(FacturaVersion.__table__, "after_create", _proteger_tabla_historial_append_only)
