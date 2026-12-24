@@ -909,6 +909,14 @@ class FacturaService:
         factura_actual = await factura_repo.get(db, id)
         if not factura_actual:
             return None
+        # Solo las prefacturas activas admiten edición directa. Las facturas
+        # emitidas se corrigen mediante un flujo documental independiente.
+        if factura_actual.estado == "ANULADA":
+            raise BusinessLogicError("No se puede editar un documento anulado.")
+        if (factura_actual.tipo or "FACTURA").strip().upper() != "PREFACTURA":
+            raise BusinessLogicError(
+                "No se puede editar una factura emitida. Utilice el procedimiento de rectificación."
+            )
         pagado_actual = factura_actual.pago_actual or Decimal("0")
         if data.monto is not None and data.monto < pagado_actual:
             raise BusinessLogicError("El importe de la factura no puede quedar por debajo de lo ya cobrado.")
