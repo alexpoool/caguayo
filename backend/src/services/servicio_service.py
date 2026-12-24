@@ -2479,6 +2479,13 @@ class OfertaServicioService:
                  "items": [item.model_dump() for item in items_emitidos],
                  "id_oferta_version": version.id_oferta_version},
             )
+            await crear_version_factura(
+                db, "FACTURA_SERVICIO", factura.id_factura_servicio,
+                await _snapshot_factura_servicio(db, factura),
+                "EMISION_DESDE_OFERTA",
+                "Emisión completa desde oferta aceptada",
+                id_usuario or oferta.id_usuario,
+            )
             await db.commit()
             await db.refresh(factura)
             return FacturaServicioRead(**factura.model_dump())
