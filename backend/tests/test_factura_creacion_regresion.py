@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from src.dto.contratos_dto import FacturaCreate
-from src.repository.contratos_repo import FacturaRepository
+from src.repository.contratos_repo import factura_repo
 
 
 @pytest.mark.asyncio
@@ -22,7 +22,7 @@ async def test_creacion_inicializa_pago_actual_en_cero(tipo):
     db = MagicMock()
     db.flush = AsyncMock()
     db.refresh = AsyncMock()
-    factura = await FacturaRepository().create(db, datos)
+    factura = await factura_repo.create(db, datos)
     assert factura.monto == Decimal("125.00")
     assert factura.pago_actual == Decimal("0.00")
     assert factura.tipo == tipo
