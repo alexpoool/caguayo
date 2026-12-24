@@ -36,6 +36,10 @@ def _prefijo(denominacion: Optional[str]) -> str:
     return (denominacion or "").strip() or "FT"
 
 
+def _prefijo_liquidacion(denominacion: Optional[str]) -> str:
+    return (denominacion or "").strip() or "LIQ"
+
+
 def generar_codigo_convenio(
     denominacion: str, anio: int, secuencia: int
 ) -> str:
@@ -65,13 +69,13 @@ def generar_codigo_item_anexo(
 
 
 def generar_codigo_liquidacion(
-    denominacion: str, anio: int, id_cliente: int, secuencia: int
+    denominacion: Optional[str], anio: int, id_cliente: int, secuencia: int
 ) -> str:
     """Código de liquidación: {den}.{año_2d}.{id_cliente}.{secuencia:03d}.
     El secuencial es global por año y continúa la serie del legacy.
-    Ej: FT.26.1.116"""
+    Sin denominación usa el prefijo LIQ. Ej: LIQ.26.1.116"""
     return (
-        f"{_prefijo(denominacion)}.{str(anio)[-2:]}."
+        f"{_prefijo_liquidacion(denominacion)}.{str(anio)[-2:]}."
         f"{id_cliente}.{secuencia:03d}"
     )
 
@@ -80,8 +84,11 @@ def generar_numero_liquidacion_persona(
     denominacion: Optional[str], anio: int, secuencia: int
 ) -> str:
     """Número de liquidación de proyecto: {den}.{año_2d}.{secuencia}.
-    Sin padding, igual que los números del legacy. Ej: FT.26.116"""
-    return f"{_prefijo(denominacion)}.{str(anio)[-2:]}.{secuencia}"
+    Sin padding, igual que los números del legacy. Sin denominación usa el
+    prefijo LIQ. Ej: LIQ.26.116"""
+    return (
+        f"{_prefijo_liquidacion(denominacion)}.{str(anio)[-2:]}.{secuencia}"
+    )
 
 
 def generar_codigo_factura(
@@ -245,6 +252,7 @@ def secuencia_de_codigo(codigo: Optional[str]) -> Optional[int]:
       · `LEG-115-5662`      -> 115
       · `LEG--238-1043`     -> None (negativo)
       · `LEG-5662`          -> None (el legacy no traía número; 5662 es su id)
+      · `LIQ.26.115`         -> 115
       · `FT.26.115`         -> 115
       · `FT.26.115-1043`    -> 115 (el `-1043` es el id del legacy)
       · `CAG.26.5.115`      -> 115

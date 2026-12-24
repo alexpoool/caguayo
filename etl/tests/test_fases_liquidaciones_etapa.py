@@ -108,26 +108,26 @@ def test_sin_etapas_no_hay_onde_colgar():
 # --------------------------------------------------------------------------
 def test_el_numero_sale_del_numero_liquidacion_del_legacy():
     """Manda `numero_liquidacion`; el id sólo entra cuando el número se repite."""
-    assert mp._numero(date(2014, 3, 1), "5", "1043") == "FT.14.5"
-    assert mp._numero(date(2014, 3, 1), "6", "1044") == "FT.14.6"
+    assert mp._numero(date(2014, 3, 1), "5", "1043") == "LIQ.14.5"
+    assert mp._numero(date(2014, 3, 1), "6", "1044") == "LIQ.14.6"
 
 
 def test_el_numero_sin_numero_liquidacion_cae_al_id():
-    assert mp._numero(date(2014, 3, 1), None, "77") == "FT.14.77"
-    assert mp._numero(date(2014, 3, 1), "   ", "78") == "FT.14.78"
+    assert mp._numero(date(2014, 3, 1), None, "77") == "LIQ.14.77"
+    assert mp._numero(date(2014, 3, 1), "   ", "78") == "LIQ.14.78"
 
 
 def test_el_anio_del_numero_viene_de_la_fecha_y_no_del_reloj():
     """Reejecutar en otro año no debe cambiar lo ya escrito: el número es la
     clave con la que la fase se reconoce en la segunda pasada."""
-    assert mp._numero(date(2016, 7, 4), "42", "99") == "FT.16.42"
+    assert mp._numero(date(2016, 7, 4), "42", "99") == "LIQ.16.42"
 
 
 def test_el_numero_no_se_rompe_si_la_fecha_no_trae_ano():
     """La fecha sin respaldo del legacy es el literal '1900-01-01', que no es un
     `date`: el número tiene que salir igual, no reventar."""
-    assert mp._numero("1900-01-01", "7", "1") == "FT.00.7"
-    assert mp._numero(None, "7", "1") == "FT.00.7"
+    assert mp._numero("1900-01-01", "7", "1") == "LIQ.00.7"
+    assert mp._numero(None, "7", "1") == "LIQ.00.7"
 
 
 def test_el_numero_repetido_lleva_el_id_detras():
@@ -139,8 +139,8 @@ def test_el_numero_repetido_lleva_el_id_detras():
     segundo = mp._unico(mp._numero(date(2014, 3, 1), "59", "11"), "11", asignados)
     asignados.add(segundo)
 
-    assert primero == "FT.14.59"
-    assert segundo == "FT.14.59-11"
+    assert primero == "LIQ.14.59"
+    assert segundo == "LIQ.14.59-11"
 
 
 # --------------------------------------------------------------------------

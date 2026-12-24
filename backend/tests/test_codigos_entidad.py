@@ -8,6 +8,7 @@ from sqlalchemy import text
 from src.utils.codigos_entidad import (
     generar_codigo_contrato,
     generar_codigo_correlativo,
+    generar_codigo_liquidacion,
     generar_numero_liquidacion_persona,
     secuencia_de_codigo,
     siguiente_secuencia,
@@ -97,6 +98,8 @@ async def test_siguiente_secuencia_anio_sin_codigos(db_session):
         ("LEG-5662", None),
         ("LEG--238-1043", None),
         ("LEG-", None),
+        ("LIQ.26.115", 115),
+        ("LIQ.26.115-1043", 115),
         ("FT.26.115", 115),
         ("FT.26.115-1043", 115),
         ("CAG.26.5.115", 115),
@@ -118,6 +121,14 @@ def test_generar_codigo_tarea_usa_denominacion_anio_y_secuencia():
 
 def test_generar_numero_liquidacion_persona():
     assert generar_numero_liquidacion_persona("FT", 2026, 116) == "FT.26.116"
+    assert generar_numero_liquidacion_persona(None, 2026, 116) == "LIQ.26.116"
+    assert generar_numero_liquidacion_persona("  ", 2026, 116) == "LIQ.26.116"
+
+
+def test_generar_codigo_liquidacion_usa_liq_por_defecto():
+    assert generar_codigo_liquidacion(None, 2026, 1, 116) == "LIQ.26.1.116"
+    assert generar_codigo_liquidacion("", 2026, 1, 116) == "LIQ.26.1.116"
+    assert generar_codigo_liquidacion("CAG", 2026, 1, 116) == "CAG.26.1.116"
 
 
 @pytest.mark.asyncio

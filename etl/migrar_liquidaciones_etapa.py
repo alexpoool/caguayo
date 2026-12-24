@@ -55,7 +55,7 @@ ya lo mostraba como referencia de liquidación, también en
 `pago_factura_servicio` no se migra —no hay facturas de etapa que paguen— y es
 NULLABLE. El legacy no trae ese vínculo.
 
-`numero` sale con el patrón de `generar_codigo` (`FT.AA.numero_liquidacion`):
+`numero` sale con el patrón `LIQ.AA.<numero_liquidacion>`:
 manda el número del legacy y sólo se le añade el id detrás cuando se repite,
 porque no es único (910 valores distintos en 5.392 filas). Si la fila no trae
 número, se usa el id. El año sale de la fecha y no del reloj, para que la
@@ -97,9 +97,8 @@ ORIGEN = "artista_liquidacion"
 #: destino no tiene dónde guardarlo con su nombre.
 PREFIJO_CONCEPTO = "Concepto: "
 
-#: Prefijo del código, el mismo que usa la aplicación cuando no hay
-#: denominación: `generar_codigo` cae en "FT" (`codigos_entidad.py:30`).
-PREFIJO_CODIGO = "FT"
+#: Prefijo del código de las liquidaciones migradas.
+PREFIJO_CODIGO = "LIQ"
 
 #: Sin nombre en el catálogo. Las 150 filas con `id_tipoconcepto = 0` no tienen
 #: ninguna entrada, y "Otros" dice la verdad en vez de colarles el concepto
@@ -258,7 +257,7 @@ def _anio_codigo(fecha):
 
 
 def _numero(fecha, numero_legado, id_legado):
-    """`FT.AA.<numero_liquidacion>`, el patrón de `generar_codigo`.
+    """`LIQ.AA.<numero_liquidacion>`, el patrón de las liquidaciones.
 
     Manda el número del legacy; sólo si la fila no lo trae se cae al id. El
     número no es único —910 valores distintos en 5.392 filas y 746 de esos
