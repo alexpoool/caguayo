@@ -315,7 +315,7 @@ class PagoService:
             cobro = (await db.execute(select(FacturaCobro).where(FacturaCobro.id_factura_servicio == factura.id_factura_servicio))).scalar_one_or_none()
             if not cobro:
                 continue
-            total = _money(factura.importe)
+            total = await PagoService._importe_servicio(db, factura)
             pagado = _money(factura.pagado or 0)
             if total > pagado:
                 resultado.append({"id_factura_cobro": cobro.id_factura_cobro, "tipo_origen": "FACTURA_SERVICIO", "codigo_factura": factura.codigo_factura, "importe": total, "pagado": pagado, "saldo": total-pagado})
@@ -535,7 +535,7 @@ class PagoService:
             else:
                 factura = await db.get(FacturaServicio, cobro.id_factura_servicio)
                 codigo = factura.codigo_factura if factura else None
-                importe = _money(factura.importe) if factura else Decimal("0.00")
+                importe = await PagoService._importe_servicio(db, factura) if factura else Decimal("0.00")
                 pagado = _money(factura.pagado or 0) if factura else Decimal("0.00")
             detalle_aplicaciones.append({
                 "id_distribucion": distribucion.id_distribucion,
