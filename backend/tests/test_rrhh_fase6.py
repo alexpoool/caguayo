@@ -1358,6 +1358,51 @@ def test_editar_dias_y_conceptos_en_una_operacion_actualiza_toda_la_fila(client)
         _limpiar_empleado(client, emp["id"])
 
 
+
+def test_columna_vac_muestra_sumatoria_historica_y_proyeccion_actual(client):
+    emp = _crear_empleado(client, salario=2400, horas_a_trabajar=8, dias_a_trabajar=30)
+    primera = _crear_nomina(client)
+    segunda = _crear_nomina(
+        client,
+        descripcion=f"Nómina acumulación {_sufijo()}",
+        inicio_periodo="2098-02-01",
+        fin_periodo="2098-02-28",
+    )
+    try:
+        _marcar(client, emp["id"], "2098-01-05", "08:00:00", "16:00:00")
+        _marcar(client, emp["id"], "2098-01-06", "08:00:00", "16:00:00")
+        _seleccionar(client, primera["id"], [emp["id"]])
+        confirmada = client.post(
+            f"/api/v1/rrhh/nomina/{primera['id']}/confirmar"
+        )
+        assert confirmada.status_code == 200, confirmada.text
+
+        _marcar(client, emp["id"], "2098-02-05", "08:00:00", "16:00:00")
+        candidato = _candidato(client, segunda["id"], emp["id"])
+        assert Decimal(str(candidato["dias_vacaciones_acumulados"])) == Decimal("0.2727")
+        assert Decimal(str(candidato["salario_acumulado"])) == Decimal("5235.84")
+
+        _seleccionar(client, segunda["id"], [emp["id"]])
+        detalle = client.get(f"/api/v1/rrhh/nomina/{segunda['id']}")
+        assert detalle.status_code == 200, detalle.text
+        fila = detalle.json()["empleados"][0]
+        assert Decimal(str(fila["dias_vacaciones_acumulados"])) == Decimal("0.2727")
+        assert Decimal(str(fila["salario_acumulado"])) == Decimal("5235.84")
+
+        confirmada_segunda = client.post(
+            f"/api/v1/rrhh/nomina/{segunda['id']}/confirmar"
+        )
+        assert confirmada_segunda.status_code == 200, confirmada_segunda.text
+        fila_confirmada = confirmada_segunda.json()["empleados"][0]
+        assert Decimal(str(fila_confirmada["dias_vacaciones_acumulados"])) == Decimal("0.2727")
+        assert Decimal(str(fila_confirmada["salario_acumulado"])) == Decimal("5235.84")
+    finally:
+        _limpiar_nomina(segunda["id"])
+        _limpiar_nomina(primera["id"])
+        _limpiar_asistencias(client, emp["id"])
+        _limpiar_empleado(client, emp["id"])
+
+
 def test_vacaciones_se_acumulan_al_confirmar_nomina(client):
     emp = _crear_empleado(client, salario=2400, horas_a_trabajar=8, dias_a_trabajar=30)
     nomina = _crear_nomina(client)
