@@ -60,6 +60,9 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
+      - name: Inspect Alembic heads before migration
+        run: uv run alembic heads
+
       - name: Run the complete Alembic chain from an empty database
         run: uv run alembic upgrade head
 
