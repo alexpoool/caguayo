@@ -1364,7 +1364,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
           facturaId={facturaPagos.id_factura_servicio}
           codigo={facturaPagos.codigo_factura || `Factura #${facturaPagos.id_factura_servicio}`}
           moneda={getMonedaSymbol(facturaPagos.id_moneda)}
-          importe={facturaPagos.importe}
+          importe={facturaPagos.importe_vigente ?? facturaPagos.importe}
           pagado={facturaPagos.pagado || 0}
           onPagoCreado={refreshAll}
         />
