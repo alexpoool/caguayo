@@ -3,6 +3,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlmodel.ext.asyncio.session import AsyncSession
 from typing import List, Optional
 from sqlalchemy.exc import IntegrityError
+from sqlmodel import select
+from src.models.facturacion_documental import AuditoriaDocumental
 from src.database.connection import get_auth_session, get_session
 from src.core.exceptions import BusinessLogicError
 from src.services.contrato_service import (
@@ -373,6 +375,22 @@ async def obtener_factura(
     if not factura:
         raise HTTPException(status_code=404, detail="Factura no encontrada")
     return factura
+
+
+@facturas_router.get("/{factura_id}/historial")
+async def historial_factura(
+    factura_id: int,
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+):
+    await verify_auth(authorization=authorization, db=db)
+    registros = (await db.exec(
+        select(AuditoriaDocumental)
+        .where(AuditoriaDocumental.entidad_tipo == "FACTURA",
+               AuditoriaDocumental.entidad_id == factura_id)
+        .order_by(AuditoriaDocumental.id_auditoria)
+    )).all()
+    return [registro.model_dump() for registro in registros]
 
 
 @facturas_router.put("/{factura_id}", response_model=FacturaReadWithDetails)
