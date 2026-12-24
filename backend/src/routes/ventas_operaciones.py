@@ -391,6 +391,8 @@ async def actualizar_factura(
         return factura
     except HTTPException:
         raise
+    except BusinessLogicError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error("Error al actualizar factura", exc_info=True)
         raise HTTPException(status_code=500, detail="Error interno del servidor")
