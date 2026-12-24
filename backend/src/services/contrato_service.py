@@ -73,7 +73,7 @@ from src.utils import (
     siguiente_secuencia_anio,
 )
 from src.core.exceptions import BusinessLogicError
-from src.models.facturacion_documental import AuditoriaDocumental
+from src.models.facturacion_documental import AuditoriaDocumental, crear_version_factura
 from fastapi.encoders import jsonable_encoder
 
 
@@ -793,6 +793,11 @@ class FacturaService:
                 db, factura, contrato, items_data, id_dependencia, denominacion
             )
 
+        await crear_version_factura(
+            db, "FACTURA", factura.id_factura, await _snapshot_factura(db, factura),
+            "CREACION_PREFACTURA" if tipo == "PREFACTURA" else "EMISION",
+            "Creación inicial del documento", factura.id_usuario,
+        )
         await db.commit()
         await db.refresh(factura)
 
@@ -880,6 +885,11 @@ class FacturaService:
 
         await crear_movimientos_venta_factura(
             db, factura, contrato, items_data, id_dependencia_usuario, denominacion
+        )
+        await crear_version_factura(
+            db, "FACTURA", factura.id_factura, await _snapshot_factura(db, factura),
+            "CONVERSION_PREFACTURA_FACTURA", "Conversión documental de prefactura a factura",
+            factura.id_usuario,
         )
 
         await db.commit()
@@ -969,6 +979,12 @@ class FacturaService:
         factura = await factura_repo.update(db, id, FacturaUpdate(**data_dict))
         if not factura:
             return None
+        await db.flush()
+        await crear_version_factura(
+            db, "FACTURA", id, await _snapshot_factura(db, factura),
+            "MODIFICACION_PREFACTURA", motivo.strip(), id_usuario,
+        )
+        await db.commit()
         # Recargar con items para evitar lazy-load fuera del contexto async
         factura_con_detalles = await factura_repo.get_by_id_with_details(db, id)
         return await map_factura_to_read(db, factura_con_detalles)
@@ -1044,6 +1060,11 @@ class FacturaService:
             id_usuario=id_usuario, motivo=motivo.strip(),
             valores_anteriores=anterior, valores_nuevos=nuevo,
         ))
+        await db.flush()
+        await crear_version_factura(
+            db, "FACTURA", id, await _snapshot_factura(db, factura),
+            "ANULACION", motivo.strip(), id_usuario,
+        )
         await db.commit()
         return True
 
