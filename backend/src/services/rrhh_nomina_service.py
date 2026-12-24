@@ -260,6 +260,52 @@ class RrhhNominaService:
                 detail=f"La nómina ya está confirmada; no se puede {accion}",
             )
 
+    async def _acumulados_stock(self, db: AsyncSession, empleado_ids: set[int]) -> dict:
+        """Suma los stocks de nóminas confirmadas; excluye pre-nóminas y anuladas."""
+        if not empleado_ids:
+            return {}
+        vacaciones = await db.exec(
+            select(
+                StockVacaciones.id_empleado,
+                func.coalesce(func.sum(StockVacaciones.dias_acumulados), 0),
+            )
+            .join(RrhhNomina, RrhhNomina.id == StockVacaciones.id_nomina)
+            .where(
+                StockVacaciones.id_empleado.in_(empleado_ids),
+                RrhhNomina.estado == "nomina",
+            )
+            .group_by(StockVacaciones.id_empleado)
+        )
+        salarios = await db.exec(
+            select(
+                StockSalarios.id_empleado,
+                func.coalesce(func.sum(StockSalarios.salario_acumulado), 0),
+            )
+            .join(RrhhNomina, RrhhNomina.id == StockSalarios.id_nomina)
+            .where(
+                StockSalarios.id_empleado.in_(empleado_ids),
+                RrhhNomina.estado == "nomina",
+            )
+            .group_by(StockSalarios.id_empleado)
+        )
+        salida = {}
+        for empleado_id, total in vacaciones.all():
+            salida.setdefault(empleado_id, {})["dias"] = Decimal(str(total))
+        for empleado_id, total in salarios.all():
+            salida.setdefault(empleado_id, {})["salario"] = Decimal(str(total))
+        return salida
+
+    @staticmethod
+    def _proyeccion_stock(fila, salario) -> tuple[Decimal, Decimal]:
+        """Acumulado estimado del periodo actual, aún no persistido."""
+        dias = (Decimal(str(fila.dias_trabajados)) * Decimal("0.0909")).quantize(
+            Decimal("0.0001")
+        )
+        importe = (Decimal("8") * Decimal(str(salario or 0)) * dias).quantize(
+            Decimal("0.01")
+        )
+        return dias, importe
+
     # ── Lectura ─────────────────────────────────────────────────────────────
 
     async def listar(
@@ -353,12 +399,23 @@ class RrhhNominaService:
         puestos = await self._puestos_por_id(db, puesto_ids)
         departamentos = await self._departamentos_por_id(db, depto_ids)
         metodos = await self._tipos_pago(db, {f.metodo_id for f in filas if f.metodo_id})
+        acumulados = await self._acumulados_stock(db, {f.empleados_id for f in filas})
         salida = []
         for fila in filas:
             empleado = empleados.get(fila.empleados_id)
             contrato = contratos.get(fila.id_nomina_empleado)
             puesto_id = contrato.puesto_id if contrato else (empleado.puesto_id if empleado else None)
             depto_id = contrato.departamento_id if contrato else (empleado.departamento_id if empleado else None)
+            stock = acumulados.get(fila.empleados_id, {})
+            dias_stock = stock.get("dias", Decimal("0"))
+            salario_stock = stock.get("salario", Decimal("0"))
+            nomina_actual = nominas_por_id[fila.nomina_id]
+            if nomina_actual.estado == "pre_nomina":
+                dias_preview, salario_preview = self._proyeccion_stock(
+                    fila, contrato.salario if contrato else (empleado.salario if empleado else 0)
+                )
+                dias_stock += dias_preview
+                salario_stock += salario_preview
             salida.append(RrhhNominaEmpleadoRead(
                 id_nomina_empleado=fila.id_nomina_empleado,
                 empleado_id=fila.empleados_id,
@@ -370,6 +427,8 @@ class RrhhNominaService:
                 salario_base=fila.salario_base, horas_extras=fila.horas_extras,
                 dias_trabajados=fila.dias_trabajados,
                 vacaciones=Decimal(fila.dias_trabajados) * Decimal("0.0909"),
+                dias_vacaciones_acumulados=dias_stock,
+                salario_acumulado=salario_stock,
                 deducciones=fila.deducciones, bonificaciones=fila.bonificaciones,
                 deducciones_calculadas=fila.deducciones_calculadas,
                 bonificaciones_calculadas=fila.bonificaciones_calculadas,
@@ -667,6 +726,7 @@ class RrhhNominaService:
         puestos = await self._puestos_por_id(db, {i for i in puesto_ids if i})
         departamentos = await self._departamentos_por_id(db, {i for i in depto_ids if i})
 
+        acumulados = await self._acumulados_stock(db, {e.id for e in empleados})
         salida = []
         for empleado in empleados:
             contrato = contratos.get(empleado.id)
@@ -705,6 +765,18 @@ class RrhhNominaService:
             valores["vacaciones"] = (
                 Decimal(str(valores["dias_trabajados"])) * Decimal("0.0909")
             )
+            stock = acumulados.get(empleado.id, {})
+            dias_stock = stock.get("dias", Decimal("0"))
+            salario_stock = stock.get("salario", Decimal("0"))
+            if nomina.estado == "pre_nomina":
+                dias_preview, salario_preview = self._proyeccion_stock(
+                    SimpleNamespace(dias_trabajados=valores["dias_trabajados"]),
+                    contrato.salario if contrato else empleado.salario,
+                )
+                dias_stock += dias_preview
+                salario_stock += salario_preview
+            valores["dias_vacaciones_acumulados"] = dias_stock
+            valores["salario_acumulado"] = salario_stock
             salida.append(
                 RrhhNominaCandidato(
                     id_nomina_empleado=(fila_guardada.id_nomina_empleado if fila_guardada else None),

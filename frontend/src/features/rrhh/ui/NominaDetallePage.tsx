@@ -748,7 +748,7 @@ function FilaCandidato({
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      <CeldaImporte etiqueta="VAC" valor={fila.vacaciones} formateado={fmtDiasVacaciones(fila.vacaciones)} tono="font-medium text-brand-700" />
+      <div className="flex items-center justify-end gap-2 whitespace-nowrap text-right text-sm font-medium tabular-nums text-brand-700"><span className="text-[11px] font-medium uppercase tracking-wide text-gray-400 md:hidden">VAC</span><span title="Días de vacaciones acumulados">{fmtNumero(fila.dias_vacaciones_acumulados)} días</span><span className="text-gray-300">·</span><span title="Salario acumulado">{fmtMoneda(fila.salario_acumulado)}</span></div>
       <button
         type="button"
         title={puedeEditar ? "Editar conceptos" : "Incluye al empleado en la nómina para editar sus conceptos"}
@@ -800,7 +800,7 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      <CeldaImporte etiqueta="VAC" valor={fila.vacaciones} formateado={fmtDiasVacaciones(fila.vacaciones)} tono="font-medium text-brand-700" />
+      <div className="flex items-center justify-end gap-2 whitespace-nowrap text-right text-sm font-medium tabular-nums text-brand-700"><span className="text-[11px] font-medium uppercase tracking-wide text-gray-400 md:hidden">VAC</span><span title="Días de vacaciones acumulados">{fmtNumero(fila.dias_vacaciones_acumulados)} días</span><span className="text-gray-300">·</span><span title="Salario acumulado">{fmtMoneda(fila.salario_acumulado)}</span></div>
     </div>
   );
 }
