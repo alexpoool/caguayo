@@ -36,6 +36,8 @@ function repoFalso(
     validarPagoEtapa: vi.fn().mockResolvedValue({ valido: true, errores: [] }),
     getItemsByFactura: vi.fn().mockResolvedValue([]),
     aprobarFacturaServicio: vi.fn().mockResolvedValue({}),
+    versionesFacturaServicio: vi.fn().mockResolvedValue([]),
+    compararVersionesFacturaServicio: vi.fn().mockResolvedValue({ diferencias: {} }),
     getOfertas: vi.fn().mockResolvedValue([]),
     createOferta: vi.fn().mockResolvedValue({}),
     updateOferta: vi.fn().mockResolvedValue({}),
@@ -136,6 +138,8 @@ describe('crearCasosUsoProyectos', () => {
     await casos.validarPagoEtapa(4);
     await casos.getItemsByFactura(3);
     await casos.aprobarFacturaServicio(3);
+    await casos.versionesFacturaServicio(3);
+    await casos.compararVersionesFacturaServicio(3, 1, 2);
 
     await casos.getOfertas(0, 50, 'PENDIENTE', onTotal, 'o');
     await casos.createOferta({} as never);
@@ -155,6 +159,8 @@ describe('crearCasosUsoProyectos', () => {
     expect(repo.deletePersonaEtapa).toHaveBeenCalledWith(4, 7);
     expect(repo.getFacturasServicio).toHaveBeenCalledWith(0, 50, onTotal, 'f');
     expect(repo.validarPagoEtapa).toHaveBeenCalledWith(4);
+    expect(repo.versionesFacturaServicio).toHaveBeenCalledWith(3);
+    expect(repo.compararVersionesFacturaServicio).toHaveBeenCalledWith(3, 1, 2);
     expect(repo.getOfertas).toHaveBeenCalledWith(
       0,
       50,
