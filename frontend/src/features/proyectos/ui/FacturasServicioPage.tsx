@@ -885,7 +885,7 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => navigate(`/proyectos/pagos-factura-servicio?factura=${item.id_factura_servicio}`)}
+                          onClick={() => setFacturaPagos(item)}
                           className="gap-1 text-brand-600 border-brand-200 hover:bg-brand-50 hover:text-brand-700"
                         >
                           <DollarSign className="h-3.5 w-3.5" />
