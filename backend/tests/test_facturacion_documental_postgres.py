@@ -27,7 +27,7 @@ def engine():
 def test_migracion_crea_tablas_documentales(engine):
     inspector = sa.inspect(engine)
     tablas = set(inspector.get_table_names())
-    assert {"oferta_version", "items_oferta_version", "auditoria_documental"} <= tablas
+    assert {"oferta_version", "items_oferta_version", "auditoria_documental", "factura_version"} <= tablas
 
 
 def test_migracion_agrega_campos_y_restricciones_documentales(engine):
@@ -65,13 +65,15 @@ def test_migracion_instala_triggers_append_only(engine):
               AND tgname IN (
                 'trg_oferta_version_append_only',
                 'trg_items_oferta_version_append_only',
-                'trg_auditoria_documental_append_only'
+                'trg_auditoria_documental_append_only',
+                'trg_factura_version_append_only'
               )
         """)).scalars())
     assert triggers == {
         "trg_oferta_version_append_only",
         "trg_items_oferta_version_append_only",
         "trg_auditoria_documental_append_only",
+        "trg_factura_version_append_only",
     }
 
 
@@ -104,3 +106,33 @@ def test_auditoria_documental_rechaza_delete(engine):
                 DELETE FROM auditoria_documental
                 WHERE id_auditoria = :id
             """), {"id": audit_id})
+
+
+
+def test_factura_version_rechaza_update_y_delete(engine):
+    with pytest.raises(DBAPIError):
+        with engine.begin() as connection:
+            version_id = connection.execute(sa.text("""
+                INSERT INTO factura_version
+                    (entidad_tipo, entidad_id, numero_version, snapshot, tipo_evento)
+                VALUES ('TEST', -10, 1, '{}'::json, 'PRUEBA_APPEND_ONLY')
+                RETURNING id_factura_version
+            """)).scalar_one()
+            connection.execute(sa.text("""
+                UPDATE factura_version
+                SET motivo = 'No debe permitirse'
+                WHERE id_factura_version = :id
+            """), {"id": version_id})
+
+    with pytest.raises(DBAPIError):
+        with engine.begin() as connection:
+            version_id = connection.execute(sa.text("""
+                INSERT INTO factura_version
+                    (entidad_tipo, entidad_id, numero_version, snapshot, tipo_evento)
+                VALUES ('TEST', -11, 1, '{}'::json, 'PRUEBA_APPEND_ONLY_DELETE')
+                RETURNING id_factura_version
+            """)).scalar_one()
+            connection.execute(sa.text("""
+                DELETE FROM factura_version
+                WHERE id_factura_version = :id
+            """), {"id": version_id})
