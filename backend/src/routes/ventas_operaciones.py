@@ -379,13 +379,14 @@ async def obtener_factura(
 async def actualizar_factura(
     factura_id: int,
     update_data: FacturaUpdate,
+    motivo: str,
     authorization: Optional[str] = Header(None),
     db: AsyncSession = Depends(get_session),
 ):
     """Actualizar una factura."""
     try:
-        await verify_auth(authorization=authorization, db=db)
-        factura = await FacturaService.update(db, factura_id, update_data)
+        usuario = await verify_auth(authorization=authorization, db=db)
+        factura = await FacturaService.update(db, factura_id, update_data, motivo=motivo, id_usuario=usuario["id_usuario"])
         if not factura:
             raise HTTPException(status_code=404, detail="Factura no encontrada")
         return factura
@@ -401,13 +402,14 @@ async def actualizar_factura(
 @facturas_router.delete("/{factura_id}", status_code=204)
 async def eliminar_factura(
     factura_id: int,
+    motivo: str,
     authorization: Optional[str] = Header(None),
     db: AsyncSession = Depends(get_session),
 ):
     """Eliminar una factura."""
     try:
-        await verify_auth(authorization=authorization, db=db)
-        success = await FacturaService.delete(db, factura_id)
+        usuario = await verify_auth(authorization=authorization, db=db)
+        success = await FacturaService.delete(db, factura_id, motivo=motivo, id_usuario=usuario["id_usuario"])
         if not success:
             raise HTTPException(status_code=404, detail="Factura no encontrada")
     except HTTPException:
