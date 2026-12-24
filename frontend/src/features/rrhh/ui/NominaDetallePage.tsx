@@ -224,26 +224,6 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
     onError: (err: unknown) => toast.error(err instanceof Error ? err.message : 'No se pudieron actualizar los conceptos'),
   });
 
-  const diasMutation = useMutation({
-    mutationFn: async ({ empleadoId, dias }: { empleadoId: number; dias: number }) => {
-      // La fila aún puede no existir si el empleado acaba de seleccionarse.
-      await casosUso.guardarEmpleadosNomina(
-        nominaId,
-        [...seleccion].sort((a, b) => a - b)
-      );
-      return casosUso.actualizarConceptosNomina(nominaId, empleadoId, {
-        dias_trabajados: dias,
-      });
-    },
-    onSuccess: async () => {
-      toast.success('Días trabajados actualizados');
-      await queryClient.invalidateQueries({ queryKey: ['rrhh', 'nomina'] });
-      await refetchCandidatos();
-    },
-    onError: (err: unknown) =>
-      toast.error(err instanceof Error ? err.message : 'No se pudieron guardar los días trabajados'),
-  });
-
   const confirmarMutation = useMutation({
     mutationFn: async () => {
       if (hayCambios) {
@@ -499,7 +479,6 @@ export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
                           marcada={seleccion.has(fila.empleado_id)}
                           onToggle={() => alternar(fila.empleado_id)}
                           onEdit={() => setConceptosEmpleado(fila)}
-                          onSaveDias={(dias) => diasMutation.mutate({ empleadoId: fila.empleado_id, dias })}
                           puedeEditar={seleccion.has(fila.empleado_id)}
                         />
                       ))}
@@ -710,14 +689,12 @@ function FilaCandidato({
   marcada,
   onToggle,
   onEdit,
-  onSaveDias,
   puedeEditar,
 }: {
   fila: RrhhNominaCandidato;
   marcada: boolean;
   onToggle: () => void;
   onEdit: () => void;
-  onSaveDias: (dias: number) => void;
   puedeEditar: boolean;
 }) {
   return (
@@ -750,26 +727,7 @@ function FilaCandidato({
       <div className="truncate text-sm text-gray-600">
         {fila.puesto_nombre ?? '—'}
       </div>
-      <div className="text-right text-sm tabular-nums">
-        <span className="block text-[11px] font-medium uppercase tracking-wide text-gray-400 md:hidden">Días trab.</span>
-        <input
-          type="number"
-          min="0"
-          step="1"
-          defaultValue={fila.dias_trabajados}
-          disabled={!puedeEditar}
-          aria-label="Días trabajados"
-          onBlur={(event) => {
-            const value = Number(event.currentTarget.value);
-            if (Number.isInteger(value) && value >= 0 && value !== fila.dias_trabajados) {
-              onSaveDias(value);
-            } else {
-              event.currentTarget.value = String(fila.dias_trabajados);
-            }
-          }}
-          className="w-16 rounded border border-gray-300 px-1.5 py-1 text-right disabled:bg-gray-50 disabled:text-gray-400"
-        />
-      </div>
+      <CeldaImporte etiqueta="Días trab." valor={fila.dias_trabajados} />
       <CeldaImporte etiqueta="A cobrar" valor={aCobrar(fila)} />
       <CeldaImporte
         etiqueta="Bon"
@@ -846,9 +804,10 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
   );
 }
 
-function EditarConceptosModal({ casosUso, nominaId, fila, isPending, onClose, onSave }: { casosUso: CasosUsoRrhh; nominaId: number; fila: RrhhNominaCandidato; isPending: boolean; onClose: () => void; onSave: (v: { bonificaciones: number; deducciones: number; condiciones_extra: { condicion_extra_id: number; cantidad_horas: number }[] }) => void }) {
+function EditarConceptosModal({ casosUso, nominaId, fila, isPending, onClose, onSave }: { casosUso: CasosUsoRrhh; nominaId: number; fila: RrhhNominaCandidato; isPending: boolean; onClose: () => void; onSave: (v: { dias_trabajados: number; bonificaciones: number; deducciones: number; condiciones_extra: { condicion_extra_id: number; cantidad_horas: number }[] }) => void }) {
   const { data: catalogo = [] } = useQuery({ queryKey: ["rrhh","nomina","condiciones-extra"], queryFn: () => casosUso.listarCondicionesExtra() });
   const { data: aplicadas = [] } = useQuery({ queryKey: ["rrhh","nomina",nominaId,"empleado",fila.empleado_id,"condiciones-extra"], queryFn: () => casosUso.obtenerCondicionesExtraNomina(nominaId,fila.empleado_id) });
+  const [diasTrabajados, setDiasTrabajados] = useState(String(fila.dias_trabajados ?? 0));
   const [bonificaciones, setBonificaciones] = useState(String(fila.bonificaciones ?? 0));
   const [deducciones, setDeducciones] = useState(String(fila.deducciones ?? 0));
   const [condiciones, setCondiciones] = useState<{ condicion_extra_id: number; cantidad_horas: string }[]>([]);
@@ -865,7 +824,7 @@ function EditarConceptosModal({ casosUso, nominaId, fila, isPending, onClose, on
       ariaLabel={`Conceptos de ${fila.empleado_nombre ?? 'empleado'}`}
       className="items-center justify-center p-4"
     >
-      <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto space-y-4 rounded-xl bg-white p-5 shadow-xl"><h2 className="font-semibold">Conceptos de {fila.empleado_nombre}</h2><p className="text-sm text-gray-500">Los ajustes manuales se conservan al recalcular la pre-nómina.</p><p className="text-xs text-gray-500">Bonificaciones calculadas: {fmtMoneda(fila.bonificaciones_calculadas)} · Deducciones calculadas: {fmtMoneda(fila.deducciones_calculadas)}</p>{campo("Bonificaciones aplicadas",bonificaciones,setBonificaciones)}{campo("Deducciones aplicadas",deducciones,setDeducciones)}<section className="space-y-2 rounded-lg border p-3"><h3 className="text-sm font-semibold">P.A.T. — condiciones extra</h3><div className="grid grid-cols-[1fr_100px_auto] gap-2"><select value={nuevaCondicion} onChange={e=>setNuevaCondicion(e.target.value)} className="min-w-0 rounded-md border px-2 py-2"><option value="">Seleccionar condición</option>{catalogo.map(c=><option key={c.id} value={c.id}>{c.nombre} · {fmtMoneda(c.tarifa_x_hora)}/h</option>)}</select><input type="number" min="0" step="0.01" value={horas} onChange={e=>setHoras(e.target.value)} className="rounded-md border px-2 py-2" aria-label="Horas"/><Button type="button" size="sm" onClick={agregar} disabled={!nuevaCondicion || Number(horas)<0}>Añadir</Button></div>{condiciones.map(c=>{const item=catalogo.find(x=>x.id===c.condicion_extra_id);return <div key={c.condicion_extra_id} className="grid grid-cols-[1fr_100px_auto] items-center gap-2 text-sm"><span>{item?.nombre ?? "Condición"} · {fmtMoneda(item?.tarifa_x_hora)}/h</span><input type="number" min="0" step="0.01" value={c.cantidad_horas} onChange={e=>setCondiciones(prev=>prev.map(x=>x.condicion_extra_id===c.condicion_extra_id?{...x,cantidad_horas:e.target.value}:x))} className="rounded-md border px-2 py-1" aria-label="Horas aplicadas"/><button type="button" onClick={()=>setCondiciones(prev=>prev.filter(x=>x.condicion_extra_id!==c.condicion_extra_id))} className="text-red-600">Quitar</button></div>})}<p className="text-right text-sm">Calculado: <strong>{fmtMoneda(totalCalculado)}</strong> · Base calculada en lote: {fmtMoneda(fila.pat_calculado)}</p></section><div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={isPending}>Cancelar</Button><Button onClick={() => onSave({bonificaciones:Number(bonificaciones),deducciones:Number(deducciones),condiciones_extra:condiciones.map(x=>({condicion_extra_id:x.condicion_extra_id,cantidad_horas:Number(x.cantidad_horas)}))})} disabled={isPending || [bonificaciones,deducciones,...condiciones.map(x=>x.cantidad_horas)].some(v => !v.trim() || !Number.isFinite(Number(v)) || Number(v)<0)}>Guardar</Button></div></div>
+      <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto space-y-4 rounded-xl bg-white p-5 shadow-xl"><h2 className="font-semibold">Opciones de {fila.empleado_nombre}</h2><p className="text-sm text-gray-500">Los cambios se aplican a esta pre-nómina y actualizan sus importes automáticamente.</p><p className="text-xs text-gray-500">Bonificaciones calculadas: {fmtMoneda(fila.bonificaciones_calculadas)} · Deducciones calculadas: {fmtMoneda(fila.deducciones_calculadas)}</p>{campo("Días trabajados",diasTrabajados,setDiasTrabajados)}{campo("Bonificaciones aplicadas",bonificaciones,setBonificaciones)}{campo("Deducciones aplicadas",deducciones,setDeducciones)}<section className="space-y-2 rounded-lg border p-3"><h3 className="text-sm font-semibold">P.A.T. — condiciones extra</h3><div className="grid grid-cols-[1fr_100px_auto] gap-2"><select value={nuevaCondicion} onChange={e=>setNuevaCondicion(e.target.value)} className="min-w-0 rounded-md border px-2 py-2"><option value="">Seleccionar condición</option>{catalogo.map(c=><option key={c.id} value={c.id}>{c.nombre} · {fmtMoneda(c.tarifa_x_hora)}/h</option>)}</select><input type="number" min="0" step="0.01" value={horas} onChange={e=>setHoras(e.target.value)} className="rounded-md border px-2 py-2" aria-label="Horas"/><Button type="button" size="sm" onClick={agregar} disabled={!nuevaCondicion || Number(horas)<0}>Añadir</Button></div>{condiciones.map(c=>{const item=catalogo.find(x=>x.id===c.condicion_extra_id);return <div key={c.condicion_extra_id} className="grid grid-cols-[1fr_100px_auto] items-center gap-2 text-sm"><span>{item?.nombre ?? "Condición"} · {fmtMoneda(item?.tarifa_x_hora)}/h</span><input type="number" min="0" step="0.01" value={c.cantidad_horas} onChange={e=>setCondiciones(prev=>prev.map(x=>x.condicion_extra_id===c.condicion_extra_id?{...x,cantidad_horas:e.target.value}:x))} className="rounded-md border px-2 py-1" aria-label="Horas aplicadas"/><button type="button" onClick={()=>setCondiciones(prev=>prev.filter(x=>x.condicion_extra_id!==c.condicion_extra_id))} className="text-red-600">Quitar</button></div>})}<p className="text-right text-sm">Calculado: <strong>{fmtMoneda(totalCalculado)}</strong> · Base calculada en lote: {fmtMoneda(fila.pat_calculado)}</p></section><div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={isPending}>Cancelar</Button><Button onClick={() => onSave({dias_trabajados:Number(diasTrabajados),bonificaciones:Number(bonificaciones),deducciones:Number(deducciones),condiciones_extra:condiciones.map(x=>({condicion_extra_id:x.condicion_extra_id,cantidad_horas:Number(x.cantidad_horas)}))})} disabled={isPending || [diasTrabajados,bonificaciones,deducciones,...condiciones.map(x=>x.cantidad_horas)].some(v => !v.trim() || !Number.isFinite(Number(v)) || Number(v)<0) || !Number.isInteger(Number(diasTrabajados))}>Guardar</Button></div></div>
     </ModalOverlay>
   );
 }
