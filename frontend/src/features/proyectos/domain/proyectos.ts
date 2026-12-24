@@ -184,6 +184,8 @@ export interface ProyectosRepositorio {
   validarPagoEtapa(etapaId: number): Promise<FacturaPagoValidacion>;
   getItemsByFactura(facturaId: number): Promise<ItemFacturaServicio[]>;
   aprobarFacturaServicio(id: number): Promise<FacturaServicio>;
+  versionesFacturaServicio(id: number): Promise<Array<Record<string, any>>>;
+  compararVersionesFacturaServicio(id: number, desde: number, hasta: number): Promise<Record<string, any>>;
 
   getOfertas(
     skip?: number,
