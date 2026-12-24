@@ -976,7 +976,7 @@ class FacturaService:
             id_usuario=id_usuario, motivo=motivo.strip(),
             valores_anteriores=anterior, valores_nuevos=nuevo,
         ))
-        factura = await factura_repo.update(db, id, FacturaUpdate(**data_dict))
+        factura = await factura_repo.update(db, id, FacturaUpdate(**data_dict), commit=False)
         if not factura:
             return None
         await db.flush()
