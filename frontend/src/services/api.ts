@@ -651,6 +651,14 @@ export const facturasService = {
     return apiClient.delete<void>(`/facturas/${id}`);
   },
 
+  async rectificarFactura(id: number, data: { importe: string; motivo: string; clave_idempotencia: string }): Promise<unknown> {
+    return apiClient.post(`/facturas/${id}/rectificaciones`, data);
+  },
+
+  async historialFactura(id: number): Promise<Array<{ id_auditoria: number; evento: string; motivo: string; creado_en: string; id_usuario: number; valores_anteriores?: Record<string, unknown>; valores_nuevos?: Record<string, unknown> }>> {
+    return apiClient.get(`/facturas/${id}/historial`);
+  },
+
   async aprobarFactura(id: number): Promise<FacturaWithDetails> {
     return apiClient.post<FacturaWithDetails>(`/facturas/${id}/aprobar`, {});
   }
