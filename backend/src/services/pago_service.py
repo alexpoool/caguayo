@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 from src.models.pago import (Pago, FacturaCobro, DistribucionPago, DevolucionPago, ReversionDistribucionPago, EntregaDevolucion)
 from src.models.contrato import Factura, Contrato
-from src.models.servicio import FacturaServicio, Etapa, ProyectoServicio, Certificacion
+from src.models.servicio import FacturaServicio, ItemFacturaServicio, Etapa, ProyectoServicio, Certificacion
 from src.dto.pago_dto import PagoCreate, DevolucionCreate, EntregaDevolucionCreate
 from src.repository.pago_repo import pago_repo
 from src.models.facturacion_documental import AuditoriaDocumental, crear_version_factura
