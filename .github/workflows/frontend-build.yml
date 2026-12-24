@@ -7,7 +7,7 @@ on:
       - "frontend/**"
       - ".github/workflows/frontend-build.yml"
   push:
-    branches: [dev]
+    branches: [dev, integracion/pre-contabilidad-desde-dev]
     paths:
       - "frontend/**"
       - ".github/workflows/frontend-build.yml"
