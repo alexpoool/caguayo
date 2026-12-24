@@ -7,7 +7,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from typing import List, Optional
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
-from src.models.facturacion_documental import AuditoriaDocumental
+from src.models.facturacion_documental import AuditoriaDocumental, FacturaVersion
 from src.database.connection import get_auth_session, get_session
 from src.core.exceptions import BusinessLogicError
 from src.services.contrato_service import (
@@ -408,6 +408,53 @@ async def rectificar_factura_proyecto(
     except Exception:
         await db.rollback()
         raise
+
+
+@facturas_router.get("/{factura_id}/versiones")
+async def versiones_factura(
+    factura_id: int,
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+):
+    await verify_auth(authorization=authorization, db=db)
+    filas = (await db.exec(
+        select(FacturaVersion).where(
+            FacturaVersion.entidad_tipo == "FACTURA",
+            FacturaVersion.entidad_id == factura_id,
+        ).order_by(FacturaVersion.numero_version)
+    )).all()
+    return [fila.model_dump() for fila in filas]
+
+
+@facturas_router.get("/{factura_id}/versiones/comparar")
+async def comparar_versiones_factura(
+    factura_id: int,
+    desde: int,
+    hasta: int,
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+):
+    await verify_auth(authorization=authorization, db=db)
+    filas = (await db.exec(
+        select(FacturaVersion).where(
+            FacturaVersion.entidad_tipo == "FACTURA",
+            FacturaVersion.entidad_id == factura_id,
+            FacturaVersion.numero_version.in_([desde, hasta]),
+        )
+    )).all()
+    por_numero = {fila.numero_version: fila for fila in filas}
+    if desde not in por_numero or hasta not in por_numero or desde == hasta:
+        raise HTTPException(status_code=404, detail="No se encontraron las dos versiones solicitadas.")
+    anterior, actual = por_numero[desde], por_numero[hasta]
+    a, b = anterior.snapshot, actual.snapshot
+    claves = set(a) | set(b)
+    diferencias = {k: {"anterior": a.get(k), "nuevo": b.get(k)}
+                   for k in claves if a.get(k) != b.get(k)}
+    return {"entidad_tipo": "FACTURA", "entidad_id": factura_id,
+            "desde": desde, "hasta": hasta,
+            "version_anterior": anterior.model_dump(),
+            "version_nueva": actual.model_dump(),
+            "diferencias": diferencias}
 
 
 @facturas_router.get("/{factura_id}/historial")
