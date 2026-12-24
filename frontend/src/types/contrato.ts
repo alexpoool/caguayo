@@ -218,6 +218,7 @@ export interface Factura {
   fecha: string;
   monto: number;
   pago_actual: number;
+  importe_vigente?: number | null;
   estado?: string;
   tipo?: "FACTURA" | "PREFACTURA";
   id_dependencia?: number;
