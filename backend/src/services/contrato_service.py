@@ -986,6 +986,11 @@ class FacturaService:
             raise BusinessLogicError("El documento ya está anulado.")
         if not motivo or not motivo.strip():
             raise BusinessLogicError("Debe indicar el motivo de la anulación.")
+        if Decimal(str(factura.pago_actual or 0)) > 0:
+            raise BusinessLogicError("No se puede anular una factura con cobros vigentes.")
+        from src.services.pago_service import PagoService
+        if await PagoService._ultima_rectificacion(db, id):
+            raise BusinessLogicError("No se puede anular una factura rectificada.")
         anterior = await _snapshot_factura(db, factura)
         from src.models import ProductosEnLiquidacion
         from src.models.item_anexo import ItemAnexo
