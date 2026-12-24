@@ -340,7 +340,7 @@ class FacturaRepository(CRUDBase[Factura, FacturaCreate, FacturaUpdate]):
             "observaciones": factura_data.observaciones,
             "fecha": factura_data.fecha,
             "monto": factura_data.monto or Decimal("0.00"),
-            "pago_actual": factura_data.pago_actual or Decimal("0.00"),
+            "pago_actual": Decimal("0.00"),
             "tipo": (factura_data.tipo or "FACTURA").strip().upper(),
         }
 
