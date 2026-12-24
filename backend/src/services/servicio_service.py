@@ -780,6 +780,13 @@ class PersonaEtapaService:
 
 class FacturaServicioService:
     @staticmethod
+    async def _lectura(db: AsyncSession, factura: FacturaServicio):
+        from src.services.pago_service import PagoService
+        datos = factura.model_dump()
+        datos['importe_vigente'] = await PagoService._importe_servicio(db, factura)
+        return FacturaServicioRead(**datos)
+
+    @staticmethod
     async def create(
         db: AsyncSession, data: FacturaServicioCreate,
         denominacion: Optional[str] = None,
@@ -931,19 +938,19 @@ class FacturaServicioService:
         db: AsyncSession, skip: int = 0, limit: int = 100
     ) -> List[FacturaServicioRead]:
         items = await factura_servicio_repo.get_all_with_details(db, skip, limit)
-        return [FacturaServicioRead(**i.model_dump()) for i in items]
+        return [await FacturaServicioService._lectura(db, i) for i in items]
 
     @staticmethod
     async def get(db: AsyncSession, id: int) -> FacturaServicioRead:
         f = await factura_servicio_repo.get(db, id)
-        return FacturaServicioRead(**f.model_dump()) if f else None
+        return await FacturaServicioService._lectura(db, f) if f else None
 
     @staticmethod
     async def get_by_etapa(
         db: AsyncSession, id_etapa: int
     ) -> List[FacturaServicioRead]:
         items = await factura_servicio_repo.get_by_etapa(db, id_etapa)
-        return [FacturaServicioRead(**i.model_dump()) for i in items]
+        return [await FacturaServicioService._lectura(db, i) for i in items]
 
     @staticmethod
     async def update(
