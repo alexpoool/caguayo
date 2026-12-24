@@ -658,6 +658,12 @@ export const facturasService = {
   async historialFactura(id: number): Promise<Array<{ id_auditoria: number; evento: string; motivo: string; creado_en: string; id_usuario: number; valores_anteriores?: Record<string, unknown>; valores_nuevos?: Record<string, unknown> }>> {
     return apiClient.get(`/facturas/${id}/historial`);
   },
+  async versionesFactura(id: number): Promise<Array<Record<string, any>>> {
+    return apiClient.get(`/facturas/${id}/versiones`);
+  },
+  async compararVersionesFactura(id: number, desde: number, hasta: number): Promise<Record<string, any>> {
+    return apiClient.get(`/facturas/${id}/versiones/comparar?desde=${desde}&hasta=${hasta}`);
+  },
 
   async aprobarFactura(id: number): Promise<FacturaWithDetails> {
     return apiClient.post<FacturaWithDetails>(`/facturas/${id}/aprobar`, {});
@@ -883,6 +889,12 @@ export const facturasServicioService = {
   },
   async aprobarFacturaServicio(id: number): Promise<FacturaServicio> {
     return apiClient.post<FacturaServicio>(`/facturas-servicio/${id}/aprobar`, {});
+  },
+  async versionesFacturaServicio(id: number): Promise<Array<Record<string, any>>> {
+    return apiClient.get(`/facturas-servicio/${id}/versiones`);
+  },
+  async compararVersionesFacturaServicio(id: number, desde: number, hasta: number): Promise<Record<string, any>> {
+    return apiClient.get(`/facturas-servicio/${id}/versiones/comparar?desde=${desde}&hasta=${hasta}`);
   }
 };
 
