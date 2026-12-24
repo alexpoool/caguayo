@@ -21,7 +21,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Column, ForeignKey, CheckConstraint, Integer, UniqueConstraint, text
+from sqlalchemy import Column, ForeignKey, CheckConstraint, Integer, Numeric, UniqueConstraint, text
 from sqlmodel import Field, SQLModel
 
 
