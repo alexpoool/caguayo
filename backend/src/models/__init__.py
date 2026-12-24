@@ -91,7 +91,7 @@ from .servicio import (
     Oferta,
     ItemOferta,
 )
-from .facturacion_documental import OfertaVersion, ItemOfertaVersion, AuditoriaDocumental
+from .facturacion_documental import OfertaVersion, ItemOfertaVersion, AuditoriaDocumental, FacturaVersion
 from .datos_generales_dependencia import DatosGeneralesDependencia
 from .ficha_costo import FichaCosto, FichaInsumo, FichaManoObra
 from .ficha_tarifa import FichaTarifa
@@ -108,6 +108,7 @@ __all__ = [
     "OfertaVersion",
     "ItemOfertaVersion",
     "AuditoriaDocumental",
+    "FacturaVersion",
     "Moneda",
     "Categorias",
     "Subcategorias",
