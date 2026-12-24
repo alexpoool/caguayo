@@ -105,9 +105,9 @@ function agruparPorDepartamento<
 }
 
 const COLUMNAS =
-  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(7,minmax(0,0.75fr))_minmax(0,1.15fr)_minmax(0,1.8fr)_minmax(0,0.75fr)]';
+  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(7,minmax(0,0.75fr))_minmax(0,1.15fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,0.75fr)]';
 const COLUMNAS_DETALLE =
-  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(7,minmax(0,0.75fr))_minmax(0,1.15fr)_minmax(0,1.8fr)]';
+  'md:grid-cols-[1.25rem_minmax(0,1.7fr)_minmax(0,1.1fr)_repeat(7,minmax(0,0.75fr))_minmax(0,1.15fr)_minmax(0,0.8fr)_minmax(0,1.2fr)]';
 
 export function NominaDetallePage({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const { id } = useParams<{ id: string }>();
@@ -658,9 +658,13 @@ function Columnas({ conOpciones = false }: { conOpciones?: boolean }) {
       <span className="text-right">Deven</span>
       <span className="text-right">Impu</span>
       <span className="text-right">Deduc</span>
-      <span className="text-right">Neto a cobrar</span>
-      <span className="text-right">VAC</span>
-      {conOpciones && <span className="text-right">Opciones</span>}
+      <span className="self-center text-right">Neto a cobrar</span>
+      <div className="col-span-2 grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-3">
+        <span className="col-span-2 text-center">VAC</span>
+        <span className="text-right">Días</span>
+        <span className="text-right">Salario</span>
+      </div>
+      {conOpciones && <span className="self-center text-right">Opciones</span>}
     </div>
   );
 }
@@ -749,7 +753,8 @@ function FilaCandidato({
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      <div className="flex items-center justify-end gap-2 whitespace-nowrap text-right text-sm font-medium tabular-nums text-brand-700"><span className="text-[11px] font-medium uppercase tracking-wide text-gray-400 md:hidden">VAC</span><span title="Días de vacaciones acumulados">{fmtNumero(fila.dias_vacaciones_acumulados)} días</span><span className="text-gray-300">·</span><span title="Salario acumulado">{fmtMoneda(fila.salario_acumulado)}</span></div>
+      <CeldaImporte etiqueta="Días de vacaciones" valor={fila.dias_vacaciones_acumulados} formateado={fmtNumero(fila.dias_vacaciones_acumulados)} tono="text-brand-700" />
+      <CeldaImporte etiqueta="Salario acumulado" valor={fila.salario_acumulado} tono="font-medium text-brand-700" />
       <button
         type="button"
         title={puedeEditar ? "Editar conceptos" : "Incluye al empleado en la nómina para editar sus conceptos"}
@@ -801,7 +806,8 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      <div className="flex items-center justify-end gap-2 whitespace-nowrap text-right text-sm font-medium tabular-nums text-brand-700"><span className="text-[11px] font-medium uppercase tracking-wide text-gray-400 md:hidden">VAC</span><span title="Días de vacaciones acumulados">{fmtNumero(fila.dias_vacaciones_acumulados)} días</span><span className="text-gray-300">·</span><span title="Salario acumulado">{fmtMoneda(fila.salario_acumulado)}</span></div>
+      <CeldaImporte etiqueta="Días de vacaciones" valor={fila.dias_vacaciones_acumulados} formateado={fmtNumero(fila.dias_vacaciones_acumulados)} tono="text-brand-700" />
+      <CeldaImporte etiqueta="Salario acumulado" valor={fila.salario_acumulado} tono="font-medium text-brand-700" />
     </div>
   );
 }
