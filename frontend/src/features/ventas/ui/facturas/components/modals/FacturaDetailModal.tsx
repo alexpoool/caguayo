@@ -76,7 +76,7 @@ export function FacturaDetailModal({
 
   async function guardarRectificacion() {
     if (!factura || guardando) return;
-    if (!/^\\d+(\\.\\d{1,2})?$/.test(importeNuevo) || !motivo.trim()) {
+    if (!/^\d+(\.\d{1,2})?$/.test(importeNuevo) || !motivo.trim()) {
       setError('Indique un importe válido (máximo dos decimales) y el motivo.');
       return;
     }
