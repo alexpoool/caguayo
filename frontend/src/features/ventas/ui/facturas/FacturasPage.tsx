@@ -834,11 +834,6 @@ export function FacturasPage({
           onViewDetails={(factura: any) => setDetailModal({ isOpen: true, item: factura })}
           onOpenPagos={handleOpenPagoModal}
           onAprobar={handleAprobarFactura}
-          onRectificada={() => {
-            facturasHook.refresh();
-            queryClient.invalidateQueries({ queryKey: ['facturas'] });
-            setDetailModal({ isOpen: false, item: null });
-          }}
           onViewDocument={handleViewDocument}
           onPrintDocument={handlePrintDocument}
           loadMoreRef={loadMoreRef}
@@ -858,6 +853,11 @@ export function FacturasPage({
           onViewDocument={handleViewDocument}
           onPrintDocument={handlePrintDocument}
           onAprobar={handleAprobarFactura}
+          onRectificada={() => {
+            facturasHook.refresh();
+            queryClient.invalidateQueries({ queryKey: ['facturas'] });
+            setDetailModal({ isOpen: false, item: null });
+          }}
           onClose={() => setDetailModal({ isOpen: false, item: null })}
         />
 
