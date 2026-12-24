@@ -1,4 +1,7 @@
 import logging
+from decimal import Decimal
+from pydantic import BaseModel, Field
+from src.services.pago_service import PagoService, IdempotencyConflictError
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlmodel.ext.asyncio.session import AsyncSession
 from typing import List, Optional
@@ -375,6 +378,36 @@ async def obtener_factura(
     if not factura:
         raise HTTPException(status_code=404, detail="Factura no encontrada")
     return factura
+
+
+class RectificacionFacturaProyecto(BaseModel):
+    importe: Decimal = Field(ge=0, max_digits=15, decimal_places=2)
+    motivo: str = Field(min_length=1)
+    clave_idempotencia: str = Field(min_length=1, max_length=100)
+
+
+@facturas_router.post("/{factura_id}/rectificaciones", status_code=201)
+async def rectificar_factura_proyecto(
+    factura_id: int,
+    datos: RectificacionFacturaProyecto,
+    authorization: Optional[str] = Header(None),
+    db: AsyncSession = Depends(get_session),
+):
+    usuario = await verify_auth(authorization=authorization, db=db)
+    try:
+        return await PagoService.rectificar_factura_proyecto(
+            db, factura_id, datos.importe, datos.motivo,
+            datos.clave_idempotencia, usuario["id_usuario"],
+        )
+    except IdempotencyConflictError as e:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=str(e))
+    except ValueError as e:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        await db.rollback()
+        raise
 
 
 @facturas_router.get("/{factura_id}/historial")
