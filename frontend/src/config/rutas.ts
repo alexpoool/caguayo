@@ -22,7 +22,11 @@ export const FUNCIONALIDADES_POR_MODULO: Record<Modulo, string[]> = {
     'reporte_existencias', 'reporte_movimientos_dependencia', 'reporte_movimientos_producto',
   ],
   terceros: [
-    'clientes', 'contratos', 'proveedores', 'convenios',
+    'clientes',
+    'clientes.movimientos.ver', 'clientes.movimientos.crear', 'clientes.movimientos.editar',
+    'clientes.movimientos.confirmar', 'clientes.movimientos.rechazar', 'clientes.movimientos.anular',
+    'clientes.movimientos.revertir', 'clientes.movimientos.auditoria', 'clientes.movimientos.exportar',
+    'contratos', 'proveedores', 'convenios',
     'reporte_clientes', 'reporte_proveedores', 'reporte_creadores', 'reporte_desempeno',
   ],
   compra: [
