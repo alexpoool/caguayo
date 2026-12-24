@@ -50,18 +50,18 @@ const hoy = () => {
 const n = (value: number | string | undefined) => Number(value || 0);
 const fmt = (value: number | string) => n(value).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function PagosProyectoPage() {
+export function PagosProyectoPage({ clienteInicial, soloRegistro = false, alCerrarRegistro }: { clienteInicial?: number; soloRegistro?: boolean; alCerrarRegistro?: () => void } = {}) {
   const navigate = useNavigate();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [monedas, setMonedas] = useState<Moneda[]>([]);
   const [pagos, setPagos] = useState<Pago[]>([]);
   const [facturas, setFacturas] = useState<FacturaCobrable[]>([]);
   const [filtro, setFiltro] = useState('');
-  const [registroAbierto, setRegistroAbierto] = useState(false);
+  const [registroAbierto, setRegistroAbierto] = useState(soloRegistro);
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
 
-  const [idCliente, setIdCliente] = useState('');
+  const [idCliente, setIdCliente] = useState(clienteInicial ? String(clienteInicial) : '');
   const [idMoneda, setIdMoneda] = useState('');
   const [fecha, setFecha] = useState(hoy());
   const [monto, setMonto] = useState('');
@@ -125,7 +125,7 @@ export function PagosProyectoPage() {
   };
 
   const limpiarFormulario = () => {
-    setIdCliente('');
+    setIdCliente(clienteInicial ? String(clienteInicial) : '');
     setIdMoneda('');
     setFecha(hoy());
     setMonto('');
@@ -180,7 +180,8 @@ export function PagosProyectoPage() {
       toast.success('Pago registrado y distribuido correctamente.');
       setRegistroAbierto(false);
       limpiarFormulario();
-      await cargarDatos();
+      if (soloRegistro) alCerrarRegistro?.();
+      else await cargarDatos();
     } catch (error: any) {
       toast.error(error.message || 'No se pudo registrar el pago.');
     } finally {
@@ -199,6 +200,7 @@ export function PagosProyectoPage() {
 
   return (
     <div className="space-y-5 p-4 md:p-6">
+      {!soloRegistro && <>
       <PageHeader
         title="Pagos de clientes"
         subtitle="Registra el dinero recibido y distribúyelo entre facturas generales y de servicios."
@@ -273,16 +275,17 @@ export function PagosProyectoPage() {
         </div>
       </Card>
 
+      </>}
       <FormModal
         isOpen={registroAbierto}
-        onClose={() => { setRegistroAbierto(false); limpiarFormulario(); }}
+        onClose={() => { setRegistroAbierto(false); limpiarFormulario(); if (soloRegistro) alCerrarRegistro?.(); }}
         title="Registrar pago recibido"
         subtitle="El pago y sus aplicaciones se guardan juntos en una sola operación."
         icon={<CreditCard className="h-6 w-6" />}
         size="xl"
         footer={
           <>
-            <Button variant="outline" onClick={() => { setRegistroAbierto(false); limpiarFormulario(); }} disabled={guardando}>Cancelar</Button>
+            <Button variant="outline" onClick={() => { setRegistroAbierto(false); limpiarFormulario(); if (soloRegistro) alCerrarRegistro?.(); }} disabled={guardando}>Cancelar</Button>
             <Button type="submit" form="pago-unificado-form" isLoading={guardando} disabled={guardando || !idCliente || !idMoneda || n(monto) <= 0 || !referencia.trim() || Math.abs(totalAplicado - n(monto)) >= 0.005}>Registrar pago</Button>
           </>
         }

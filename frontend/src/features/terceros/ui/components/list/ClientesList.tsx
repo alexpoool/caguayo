@@ -240,6 +240,7 @@ export function ClientesList({
               openLabel={`Ver detalle de ${nombreMostrado(cliente) || "cliente"}`}
               actions={
                 <>
+                  {!isProveedorView && <Button variant="outline" size="sm" onClick={() => navigate(`/terceros/estado-financiero?cliente=${cliente.id_cliente}`)}>Estado financiero</Button>}
                   <Button
                     variant="outline"
                     size="sm"
@@ -419,6 +420,12 @@ export function ClientesList({
                         </Button>
                         {opcionesAbiertas === cliente.id_cliente && (
                           <div className="absolute left-0 top-full z-30 mt-1 w-48 rounded-xl border border-gray-200 bg-white py-1 shadow-xl">
+                            {!isProveedorView && <button type="button" onClick={() => {
+                              setOpcionesAbiertas(null);
+                              navigate(`/terceros/estado-financiero?cliente=${cliente.id_cliente}`);
+                            }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-brand-50">
+                              <DollarSign className="h-4 w-4 text-brand-600" /> Estado financiero
+                            </button>
                             <button type="button" onClick={() => {
                               setOpcionesAbiertas(null);
                               navigate(isProveedorView ? `${rutaProveedor("cuentas")}?proveedor=${cliente.id_cliente}` : `/ventas/cuentas?cliente=${cliente.id_cliente}`);

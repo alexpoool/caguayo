@@ -140,6 +140,7 @@ const RUTAS_BASE: RutaConfig[] = [
   { path: '/terceros/convenios', modulo: 'terceros', funcionalidades: ['convenios'] },
   { path: '/terceros/liquidaciones', modulo: 'terceros', funcionalidades: ['liquidaciones'] },
   { path: '/terceros/anexos', modulo: 'terceros', funcionalidades: ['anexos'] },
+  { path: '/terceros/estado-financiero', modulo: 'terceros', funcionalidades: ['clientes.movimientos.ver', 'pagos_consultar'], requireAll: true },
   { path: '/clientes', modulo: 'terceros', funcionalidades: ['clientes'] },
 
   // Compra

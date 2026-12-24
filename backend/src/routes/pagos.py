@@ -5,6 +5,8 @@ from sqlalchemy import text
 from sqlmodel.ext.asyncio.session import AsyncSession
 from src.database.connection import get_session
 from src.dto.pago_dto import PagoCreate, PagoFacturaCreate, DevolucionCreate, EntregaDevolucionCreate
+from src.models.movimiento_monetario_cliente import MovimientoMonetarioCliente
+from sqlmodel import select
 from src.services.pago_service import PagoService, IdempotencyConflictError, PagoReferenciaDuplicadaError
 from src.services.auth_service import get_current_user
 from src.dto.auth_dto import UsuarioInfo
@@ -78,6 +80,18 @@ async def listar_pagos(id_cliente: Optional[int] = None, authorization: Optional
     user = await _usuario_actual(authorization, db)
     await _exigir_funcionalidad(db, user, "pagos_consultar")
     return await PagoService.list(db, id_cliente)
+
+
+@router.get("/movimientos-cliente")
+async def movimientos_cliente(id_cliente: int = Query(gt=0), authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "clientes.movimientos.ver")
+    result = await db.execute(
+        select(MovimientoMonetarioCliente)
+        .where(MovimientoMonetarioCliente.id_cliente == id_cliente)
+        .order_by(MovimientoMonetarioCliente.fecha_efectiva.desc(), MovimientoMonetarioCliente.id_movimiento.desc())
+    )
+    return result.scalars().all()
 
 
 @router.get("/{id_pago}")

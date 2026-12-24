@@ -124,6 +124,7 @@ const LoggerPage = lazy(() =>
 const DashboardPageContainer = lazy(() => cargarDashboard().then(m => ({ default: m.DashboardPageContainer })));
 const MensajeriaPageContainer = lazy(() => cargarMensajeria().then(m => ({ default: m.MensajeriaPageContainer })));
 const ProductosPage = lazy(() => cargarInventario().then(m => ({ default: m.ProductosPageContainer })));
+const EstadoFinancieroClientesPage = lazy(() => import('./features/terceros/ui/EstadoFinancieroClientesPage').then(m => ({ default: m.EstadoFinancieroClientesPage })));
 const ClientesPage = lazy(() => cargarTerceros().then(m => ({ default: m.ClientesPageContainer })));
 const PerfilClientePage = lazy(() => cargarTerceros().then(m => ({ default: m.PerfilClientePageContainer })));
 const MovimientosPage = lazy(() => cargarInventario().then(m => ({ default: m.MovimientosPageContainer })));
@@ -503,6 +504,7 @@ const TERCEROS_SECCIONES: { id: string; label: string; items: AdminSeccionItem[]
     label: 'Ventas',
     items: [
       { to: '/clientes', label: 'Clientes', icon: UserCircle, func: 'clientes' },
+      { to: '/terceros/estado-financiero', label: 'Estado financiero', icon: Wallet, func: 'clientes.movimientos.ver' },
       { to: '/terceros/contratos', label: 'Contratos', icon: FilePlus, func: 'contratos' },
     ],
   },
@@ -1583,6 +1585,11 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
+                <Route path="/terceros/estado-financiero" element={
+                  <ProtectedRoute moduloActivo={moduloActivo} currentPath="/terceros/estado-financiero">
+                    <EstadoFinancieroClientesPage />
+                  </ProtectedRoute>
+                } />
                 <Route path="/venta/clientes" element={<Navigate to="/clientes" replace />} />
                 <Route
                   path="/clientes/:id"
