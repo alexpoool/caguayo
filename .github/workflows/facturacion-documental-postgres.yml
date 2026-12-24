@@ -2,7 +2,7 @@ name: Facturación documental - PostgreSQL aislado
 
 on:
   push:
-    branches: [pre-contabilidad]
+    branches: [pre-contabilidad, integracion/pre-contabilidad-desde-dev]
     paths:
       - "backend/**"
       - ".github/workflows/facturacion-documental-postgres.yml"
