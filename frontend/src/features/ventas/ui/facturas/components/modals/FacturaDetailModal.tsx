@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+import { facturasService } from '@/services/api';
 import { CheckCircle2, Eye, Printer, Receipt, X } from 'lucide-react';
 import { Button, ModalOverlay } from '@/shared/ui/components';
 import { formatFecha } from '@/utils/fecha';
@@ -17,6 +19,7 @@ interface FacturaDetailModalProps {
   onViewDocument?: (factura: FacturaWithDetails) => void;
   onPrintDocument?: (factura: FacturaWithDetails) => void;
   onAprobar?: (factura: FacturaWithDetails) => void;
+  onRectificada?: () => void;
 }
 
 const ESTADOS: Record<
@@ -51,7 +54,45 @@ export function FacturaDetailModal({
   onViewDocument,
   onPrintDocument,
   onAprobar,
+  onRectificada,
 }: FacturaDetailModalProps) {
+  const [historial, setHistorial] = useState<Awaited<ReturnType<typeof facturasService.historialFactura>>>([]);
+  const [error, setError] = useState('');
+  const [rectificando, setRectificando] = useState(false);
+  const [importeNuevo, setImporteNuevo] = useState('');
+  const [motivo, setMotivo] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const clave = useRef('');
+  const idFactura = factura?.id_factura;
+  useEffect(() => {
+    if (!isOpen || !idFactura) return;
+    let activo = true;
+    setHistorial([]); setError(''); setRectificando(false);
+    facturasService.historialFactura(idFactura).then(rows => {
+      if (activo) setHistorial(rows);
+    }).catch(() => { if (activo) setError('No se pudo cargar el historial documental.'); });
+    return () => { activo = false; };
+  }, [isOpen, idFactura]);
+
+  async function guardarRectificacion() {
+    if (!factura || guardando) return;
+    if (!/^\\d+(\\.\\d{1,2})?$/.test(importeNuevo) || !motivo.trim()) {
+      setError('Indique un importe válido (máximo dos decimales) y el motivo.');
+      return;
+    }
+    setGuardando(true); setError('');
+    try {
+      await facturasService.rectificarFactura(factura.id_factura, {
+        importe: importeNuevo, motivo: motivo.trim(), clave_idempotencia: clave.current,
+      });
+      setRectificando(false);
+      const rows = await facturasService.historialFactura(factura.id_factura);
+      setHistorial(rows);
+      onRectificada?.();
+    } catch (e: any) {
+      setError(e?.message || 'No se pudo rectificar la factura.');
+    } finally { setGuardando(false); }
+  }
   if (!isOpen || !factura) return null;
 
   const esPreFactura = (factura.tipo || 'FACTURA').toUpperCase() === 'PREFACTURA';
@@ -171,6 +212,39 @@ export function FacturaDetailModal({
             </div>
           )}
 
+          {!esPreFactura && (
+            <div className="border rounded-xl p-4 space-y-3">
+              <h4 className="font-semibold">Rectificaciones documentales</h4>
+              {historial.filter(r => r.evento === 'RECTIFICACION').map(r => (
+                <div key={r.id_auditoria} className="text-sm bg-gray-50 p-3 rounded">
+                  <p>{r.creado_en} · Usuario #{r.id_usuario}</p>
+                  <p>Importe anterior: {String(r.valores_anteriores?.importe ?? '')} · Rectificado: {String(r.valores_nuevos?.importe_rectificado ?? '')}</p>
+                  <p>Motivo: {r.motivo}</p>
+                  {Number(r.valores_nuevos?.pago_indebido || 0) > 0 && <p>Pago indebido generado: {String(r.valores_nuevos?.pago_indebido)}</p>}
+                </div>
+              ))}
+              {estadoRaw === 'ACTIVA' && !rectificando && (
+                <Button variant="outline" onClick={() => {
+                  clave.current = crypto.randomUUID();
+                  setImporteNuevo(String(monto)); setMotivo(''); setError(''); setRectificando(true);
+                }}>Rectificar factura</Button>
+              )}
+              {rectificando && (
+                <div className="space-y-2">
+                  <label className="block">Nuevo importe
+                    <input className="block border rounded p-2 w-full" value={importeNuevo} onChange={e => setImporteNuevo(e.target.value)} inputMode="decimal" disabled={guardando} />
+                  </label>
+                  <label className="block">Motivo obligatorio
+                    <textarea className="block border rounded p-2 w-full" value={motivo} onChange={e => setMotivo(e.target.value)} disabled={guardando} />
+                  </label>
+                  <p className="text-sm">El documento original se conserva. Si el importe es inferior a lo cobrado, se generará un pago indebido pendiente de devolución.</p>
+                  <Button onClick={guardarRectificacion} disabled={guardando}>Confirmar rectificación</Button>
+                  <Button variant="outline" disabled={guardando} onClick={() => setRectificando(false)}>Cancelar</Button>
+                </div>
+              )}
+              {error && <p role="alert" className="text-red-700">{error}</p>}
+            </div>
+          )}
           {/* Items */}
           <div className="border border-gray-200 rounded-xl overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 text-sm">
