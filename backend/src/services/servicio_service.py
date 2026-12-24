@@ -16,7 +16,7 @@ from src.models.pago import (
     DistribucionPago, FacturaCobro, ReversionDistribucionPago,
     DevolucionPago, EntregaDevolucion,
 )
-from src.models.facturacion_documental import OfertaVersion, ItemOfertaVersion, AuditoriaDocumental
+from src.models.facturacion_documental import OfertaVersion, ItemOfertaVersion, AuditoriaDocumental, crear_version_factura
 from src.models.cliente import Cliente
 from src.models.contrato import Contrato, Suplemento
 from src.models.cliente_natural import ClienteNatural
@@ -84,6 +84,14 @@ from src.repository.servicio_repo import (
     item_oferta_repo,
 )
 
+
+
+async def _snapshot_factura_servicio(db, factura):
+    items = await item_factura_servicio_repo.get_by_factura(db, factura.id_factura_servicio)
+    return _json_documental({
+        "cabecera": factura.model_dump(),
+        "items": [item.model_dump() for item in items],
+    })
 
 
 async def listar_auditoria_documental(
@@ -926,6 +934,12 @@ class FacturaServicioService:
                 {"documento": factura.model_dump(),
                  "items": [item.model_dump() for item in items_emitidos]},
             )
+            await crear_version_factura(
+                db, "FACTURA_SERVICIO", factura.id_factura_servicio,
+                await _snapshot_factura_servicio(db, factura),
+                "CREACION_PREFACTURA" if factura.tipo == "PREFACTURA" else "EMISION",
+                "Creación inicial del documento", id_usuario or factura.id_usuario,
+            )
             await db.commit()
             await db.refresh(factura)
             return FacturaServicioRead(**factura.model_dump())
@@ -1047,6 +1061,11 @@ class FacturaServicioService:
                 anteriores,
                 {"documento": factura.model_dump(),
                  "items": [item.model_dump() for item in nuevos_items]},
+            )
+            await crear_version_factura(
+                db, "FACTURA_SERVICIO", id, await _snapshot_factura_servicio(db, factura),
+                "MODIFICACION_PREFACTURA", "Edición de documento no emitido",
+                id_usuario or factura.id_usuario,
             )
             await db.commit()
             await db.refresh(factura)
