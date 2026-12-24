@@ -753,8 +753,8 @@ function FilaCandidato({
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      <CeldaImporte etiqueta="Días de vacaciones" valor={fila.dias_vacaciones_acumulados} formateado={fmtNumero(fila.dias_vacaciones_acumulados)} tono="text-brand-700" />
-      <CeldaImporte etiqueta="Salario acumulado" valor={fila.salario_acumulado} tono="font-medium text-brand-700" />
+      <CeldaImporte etiqueta="Días" valor={fila.dias_vacaciones_acumulados} formateado={fmtNumero(fila.dias_vacaciones_acumulados)} tono="text-brand-700" />
+      <CeldaImporte etiqueta="Salario" valor={fila.salario_acumulado} tono="font-medium text-brand-700" />
       <button
         type="button"
         title={puedeEditar ? "Editar conceptos" : "Incluye al empleado en la nómina para editar sus conceptos"}
@@ -806,8 +806,8 @@ function FilaDetalle({ fila }: { fila: RrhhNominaEmpleadoRead }) {
         valor={fila.neto_a_cobrar}
         tono="font-semibold text-gray-900"
       />
-      <CeldaImporte etiqueta="Días de vacaciones" valor={fila.dias_vacaciones_acumulados} formateado={fmtNumero(fila.dias_vacaciones_acumulados)} tono="text-brand-700" />
-      <CeldaImporte etiqueta="Salario acumulado" valor={fila.salario_acumulado} tono="font-medium text-brand-700" />
+      <CeldaImporte etiqueta="Días" valor={fila.dias_vacaciones_acumulados} formateado={fmtNumero(fila.dias_vacaciones_acumulados)} tono="text-brand-700" />
+      <CeldaImporte etiqueta="Salario" valor={fila.salario_acumulado} tono="font-medium text-brand-700" />
     </div>
   );
 }
