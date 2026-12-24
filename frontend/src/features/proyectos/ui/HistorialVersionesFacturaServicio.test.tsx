@@ -39,8 +39,8 @@ describe('HistorialVersionesFacturaServicio', () => {
       <HistorialVersionesFacturaServicio facturaId={45} casosUso={casosUso} />,
     );
 
-    expect(await screen.findByText('CREACION_PREFACTURA')).toBeTruthy();
-    expect(screen.getByText('MODIFICACION_PREFACTURA')).toBeTruthy();
+    expect(await screen.findByText(/CREACION_PREFACTURA/)).toBeTruthy();
+    expect(screen.getByText(/MODIFICACION_PREFACTURA/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Comparar' }));
 
     await waitFor(() => {
