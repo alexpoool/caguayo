@@ -60,7 +60,7 @@ export function FacturaDetailModal({
   const moneda = contrato?.moneda?.simbolo || '';
 
   const estadoRaw = (factura.estado || 'ACTIVA').toUpperCase();
-  const monto = Number(factura.monto || 0);
+  const monto = Number(factura.importe_vigente ?? factura.monto ?? 0);
   const pagado = Number(factura.pago_actual || 0);
   const estadoKey =
     estadoRaw === 'ANULADA'
