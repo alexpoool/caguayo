@@ -152,21 +152,6 @@ class PagoService:
             }),
             "RECTIFICACION", motivo, id_usuario,
         )
-        items_version = (await db.execute(
-            select(ItemFacturaServicio).where(
-                ItemFacturaServicio.id_factura_servicio == id_factura
-            )
-        )).scalars().all()
-        await crear_version_factura(
-            db, "FACTURA_SERVICIO", id_factura,
-            jsonable_encoder({
-                "cabecera": factura.model_dump(),
-                "items": [item.model_dump() for item in items_version],
-                "importe_vigente": str(importe),
-                "rectificacion": registro.valores_nuevos,
-            }),
-            "RECTIFICACION", motivo, id_usuario,
-        )
         resultado = registro.model_dump()
         await db.commit()
         return resultado
@@ -251,6 +236,21 @@ class PagoService:
         )
         db.add(registro)
         await db.flush()
+        items_version = (await db.execute(
+            select(ItemFacturaServicio).where(
+                ItemFacturaServicio.id_factura_servicio == id_factura
+            )
+        )).scalars().all()
+        await crear_version_factura(
+            db, "FACTURA_SERVICIO", id_factura,
+            jsonable_encoder({
+                "cabecera": factura.model_dump(),
+                "items": [item.model_dump() for item in items_version],
+                "importe_vigente": str(importe),
+                "rectificacion": registro.valores_nuevos,
+            }),
+            "RECTIFICACION", motivo, id_usuario,
+        )
         resultado = registro.model_dump()
         await db.commit()
         return resultado
