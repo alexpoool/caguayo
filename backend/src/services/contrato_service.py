@@ -73,6 +73,8 @@ from src.utils import (
     siguiente_secuencia_anio,
 )
 from src.core.exceptions import BusinessLogicError
+from src.models.facturacion_documental import AuditoriaDocumental
+from fastapi.encoders import jsonable_encoder
 
 
 tipo_contrato_repo = CRUDBase[TipoContrato, TipoContratoCreate, TipoContratoUpdate](
@@ -717,6 +719,14 @@ async def siguiente_secuencia_factura(
     return result.one()[0]
 
 
+async def _snapshot_factura(db: AsyncSession, factura) -> dict:
+    items = await item_factura_repo.get_by_factura(db, factura.id_factura)
+    return jsonable_encoder({
+        "cabecera": factura.model_dump(),
+        "items": [item.model_dump() for item in items],
+    })
+
+
 class FacturaService:
     @staticmethod
     async def create(
@@ -904,7 +914,8 @@ class FacturaService:
 
     @staticmethod
     async def update(
-        db: AsyncSession, id: int, data: FacturaUpdate
+        db: AsyncSession, id: int, data: FacturaUpdate,
+        *, motivo: str, id_usuario: int
     ) -> FacturaReadWithDetails:
         factura_actual = await factura_repo.get(db, id)
         if not factura_actual:
@@ -917,6 +928,9 @@ class FacturaService:
             raise BusinessLogicError(
                 "No se puede editar una factura emitida. Utilice el procedimiento de rectificación."
             )
+        if not motivo or not motivo.strip():
+            raise BusinessLogicError("Debe indicar el motivo de la modificación.")
+        anterior = await _snapshot_factura(db, factura_actual)
         pagado_actual = factura_actual.pago_actual or Decimal("0")
         if data.monto is not None and data.monto < pagado_actual:
             raise BusinessLogicError("El importe de la factura no puede quedar por debajo de lo ya cobrado.")
@@ -940,6 +954,15 @@ class FacturaService:
                 )
                 data_dict["monto"] = total_monto
 
+        nuevo = dict(anterior)
+        nuevo["cabecera"] = {**anterior["cabecera"], **jsonable_encoder(data_dict)}
+        if "items" in data.model_dump(exclude_none=True):
+            nuevo["items"] = jsonable_encoder(items_data)
+        db.add(AuditoriaDocumental(
+            entidad_tipo="FACTURA", entidad_id=id, evento="MODIFICACION_PREFACTURA",
+            id_usuario=id_usuario, motivo=motivo.strip(),
+            valores_anteriores=anterior, valores_nuevos=nuevo,
+        ))
         factura = await factura_repo.update(db, id, FacturaUpdate(**data_dict))
         if not factura:
             return None
@@ -948,7 +971,7 @@ class FacturaService:
         return await map_factura_to_read(db, factura_con_detalles)
 
     @staticmethod
-    async def delete(db: AsyncSession, id: int) -> bool:
+    async def delete(db: AsyncSession, id: int, *, motivo: str, id_usuario: int) -> bool:
         """Anular una factura (borrado lógico).
 
         Se mantiene la trazabilidad: la factura queda en estado ANULADA con
@@ -959,6 +982,11 @@ class FacturaService:
         factura = await factura_repo.get(db, id)
         if not factura:
             return False
+        if factura.estado == "ANULADA":
+            raise BusinessLogicError("El documento ya está anulado.")
+        if not motivo or not motivo.strip():
+            raise BusinessLogicError("Debe indicar el motivo de la anulación.")
+        anterior = await _snapshot_factura(db, factura)
         from src.models import ProductosEnLiquidacion
         from src.models.item_anexo import ItemAnexo
 
@@ -993,7 +1021,7 @@ class FacturaService:
                 pares_saldo.add((mov.id_producto, mov.id_dependencia))
             if mov.estado != "cancelado":
                 mov.estado = "cancelado"
-            mov.id_factura = None
+            # Conservar el vínculo al documento anulado.
             db.add(mov)
         for id_producto, id_dep in pares_saldo:
             await SaldoService.recalcular_cadena(db, id_producto, id_dep)
@@ -1001,6 +1029,13 @@ class FacturaService:
         # 4) Anular la factura: quedan items y pagos como historial.
         factura.estado = "ANULADA"
         db.add(factura)
+        nuevo = dict(anterior)
+        nuevo["cabecera"] = {**anterior["cabecera"], "estado": "ANULADA"}
+        db.add(AuditoriaDocumental(
+            entidad_tipo="FACTURA", entidad_id=id, evento="ANULACION",
+            id_usuario=id_usuario, motivo=motivo.strip(),
+            valores_anteriores=anterior, valores_nuevos=nuevo,
+        ))
         await db.commit()
         return True
 
