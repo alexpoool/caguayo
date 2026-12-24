@@ -60,7 +60,9 @@ export function HistorialVersionesFacturaServicio({
         if (activo) setCargando(false);
       });
     return () => { activo = false; };
-  }, [facturaId, casosUso]);
+    // El identificador define el documento; el objeto de casos de uso puede recrearse en cada render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [facturaId]);
 
   const puedeComparar = useMemo(
     () => desde !== '' && hasta !== '' && desde !== hasta,
