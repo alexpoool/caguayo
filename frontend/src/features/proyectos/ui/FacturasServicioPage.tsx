@@ -21,6 +21,7 @@ import { fetchCatalogInBatches } from './utils/paginated-cache';
 import { useMonedaContratoDeEtapa } from './hooks/useMonedaContrato';
 import { formatFecha, toISODateLocal} from '@/utils/fecha';
 import { RectificacionServicio } from './RectificacionServicio';
+import { HistorialVersionesFacturaServicio } from './HistorialVersionesFacturaServicio';
 import { FacturaPagosModal } from '@/features/pagos/ui/FacturaPagosModal';
 
 type View = 'list' | 'form';
@@ -1439,6 +1440,9 @@ export function FacturasServicioPage({ casosUso }: { casosUso: CasosUsoProyectos
                   <p className="text-gray-700">{detailModal.item.observaciones}</p>
                 </div>
               )}
+            </div>
+            <div className="px-4 md:px-6 pb-4">
+              <HistorialVersionesFacturaServicio facturaId={detailModal.item.id_factura_servicio} casosUso={casosUso} />
             </div>
             {detailModal.item.tipo === 'FACTURA' && ['APROBADA', 'EMITIDA'].includes(detailModal.item.estado || '') && (
               <div className="p-4">
