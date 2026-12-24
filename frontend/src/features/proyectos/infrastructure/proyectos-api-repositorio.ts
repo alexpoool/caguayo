@@ -78,6 +78,10 @@ export const proyectosApiRepositorio: ProyectosRepositorio = {
     facturasServicioService.getItemsByFactura(facturaId),
   aprobarFacturaServicio: (id) =>
     facturasServicioService.aprobarFacturaServicio(id),
+  versionesFacturaServicio: (id) =>
+    facturasServicioService.versionesFacturaServicio(id),
+  compararVersionesFacturaServicio: (id, desde, hasta) =>
+    facturasServicioService.compararVersionesFacturaServicio(id, desde, hasta),
 
   getOfertas: (...args) => ofertasService.getOfertas(...args),
   createOferta: (data) => ofertasService.createOferta(data),
