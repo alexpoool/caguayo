@@ -65,6 +65,7 @@ from src.models import (
     RrhhCondicionExtra,
     RrhhNominaEmpleadoCondicionExtra,
     StockVacaciones,
+    StockSalarios,
     RrhhEmpleado,
     RrhhDepartamento,
     RrhhPuesto,
@@ -575,17 +576,43 @@ class RrhhNominaService:
                 status_code=400,
                 detail="Selecciona al menos un empleado antes de confirmar la nómina",
             )
-        # Registrar la acumulación en la misma transacción que confirma el lote.
-        # La restricción única empleado/nómina protege frente a duplicados.
-        db.add_all([
-            StockVacaciones(
-                id_empleado=fila.empleados_id,
-                id_nomina=id,
-                dias=fila.dias_trabajados,
-                valor=Decimal(fila.dias_trabajados) * Decimal("0.0909"),
-            )
-            for fila, _empleado in filas_seleccionadas
-        ])
+        # Congelar ambos acumulados junto con la confirmación de la nómina.
+        # El salario se toma del contrato vigente al cierre del período.
+        contratos = await contratos_vigentes(
+            db,
+            {fila.empleados_id for fila, _empleado in filas_seleccionadas},
+            nomina.fin_periodo,
+        )
+        acumulaciones = []
+        for fila, _empleado in filas_seleccionadas:
+            dias_acumulados = (
+                Decimal(fila.dias_trabajados) * Decimal("0.0909")
+            ).quantize(Decimal("0.0001"))
+            contrato = contratos.get(fila.empleados_id)
+            if contrato is None or contrato.salario is None:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"El empleado {fila.empleados_id} no tiene un contrato "
+                        "vigente con salario para calcular el stock salarial."
+                    ),
+                )
+            salario_acumulado = (
+                Decimal("8") * Decimal(contrato.salario) * dias_acumulados
+            ).quantize(Decimal("0.01"))
+            acumulaciones.extend([
+                StockVacaciones(
+                    id_empleado=fila.empleados_id,
+                    id_nomina=id,
+                    dias_acumulados=dias_acumulados,
+                ),
+                StockSalarios(
+                    id_empleado=fila.empleados_id,
+                    id_nomina=id,
+                    salario_acumulado=salario_acumulado,
+                ),
+            ])
+        db.add_all(acumulaciones)
         nomina.estado = "nomina"
         nomina.updated_at = datetime.now()
         db.add(nomina)

@@ -199,6 +199,10 @@ async def _borrar_nomina_db(nomina_id: int) -> None:
     try:
         async with engine.begin() as conn:
             await conn.execute(
+                text("DELETE FROM stock_salarios WHERE id_nomina = :id"),
+                {"id": nomina_id},
+            )
+            await conn.execute(
                 text("DELETE FROM stock_vacaciones WHERE id_nomina = :id"),
                 {"id": nomina_id},
             )
@@ -215,7 +219,7 @@ async def _consultar_stock_vacaciones(nomina_id: int, empleado_id: int):
         async with engine.connect() as conn:
             result = await conn.execute(
                 text(
-                    "SELECT dias, valor FROM stock_vacaciones "
+                    "SELECT dias_acumulados FROM stock_vacaciones "
                     "WHERE id_nomina = :nomina_id AND id_empleado = :empleado_id"
                 ),
                 {"nomina_id": nomina_id, "empleado_id": empleado_id},
@@ -227,6 +231,28 @@ async def _consultar_stock_vacaciones(nomina_id: int, empleado_id: int):
 
 def _consultar_stock(nomina_id, empleado_id):
     return asyncio.run(_consultar_stock_vacaciones(nomina_id, empleado_id))
+
+
+
+
+async def _consultar_stock_salarios_db(nomina_id: int, empleado_id: int):
+    engine = create_async_engine(DATABASE_URL, poolclass=NullPool)
+    try:
+        async with engine.connect() as conn:
+            result = await conn.execute(
+                text(
+                    "SELECT salario_acumulado FROM stock_salarios "
+                    "WHERE id_nomina = :nomina_id AND id_empleado = :empleado_id"
+                ),
+                {"nomina_id": nomina_id, "empleado_id": empleado_id},
+            )
+            return result.first()
+    finally:
+        await engine.dispose()
+
+
+def _consultar_stock_salarios(nomina_id, empleado_id):
+    return asyncio.run(_consultar_stock_salarios_db(nomina_id, empleado_id))
 
 
 def _limpiar_nomina(nomina_id):
@@ -1315,8 +1341,10 @@ def test_vacaciones_se_acumulan_al_confirmar_nomina(client):
 
         stock = _consultar_stock(nomina["id"], emp["id"])
         assert stock is not None
-        assert stock.dias == 2
-        assert Decimal(str(stock.valor)) == Decimal("0.1818")
+        assert Decimal(str(stock.dias_acumulados)) == Decimal("0.1818")
+        salario_stock = _consultar_stock_salarios(nomina["id"], emp["id"])
+        assert salario_stock is not None
+        assert Decimal(str(salario_stock.salario_acumulado)) == Decimal("3490.56")
 
         # La confirmación repetida no crea un segundo registro.
         assert client.post(
