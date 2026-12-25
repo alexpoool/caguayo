@@ -113,6 +113,7 @@ export function PerfilClientePage({ casosUso }: { casosUso: CasosUsoTerceros }) 
           <ArrowLeft className="h-4 w-4" />
           Volver
         </Button>
+        <Button variant="secondary" onClick={() => navigate(`/clientes/${clienteId}/estado-cuenta-servicios`)} className="gap-2"><DollarSign className="h-4 w-4" />Estado de cuenta de servicios</Button>
         <div className="flex items-baseline">
           <h1 className="text-xl font-bold text-gray-900">
             Perfil del Cliente
