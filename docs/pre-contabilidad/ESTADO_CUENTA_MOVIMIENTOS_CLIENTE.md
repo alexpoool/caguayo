@@ -50,7 +50,7 @@ La primera consulta de solo lectura está expuesta en:
 - Las prefacturas convertidas se representan como una sola obligación financiera; la factura definitiva se muestra como documento vigente relacionado.
 - Los movimientos pendientes se muestran para seguimiento, pero no se suman a los importes cobrados ni reducen saldos.
 
-La consulta cuenta con interfaz en el perfil del cliente y en el módulo Estado financiero. Permite filtrar por fechas, moneda, situación financiera y antigüedad; configurar los tres límites de los tramos; exportar los datos a CSV e imprimir o guardar como PDF desde el navegador. La interfaz señala visualmente cuando existen saldos vencidos. La captura, confirmación, rechazo o anulación de movimientos monetarios continúa siendo un flujo separado.
+La consulta cuenta con interfaz en el perfil del cliente y en el módulo Estado financiero. Permite filtrar por fechas, moneda, situación financiera y antigüedad; configurar los tres límites de los tramos; exportar los datos a CSV e imprimir o guardar como PDF desde el navegador. La interfaz señala visualmente cuando existen saldos vencidos. El ciclo de captura y transición se expone mediante endpoints específicos del router de pagos; cada confirmación genera el registro económico correspondiente y queda enlazada al movimiento.
 
 
 ## Vencimientos y antigüedad de saldos de servicios
@@ -94,3 +94,30 @@ El detalle de cada movimiento expone fechas, referencia, justificante, origen/de
 ### Pendientes de cierre
 
 La entidad actual no conserva datos propios de quién anuló un movimiento, cuándo lo hizo ni el motivo de anulación, y tampoco presenta un historial append-only de cada transición. Por tanto, el detalle ampliado no equivale todavía a trazabilidad completa del ciclo de vida. También queda pendiente verificar la asignación efectiva de los permisos a grupos/roles. Estos puntos no se consideran resueltos por el filtro ni por la ampliación de la consulta.
+
+
+## Ciclo de vida transaccional implementado
+
+La API de movimientos monetarios de clientes incorpora:
+
+- `POST /api/v1/pagos/movimientos-cliente`: registra una operación pendiente con clave de idempotencia.
+- `POST /api/v1/pagos/movimientos-cliente/{id}/confirmar`: confirma una entrada creando un `Pago` aplicado a la factura de servicio; confirma una salida creando una `DevolucionPago` y sus reversiones sobre el pago original.
+- `POST /api/v1/pagos/movimientos-cliente/{id}/rechazar`: rechaza una operación pendiente con motivo obligatorio y sin efecto económico.
+- `POST /api/v1/pagos/movimientos-cliente/{id}/anular`: revierte una entrada mediante devolución del pago generado; revierte una salida creando un pago compensatorio aplicado a las mismas obligaciones e importes revertidos.
+- `GET /api/v1/pagos/movimientos-cliente/{id}/historial`: consulta el historial de transiciones.
+
+Las operaciones económicas compuestas utilizan las funciones de pago/devolución con confirmación transaccional diferida: el movimiento, el hecho económico y el evento de auditoría se confirman en el mismo commit. El bloqueo de fila y las claves deterministas impiden que reintentos de una transición ya completada generen otro pago o devolución.
+
+El historial se conserva en `movimiento_monetario_cliente_evento`. La migración instala un trigger PostgreSQL que impide actualizar o borrar eventos. Su downgrade está bloqueado para no destruir evidencia financiera.
+
+### Vínculos económicos
+
+- En una entrada, `movimiento.id_pago` identifica el pago generado.
+- En una salida, `movimiento.id_pago` identifica el pago original y `movimiento.id_devolucion` la devolución creada al confirmar.
+- Al anular una entrada, `id_devolucion` enlaza la devolución que revierte el pago.
+- Al anular una salida, `id_pago_compensatorio` enlaza el pago aplicado que restituye las obligaciones.
+- Los eventos guardan los identificadores de las operaciones económicas generadas en cada transición.
+
+Permisos nuevos registrados por migración: `clientes.movimientos.registrar`, `clientes.movimientos.confirmar`, `clientes.movimientos.rechazar` y `clientes.movimientos.anular`. La migración no asigna permisos automáticamente a grupos productivos; esa asignación debe realizarse mediante la administración de permisos.
+
+**Validación:** cambios publicados; migración, permisos productivos y pruebas dirigidas aún pendientes de ejecución. No se ha ejecutado migración ni se ha modificado ninguna base de datos desde esta implementación.
