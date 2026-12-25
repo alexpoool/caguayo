@@ -885,3 +885,119 @@ async def test_entregas_parciales_completan_devolucion_sin_excederla(pago_db):
     assert completa["estado"] == "EJECUTADA"
     assert completa["monto_entregado"] == Decimal("3.00")
     assert completa["saldo_pendiente"] == Decimal("0.00")
+
+# ---------------------------------------------------------------------------
+# Rectificación de facturas de servicios, auditoría y versionado documental.
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_rectificacion_servicio_registra_auditoria_y_version(contabilidad_fixture_pago):
+    db, usuario, id_cobro, id_factura = contabilidad_fixture_pago
+    from src.models.facturacion_documental import AuditoriaDocumental, FacturaVersion
+
+    resultado = await PagoService.rectificar_factura_servicio(
+        db, id_factura, Decimal("80.00"), "Corrección del importe",
+        "rectif-" + uuid4().hex, usuario,
+    )
+    assert resultado["evento"] == "RECTIFICACION"
+    assert resultado["valores_nuevos"]["importe_rectificado"] == "80.00"
+
+    auditoria = (await db.execute(select(AuditoriaDocumental).where(
+        AuditoriaDocumental.entidad_tipo == "FACTURA_SERVICIO",
+        AuditoriaDocumental.entidad_id == id_factura,
+        AuditoriaDocumental.evento == "RECTIFICACION",
+    ))).scalar_one()
+    version = (await db.execute(select(FacturaVersion).where(
+        FacturaVersion.entidad_tipo == "FACTURA_SERVICIO",
+        FacturaVersion.entidad_id == id_factura,
+    ))).scalar_one()
+    assert auditoria.motivo == "Corrección del importe"
+    assert version.numero_version == 1
+    assert version.tipo_evento == "RECTIFICACION"
+    assert version.snapshot["importe_vigente"] == "80.00"
+    assert await PagoService._importe_servicio(db, await db.get(FacturaServicio, id_factura)) == Decimal("80.00")
+
+
+@pytest.mark.asyncio
+async def test_rectificacion_servicio_es_idempotente_y_detecta_conflicto(contabilidad_fixture_pago):
+    from src.services.pago_service import IdempotencyConflictError
+    from src.models.facturacion_documental import AuditoriaDocumental, FacturaVersion
+
+    db, usuario, id_cobro, id_factura = contabilidad_fixture_pago
+    clave = "rectif-idem-" + uuid4().hex
+    primera = await PagoService.rectificar_factura_servicio(
+        db, id_factura, Decimal("90.00"), "Rectificación idempotente", clave, usuario,
+    )
+    repetida = await PagoService.rectificar_factura_servicio(
+        db, id_factura, Decimal("90.00"), "Rectificación idempotente", clave, usuario,
+    )
+    assert primera["id_auditoria"] == repetida["id_auditoria"]
+
+    with pytest.raises(IdempotencyConflictError):
+        await PagoService.rectificar_factura_servicio(
+            db, id_factura, Decimal("85.00"), "Rectificación idempotente", clave, usuario,
+        )
+
+    auditorias = (await db.execute(select(AuditoriaDocumental).where(
+        AuditoriaDocumental.entidad_tipo == "FACTURA_SERVICIO",
+        AuditoriaDocumental.entidad_id == id_factura,
+        AuditoriaDocumental.evento == "RECTIFICACION",
+    ))).scalars().all()
+    versiones = (await db.execute(select(FacturaVersion).where(
+        FacturaVersion.entidad_tipo == "FACTURA_SERVICIO",
+        FacturaVersion.entidad_id == id_factura,
+    ))).scalars().all()
+    assert len(auditorias) == 1
+    assert len(versiones) == 1
+
+
+@pytest.mark.asyncio
+async def test_rectificacion_servicio_reversa_pago_indebido_y_versiona(contabilidad_fixture_pago):
+    from src.models.facturacion_documental import FacturaVersion
+    from src.models.pago import DevolucionPago, ReversionDistribucionPago
+
+    db, usuario, id_cobro, id_factura = contabilidad_fixture_pago
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    pago = await PagoService.create(
+        db, _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="30.00"), usuario
+    )
+
+    resultado = await PagoService.rectificar_factura_servicio(
+        db, id_factura, Decimal("20.00"), "Importe rectificado por debajo de lo cobrado",
+        "rectif-exceso-" + uuid4().hex, usuario,
+    )
+    await db.refresh(factura)
+    assert factura.pagado == Decimal("20.00")
+    assert resultado["valores_nuevos"]["pago_indebido"] == "10.00"
+
+    devoluciones = (await db.execute(select(DevolucionPago).where(
+        DevolucionPago.id_pago == pago["id_pago"]
+    ))).scalars().all()
+    reversiones = (await db.execute(select(ReversionDistribucionPago).where(
+        ReversionDistribucionPago.id_devolucion == devoluciones[0].id_devolucion
+    ))).scalars().all()
+    versiones = (await db.execute(select(FacturaVersion).where(
+        FacturaVersion.entidad_tipo == "FACTURA_SERVICIO",
+        FacturaVersion.entidad_id == id_factura,
+    ))).scalars().all()
+    assert len(devoluciones) == 1
+    assert devoluciones[0].monto == Decimal("10.00")
+    assert sum((r.monto_revertido for r in reversiones), Decimal("0.00")) == Decimal("10.00")
+    assert len(versiones) == 1
+    assert versiones[0].snapshot["importe_vigente"] == "20.00"
+
+
+@pytest.mark.asyncio
+async def test_rectificacion_servicio_rechaza_motivo_clave_o_importe_invalidos(contabilidad_fixture_pago):
+    db, usuario, _, id_factura = contabilidad_fixture_pago
+    for importe, motivo, clave in (
+        (Decimal("-0.01"), "Motivo", "clave-1"),
+        (Decimal("10.00"), "   ", "clave-2"),
+        (Decimal("10.00"), "Motivo", "   "),
+    ):
+        with pytest.raises(ValueError):
+            await PagoService.rectificar_factura_servicio(
+                db, id_factura, importe, motivo, clave, usuario,
+            )
