@@ -1071,10 +1071,11 @@ async def test_prefactura_servicio_con_pago_se_convierte_sin_perder_saldo(pago_d
     assert await PagoService._pagado_cobro(db, id_cobro) == Decimal("25.00")
 
     # Los campos pagado son proyecciones: una discrepancia no altera el saldo real.
+    factura_definitiva_db = await db.get(FacturaServicio, definitiva.id_factura_servicio)
     prefactura.pagado = Decimal("999.00")
-    definitiva.pagado = Decimal("999.00")
+    factura_definitiva_db.pagado = Decimal("999.00")
     db.add(prefactura)
-    db.add(definitiva)
+    db.add(factura_definitiva_db)
     await db.flush()
     pendientes = await PagoService.listar_facturas_pendientes(
         db, (await PagoService._resolver_factura(db, cobro))[1], prefactura.id_moneda
