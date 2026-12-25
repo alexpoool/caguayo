@@ -66,7 +66,6 @@ def upgrade() -> None:
     op.execute(sa.text("""
         INSERT INTO funcionalidad (nombre)
         VALUES
-            ('clientes.movimientos.registrar'),
             ('clientes.movimientos.confirmar'),
             ('clientes.movimientos.rechazar'),
             ('clientes.movimientos.anular')
