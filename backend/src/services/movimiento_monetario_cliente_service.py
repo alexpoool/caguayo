@@ -18,6 +18,7 @@ from src.models.movimiento_monetario_cliente import (
 from src.models.pago import (
     Pago, DistribucionPago, DevolucionPago, ReversionDistribucionPago,
 )
+from src.models.servicio import FacturaServicio
 from src.services.pago_service import PagoService, _money
 
 
