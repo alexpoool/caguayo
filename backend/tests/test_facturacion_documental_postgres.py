@@ -16,8 +16,19 @@ def engine():
     if not url:
         pytest.skip("DATABASE_URL no configurada; requiere PostgreSQL de CI")
     parsed = make_url(url)
-    if parsed.get_backend_name() != "postgresql":
-        pytest.fail("Las pruebas documentales requieren PostgreSQL.")
+    # Estas pruebas consultan el esquema real; no deben ejecutarse contra
+    # caguayo_sa ni contra ninguna base de datos de trabajo.
+    esperado = "caguayo_documental_test"
+    if parsed.get_backend_name() != "postgresql" or parsed.database != esperado:
+        pytest.fail(
+            "Por seguridad, estas pruebas solo admiten PostgreSQL "
+            f"{esperado}; base recibida: {parsed.database or '(sin nombre)'}, "
+            f"backend: {parsed.get_backend_name()}."
+        )
+    if os.environ.get("CAGUAYO_TEST_DB_NAME") != esperado:
+        pytest.fail(
+            f"CAGUAYO_TEST_DB_NAME debe estar definida exactamente como {esperado}."
+        )
     # Normaliza cualquier driver async/sync a psycopg2, que ya forma parte
     # de las dependencias del proyecto (psycopg2-binary).
     engine = sa.create_engine(parsed.set(drivername="postgresql+psycopg2"))
