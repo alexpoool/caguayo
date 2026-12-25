@@ -210,7 +210,7 @@ class MovimientoMonetarioClienteService:
                 DevolucionCreate(
                     fecha=movimiento.fecha_efectiva,
                     monto=_money(movimiento.monto),
-                    razon=f"Movimiento de salida {movimiento.id_movimiento}: {movimiento.concepto}. {movimiento.justificante}",
+                    razon=f"Movimiento de salida {movimiento.id_movimiento}: {movimiento.concepto}. {movimiento.justificante}"[:2000],
                     tipo="PARCIAL",
                     reversiones=reversiones,
                 ),
