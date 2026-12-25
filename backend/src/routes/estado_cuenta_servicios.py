@@ -34,6 +34,9 @@ async def estado_cuenta_servicios(
         pattern="^(SIN_VENCIMIENTO|NO_VENCIDO|1_30|31_60|61_90|MAS_90|SALDADA)$",
     ),
     fecha_corte: Optional[date] = Query(None),
+    dias_tramo_1: int = Query(30, gt=0, le=3650),
+    dias_tramo_2: int = Query(60, gt=0, le=3650),
+    dias_tramo_3: int = Query(90, gt=0, le=3650),
     authorization: Optional[str] = Header(None),
     db: AsyncSession = Depends(get_session),
 ):
@@ -49,6 +52,9 @@ async def estado_cuenta_servicios(
             situacion=situacion,
             tramo_antiguedad=tramo_antiguedad,
             fecha_corte=fecha_corte,
+            dias_tramo_1=dias_tramo_1,
+            dias_tramo_2=dias_tramo_2,
+            dias_tramo_3=dias_tramo_3,
         )
     except LookupError as error:
         raise HTTPException(status_code=404, detail=str(error))
