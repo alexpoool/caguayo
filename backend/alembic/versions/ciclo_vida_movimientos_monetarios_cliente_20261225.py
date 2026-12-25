@@ -65,12 +65,23 @@ def upgrade() -> None:
         ON CONFLICT (nombre) DO NOTHING
     """))
 
+    op.execute("""
+        CREATE OR REPLACE FUNCTION impedir_mutacion_historial_movimiento_cliente()
+        RETURNS trigger AS $
+        BEGIN
+            RAISE EXCEPTION 'El historial de movimientos monetarios es append-only.';
+        END;
+        $ LANGUAGE plpgsql
+    """)
+    op.execute("""
+        CREATE TRIGGER trg_historial_movimiento_cliente_append_only
+        BEFORE UPDATE OR DELETE ON movimiento_monetario_cliente_evento
+        FOR EACH ROW EXECUTE FUNCTION impedir_mutacion_historial_movimiento_cliente()
+    """)
+
 
 def downgrade() -> None:
-    op.drop_index("idx_mov_cliente_evento_movimiento", table_name="movimiento_monetario_cliente_evento")
-    op.drop_table("movimiento_monetario_cliente_evento")
-    op.drop_column("movimiento_monetario_cliente", "motivo_anulacion")
-    op.drop_column("movimiento_monetario_cliente", "anulado_en")
-    op.drop_column("movimiento_monetario_cliente", "id_usuario_anulador")
-    op.drop_column("movimiento_monetario_cliente", "id_pago_compensatorio")
-    op.drop_column("movimiento_monetario_cliente", "id_devolucion")
+    raise RuntimeError(
+        "No se permite revertir esta migración: eliminaría el historial "
+        "append-only de operaciones monetarias de clientes."
+    )
