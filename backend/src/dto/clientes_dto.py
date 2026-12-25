@@ -1,4 +1,4 @@
-from sqlmodel import SQLModel
+from sqlmodel import SQLModel, Field
 from pydantic import field_validator, model_validator
 from typing import Optional, List
 from datetime import date, datetime
@@ -118,7 +118,7 @@ class ClienteBase(SQLModel):
     tipo_relacion: Optional[str] = None
     estado: Optional[str] = None
     fecha_registro: Optional[datetime] = None
-    plazo_pago_dias: Optional[int] = None
+    plazo_pago_dias: Optional[int] = Field(default=None, ge=1)
     valido: Optional[bool] = True
     campo: Optional[str] = None
     razon: Optional[str] = None
