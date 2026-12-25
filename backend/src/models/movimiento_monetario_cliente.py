@@ -62,6 +62,7 @@ class MovimientoMonetarioCliente(SQLModel, table=True):
             nullable=True,
         ),
     )
+    # ENTRADA: pago generado. SALIDA: pago original cuya devolución se registra.
     id_pago: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -69,6 +70,17 @@ class MovimientoMonetarioCliente(SQLModel, table=True):
             nullable=True,
         ),
     )
+    id_devolucion: Optional[int] = Field(
+        default=None,
+        sa_column=Column(ForeignKey("devolucion_pago.id_devolucion", ondelete="RESTRICT"), nullable=True),
+    )
+    id_pago_compensatorio: Optional[int] = Field(
+        default=None,
+        sa_column=Column(ForeignKey("pago.id_pago", ondelete="RESTRICT"), nullable=True),
+    )
+    id_usuario_anulador: Optional[int] = Field(default=None, foreign_key="usuarios.id_usuario")
+    anulado_en: Optional[datetime] = Field(default=None, sa_column=Column(DateTime(timezone=True), nullable=True))
+    motivo_anulacion: Optional[str] = Field(default=None, sa_column=Column(Text))
     tipo: str = Field(sa_column=Column(String(10), nullable=False))
     estado: str = Field(default="PENDIENTE", sa_column=Column(String(20), nullable=False))
     concepto: str = Field(sa_column=Column(Text, nullable=False))
