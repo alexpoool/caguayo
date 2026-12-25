@@ -49,7 +49,10 @@ export function EstadoCuentaServiciosPage() {
   const clienteId = Number(id);
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
-  const [fechaCorte, setFechaCorte] = useState(new Date().toISOString().slice(0, 10));
+  const [fechaCorte, setFechaCorte] = useState(() => {
+    const hoy = new Date();
+    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+  });
   const [monedaId, setMonedaId] = useState('');
   const [situacion, setSituacion] = useState('');
   const [tramo, setTramo] = useState('');
@@ -89,6 +92,12 @@ export function EstadoCuentaServiciosPage() {
       [],
       ['Documentos', 'Tipo', 'Emisión', 'Vencimiento', 'Importe vigente', 'Cobrado', 'Pendiente', 'Estado', 'Antigüedad'],
       ...data.documentos.map(x => [x.codigo_factura || x.codigo_prefactura || x.id_factura_servicio, x.tipo_documento, x.fecha_emision, x.fecha_vencimiento, x.importe_vigente, x.pagado, x.saldo_pendiente, x.estado_financiero, x.tramo_antiguedad]),
+      [],
+      ['Pagos', 'Fecha', 'Referencia', 'Estado', 'Importe', 'Moneda'],
+      ...data.pagos.map(p => [p.id_pago, p.fecha, p.referencia, p.estado, p.monto ?? p.importe, p.id_moneda]),
+      [],
+      ['Movimientos', 'Fecha efectiva', 'Tipo', 'Concepto', 'Importe', 'Moneda', 'Estado', 'Justificante', 'Origen', 'Destino'],
+      ...data.movimientos.map(m => [m.id_movimiento, m.fecha_efectiva, m.tipo, m.concepto, m.monto, m.id_moneda, m.estado, m.justificante, m.origen, m.destino]),
     ];
     const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -134,6 +143,12 @@ export function EstadoCuentaServiciosPage() {
     {estado.isLoading && <p role="status">Cargando estado de cuenta…</p>}
     {estado.isError && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-red-700">No se pudo cargar el estado de cuenta. Verifica tus permisos y los filtros.</p>}
     {data && <>
+      {data.resumen_por_moneda.some(x => n(x.saldo_vencido) > 0) && (
+        <div role="alert" className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+          <div><p className="font-semibold">El cliente tiene saldos vencidos.</p><p className="text-sm">Revisa los documentos vencidos y su antigüedad antes de realizar el seguimiento de cobro.</p></div>
+        </div>
+      )}
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Resumen financiero por moneda</h2>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
