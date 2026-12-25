@@ -1109,3 +1109,61 @@ async def test_prefactura_servicio_no_se_convierte_antes_de_concluir_trabajo(pag
         FacturaServicio.id_prefactura_origen == id_factura
     ))).scalar_one()
     assert count == 0
+
+@pytest.mark.asyncio
+async def test_listar_facturas_pendientes_incluye_servicio_con_saldo_correcto(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+
+    pendientes = await PagoService.listar_facturas_pendientes(
+        db, cliente_id, factura.id_moneda
+    )
+    fila = next(
+        item for item in pendientes
+        if item["id_factura_cobro"] == id_cobro
+    )
+    assert fila["tipo_origen"] == "FACTURA_SERVICIO"
+    assert fila["importe"] == Decimal("100.00")
+    assert fila["pagado"] == Decimal("0.00")
+    assert fila["saldo"] == Decimal("100.00")
+
+
+@pytest.mark.asyncio
+async def test_pago_rechaza_factura_servicio_anulada(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    factura.estado = "ANULADA"
+    db.add(factura)
+    await db.flush()
+
+    with pytest.raises(ValueError, match="emitidos y vigentes"):
+        await PagoService.create(
+            db, _payload_pago(id_cobro, cliente_id, factura.id_moneda), usuario
+        )
+
+
+@pytest.mark.asyncio
+async def test_factura_cobro_rechaza_origen_inconsistente_y_duplicado(pago_db):
+    from sqlalchemy.exc import IntegrityError
+
+    db, usuario, id_cobro, id_factura = pago_db
+
+    with pytest.raises(IntegrityError):
+        async with db.begin_nested():
+            db.add(FacturaCobro(
+                tipo_origen="FACTURA",
+                id_factura_servicio=id_factura,
+            ))
+            await db.flush()
+
+    with pytest.raises(IntegrityError):
+        async with db.begin_nested():
+            db.add(FacturaCobro(
+                tipo_origen="FACTURA_SERVICIO",
+                id_factura_servicio=id_factura,
+            ))
+            await db.flush()
