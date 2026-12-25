@@ -41,4 +41,13 @@ La migración registra los códigos, pero la asignación efectiva a grupos debe 
 La migración es aditiva: crea una entidad nueva e índices y registra permisos. No modifica pagos, distribuciones, facturas, saldos ni datos históricos. El downgrade está bloqueado para evitar borrar historial financiero.
 
 ## Estado de implementación
-Esta primera base de esquema no completa por sí sola el flujo de confirmación, la consulta unificada, las exportaciones ni la interfaz. Esos pasos requieren sus servicios, endpoints, controles de permisos y pruebas.
+
+La primera consulta de solo lectura está expuesta en:
+
+- `GET /api/v1/clientes/{id_cliente}/estado-cuenta/servicios`
+- Filtros: `fecha_desde`, `fecha_hasta`, `id_moneda` y `situacion` (`PENDIENTE`, `PARCIAL`, `PAGADA`).
+- Devuelve resumen por moneda, obligaciones documentales de servicios, pagos con sus distribuciones/devoluciones y movimientos monetarios asociados.
+- Las prefacturas convertidas se representan como una sola obligación financiera; la factura definitiva se muestra como documento vigente relacionado.
+- Los movimientos pendientes se muestran para seguimiento, pero no se suman a los importes cobrados ni reducen saldos.
+
+Esta entrega no implementa todavía la captura, confirmación, rechazo o anulación de movimientos; exportación/impresión; interfaz; ni vencimientos y antigüedad de saldos. Las facturas sin vencimiento configurado deben permanecer como `SIN_VENCIMIENTO`; no se asigna un plazo automático. La fecha de vencimiento y las condiciones de pago requieren un diseño de datos y una migración aditiva independiente.
