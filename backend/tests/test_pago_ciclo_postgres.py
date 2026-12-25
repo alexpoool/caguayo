@@ -330,3 +330,199 @@ async def test_pago_rechaza_reutilizar_referencia_normalizada(pago_db):
     )
     with pytest.raises(PagoReferenciaDuplicadaError, match="No se puede reutilizar"):
         await PagoService.create(db, segundo, usuario)
+
+
+async def _crear_cobro_servicio_adicional(
+    db, *, usuario_id, moneda_id, token, cliente_id=None
+):
+    """Crea una obligación de servicio aislada para probar restricciones entre facturas."""
+    hoy = date.today()
+    if cliente_id is None:
+        cliente_id = (await db.execute(text("""
+            INSERT INTO clientes
+                (nombre, nit, fecha_registro, codigo, tipo_relacion, estado)
+            VALUES (:nombre, :nit, :fecha, :codigo, 'CLIENTE', 'ACTIVO')
+            RETURNING id_cliente
+        """), {
+            "nombre": "Cliente adicional " + token[:8],
+            "nit": "X" + token[:18],
+            "fecha": hoy,
+            "codigo": "PYTEST-X-" + token[:25],
+        })).scalar_one()
+
+    proyecto_id = (await db.execute(text("""
+        INSERT INTO proyectos_servicio
+            (id_cliente, fecha_solicitud, material_asumido_x, aprobado)
+        VALUES (:cliente, :fecha, false, true)
+        RETURNING id_proyecto_servicio
+    """), {"cliente": cliente_id, "fecha": hoy})).scalar_one()
+
+    etapa_id = (await db.execute(text("""
+        INSERT INTO etapas
+            (id_proyecto_servicio, numero_etapa, nombre_etapa,
+             valor, id_moneda, pagada, trabajo_concluido)
+        VALUES (:proyecto, 1, 'Etapa adicional', 100.00,
+                :moneda, false, false)
+        RETURNING id_etapa
+    """), {"proyecto": proyecto_id, "moneda": moneda_id})).scalar_one()
+
+    factura_id = (await db.execute(text("""
+        INSERT INTO factura_servicio
+            (id_etapa, codigo_factura, id_moneda, fecha,
+             descripcion, cantidad, precio, id_usuario, monto,
+             estado, tipo, importe, pagado)
+        VALUES (:etapa, :codigo, :moneda, :fecha,
+                'Factura adicional para integración de pagos',
+                1.00, 100.00, :usuario, 100.00,
+                'APROBADA', 'FACTURA', 100.00, 0.00)
+        RETURNING id_factura_servicio
+    """), {
+        "etapa": etapa_id,
+        "codigo": "PYTEST-X-" + token[:25],
+        "moneda": moneda_id,
+        "fecha": hoy,
+        "usuario": usuario_id,
+    })).scalar_one()
+
+    cobro = FacturaCobro(
+        tipo_origen="FACTURA_SERVICIO",
+        id_factura_servicio=factura_id,
+    )
+    db.add(cobro)
+    await db.flush()
+    return cobro.id_factura_cobro, factura_id, cliente_id
+
+
+@pytest.mark.asyncio
+async def test_pago_rechaza_mezclar_clientes(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    otro_cobro, _, _ = await _crear_cobro_servicio_adicional(
+        db, usuario_id=usuario, moneda_id=factura.id_moneda,
+        token=uuid4().hex,
+    )
+    payload = _payload_pago(
+        id_cobro, cliente_id, factura.id_moneda, monto="2.00",
+        aplicaciones=[
+            {"id_factura_cobro": id_cobro, "monto_aplicado": "1.00"},
+            {"id_factura_cobro": otro_cobro, "monto_aplicado": "1.00"},
+        ],
+    )
+
+    with pytest.raises(ValueError, match="No se pueden mezclar clientes"):
+        await PagoService.create(db, payload, usuario)
+
+
+@pytest.mark.asyncio
+async def test_pago_rechaza_mezclar_monedas(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    token = uuid4().hex
+    otra_moneda = (await db.execute(text("""
+        INSERT INTO moneda (nombre, denominacion, simbolo)
+        VALUES (:nombre, 'Segunda moneda de prueba', 'P2')
+        RETURNING id_moneda
+    """), {"nombre": "pytest-m2-" + token[:30]})).scalar_one()
+    otro_cobro, _, _ = await _crear_cobro_servicio_adicional(
+        db, usuario_id=usuario, moneda_id=otra_moneda,
+        token=token, cliente_id=cliente_id,
+    )
+    payload = _payload_pago(
+        id_cobro, cliente_id, factura.id_moneda, monto="2.00",
+        aplicaciones=[
+            {"id_factura_cobro": id_cobro, "monto_aplicado": "1.00"},
+            {"id_factura_cobro": otro_cobro, "monto_aplicado": "1.00"},
+        ],
+    )
+
+    with pytest.raises(ValueError, match="No se pueden mezclar monedas"):
+        await PagoService.create(db, payload, usuario)
+
+
+@pytest.mark.asyncio
+async def test_varios_pagos_parciales_se_aplican_a_una_factura(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+
+    primero = await PagoService.create(
+        db, _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="25.00"),
+        usuario,
+    )
+    segundo = await PagoService.create(
+        db, _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="25.00"),
+        usuario,
+    )
+
+    await db.refresh(factura)
+    assert primero["id_pago"] != segundo["id_pago"]
+    assert factura.pagado == Decimal("50.00")
+    assert len((await db.execute(select(DistribucionPago).where(
+        DistribucionPago.id_factura_cobro == id_cobro
+    ))).scalars().all()) == 2
+    estado_cobro = await PagoService.get(db, primero["id_pago"])
+    assert estado_cobro["monto_sin_distribuir"] == Decimal("0.00")
+
+
+@pytest.mark.asyncio
+async def test_devolucion_rechaza_razon_vacia_o_solo_espacios():
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="razón de la devolución es obligatoria"):
+        DevolucionCreate(
+            fecha=date.today(), monto=Decimal("1.00"), razon="   ",
+            tipo="PARCIAL",
+            reversiones=[{"id_distribucion": 1, "monto_revertido": "1.00"}],
+        )
+
+
+@pytest.mark.asyncio
+async def test_anulacion_revierte_todas_las_distribuciones_del_pago(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    otro_cobro, otro_factura_id, _ = await _crear_cobro_servicio_adicional(
+        db, usuario_id=usuario, moneda_id=factura.id_moneda,
+        token=uuid4().hex, cliente_id=cliente_id,
+    )
+    pago = await PagoService.create(
+        db,
+        _payload_pago(
+            id_cobro, cliente_id, factura.id_moneda, monto="2.00",
+            aplicaciones=[
+                {"id_factura_cobro": id_cobro, "monto_aplicado": "1.00"},
+                {"id_factura_cobro": otro_cobro, "monto_aplicado": "1.00"},
+            ],
+        ),
+        usuario,
+    )
+    distribuciones = (await db.execute(select(DistribucionPago).where(
+        DistribucionPago.id_pago == pago["id_pago"]
+    ))).scalars().all()
+    assert len(distribuciones) == 2
+
+    devolucion = await PagoService.crear_devolucion(
+        db, pago["id_pago"],
+        DevolucionCreate(
+            fecha=date.today(), monto=Decimal("2.00"), razon="Anulación completa de prueba",
+            tipo="ANULACION",
+            reversiones=[{
+                "id_distribucion": d.id_distribucion,
+                "monto_revertido": d.monto_aplicado,
+            } for d in distribuciones],
+        ),
+        usuario,
+    )
+
+    await db.refresh(factura)
+    otra_factura = await db.get(FacturaServicio, otro_factura_id)
+    assert factura.pagado == Decimal("0.00")
+    assert otra_factura.pagado == Decimal("0.00")
+    assert len(devolucion["reversiones"]) == 2
+    assert (await db.get(Pago, pago["id_pago"])).estado == "ANULADO"
