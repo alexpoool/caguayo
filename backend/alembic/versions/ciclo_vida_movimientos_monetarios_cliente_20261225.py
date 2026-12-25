@@ -55,6 +55,14 @@ def upgrade() -> None:
         "movimiento_monetario_cliente_evento",
         ["id_movimiento", "creado_en"],
     )
+    op.execute("""
+        INSERT INTO movimiento_monetario_cliente_evento
+            (id_movimiento, evento, estado_anterior, estado_nuevo, motivo, id_usuario, creado_en)
+        SELECT id_movimiento, 'MIGRADO', estado, estado,
+               'Estado existente al habilitar el historial; no se reconstruyen eventos anteriores.',
+               id_usuario_creador, creado_en
+        FROM movimiento_monetario_cliente
+    """)
     op.execute(sa.text("""
         INSERT INTO funcionalidad (nombre)
         VALUES
