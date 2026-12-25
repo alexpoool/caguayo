@@ -53,6 +53,15 @@ class PagoService:
         ids_documentales = [factura.id_factura_servicio]
         if factura.id_prefactura_origen:
             ids_documentales.append(factura.id_prefactura_origen)
+        else:
+            # La prefactura y su factura definitiva comparten una obligación.
+            id_definitiva = (await db.execute(
+                select(FacturaServicio.id_factura_servicio).where(
+                    FacturaServicio.id_prefactura_origen == factura.id_factura_servicio
+                )
+            )).scalar_one_or_none()
+            if id_definitiva:
+                ids_documentales.append(id_definitiva)
         ultima = (await db.execute(select(AuditoriaDocumental).where(
             AuditoriaDocumental.entidad_tipo == "FACTURA_SERVICIO",
             AuditoriaDocumental.entidad_id.in_(ids_documentales),
