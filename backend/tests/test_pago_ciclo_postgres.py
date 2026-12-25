@@ -1001,3 +1001,111 @@ async def test_rectificacion_servicio_rechaza_motivo_clave_o_importe_invalidos(p
             await PagoService.rectificar_factura_servicio(
                 db, id_factura, importe, motivo, clave, usuario,
             )
+
+# ---------------------------------------------------------------------------
+# Ciclo documental de prefacturas de servicios con pagos previos.
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_prefactura_servicio_con_pago_se_convierte_sin_perder_saldo(pago_db):
+    from src.models.servicio import Etapa, ItemFacturaServicio
+    from src.services.servicio_service import FacturaServicioService
+    from src.services.errors import BusinessLogicError
+
+    db, usuario, id_cobro, id_factura = pago_db
+    prefactura = await db.get(FacturaServicio, id_factura)
+    cobro = await db.get(FacturaCobro, id_cobro)
+    assert prefactura is not None and cobro is not None
+
+    prefactura.tipo = "PREFACTURA"
+    prefactura.estado = "EMITIDA"
+    db.add(prefactura)
+    db.add(ItemFacturaServicio(
+        id_factura_servicio=id_factura,
+        concepto="Trabajo de prueba",
+        unidad_medida="servicio",
+        cantidad=Decimal("1.00"),
+        precio=Decimal("100.00"),
+        ajuste_porciento=Decimal("0.00"),
+        ajuste_valor=Decimal("0.00"),
+    ))
+    await db.flush()
+
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    pago = await PagoService.create(
+        db,
+        _payload_pago(id_cobro, cliente_id, prefactura.id_moneda, monto="25.00"),
+        usuario,
+    )
+    await db.refresh(prefactura)
+    assert prefactura.tipo == "PREFACTURA"
+    assert prefactura.pagado == Decimal("25.00")
+
+    etapa = await db.get(Etapa, prefactura.id_etapa)
+    etapa.trabajo_concluido = True
+    db.add(etapa)
+    await db.flush()
+
+    definitiva = await FacturaServicioService.aprobar_prefactura(
+        db, id_factura, denominacion="PY", id_usuario=usuario,
+    )
+    assert definitiva.tipo == "FACTURA"
+    assert definitiva.id_prefactura_origen == id_factura
+    assert definitiva.pagado == Decimal("25.00")
+
+    await db.refresh(prefactura)
+    assert prefactura.tipo == "PREFACTURA"
+    assert prefactura.estado == "CONVERTIDA"
+    assert prefactura.pagado == Decimal("25.00")
+    assert (await db.get(Pago, pago["id_pago"])).estado == "APLICADO"
+
+    cobros = (await db.execute(select(FacturaCobro).where(
+        FacturaCobro.id_factura_servicio == id_factura
+    ))).scalars().all()
+    assert len(cobros) == 1
+
+    with pytest.raises(BusinessLogicError, match="ya fue convertida"):
+        await FacturaServicioService.aprobar_prefactura(
+            db, id_factura, denominacion="PY", id_usuario=usuario,
+        )
+
+
+@pytest.mark.asyncio
+async def test_prefactura_servicio_no_se_convierte_antes_de_concluir_trabajo(pago_db):
+    from src.models.servicio import Etapa, ItemFacturaServicio
+    from src.services.servicio_service import FacturaServicioService
+    from src.core.errors import BusinessLogicError
+
+    db, usuario, _, id_factura = pago_db
+    prefactura = await db.get(FacturaServicio, id_factura)
+    prefactura.tipo = "PREFACTURA"
+    prefactura.estado = "EMITIDA"
+    db.add(prefactura)
+    db.add(ItemFacturaServicio(
+        id_factura_servicio=id_factura,
+        concepto="Trabajo pendiente",
+        unidad_medida="servicio",
+        cantidad=Decimal("1.00"),
+        precio=Decimal("100.00"),
+        ajuste_porciento=Decimal("0.00"),
+        ajuste_valor=Decimal("0.00"),
+    ))
+    await db.flush()
+
+    etapa = await db.get(Etapa, prefactura.id_etapa)
+    etapa.trabajo_concluido = False
+    db.add(etapa)
+    await db.flush()
+
+    with pytest.raises(BusinessLogicError, match="trabajo de la etapa"):
+        await FacturaServicioService.aprobar_prefactura(
+            db, id_factura, denominacion="PY", id_usuario=usuario,
+        )
+
+    await db.refresh(prefactura)
+    assert prefactura.tipo == "PREFACTURA"
+    assert prefactura.estado == "EMITIDA"
+    count = (await db.execute(select(func.count()).select_from(FacturaServicio).where(
+        FacturaServicio.id_prefactura_origen == id_factura
+    ))).scalar_one()
+    assert count == 0
