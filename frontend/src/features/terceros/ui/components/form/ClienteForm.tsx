@@ -117,6 +117,7 @@ export const ClienteForm: React.FC<ClienteFormProps> = ({
     web: editingCliente?.web || "",
     codigo_postal: editingCliente?.codigo_postal || "",
     estado: editingCliente?.estado || "ACTIVO",
+    plazo_pago_dias: editingCliente?.plazo_pago_dias ?? "",
     id_provincia: editingCliente?.id_provincia || undefined,
     id_municipio: editingCliente?.id_municipio || undefined,
   });
@@ -235,6 +236,7 @@ export const ClienteForm: React.FC<ClienteFormProps> = ({
         web: editingCliente.web || "",
         codigo_postal: editingCliente.codigo_postal || "",
         estado: editingCliente.estado || "ACTIVO",
+        plazo_pago_dias: editingCliente.plazo_pago_dias ?? "",
         id_provincia: editingCliente.id_provincia || undefined,
         id_municipio: editingCliente.id_municipio || undefined,
       });
@@ -459,6 +461,7 @@ export const ClienteForm: React.FC<ClienteFormProps> = ({
     delete formDataSinFecha.fecha_registro;
     const payload: any = {
       ...formDataSinFecha,
+      plazo_pago_dias: formData.plazo_pago_dias === "" || formData.plazo_pago_dias == null ? null : Number(formData.plazo_pago_dias),
       cliente_natural: tipoPersona === "NATURAL" ? datosNatural : undefined,
       cliente_juridica: tipoPersona === "JURIDICA" ? datosJuridica : undefined,
       cliente_tcp: tipoPersona === "TCP" ? datosTCP : undefined,
@@ -758,6 +761,20 @@ export const ClienteForm: React.FC<ClienteFormProps> = ({
                 maxLength={20}
               />
             </div>
+            {!isProveedorView && (
+              <div>
+                <Label>Plazo de pago predeterminado (días)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={formData.plazo_pago_dias ?? ""}
+                  onChange={(e) => setFormData({ ...formData, plazo_pago_dias: e.target.value })}
+                  placeholder="Vacío = sin vencimiento automático"
+                />
+                <p className="mt-1 text-xs text-gray-500">Se aplica a nuevas facturas de servicios. No modifica facturas ya emitidas.</p>
+              </div>
+            )}
             {editingCliente && (
               <div>
                 <Label>Estado</Label>
