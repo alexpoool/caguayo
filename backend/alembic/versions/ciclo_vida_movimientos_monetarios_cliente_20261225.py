@@ -67,11 +67,13 @@ def upgrade() -> None:
 
     op.execute("""
         CREATE OR REPLACE FUNCTION impedir_mutacion_historial_movimiento_cliente()
-        RETURNS trigger AS $
+        RETURNS trigger
+        LANGUAGE plpgsql
+        AS $function$
         BEGIN
             RAISE EXCEPTION 'El historial de movimientos monetarios es append-only.';
         END;
-        $ LANGUAGE plpgsql
+        $function$
     """)
     op.execute("""
         CREATE TRIGGER trg_historial_movimiento_cliente_append_only
