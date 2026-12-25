@@ -22,7 +22,7 @@ const respuesta = {
   filtros: {},
   resumen_por_moneda: [{
     id_moneda: 1, moneda: 'CUP', simbolo_moneda: '$',
-    total_facturado: '150.00', total_pagado: '50.00',
+    total_facturado: '150.00', total_rectificado: '0.00', total_pagado: '50.00',
     saldo_pendiente: '100.00', saldo_vencido: '100.00',
     antiguedad: { TRAMO_1: '0.00', TRAMO_2: '100.00', TRAMO_3: '0.00', MAS_3: '0.00' },
   }],
@@ -39,7 +39,7 @@ const respuesta = {
   movimientos: [{
     id_movimiento: 4, fecha_efectiva: '2026-10-06', tipo: 'ENTRADA',
     concepto: 'Ajuste justificado', monto: '10.00', id_moneda: 1,
-    estado: 'PENDIENTE', justificante: 'DOC-4', origen: 'Cliente', destino: 'Cuenta',
+    estado: 'PENDIENTE', justificante: 'DOC-4', origen: 'Cliente', destino: 'Cuenta', dias_pendiente: 35, id_usuario_creador: 7,
   }],
   nota: 'Los movimientos pendientes no reducen el saldo.',
 };
@@ -79,6 +79,8 @@ describe('EstadoCuentaServiciosPage', () => {
     expect(screen.getByText('31 días')).toBeInTheDocument();
     expect(screen.getByText((_, element) => element?.tagName === 'SUMMARY' && element.textContent?.includes('REF-8') === true)).toBeInTheDocument();
     expect(screen.getByText('Ajuste justificado')).toBeInTheDocument();
+    expect(screen.getByText('Pendiente desde hace 35 días')).toBeInTheDocument();
+    expect(screen.getByText('Usuario creador')).toBeInTheDocument();
     expect(screen.getByText('Los movimientos pendientes no reducen el saldo.')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('El cliente tiene saldos vencidos.');
   });
@@ -92,6 +94,7 @@ describe('EstadoCuentaServiciosPage', () => {
     fireEvent.change(screen.getByLabelText('Moneda'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Situación financiera'), { target: { value: 'PARCIAL' } });
     fireEvent.change(screen.getByLabelText('Antigüedad'), { target: { value: 'TRAMO_2' } });
+    fireEvent.change(screen.getByLabelText('Tipo de movimiento'), { target: { value: 'SALIDA' } });
 
     await waitFor(() => {
       expect(api.consultar).toHaveBeenLastCalledWith(12, expect.objectContaining({
@@ -100,6 +103,7 @@ describe('EstadoCuentaServiciosPage', () => {
         id_moneda: 1,
         situacion: 'PARCIAL',
         tramo_antiguedad: 'TRAMO_2',
+        tipo_movimiento: 'SALIDA',
       }));
     });
   });
