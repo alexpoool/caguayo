@@ -5,9 +5,11 @@ from sqlalchemy import text
 from sqlmodel.ext.asyncio.session import AsyncSession
 from src.database.connection import get_session
 from src.dto.pago_dto import PagoCreate, PagoFacturaCreate, DevolucionCreate, EntregaDevolucionCreate
-from src.models.movimiento_monetario_cliente import MovimientoMonetarioCliente
+from src.dto.movimiento_monetario_cliente_dto import MovimientoMonetarioClienteCreate, MovimientoMotivoInput
+from src.models.movimiento_monetario_cliente import MovimientoMonetarioCliente, MovimientoMonetarioClienteEvento
 from sqlmodel import select
 from src.services.pago_service import PagoService, IdempotencyConflictError, PagoReferenciaDuplicadaError
+from src.services.movimiento_monetario_cliente_service import MovimientoMonetarioClienteService
 from src.services.auth_service import get_current_user
 from src.dto.auth_dto import UsuarioInfo
 from fastapi import Header
@@ -80,6 +82,80 @@ async def listar_pagos(id_cliente: Optional[int] = None, authorization: Optional
     user = await _usuario_actual(authorization, db)
     await _exigir_funcionalidad(db, user, "pagos_consultar")
     return await PagoService.list(db, id_cliente)
+
+
+@router.post("/movimientos-cliente", status_code=201)
+async def crear_movimiento_cliente(data: MovimientoMonetarioClienteCreate, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "clientes.movimientos.registrar")
+    try:
+        return await MovimientoMonetarioClienteService.crear(db, data, user.id_usuario)
+    except ValueError as error:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(error))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Conflicto al registrar el movimiento monetario.")
+
+
+@router.post("/movimientos-cliente/{id_movimiento}/confirmar")
+async def confirmar_movimiento_cliente(id_movimiento: int, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "clientes.movimientos.confirmar")
+    try:
+        return await MovimientoMonetarioClienteService.confirmar(db, id_movimiento, user.id_usuario)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+    except ValueError as error:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=str(error))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Conflicto al confirmar el movimiento monetario.")
+
+
+@router.post("/movimientos-cliente/{id_movimiento}/rechazar")
+async def rechazar_movimiento_cliente(id_movimiento: int, data: MovimientoMotivoInput, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "clientes.movimientos.rechazar")
+    try:
+        return await MovimientoMonetarioClienteService.rechazar(db, id_movimiento, data.motivo, user.id_usuario)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+    except ValueError as error:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=str(error))
+
+
+@router.post("/movimientos-cliente/{id_movimiento}/anular")
+async def anular_movimiento_cliente(id_movimiento: int, data: MovimientoMotivoInput, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "clientes.movimientos.anular")
+    try:
+        return await MovimientoMonetarioClienteService.anular(db, id_movimiento, data.motivo, user.id_usuario)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+    except ValueError as error:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=str(error))
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Conflicto al anular el movimiento monetario.")
+
+
+@router.get("/movimientos-cliente/{id_movimiento}/historial")
+async def historial_movimiento_cliente(id_movimiento: int, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
+    user = await _usuario_actual(authorization, db)
+    await _exigir_funcionalidad(db, user, "clientes.movimientos.ver")
+    movimiento = await db.get(MovimientoMonetarioCliente, id_movimiento)
+    if not movimiento:
+        raise HTTPException(status_code=404, detail="Movimiento monetario no encontrado.")
+    result = await db.execute(
+        select(MovimientoMonetarioClienteEvento)
+        .where(MovimientoMonetarioClienteEvento.id_movimiento == id_movimiento)
+        .order_by(MovimientoMonetarioClienteEvento.creado_en, MovimientoMonetarioClienteEvento.id_evento)
+    )
+    return result.scalars().all()
 
 
 @router.get("/movimientos-cliente")
