@@ -75,6 +75,7 @@ class EstadoCuentaServiciosService:
         filas = (await db.execute(stmt)).all()
         documentos = []
         resumen = {}
+        pagos_unicos = {}
 
         for factura, etapa, proyecto in filas:
             cobro = (
@@ -91,6 +92,12 @@ class EstadoCuentaServiciosService:
                 if cobro
                 else Decimal("0.00")
             )
+            if cobro:
+                pagos_documento = await PagoService.listar_pagos_factura(
+                    db, "FACTURA_SERVICIO", factura.id_factura_servicio
+                )
+                for pago in pagos_documento:
+                    pagos_unicos[pago["id_pago"]] = pago
             saldo = importe - pagado
             estado_financiero = (
                 "PAGADA" if saldo <= 0
@@ -208,6 +215,10 @@ class EstadoCuentaServiciosService:
             },
             "resumen_por_moneda": list(resumen.values()),
             "documentos": documentos,
+            "pagos": sorted(
+                pagos_unicos.values(),
+                key=lambda pago: (pago["fecha"], pago["id_pago"]),
+            ),
             "movimientos": [
                 {
                     "id_movimiento": m.id_movimiento,
