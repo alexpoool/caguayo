@@ -680,3 +680,195 @@ async def test_entrega_devolucion_rechaza_superar_saldo_pendiente(pago_db):
     assert len(detalle) == 1
     assert detalle[0]["monto_entregado"] == Decimal("0.00")
     assert detalle[0]["saldo_pendiente"] == Decimal("2.00")
+
+# ---------------------------------------------------------------------------
+# Cobertura adicional: validaciones de DTO, reversiones y entregas acumuladas.
+# ---------------------------------------------------------------------------
+
+def test_pago_dto_rechaza_importes_no_positivos():
+    from pydantic import ValidationError
+
+    base = {
+        "id_cliente": 1,
+        "id_moneda": 1,
+        "fecha": date.today(),
+        "referencia": "REF-DTO-" + uuid4().hex,
+        "clave_idempotencia": uuid4().hex,
+        "aplicaciones": [{"id_factura_cobro": 1, "monto_aplicado": "1.00"}],
+    }
+    for importe in ("0.00", "-0.01"):
+        with pytest.raises(ValidationError):
+            PagoCreate(**base, monto=Decimal(importe))
+
+
+def test_pago_dto_rechaza_referencias_y_claves_vacias():
+    from pydantic import ValidationError
+
+    base = {
+        "id_cliente": 1,
+        "id_moneda": 1,
+        "fecha": date.today(),
+        "monto": Decimal("1.00"),
+        "aplicaciones": [{"id_factura_cobro": 1, "monto_aplicado": "1.00"}],
+    }
+    with pytest.raises(ValidationError):
+        PagoCreate(**base, referencia="   ", clave_idempotencia="clave")
+    with pytest.raises(ValidationError):
+        PagoCreate(**base, referencia="referencia", clave_idempotencia="   ")
+
+
+def test_devolucion_dto_rechaza_tipo_no_admitido_e_importe_no_positivo():
+    from pydantic import ValidationError
+
+    reversiones = [{"id_distribucion": 1, "monto_revertido": "1.00"}]
+    with pytest.raises(ValidationError):
+        DevolucionCreate(
+            fecha=date.today(), monto=Decimal("1.00"), razon="Prueba",
+            tipo="TOTAL", reversiones=reversiones,
+        )
+    for importe in ("0.00", "-0.01"):
+        with pytest.raises(ValidationError):
+            DevolucionCreate(
+                fecha=date.today(), monto=Decimal(importe), razon="Prueba",
+                tipo="PARCIAL", reversiones=reversiones,
+            )
+
+
+@pytest.mark.asyncio
+async def test_devolucion_rechaza_revertir_mas_de_lo_aplicado(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    pago = await PagoService.create(
+        db, _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="2.00"), usuario
+    )
+    distribucion = (await db.execute(select(DistribucionPago).where(
+        DistribucionPago.id_pago == pago["id_pago"]
+    ))).scalar_one()
+
+    with pytest.raises(ValueError, match="supera el importe aún aplicado"):
+        await PagoService.crear_devolucion(
+            db, pago["id_pago"],
+            DevolucionCreate(
+                fecha=date.today(), monto=Decimal("2.01"), razon="Reversión excesiva",
+                tipo="PARCIAL",
+                reversiones=[{
+                    "id_distribucion": distribucion.id_distribucion,
+                    "monto_revertido": Decimal("2.01"),
+                }],
+            ),
+            usuario,
+        )
+
+    await db.refresh(factura)
+    assert factura.pagado == Decimal("2.00")
+    assert (await PagoService.get(db, pago["id_pago"]))["estado"] == "APLICADO"
+
+
+@pytest.mark.asyncio
+async def test_devolucion_rechaza_distribucion_de_otro_pago(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    primero = await PagoService.create(
+        db, _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="2.00"), usuario
+    )
+    segundo = await PagoService.create(
+        db, _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="3.00"), usuario
+    )
+    distribucion_ajena = (await db.execute(select(DistribucionPago).where(
+        DistribucionPago.id_pago == segundo["id_pago"]
+    ))).scalar_one()
+
+    with pytest.raises(ValueError, match="deben pertenecer al pago indicado"):
+        await PagoService.crear_devolucion(
+            db, primero["id_pago"],
+            DevolucionCreate(
+                fecha=date.today(), monto=Decimal("1.00"), razon="Distribución ajena",
+                tipo="PARCIAL",
+                reversiones=[{
+                    "id_distribucion": distribucion_ajena.id_distribucion,
+                    "monto_revertido": Decimal("1.00"),
+                }],
+            ),
+            usuario,
+        )
+
+    await db.refresh(factura)
+    assert factura.pagado == Decimal("5.00")
+
+
+@pytest.mark.asyncio
+async def test_anulacion_repetida_se_rechaza_sin_nueva_devolucion(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    pago = await PagoService.create(
+        db, _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="2.00"), usuario
+    )
+    distribucion = (await db.execute(select(DistribucionPago).where(
+        DistribucionPago.id_pago == pago["id_pago"]
+    ))).scalar_one()
+    solicitud = DevolucionCreate(
+        fecha=date.today(), monto=Decimal("2.00"), razon="Anulación de prueba",
+        tipo="ANULACION",
+        reversiones=[{
+            "id_distribucion": distribucion.id_distribucion,
+            "monto_revertido": Decimal("2.00"),
+        }],
+    )
+    await PagoService.crear_devolucion(db, pago["id_pago"], solicitud, usuario)
+
+    with pytest.raises(ValueError, match="supera el importe todavía no devuelto|ya fue anulado"):
+        await PagoService.crear_devolucion(db, pago["id_pago"], solicitud, usuario)
+
+    devoluciones = await PagoService.listar_devoluciones(db, pago["id_pago"])
+    assert len(devoluciones) == 1
+    assert (await PagoService.get(db, pago["id_pago"]))["estado"] == "ANULADO"
+
+
+@pytest.mark.asyncio
+async def test_entregas_parciales_completan_devolucion_sin_excederla(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    pago = await PagoService.create(
+        db, _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="5.00"), usuario
+    )
+    distribucion = (await db.execute(select(DistribucionPago).where(
+        DistribucionPago.id_pago == pago["id_pago"]
+    ))).scalar_one()
+    devolucion = await PagoService.crear_devolucion(
+        db, pago["id_pago"],
+        DevolucionCreate(
+            fecha=date.today(), monto=Decimal("3.00"), razon="Devolución por partes",
+            tipo="PARCIAL",
+            reversiones=[{
+                "id_distribucion": distribucion.id_distribucion,
+                "monto_revertido": Decimal("3.00"),
+            }],
+        ),
+        usuario,
+    )
+
+    parcial = await PagoService.registrar_entrega_devolucion(
+        db, devolucion["id_devolucion"],
+        EntregaDevolucionCreate(fecha=date.today(), monto=Decimal("1.00")),
+        usuario,
+    )
+    assert parcial["estado"] == "PARCIALMENTE_EJECUTADA"
+    assert parcial["monto_entregado"] == Decimal("1.00")
+    assert parcial["saldo_pendiente"] == Decimal("2.00")
+
+    completa = await PagoService.registrar_entrega_devolucion(
+        db, devolucion["id_devolucion"],
+        EntregaDevolucionCreate(fecha=date.today(), monto=Decimal("2.00")),
+        usuario,
+    )
+    assert completa["estado"] == "EJECUTADA"
+    assert completa["monto_entregado"] == Decimal("3.00")
+    assert completa["saldo_pendiente"] == Decimal("0.00")
