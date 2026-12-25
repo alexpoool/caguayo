@@ -193,6 +193,10 @@ class FacturaServicio(SQLModel, table=True):
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     fecha: Optional[date] = None
     descripcion: Optional[str] = None
+    # Columnas heredadas que siguen siendo NOT NULL en factura_servicio.
+    # Se conservan para que la conversión documental replique la cabecera.
+    cantidad: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
+    precio: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     importe: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     pagado: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=38)
     observaciones: Optional[str] = None
