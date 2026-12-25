@@ -27,7 +27,7 @@ class MovimientoMonetarioClienteService:
         if data.tipo == "ENTRADA":
             if not data.id_factura_servicio or data.id_pago:
                 raise ValueError("Una entrada debe identificar una factura de servicio y no un pago de origen.")
-            documento = await db.get(__import__("src.models.servicio", fromlist=["FacturaServicio"]).FacturaServicio, data.id_factura_servicio)
+            documento = await db.get(FacturaServicio, data.id_factura_servicio)
             if not documento:
                 raise ValueError("La factura de servicio indicada no existe.")
         else:
@@ -47,7 +47,7 @@ class MovimientoMonetarioClienteService:
                 and existente.tipo == data.tipo
                 and existente.id_factura_servicio == data.id_factura_servicio
                 and existente.id_pago == data.id_pago
-                and _money(existente.monto) == _money(data.monto)
+                and _money(existente.monto) == _money(data.monto)\n                and existente.id_usuario_creador == id_usuario
             )
             if not misma:
                 raise ValueError("La clave de idempotencia ya pertenece a otro movimiento.")
