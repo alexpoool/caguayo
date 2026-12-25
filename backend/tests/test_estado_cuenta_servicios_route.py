@@ -84,6 +84,7 @@ async def test_estado_cuenta_consulta_con_permiso_y_transmite_filtros(monkeypatc
         dias_tramo_1=15,
         dias_tramo_2=45,
         dias_tramo_3=90,
+        tipo_movimiento="SALIDA",
         authorization="Bearer valido",
         db=db,
     )
@@ -95,6 +96,7 @@ async def test_estado_cuenta_consulta_con_permiso_y_transmite_filtros(monkeypatc
         "id_moneda": 2, "situacion": "PARCIAL", "tramo_antiguedad": "TRAMO_2",
         "fecha_corte": date(2026, 12, 25),
         "dias_tramo_1": 15, "dias_tramo_2": 45, "dias_tramo_3": 90,
+        "tipo_movimiento": "SALIDA",
     }
     assert resultado == {"cliente": {"id_cliente": 12}, "documentos": []}
 
