@@ -183,6 +183,13 @@ class MovimientoMonetarioClienteService:
             )).scalar_one_or_none()
             if not pago_origen or pago_origen.id_cliente != movimiento.id_cliente or pago_origen.id_moneda != movimiento.id_moneda:
                 raise ValueError("El pago original no corresponde al cliente y moneda del movimiento.")
+            origenes = (await db.execute(
+                select(FacturaCobro.tipo_origen)
+                .join(DistribucionPago, DistribucionPago.id_factura_cobro == FacturaCobro.id_factura_cobro)
+                .where(DistribucionPago.id_pago == pago_origen.id_pago)
+            )).scalars().all()
+            if not origenes or any(tipo != "FACTURA_SERVICIO" for tipo in origenes):
+                raise ValueError("La salida solo puede revertir pagos aplicados exclusivamente a facturas de servicios.")
             restante = _money(movimiento.monto)
             reversiones = []
             for dist, disponible in await MovimientoMonetarioClienteService._distribuciones_disponibles(db, pago_origen.id_pago):
