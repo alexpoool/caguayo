@@ -22,6 +22,7 @@ from src.models.pago import (
 )
 from src.dto.pago_dto import PagoCreate, DevolucionCreate, EntregaDevolucionCreate
 from src.services.pago_service import PagoService
+from src.models.servicio import FacturaServicio
 
 
 @pytest_asyncio.fixture
@@ -136,9 +137,7 @@ async def pago_db():
 async def test_pago_distribucion_anulacion_y_entrega_postgres(pago_db):
     db, usuario, id_cobro, id_factura = pago_db
     cobro = await db.get(FacturaCobro, id_cobro)
-    factura = await db.get(__import__(
-        "src.models.servicio", fromlist=["FacturaServicio"]
-    ).FacturaServicio, id_factura)
+    factura = await db.get(FacturaServicio, id_factura)
     assert cobro is not None
     assert factura is not None
 
