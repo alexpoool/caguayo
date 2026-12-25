@@ -211,3 +211,121 @@ async def test_pago_distribucion_anulacion_y_entrega_postgres(pago_db):
         EntregaDevolucion.id_devolucion == id_devolucion
     ))).scalar_one()
     assert registro_entrega.monto == monto
+
+
+def _payload_pago(cobro_id, cliente_id, moneda_id, *, monto="1.00",
+                  referencia=None, clave=None, aplicaciones=None):
+    token = uuid4().hex
+    valor = Decimal(monto)
+    return PagoCreate(
+        id_cliente=cliente_id,
+        id_moneda=moneda_id,
+        fecha=date.today(),
+        monto=valor,
+        referencia=referencia or "TEST-" + token,
+        clave_idempotencia=clave or token,
+        aplicaciones=aplicaciones or [{
+            "id_factura_cobro": cobro_id,
+            "monto_aplicado": valor,
+        }],
+    )
+
+
+@pytest.mark.asyncio
+async def test_pago_rechaza_distribucion_menor_que_el_importe(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    payload = _payload_pago(
+        id_cobro, cliente_id, factura.id_moneda,
+        monto="2.00",
+        aplicaciones=[{"id_factura_cobro": id_cobro, "monto_aplicado": "1.00"}],
+    )
+
+    with pytest.raises(ValueError, match="suma distribuida debe coincidir"):
+        await PagoService.create(db, payload, usuario)
+
+
+@pytest.mark.asyncio
+async def test_pago_rechaza_importe_superior_al_saldo(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    payload = _payload_pago(
+        id_cobro, cliente_id, factura.id_moneda,
+        monto="100.01",
+    )
+
+    with pytest.raises(ValueError, match="excede el saldo pendiente"):
+        await PagoService.create(db, payload, usuario)
+
+
+@pytest.mark.asyncio
+async def test_pago_rechaza_factura_repetida_en_distribucion(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    payload = _payload_pago(
+        id_cobro, cliente_id, factura.id_moneda,
+        monto="2.00",
+        aplicaciones=[
+            {"id_factura_cobro": id_cobro, "monto_aplicado": "1.00"},
+            {"id_factura_cobro": id_cobro, "monto_aplicado": "1.00"},
+        ],
+    )
+
+    with pytest.raises(ValueError, match="no puede repetirse"):
+        await PagoService.create(db, payload, usuario)
+
+
+@pytest.mark.asyncio
+async def test_pago_rechaza_reutilizar_clave_idempotencia_con_otros_datos(pago_db):
+    from src.services.pago_service import IdempotencyConflictError
+
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    payload = _payload_pago(
+        id_cobro, cliente_id, factura.id_moneda,
+        monto="1.00", referencia="IDEMPOTENCIA-" + uuid4().hex,
+    )
+    primero = await PagoService.create(db, payload, usuario)
+    alterado = payload.model_copy(update={
+        "monto": Decimal("2.00"),
+        "aplicaciones": [{
+            "id_factura_cobro": id_cobro,
+            "monto_aplicado": Decimal("2.00"),
+        }],
+    })
+
+    with pytest.raises(IdempotencyConflictError, match="datos diferentes"):
+        await PagoService.create(db, alterado, usuario)
+
+    assert (await PagoService.get(db, primero["id_pago"]))["monto"] == Decimal("1.00")
+
+
+@pytest.mark.asyncio
+async def test_pago_rechaza_reutilizar_referencia_normalizada(pago_db):
+    from src.services.pago_service import PagoReferenciaDuplicadaError
+
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+    referencia = "REF-" + uuid4().hex
+    primero = _payload_pago(
+        id_cobro, cliente_id, factura.id_moneda,
+        referencia=referencia,
+    )
+    await PagoService.create(db, primero, usuario)
+
+    segundo = _payload_pago(
+        id_cobro, cliente_id, factura.id_moneda,
+        referencia="  " + referencia.lower() + "  ",
+    )
+    with pytest.raises(PagoReferenciaDuplicadaError, match="No se puede reutilizar"):
+        await PagoService.create(db, segundo, usuario)
