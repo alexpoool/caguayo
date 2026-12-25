@@ -48,12 +48,14 @@ class PagoService:
 
     @staticmethod
     async def _importe_servicio(db: AsyncSession, factura: FacturaServicio):
-        # La obligación financiera pertenece al documento original (prefactura
-        # cuando existe); la factura definitiva es únicamente su continuación documental.
-        id_obligacion = factura.id_prefactura_origen or factura.id_factura_servicio
+        # Las rectificaciones de cualquiera de los dos documentos forman una
+        # sola secuencia documental; ambos pertenecen a la misma obligación.
+        ids_documentales = [factura.id_factura_servicio]
+        if factura.id_prefactura_origen:
+            ids_documentales.append(factura.id_prefactura_origen)
         ultima = (await db.execute(select(AuditoriaDocumental).where(
             AuditoriaDocumental.entidad_tipo == "FACTURA_SERVICIO",
-            AuditoriaDocumental.entidad_id == id_obligacion,
+            AuditoriaDocumental.entidad_id.in_(ids_documentales),
             AuditoriaDocumental.evento == "RECTIFICACION",
         ).order_by(AuditoriaDocumental.id_auditoria.desc()).limit(1))).scalar_one_or_none()
         return _money(ultima.valores_nuevos["importe_rectificado"] if ultima else factura.importe)
