@@ -1,0 +1,237 @@
+"""Consulta unificada de la cuenta corriente de servicios de un cliente.
+
+Es una proyección de las entidades económicas/documentales existentes; no crea
+ni modifica pagos, distribuciones, facturas o movimientos.
+"""
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.models.cliente import Cliente
+from src.models.facturacion_documental import AuditoriaDocumental
+from src.models.moneda import Moneda
+from src.models.movimiento_monetario_cliente import MovimientoMonetarioCliente
+from src.models.pago import FacturaCobro
+from src.models.servicio import (
+    Certificacion,
+    Etapa,
+    FacturaServicio,
+    ProyectoServicio,
+)
+from src.services.pago_service import PagoService
+
+
+class EstadoCuentaServiciosService:
+    @staticmethod
+    async def consultar(
+        db: AsyncSession,
+        id_cliente: int,
+        fecha_desde: date | None = None,
+        fecha_hasta: date | None = None,
+        id_moneda: int | None = None,
+        situacion: str | None = None,
+    ) -> dict:
+        if fecha_desde and fecha_hasta and fecha_desde > fecha_hasta:
+            raise ValueError("La fecha inicial no puede ser posterior a la fecha final.")
+
+        cliente = await db.get(Cliente, id_cliente)
+        if not cliente:
+            raise LookupError("Cliente no encontrado.")
+
+        stmt = (
+            select(FacturaServicio, Etapa, ProyectoServicio)
+            .outerjoin(
+                Certificacion,
+                FacturaServicio.id_certificacion == Certificacion.id_certificacion,
+            )
+            .join(
+                Etapa,
+                Etapa.id_etapa
+                == func.coalesce(FacturaServicio.id_etapa, Certificacion.id_etapa),
+            )
+            .join(
+                ProyectoServicio,
+                Etapa.id_proyecto_servicio == ProyectoServicio.id_proyecto_servicio,
+            )
+            .where(
+                ProyectoServicio.id_cliente == id_cliente,
+                FacturaServicio.id_prefactura_origen.is_(None),
+                FacturaServicio.tipo.in_([ "FACTURA", "PREFACTURA" ]),
+                FacturaServicio.estado.in_(
+                    ["APROBADA", "EMITIDA", "CONVERTIDA", "PENDIENTE"]
+                ),
+            )
+            .order_by(FacturaServicio.fecha, FacturaServicio.id_factura_servicio)
+        )
+        if fecha_desde:
+            stmt = stmt.where(FacturaServicio.fecha >= fecha_desde)
+        if fecha_hasta:
+            stmt = stmt.where(FacturaServicio.fecha <= fecha_hasta)
+        if id_moneda:
+            stmt = stmt.where(FacturaServicio.id_moneda == id_moneda)
+
+        filas = (await db.execute(stmt)).all()
+        documentos = []
+        resumen = {}
+
+        for factura, etapa, proyecto in filas:
+            cobro = (
+                await db.execute(
+                    select(FacturaCobro).where(
+                        FacturaCobro.id_factura_servicio == factura.id_factura_servicio
+                    )
+                )
+            ).scalar_one_or_none()
+
+            importe = await PagoService._importe_servicio(db, factura)
+            pagado = (
+                await PagoService._pagado_cobro(db, cobro.id_factura_cobro)
+                if cobro
+                else Decimal("0.00")
+            )
+            saldo = importe - pagado
+            estado_financiero = (
+                "PAGADA" if saldo <= 0
+                else "PARCIAL" if pagado > 0
+                else "PENDIENTE"
+            )
+            if situacion and estado_financiero != situacion.upper():
+                continue
+
+            moneda = await db.get(Moneda, factura.id_moneda) if factura.id_moneda else None
+            definitiva = (
+                await db.execute(
+                    select(FacturaServicio).where(
+                        FacturaServicio.id_prefactura_origen
+                        == factura.id_factura_servicio
+                    )
+                )
+            ).scalar_one_or_none()
+
+            rectificacion = (
+                await db.execute(
+                    select(AuditoriaDocumental)
+                    .where(
+                        AuditoriaDocumental.entidad_tipo == "FACTURA_SERVICIO",
+                        AuditoriaDocumental.entidad_id.in_(
+                            [x for x in (
+                                factura.id_factura_servicio,
+                                definitiva.id_factura_servicio if definitiva else None,
+                            ) if x is not None]
+                        ),
+                        AuditoriaDocumental.evento == "RECTIFICACION",
+                    )
+                    .order_by(AuditoriaDocumental.id_auditoria.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+
+            documentos.append({
+                "id_factura_cobro": cobro.id_factura_cobro if cobro else None,
+                "id_factura_servicio": factura.id_factura_servicio,
+                "codigo_factura": definitiva.codigo_factura if definitiva else factura.codigo_factura,
+                "tipo_documento": definitiva.tipo if definitiva else factura.tipo,
+                "estado_documental": definitiva.estado if definitiva else factura.estado,
+                "fecha_emision": definitiva.fecha if definitiva else factura.fecha,
+                "id_prefactura_origen": factura.id_factura_servicio if definitiva else None,
+                "codigo_prefactura": factura.codigo_factura if definitiva else None,
+                "codigo_definitiva": definitiva.codigo_factura if definitiva else None,
+                "fecha_rectificacion": rectificacion.creado_en if rectificacion else None,
+                "motivo_rectificacion": rectificacion.motivo if rectificacion else None,
+                "id_etapa": etapa.id_etapa,
+                "id_proyecto_servicio": proyecto.id_proyecto_servicio,
+                "id_moneda": factura.id_moneda,
+                "moneda": moneda.nombre if moneda else None,
+                "simbolo_moneda": moneda.simbolo if moneda else None,
+                "importe_original": factura.importe,
+                "importe_vigente": importe,
+                "pagado": pagado,
+                "saldo_pendiente": saldo,
+                "estado_financiero": estado_financiero,
+                "fecha_vencimiento": None,
+                "situacion_vencimiento": "SIN_VENCIMIENTO",
+            })
+
+            key = factura.id_moneda
+            if key not in resumen:
+                resumen[key] = {
+                    "id_moneda": key,
+                    "moneda": moneda.nombre if moneda else None,
+                    "simbolo_moneda": moneda.simbolo if moneda else None,
+                    "total_facturado": Decimal("0.00"),
+                    "total_pagado": Decimal("0.00"),
+                    "saldo_pendiente": Decimal("0.00"),
+                    "cantidad_documentos": 0,
+                }
+            resumen[key]["total_facturado"] += importe
+            resumen[key]["total_pagado"] += pagado
+            resumen[key]["saldo_pendiente"] += saldo
+            resumen[key]["cantidad_documentos"] += 1
+
+        movimientos_stmt = select(MovimientoMonetarioCliente).where(
+            MovimientoMonetarioCliente.id_cliente == id_cliente
+        )
+        if id_moneda:
+            movimientos_stmt = movimientos_stmt.where(
+                MovimientoMonetarioCliente.id_moneda == id_moneda
+            )
+        if fecha_desde:
+            movimientos_stmt = movimientos_stmt.where(
+                MovimientoMonetarioCliente.fecha_efectiva >= fecha_desde
+            )
+        if fecha_hasta:
+            movimientos_stmt = movimientos_stmt.where(
+                MovimientoMonetarioCliente.fecha_efectiva <= fecha_hasta
+            )
+        movimientos = (
+            await db.execute(
+                movimientos_stmt.order_by(
+                    MovimientoMonetarioCliente.fecha_efectiva.desc(),
+                    MovimientoMonetarioCliente.id_movimiento.desc(),
+                )
+            )
+        ).scalars().all()
+
+        return {
+            "cliente": {
+                "id_cliente": cliente.id_cliente,
+                "nombre": cliente.nombre,
+                "nit": cliente.nit,
+            },
+            "filtros": {
+                "fecha_desde": fecha_desde,
+                "fecha_hasta": fecha_hasta,
+                "id_moneda": id_moneda,
+                "situacion": situacion.upper() if situacion else None,
+            },
+            "resumen_por_moneda": list(resumen.values()),
+            "documentos": documentos,
+            "movimientos": [
+                {
+                    "id_movimiento": m.id_movimiento,
+                    "tipo": m.tipo,
+                    "estado": m.estado,
+                    "concepto": m.concepto,
+                    "monto": m.monto,
+                    "id_moneda": m.id_moneda,
+                    "fecha_efectiva": m.fecha_efectiva,
+                    "fecha_prevista": m.fecha_prevista,
+                    "creado_en": m.creado_en,
+                    "referencia": m.referencia,
+                    "justificante": m.justificante,
+                    "origen": m.origen,
+                    "destino": m.destino,
+                    "id_factura_servicio": m.id_factura_servicio,
+                    "id_pago": m.id_pago,
+                    "motivo_rechazo": m.motivo_rechazo,
+                }
+                for m in movimientos
+            ],
+            "nota": (
+                "Los movimientos pendientes se muestran como seguimiento y no "
+                "se suman al saldo confirmado. Los pagos y devoluciones siguen "
+                "teniendo como fuente de verdad sus registros económicos."
+            ),
+        }
