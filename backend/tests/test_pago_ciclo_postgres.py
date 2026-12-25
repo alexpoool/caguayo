@@ -525,3 +525,158 @@ async def test_anulacion_revierte_todas_las_distribuciones_del_pago(pago_db):
     assert otra_factura.pagado == Decimal("0.00")
     assert len(devolucion["reversiones"]) == 2
     assert (await db.get(Pago, pago["id_pago"])).estado == "ANULADO"
+
+
+
+def test_pago_no_expone_rutas_de_modificacion():
+    """Los pagos registrados no tienen endpoints HTTP de edición o borrado."""
+    from src.routes.pagos import router
+
+    rutas_pago = [
+        ruta for ruta in router.routes
+        if getattr(ruta, "path", None) in {"/pagos", "/pagos/{id_pago}"}
+    ]
+    metodos = {
+        metodo
+        for ruta in rutas_pago
+        for metodo in (getattr(ruta, "methods", None) or set())
+    }
+
+    assert "POST" in metodos
+    assert "GET" in metodos
+    assert not ({"PUT", "PATCH", "DELETE"} & metodos)
+
+
+@pytest.mark.asyncio
+async def test_devolucion_parcial_actualiza_pago_y_factura(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+
+    pago = await PagoService.create(
+        db,
+        _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="10.00"),
+        usuario,
+    )
+    distribucion = (await db.execute(
+        select(DistribucionPago).where(
+            DistribucionPago.id_pago == pago["id_pago"]
+        )
+    )).scalar_one()
+
+    devolucion = await PagoService.crear_devolucion(
+        db,
+        pago["id_pago"],
+        DevolucionCreate(
+            fecha=date.today(),
+            monto=Decimal("4.00"),
+            razon="Devolución parcial de prueba",
+            tipo="PARCIAL",
+            reversiones=[{
+                "id_distribucion": distribucion.id_distribucion,
+                "monto_revertido": Decimal("4.00"),
+            }],
+        ),
+        usuario,
+    )
+
+    await db.refresh(factura)
+    pago_actualizado = await PagoService.get(db, pago["id_pago"])
+
+    assert devolucion["tipo"] == "PARCIAL"
+    assert devolucion["monto"] == Decimal("4.00")
+    assert pago_actualizado["estado"] == "DEVOLUCION_PARCIAL"
+    assert factura.pagado == Decimal("6.00")
+
+
+@pytest.mark.asyncio
+async def test_anulacion_rechaza_devolver_solo_una_parte_del_pago(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+
+    pago = await PagoService.create(
+        db,
+        _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="5.00"),
+        usuario,
+    )
+    distribucion = (await db.execute(
+        select(DistribucionPago).where(
+            DistribucionPago.id_pago == pago["id_pago"]
+        )
+    )).scalar_one()
+
+    with pytest.raises(ValueError, match="debe devolver todo el importe pendiente"):
+        await PagoService.crear_devolucion(
+            db,
+            pago["id_pago"],
+            DevolucionCreate(
+                fecha=date.today(),
+                monto=Decimal("4.00"),
+                razon="Intento de anulación incompleta",
+                tipo="ANULACION",
+                reversiones=[{
+                    "id_distribucion": distribucion.id_distribucion,
+                    "monto_revertido": Decimal("4.00"),
+                }],
+            ),
+            usuario,
+        )
+
+    await db.refresh(factura)
+    pago_actualizado = await PagoService.get(db, pago["id_pago"])
+    assert factura.pagado == Decimal("5.00")
+    assert pago_actualizado["estado"] == "APLICADO"
+
+
+@pytest.mark.asyncio
+async def test_entrega_devolucion_rechaza_superar_saldo_pendiente(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
+    factura = await db.get(FacturaServicio, id_factura)
+
+    pago = await PagoService.create(
+        db,
+        _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="3.00"),
+        usuario,
+    )
+    distribucion = (await db.execute(
+        select(DistribucionPago).where(
+            DistribucionPago.id_pago == pago["id_pago"]
+        )
+    )).scalar_one()
+    devolucion = await PagoService.crear_devolucion(
+        db,
+        pago["id_pago"],
+        DevolucionCreate(
+            fecha=date.today(),
+            monto=Decimal("2.00"),
+            razon="Devolución para probar límite de entrega",
+            tipo="PARCIAL",
+            reversiones=[{
+                "id_distribucion": distribucion.id_distribucion,
+                "monto_revertido": Decimal("2.00"),
+            }],
+        ),
+        usuario,
+    )
+
+    with pytest.raises(ValueError, match="supera el saldo pendiente"):
+        await PagoService.registrar_entrega_devolucion(
+            db,
+            devolucion["id_devolucion"],
+            EntregaDevolucionCreate(
+                fecha=date.today(),
+                monto=Decimal("2.01"),
+                tipo_pago="EFECTIVO",
+            ),
+            usuario,
+        )
+
+    detalle = await PagoService.listar_devoluciones(db, pago["id_pago"])
+    assert len(detalle) == 1
+    assert detalle[0]["monto_entregado"] == Decimal("0.00")
+    assert detalle[0]["saldo_pendiente"] == Decimal("2.00")
