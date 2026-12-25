@@ -190,7 +190,7 @@ class ClienteUpdate(SQLModel):
     tipo_relacion: Optional[str] = None
     estado: Optional[str] = None
     fecha_registro: Optional[datetime] = None
-    plazo_pago_dias: Optional[int] = None
+    plazo_pago_dias: Optional[int] = Field(default=None, ge=1)
     valido: Optional[bool] = None
     campo: Optional[str] = None
     razon: Optional[str] = None
