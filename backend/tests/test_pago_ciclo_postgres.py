@@ -1020,6 +1020,8 @@ async def test_prefactura_servicio_con_pago_se_convierte_sin_perder_saldo(pago_d
 
     prefactura.tipo = "PREFACTURA"
     prefactura.estado = "EMITIDA"
+    prefactura.fecha_vencimiento = date(2027, 1, 15)
+    prefactura.plazo_pago_dias = 21
     db.add(prefactura)
     db.add(ItemFacturaServicio(
         id_factura_servicio=id_factura,
@@ -1053,6 +1055,8 @@ async def test_prefactura_servicio_con_pago_se_convierte_sin_perder_saldo(pago_d
     assert definitiva.tipo == "FACTURA"
     assert definitiva.id_prefactura_origen == id_factura
     assert definitiva.pagado == Decimal("25.00")
+    assert definitiva.fecha_vencimiento == date(2027, 1, 15)
+    assert definitiva.plazo_pago_dias == 21
 
     await db.refresh(prefactura)
     assert prefactura.tipo == "PREFACTURA"
