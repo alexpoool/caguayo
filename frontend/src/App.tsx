@@ -125,6 +125,7 @@ const DashboardPageContainer = lazy(() => cargarDashboard().then(m => ({ default
 const MensajeriaPageContainer = lazy(() => cargarMensajeria().then(m => ({ default: m.MensajeriaPageContainer })));
 const ProductosPage = lazy(() => cargarInventario().then(m => ({ default: m.ProductosPageContainer })));
 const EstadoFinancieroClientesPage = lazy(() => import('./features/terceros/ui/EstadoFinancieroClientesPage').then(m => ({ default: m.EstadoFinancieroClientesPage })));
+const EstadoCuentaServiciosPage = lazy(() => import('./features/terceros/ui/EstadoCuentaServiciosPage').then(m => ({ default: m.EstadoCuentaServiciosPage })));
 const ClientesPage = lazy(() => cargarTerceros().then(m => ({ default: m.ClientesPageContainer })));
 const PerfilClientePage = lazy(() => cargarTerceros().then(m => ({ default: m.PerfilClientePageContainer })));
 const MovimientosPage = lazy(() => cargarInventario().then(m => ({ default: m.MovimientosPageContainer })));
@@ -1596,6 +1597,14 @@ function App() {
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/clientes">
                       <PerfilClientePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/clientes/:id/estado-cuenta-servicios"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/clientes">
+                      <EstadoCuentaServiciosPage />
                     </ProtectedRoute>
                   }
                 />
