@@ -118,6 +118,6 @@ El historial se conserva en `movimiento_monetario_cliente_evento`. La migración
 - Al anular una salida, `id_pago_compensatorio` enlaza el pago aplicado que restituye las obligaciones.
 - Los eventos guardan los identificadores de las operaciones económicas generadas en cada transición.
 
-Permisos nuevos registrados por migración: `clientes.movimientos.registrar`, `clientes.movimientos.confirmar`, `clientes.movimientos.rechazar` y `clientes.movimientos.anular`. La migración no asigna permisos automáticamente a grupos productivos; esa asignación debe realizarse mediante la administración de permisos.
+Permisos nuevos registrados por migración: `clientes.movimientos.crear`, `clientes.movimientos.confirmar`, `clientes.movimientos.rechazar` y `clientes.movimientos.anular`. La migración no asigna permisos automáticamente a grupos productivos; esa asignación debe realizarse mediante la administración de permisos.
 
 **Validación:** cambios publicados; migración, permisos productivos y pruebas dirigidas aún pendientes de ejecución. No se ha ejecutado migración ni se ha modificado ninguna base de datos desde esta implementación.
