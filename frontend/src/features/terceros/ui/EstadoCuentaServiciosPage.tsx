@@ -30,7 +30,7 @@ type EstadoCuenta = {
   filtros: Record<string, unknown>;
   resumen_por_moneda: Array<{
     id_moneda: number; moneda?: string; simbolo_moneda?: string;
-    total_facturado: number | string; total_pagado: number | string;
+    total_facturado: number | string; total_rectificado: number | string; total_pagado: number | string;
     saldo_pendiente: number | string; saldo_vencido: number | string;
     antiguedad: Record<string, number | string>;
   }>;
@@ -56,6 +56,7 @@ export function EstadoCuentaServiciosPage() {
   const [monedaId, setMonedaId] = useState('');
   const [situacion, setSituacion] = useState('');
   const [tramo, setTramo] = useState('');
+  const [tipoMovimiento, setTipoMovimiento] = useState('');
   const [limite1, setLimite1] = useState(30);
   const [limite2, setLimite2] = useState(60);
   const [limite3, setLimite3] = useState(90);
@@ -68,10 +69,11 @@ export function EstadoCuentaServiciosPage() {
     id_moneda: monedaId ? Number(monedaId) : undefined,
     situacion: situacion || undefined,
     tramo_antiguedad: tramo || undefined,
+    tipo_movimiento: tipoMovimiento || undefined,
     dias_tramo_1: limite1,
     dias_tramo_2: limite2,
     dias_tramo_3: limite3,
-  }), [fechaDesde, fechaHasta, fechaCorte, monedaId, situacion, tramo, limite1, limite2, limite3]);
+  }), [fechaDesde, fechaHasta, fechaCorte, monedaId, situacion, tramo, tipoMovimiento, limite1, limite2, limite3]);
   const estado = useQuery<EstadoCuenta>({
     queryKey: ['estado-cuenta-servicios', clienteId, filtros],
     queryFn: () => estadoCuentaServiciosService.consultar(clienteId, filtros),
@@ -87,8 +89,8 @@ export function EstadoCuentaServiciosPage() {
       ['Fecha de corte', fechaCorte],
       [],
       ['Resumen por moneda'],
-      ['Moneda', 'Facturado', 'Cobrado', 'Pendiente', 'Vencido', '1-' + limite1, (limite1 + 1) + '-' + limite2, (limite2 + 1) + '-' + limite3, 'Más de ' + limite3],
-      ...data.resumen_por_moneda.map(x => [x.moneda, x.total_facturado, x.total_pagado, x.saldo_pendiente, x.saldo_vencido, x.antiguedad?.TRAMO_1, x.antiguedad?.TRAMO_2, x.antiguedad?.TRAMO_3, x.antiguedad?.MAS_3]),
+      ['Moneda', 'Facturado', 'Rectificado neto', 'Cobrado', 'Pendiente', 'Vencido', '1-' + limite1, (limite1 + 1) + '-' + limite2, (limite2 + 1) + '-' + limite3, 'Más de ' + limite3],
+      ...data.resumen_por_moneda.map(x => [x.moneda, x.total_facturado, x.total_rectificado, x.total_pagado, x.saldo_pendiente, x.saldo_vencido, x.antiguedad?.TRAMO_1, x.antiguedad?.TRAMO_2, x.antiguedad?.TRAMO_3, x.antiguedad?.MAS_3]),
       [],
       ['Documentos', 'Tipo', 'Emisión', 'Vencimiento', 'Importe vigente', 'Cobrado', 'Pendiente', 'Estado', 'Antigüedad'],
       ...data.documentos.map(x => [x.codigo_factura || x.codigo_prefactura || x.id_factura_servicio, x.tipo_documento, x.fecha_emision, x.fecha_vencimiento, x.importe_vigente, x.pagado, x.saldo_pendiente, x.estado_financiero, x.tramo_antiguedad]),
@@ -96,8 +98,8 @@ export function EstadoCuentaServiciosPage() {
       ['Pagos', 'Fecha', 'Referencia', 'Estado', 'Importe', 'Moneda'],
       ...data.pagos.map(p => [p.id_pago, p.fecha, p.referencia, p.estado, p.monto ?? p.importe, p.id_moneda]),
       [],
-      ['Movimientos', 'Fecha efectiva', 'Tipo', 'Concepto', 'Importe', 'Moneda', 'Estado', 'Justificante', 'Origen', 'Destino'],
-      ...data.movimientos.map(m => [m.id_movimiento, m.fecha_efectiva, m.tipo, m.concepto, m.monto, m.id_moneda, m.estado, m.justificante, m.origen, m.destino]),
+      ['Movimientos', 'Fecha efectiva', 'Tipo', 'Concepto', 'Importe', 'Moneda', 'Estado', 'Fecha prevista', 'Creado', 'Medio de pago', 'Referencia', 'Justificante', 'Origen', 'Destino', 'Factura servicio', 'Pago', 'Usuario creador', 'Usuario confirmador', 'Confirmado en', 'Usuario rechazo', 'Rechazado en', 'Motivo rechazo', 'Días pendiente'],
+      ...data.movimientos.map(m => [m.id_movimiento, m.fecha_efectiva, m.tipo, m.concepto, m.monto, m.id_moneda, m.estado, m.fecha_prevista, m.creado_en, m.medio_pago, m.referencia, m.justificante, m.origen, m.destino, m.id_factura_servicio, m.id_pago, m.id_usuario_creador, m.id_usuario_confirmador, m.confirmado_en, m.id_usuario_rechazo, m.rechazado_en, m.motivo_rechazo, m.dias_pendiente]),
     ];
     const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -129,6 +131,7 @@ export function EstadoCuentaServiciosPage() {
         <label className="text-sm">Moneda<select value={monedaId} onChange={e => setMonedaId(e.target.value)} className="mt-1 w-full rounded border bg-white p-2"><option value="">Todas</option>{monedas.data?.map(m => <option key={m.id_moneda} value={m.id_moneda}>{m.denominacion}</option>)}</select></label>
         <label className="text-sm">Situación financiera<select value={situacion} onChange={e => setSituacion(e.target.value)} className="mt-1 w-full rounded border bg-white p-2"><option value="">Todas</option><option value="PENDIENTE">Pendiente</option><option value="PARCIAL">Parcial</option><option value="PAGADA">Pagada</option></select></label>
         <label className="text-sm">Antigüedad<select value={tramo} onChange={e => setTramo(e.target.value)} className="mt-1 w-full rounded border bg-white p-2"><option value="">Todos</option><option value="SIN_VENCIMIENTO">Sin vencimiento</option><option value="NO_VENCIDO">No vencido</option><option value="TRAMO_1">Primer tramo</option><option value="TRAMO_2">Segundo tramo</option><option value="TRAMO_3">Tercer tramo</option><option value="MAS_3">Más antiguo</option><option value="SALDADA">Saldada</option></select></label>
+        <label className="text-sm">Tipo de movimiento<select value={tipoMovimiento} onChange={e => setTipoMovimiento(e.target.value)} className="mt-1 w-full rounded border bg-white p-2"><option value="">Todos</option><option value="ENTRADA">Entrada</option><option value="SALIDA">Salida</option></select></label>
       </div>
       <div className="rounded-lg border p-3">
         <h3 className="mb-2 text-sm font-semibold">Configurar tramos de antigüedad (días)</h3>
@@ -156,6 +159,7 @@ export function EstadoCuentaServiciosPage() {
             <h3 className="font-semibold">{x.moneda || monedaNombre(x.id_moneda)}</h3>
             <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div><p className="text-gray-500">Facturado</p><p className="font-semibold">{money(x.total_facturado, x.simbolo_moneda || '')}</p></div>
+              <div><p className="text-gray-500">Rectificado neto</p><p className="font-semibold">{money(x.total_rectificado, x.simbolo_moneda || '')}</p></div>
               <div><p className="text-gray-500">Cobrado</p><p className="font-semibold">{money(x.total_pagado, x.simbolo_moneda || '')}</p></div>
               <div><p className="text-gray-500">Pendiente</p><p className="font-semibold">{money(x.saldo_pendiente, x.simbolo_moneda || '')}</p></div>
               <div><p className="text-gray-500">Vencido</p><p className={`font-semibold ${n(x.saldo_vencido) > 0 ? 'text-red-700' : ''}`}>{money(x.saldo_vencido, x.simbolo_moneda || '')}</p></div>
@@ -186,7 +190,7 @@ export function EstadoCuentaServiciosPage() {
       </section>
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Movimientos monetarios</h2>
-        {data.movimientos.length ? <div className="overflow-x-auto rounded-lg border bg-white"><table className="min-w-full text-sm"><thead className="bg-gray-50 text-left"><tr>{['Fecha efectiva','Tipo','Concepto','Importe','Estado','Justificante'].map(h => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead><tbody>{data.movimientos.map((m, i) => <tr key={m.id_movimiento ?? i} className="border-t"><td className="whitespace-nowrap px-3 py-2">{dateText(m.fecha_efectiva)}</td><td className="px-3 py-2">{m.tipo}</td><td className="px-3 py-2">{m.concepto}</td><td className="whitespace-nowrap px-3 py-2">{money(m.monto)}</td><td className="px-3 py-2">{m.estado}</td><td className="px-3 py-2">{m.justificante || '—'}</td></tr>)}</tbody></table></div> : <p className="text-sm text-gray-500">No hay movimientos monetarios registrados.</p>}
+        {data.movimientos.length ? <div className="space-y-2">{data.movimientos.map((m, i) => <details open key={m.id_movimiento ?? i} className="rounded-lg border bg-white p-3"><summary className="cursor-pointer text-sm"><span className="font-semibold">{m.tipo} · {m.concepto}</span> · {money(m.monto)} · {m.estado}{m.estado === 'PENDIENTE' && Number.isFinite(Number(m.dias_pendiente)) ? <span className="ml-2 text-amber-700">Pendiente desde hace {m.dias_pendiente} días</span> : null}</summary><dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">{[['ID',m.id_movimiento],['Fecha efectiva',m.fecha_efectiva],['Fecha prevista',m.fecha_prevista],['Creado',m.creado_en],['Moneda',m.id_moneda],['Medio de pago',m.medio_pago],['Referencia',m.referencia],['Justificante',m.justificante],['Origen',m.origen],['Destino',m.destino],['Factura de servicio',m.id_factura_servicio],['Pago relacionado',m.id_pago],['Usuario creador',m.id_usuario_creador],['Usuario confirmador',m.id_usuario_confirmador],['Confirmado en',m.confirmado_en],['Usuario de rechazo',m.id_usuario_rechazo],['Rechazado en',m.rechazado_en],['Motivo de rechazo',m.motivo_rechazo],['Clave de idempotencia',m.clave_idempotencia]].map(([label,value]) => <div key={String(label)}><dt className="text-gray-500">{label}</dt><dd className="break-words">{value ?? '—'}</dd></div>)}</dl></details>)}</div> : <p className="text-sm text-gray-500">No hay movimientos monetarios registrados.</p>}
       </section>
       {data.nota && <p className="text-xs text-gray-500">{data.nota}</p>}
     </>}
