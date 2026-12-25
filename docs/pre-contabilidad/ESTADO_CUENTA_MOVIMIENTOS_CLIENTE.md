@@ -50,7 +50,7 @@ La primera consulta de solo lectura está expuesta en:
 - Las prefacturas convertidas se representan como una sola obligación financiera; la factura definitiva se muestra como documento vigente relacionado.
 - Los movimientos pendientes se muestran para seguimiento, pero no se suman a los importes cobrados ni reducen saldos.
 
-Esta entrega no implementa todavía la captura, confirmación, rechazo o anulación de movimientos; exportación/impresión; interfaz; ni vencimientos y antigüedad de saldos. Las facturas sin vencimiento configurado deben permanecer como `SIN_VENCIMIENTO`; no se asigna un plazo automático. La fecha de vencimiento y las condiciones de pago requieren un diseño de datos y una migración aditiva independiente.
+La consulta cuenta con interfaz en el perfil del cliente y en el módulo Estado financiero. Permite filtrar por fechas, moneda, situación financiera y antigüedad; configurar los tres límites de los tramos; exportar los datos a CSV e imprimir o guardar como PDF desde el navegador. La interfaz señala visualmente cuando existen saldos vencidos. La captura, confirmación, rechazo o anulación de movimientos monetarios continúa siendo un flujo separado.
 
 
 ## Vencimientos y antigüedad de saldos de servicios
@@ -76,3 +76,10 @@ La migración `vencimientos_facturas_servicio_20261225` es aditiva. No asigna ve
 
 
 Los límites de antigüedad pueden configurarse en cada consulta mediante `dias_tramo_1`, `dias_tramo_2` y `dias_tramo_3`. Deben ser enteros positivos y estrictamente crecientes. Los códigos de tramo son ordinales (`TRAMO_1`, `TRAMO_2`, `TRAMO_3`, `MAS_3`) para que no se interpreten erróneamente como rangos fijos cuando se personalizan los límites.
+
+
+## Interfaz y exportación
+
+La pantalla `/clientes/{id}/estado-cuenta-servicios` presenta el resumen por moneda, documentos, vencimientos, pagos y movimientos monetarios. Incluye filtros por período, fecha de corte, moneda, situación y tramo. Los límites de antigüedad son configurables para cada consulta y se validan como valores positivos y crecientes.
+
+La exportación CSV incluye resumen, documentos, pagos y movimientos. La opción de impresión utiliza el diálogo del navegador y permite guardar el estado de cuenta como PDF.
