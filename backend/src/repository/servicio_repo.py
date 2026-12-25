@@ -302,16 +302,6 @@ class FacturaServicioRepository(
         results = await db.exec(statement)
         return results.one_or_none()
 
-    async def actualizar_pagado(
-        self, db: AsyncSession, id_factura: int, monto: Decimal
-    ) -> Optional[FacturaServicio]:
-        factura = await self.get(db, id_factura)
-        if factura:
-            factura.pagado = (factura.pagado or Decimal("0")) + monto
-            await db.commit()
-            await db.refresh(factura)
-        return factura
-
     async def get_total_importe_by_etapa(
         self, db: AsyncSession, id_etapa: int, exclude_id: Optional[int] = None
     ) -> Decimal:
