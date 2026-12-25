@@ -2,7 +2,7 @@ from typing import Optional, List
 from datetime import date
 from decimal import Decimal
 from sqlmodel import Field, SQLModel, Relationship
-from sqlalchemy import Column, ForeignKey, Index, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, UniqueConstraint, text
 
 
 class Servicio(SQLModel, table=True):
@@ -174,6 +174,10 @@ class PersonaEtapa(SQLModel, table=True):
 class FacturaServicio(SQLModel, table=True):
     __tablename__ = "factura_servicio"
     __table_args__ = (
+        CheckConstraint(
+            "plazo_pago_dias IS NULL OR plazo_pago_dias > 0",
+            name="ck_factura_servicio_plazo_pago_positivo",
+        ),
         UniqueConstraint("id_prefactura_origen", name="uq_factura_servicio_prefactura_origen"),
         Index("uq_factura_servicio_oferta_emitida", "id_oferta", unique=True, postgresql_where=text("id_oferta IS NOT NULL")),
     )
@@ -192,6 +196,9 @@ class FacturaServicio(SQLModel, table=True):
     codigo_factura: Optional[str] = Field(default=None, max_length=50)
     id_moneda: Optional[int] = Field(default=None, foreign_key="moneda.id_moneda")
     fecha: Optional[date] = None
+    fecha_vencimiento: Optional[date] = None
+    # Copia inmutable del plazo del cliente al emitir el documento.
+    plazo_pago_dias: Optional[int] = Field(default=None, ge=1)
     descripcion: Optional[str] = None
     # Columnas heredadas que siguen siendo NOT NULL en factura_servicio.
     # Se conservan para que la conversión documental replique la cabecera.
