@@ -83,3 +83,14 @@ Los límites de antigüedad pueden configurarse en cada consulta mediante `dias_
 La pantalla `/clientes/{id}/estado-cuenta-servicios` presenta el resumen por moneda, documentos, vencimientos, pagos y movimientos monetarios. Incluye filtros por período, fecha de corte, moneda, situación y tramo. Los límites de antigüedad son configurables para cada consulta y se validan como valores positivos y crecientes.
 
 La exportación CSV incluye resumen, documentos, pagos y movimientos. La opción de impresión utiliza el diálogo del navegador y permite guardar el estado de cuenta como PDF.
+
+
+## Mejoras de consulta del apartado 3.4
+
+La consulta admite `tipo_movimiento=ENTRADA|SALIDA`, aplicado exclusivamente a los movimientos monetarios; no altera el conjunto de facturas ni pagos. El resumen por moneda incluye `total_rectificado`, calculado como diferencia neta (importe original menos importe vigente). Un resultado positivo representa una disminución neta; uno negativo, un aumento neto. Para prefacturas convertidas, el cálculo del importe vigente considera las rectificaciones registradas sobre la prefactura y sobre su factura definitiva, sin crear una segunda obligación.
+
+El detalle de cada movimiento expone fechas, referencia, justificante, origen/destino, vínculos con factura/pago, medio de pago, clave de idempotencia y responsables/fechas de confirmación o rechazo. Para movimientos pendientes se muestra su antigüedad en días desde la creación; esta información es orientativa y no provoca caducidad ni modifica saldos.
+
+### Pendientes de cierre
+
+La entidad actual no conserva datos propios de quién anuló un movimiento, cuándo lo hizo ni el motivo de anulación, y tampoco presenta un historial append-only de cada transición. Por tanto, el detalle ampliado no equivale todavía a trazabilidad completa del ciclo de vida. También queda pendiente verificar la asignación efectiva de los permisos a grupos/roles. Estos puntos no se consideran resueltos por el filtro ni por la ampliación de la consulta.
