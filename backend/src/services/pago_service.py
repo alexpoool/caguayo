@@ -48,15 +48,52 @@ class PagoService:
 
     @staticmethod
     async def _importe_servicio(db: AsyncSession, factura: FacturaServicio):
-        ids = [factura.id_factura_servicio]
-        if factura.id_prefactura_origen:
-            ids.append(factura.id_prefactura_origen)
+        # La obligación financiera pertenece al documento original (prefactura
+        # cuando existe); la factura definitiva es únicamente su continuación documental.
+        id_obligacion = factura.id_prefactura_origen or factura.id_factura_servicio
         ultima = (await db.execute(select(AuditoriaDocumental).where(
             AuditoriaDocumental.entidad_tipo == "FACTURA_SERVICIO",
-            AuditoriaDocumental.entidad_id.in_(ids),
+            AuditoriaDocumental.entidad_id == id_obligacion,
             AuditoriaDocumental.evento == "RECTIFICACION",
         ).order_by(AuditoriaDocumental.id_auditoria.desc()).limit(1))).scalar_one_or_none()
         return _money(ultima.valores_nuevos["importe_rectificado"] if ultima else factura.importe)
+
+    @staticmethod
+    async def _pagado_cobro(db: AsyncSession, id_factura_cobro: int) -> Decimal:
+        """Importe neto aplicado: distribuciones menos todas sus reversiones."""
+        reversiones = (
+            select(
+                ReversionDistribucionPago.id_distribucion.label("id_distribucion"),
+                func.sum(ReversionDistribucionPago.monto_revertido).label("total_revertido"),
+            )
+            .group_by(ReversionDistribucionPago.id_distribucion)
+            .subquery()
+        )
+        total = (await db.execute(
+            select(func.coalesce(func.sum(
+                DistribucionPago.monto_aplicado - func.coalesce(reversiones.c.total_revertido, 0)
+            ), 0))
+            .outerjoin(reversiones, reversiones.c.id_distribucion == DistribucionPago.id_distribucion)
+            .where(DistribucionPago.id_factura_cobro == id_factura_cobro)
+        )).scalar_one()
+        return _money(total or 0)
+
+    @staticmethod
+    async def _sincronizar_proyeccion_servicio(
+        db: AsyncSession, cobro: FacturaCobro, factura: FacturaServicio
+    ) -> Decimal:
+        """Actualiza pagado como proyección; la fuente de verdad son las distribuciones."""
+        pagado = await PagoService._pagado_cobro(db, cobro.id_factura_cobro)
+        factura.pagado = pagado
+        db.add(factura)
+        if cobro.id_factura_servicio:
+            definitiva = (await db.execute(select(FacturaServicio).where(
+                FacturaServicio.id_prefactura_origen == cobro.id_factura_servicio
+            ))).scalar_one_or_none()
+            if definitiva:
+                definitiva.pagado = pagado
+                db.add(definitiva)
+        return pagado
 
     @staticmethod
     async def rectificar_factura_proyecto(db: AsyncSession, id_factura: int,
@@ -185,7 +222,7 @@ class PagoService:
                     raise IdempotencyConflictError("La clave ya se usó con otros datos.")
                 return registro.model_dump()
         anterior = await PagoService._importe_servicio(db, factura)
-        pagado = _money(factura.pagado or 0)
+        pagado = await PagoService._pagado_cobro(db, cobro.id_factura_cobro)
         exceso = max(Decimal("0.00"), pagado - importe)
         restante = exceso
         devoluciones = []
@@ -222,8 +259,8 @@ class PagoService:
                 restante -= valor
             if restante:
                 raise ValueError("El cobro registrado no coincide con sus distribuciones vigentes.")
-            factura.pagado = pagado - exceso
-            db.add(factura)
+            await db.flush()
+            await PagoService._sincronizar_proyeccion_servicio(db, cobro, factura)
         registro = AuditoriaDocumental(
             entidad_tipo="FACTURA_SERVICIO", entidad_id=id_factura, evento="RECTIFICACION",
             id_usuario=id_usuario, motivo=motivo,
@@ -296,7 +333,8 @@ class PagoService:
         proyecto = await db.get(ProyectoServicio, etapa.id_proyecto_servicio) if etapa else None
         if not proyecto or not proyecto.id_cliente:
             raise ValueError("No se pudo resolver el cliente de la factura de servicio.")
-        return factura, proyecto.id_cliente, factura.id_moneda, await PagoService._importe_servicio(db, factura), _money(factura.pagado or 0), factura.codigo_factura
+        pagado = await PagoService._pagado_cobro(db, cobro.id_factura_cobro)
+        return factura, proyecto.id_cliente, factura.id_moneda, await PagoService._importe_servicio(db, factura), pagado, factura.codigo_factura
 
     @staticmethod
     async def _ensure_cobro(db: AsyncSession, tipo: str, factura_id: int) -> FacturaCobro:
@@ -346,7 +384,7 @@ class PagoService:
             if not cobro:
                 continue
             total = await PagoService._importe_servicio(db, factura)
-            pagado = _money(factura.pagado or 0)
+            pagado = await PagoService._pagado_cobro(db, cobro.id_factura_cobro)
             if total > pagado:
                 resultado.append({"id_factura_cobro": cobro.id_factura_cobro, "tipo_origen": "FACTURA_SERVICIO", "codigo_factura": factura.codigo_factura, "importe": total, "pagado": pagado, "saldo": total-pagado})
         return resultado
@@ -460,22 +498,18 @@ class PagoService:
                         clave_idempotencia=clave_distribucion,
                         id_usuario=id_usuario,
                     ))
-                    nuevo_pagado = pagado + monto_item
                     if cobro.tipo_origen == "FACTURA":
-                        factura.pago_actual = nuevo_pagado
-                    else:
-                        factura.pagado = nuevo_pagado
-                        factura_definitiva = (await db.execute(
-                            select(FacturaServicio).where(
-                                FacturaServicio.id_prefactura_origen == factura.id_factura_servicio
-                            )
-                        )).scalar_one_or_none()
-                        if factura_definitiva:
-                            factura_definitiva.pagado = nuevo_pagado
-                            db.add(factura_definitiva)
-                    db.add(factura)
+                        factura.pago_actual = pagado + monto_item
+                        db.add(factura)
+                    # Para servicios se sincroniza después del INSERT de la distribución.
 
                 await db.flush()
+                for aplicacion in data.aplicaciones:
+                    cobro = await pago_repo.get_factura_cobro(db, aplicacion.id_factura_cobro)
+                    if cobro and cobro.tipo_origen == "FACTURA_SERVICIO":
+                        factura_servicio = await db.get(FacturaServicio, cobro.id_factura_servicio)
+                        if factura_servicio:
+                            await PagoService._sincronizar_proyeccion_servicio(db, cobro, factura_servicio)
                 await db.refresh(pago)
             await db.commit()
             return await PagoService.get(db, pago.id_pago)
@@ -566,7 +600,7 @@ class PagoService:
                 factura = await db.get(FacturaServicio, cobro.id_factura_servicio)
                 codigo = factura.codigo_factura if factura else None
                 importe = await PagoService._importe_servicio(db, factura) if factura else Decimal("0.00")
-                pagado = _money(factura.pagado or 0) if factura else Decimal("0.00")
+                pagado = await PagoService._pagado_cobro(db, cobro.id_factura_cobro) if factura else Decimal("0.00")
             detalle_aplicaciones.append({
                 "id_distribucion": distribucion.id_distribucion,
                 "id_factura_cobro": cobro.id_factura_cobro,
@@ -738,20 +772,14 @@ class PagoService:
                     id_distribucion=distribucion.id_distribucion,
                     monto_revertido=valor,
                 ))
-                nuevo_pagado = _money(pagado) - valor
                 if cobro.tipo_origen == "FACTURA":
-                    factura.pago_actual = nuevo_pagado
-                else:
-                    factura.pagado = nuevo_pagado
-                    factura_definitiva = (await db.execute(
-                        select(FacturaServicio).where(
-                            FacturaServicio.id_prefactura_origen == factura.id_factura_servicio
-                        )
-                    )).scalar_one_or_none()
-                    if factura_definitiva:
-                        factura_definitiva.pagado = nuevo_pagado
-                        db.add(factura_definitiva)
-                db.add(factura)
+                    factura.pago_actual = _money(pagado) - valor
+                    db.add(factura)
+                # La proyección de servicio se recalcula tras persistir las reversiones.
+            await db.flush()
+            for _, cobro, factura, _, _ in cobros.values():
+                if cobro.tipo_origen == "FACTURA_SERVICIO":
+                    await PagoService._sincronizar_proyeccion_servicio(db, cobro, factura)
             if data.tipo == "ANULACION":
                 pago.estado = "ANULADO"
                 db.add(pago)
