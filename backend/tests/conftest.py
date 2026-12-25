@@ -13,6 +13,90 @@ from sqlalchemy.pool import NullPool
 from src.database.connection import DATABASE_URL, get_session, get_auth_session
 
 
+@pytest.fixture(scope="session", autouse=True)
+def preparar_admin_de_pruebas_en_bd_desechable():
+    """Prepara credenciales reproducibles solo en la BD desechable del runner.
+
+    No toca instalaciones normales: exige simultáneamente el nombre de BD
+    canónico en DATABASE_URL y CAGUAYO_TEST_DB_NAME.
+    """
+    from uuid import uuid4
+    import asyncio
+    import bcrypt
+    from sqlalchemy import text
+    from sqlalchemy.engine import make_url
+
+    esperado = "caguayo_documental_test"
+    url = make_url(DATABASE_URL)
+    if (
+        os.environ.get("CAGUAYO_TEST_DB_NAME") != esperado
+        or url.get_backend_name() != "postgresql"
+        or url.database != esperado
+        or os.environ.get("AUTH_DATABASE") != esperado
+    ):
+        yield
+        return
+
+    async def _preparar():
+        engine = create_async_engine(DATABASE_URL, poolclass=NullPool)
+        try:
+            async with engine.begin() as conn:
+                grupo_id = (await conn.execute(text(
+                    "SELECT id_grupo FROM grupo ORDER BY id_grupo LIMIT 1"
+                ))).scalar_one_or_none()
+                if grupo_id is None:
+                    grupo_id = (await conn.execute(text("""
+                        INSERT INTO grupo (nombre, descripcion)
+                        VALUES ('pytest-admin', 'Grupo temporal de pruebas automatizadas')
+                        RETURNING id_grupo
+                    """))).scalar_one()
+
+                password_hash = bcrypt.hashpw(
+                    b"admin123", bcrypt.gensalt()
+                ).decode("utf-8")
+                admin_id = (await conn.execute(text(
+                    "SELECT id_usuario FROM usuarios WHERE alias = 'admin'"
+                ))).scalar_one_or_none()
+                if admin_id is None:
+                    token = uuid4().hex[:18].upper()
+                    admin_id = (await conn.execute(text("""
+                        INSERT INTO usuarios
+                            (ci, nombre, primer_apellido, cargo, alias,
+                             contrasenia, id_grupo)
+                        VALUES (:ci, 'Administrador', 'Pruebas',
+                                'Administrador de pruebas', 'admin',
+                                :password, :grupo)
+                        RETURNING id_usuario
+                    """), {
+                        "ci": "PT" + token,
+                        "password": password_hash,
+                        "grupo": grupo_id,
+                    })).scalar_one()
+                else:
+                    await conn.execute(text("""
+                        UPDATE usuarios
+                        SET contrasenia = :password, id_grupo = :grupo
+                        WHERE id_usuario = :id
+                    """), {
+                        "password": password_hash,
+                        "grupo": grupo_id,
+                        "id": admin_id,
+                    })
+
+                # El admin de pruebas recibe el catálogo completo de permisos
+                # únicamente dentro de la BD desechable.
+                await conn.execute(text("""
+                    INSERT INTO grupo_funcionalidad (id_grupo, id_funcionalidad)
+                    SELECT :grupo, id_funcionalidad FROM funcionalidad
+                    ON CONFLICT DO NOTHING
+                """), {"grupo": grupo_id})
+        finally:
+            await engine.dispose()
+
+    asyncio.run(_preparar())
+    yield
+
+
 @pytest_asyncio.fixture
 async def db_session():
     """Async DB session conectada al DATABASE_URL real."""
