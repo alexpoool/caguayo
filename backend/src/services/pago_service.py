@@ -84,15 +84,18 @@ class PagoService:
     ) -> Decimal:
         """Actualiza pagado como proyección; la fuente de verdad son las distribuciones."""
         pagado = await PagoService._pagado_cobro(db, cobro.id_factura_cobro)
-        factura.pagado = pagado
-        db.add(factura)
-        if cobro.id_factura_servicio:
+        original = await db.get(FacturaServicio, cobro.id_factura_servicio) if cobro.id_factura_servicio else None
+        if original:
+            original.pagado = pagado
+            db.add(original)
             definitiva = (await db.execute(select(FacturaServicio).where(
-                FacturaServicio.id_prefactura_origen == cobro.id_factura_servicio
+                FacturaServicio.id_prefactura_origen == original.id_factura_servicio
             ))).scalar_one_or_none()
             if definitiva:
                 definitiva.pagado = pagado
                 db.add(definitiva)
+        factura.pagado = pagado
+        db.add(factura)
         return pagado
 
     @staticmethod
@@ -201,9 +204,11 @@ class PagoService:
         motivo, clave = motivo.strip(), clave.strip()
         if importe < 0 or not motivo or not clave or len(clave) > 100:
             raise ValueError("Indique importe no negativo, motivo y clave de idempotencia.")
-        cobro = (await db.execute(select(FacturaCobro).where(
-            FacturaCobro.id_factura_servicio == id_factura
-        ).with_for_update())).scalar_one_or_none()
+        cobro = await PagoService._cobro_servicio_por_documento(db, id_factura)
+        if cobro:
+            cobro = (await db.execute(select(FacturaCobro).where(
+                FacturaCobro.id_factura_cobro == cobro.id_factura_cobro
+            ).with_for_update())).scalar_one()
         if not cobro:
             raise ValueError("La factura no tiene obligación cobrable.")
         factura = await db.get(FacturaServicio, id_factura, populate_existing=True)
