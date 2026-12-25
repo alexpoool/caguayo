@@ -1063,7 +1063,17 @@ async def test_prefactura_servicio_con_pago_se_convierte_sin_perder_saldo(pago_d
     cobros = (await db.execute(select(FacturaCobro).where(
         FacturaCobro.id_factura_servicio == id_factura
     ))).scalars().all()
+    cobros_definitiva = (await db.execute(select(FacturaCobro).where(
+        FacturaCobro.id_factura_servicio == definitiva.id_factura_servicio
+    ))).scalars().all()
     assert len(cobros) == 1
+    assert cobros_definitiva == []
+    assert await PagoService._pagado_cobro(db, id_cobro) == Decimal("25.00")
+
+    pendientes = await PagoService.listar_facturas_pendientes(
+        db, (await PagoService._resolver_factura(db, cobro))[1], prefactura.id_moneda
+    )
+    assert sum((x["pagado"] for x in pendientes if x["id_factura_cobro"] == id_cobro), Decimal("0.00")) == Decimal("25.00")
 
     with pytest.raises(BusinessLogicError, match="ya fue convertida"):
         await FacturaServicioService.aprobar_prefactura(
