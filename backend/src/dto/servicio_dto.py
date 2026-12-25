@@ -249,6 +249,8 @@ class FacturaServicioBase(BusinessDecimalDTO):
     codigo_factura: Optional[str] = None
     id_moneda: Optional[int] = None
     fecha: Optional[date] = None
+    fecha_vencimiento: Optional[date] = None
+    plazo_pago_dias: Optional[int] = None
     descripcion: Optional[str] = None
     importe: Decimal = Decimal("0.00")
     observaciones: Optional[str] = None
@@ -277,6 +279,8 @@ class FacturaServicioUpdate(BusinessDecimalDTO):
     codigo_factura: Optional[str] = None
     id_moneda: Optional[int] = None
     fecha: Optional[date] = None
+    fecha_vencimiento: Optional[date] = None
+    plazo_pago_dias: Optional[int] = None
     descripcion: Optional[str] = None
     importe: Optional[Decimal] = None
     observaciones: Optional[str] = None
