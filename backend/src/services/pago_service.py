@@ -326,7 +326,8 @@ class PagoService:
             if factura.tipo != "FACTURA" or factura.estado != "ACTIVA":
                 raise ValueError("Solo se pueden cobrar facturas generales activas y aprobadas.")
             contrato = await db.get(Contrato, factura.id_contrato)
-            return factura, contrato.id_cliente, factura.id_moneda if hasattr(factura, "id_moneda") else contrato.id_moneda, await PagoService._importe_factura(db, factura), _money(factura.pago_actual or 0), factura.codigo_factura
+            pagado = await PagoService._pagado_cobro(db, cobro.id_factura_cobro)
+            return factura, contrato.id_cliente, factura.id_moneda if hasattr(factura, "id_moneda") else contrato.id_moneda, await PagoService._importe_factura(db, factura), pagado, factura.codigo_factura
         factura = await db.get(FacturaServicio, cobro.id_factura_servicio)
         if not factura:
             raise ValueError("La factura de servicio indicada no existe.")
@@ -370,7 +371,7 @@ class PagoService:
             if not cobro:
                 continue
             total = await PagoService._importe_factura(db, factura)
-            pagado = _money(factura.pago_actual or 0)
+            pagado = await PagoService._pagado_cobro(db, cobro.id_factura_cobro)
             if total > pagado:
                 resultado.append({"id_factura_cobro": cobro.id_factura_cobro, "tipo_origen": "FACTURA", "codigo_factura": factura.codigo_factura, "importe": total, "pagado": pagado, "saldo": total-pagado})
         stmt = (
@@ -602,7 +603,7 @@ class PagoService:
                 factura = await db.get(Factura, cobro.id_factura)
                 codigo = factura.codigo_factura if factura else None
                 importe = await PagoService._importe_factura(db, factura) if factura else Decimal("0.00")
-                pagado = _money(factura.pago_actual or 0) if factura else Decimal("0.00")
+                pagado = await PagoService._pagado_cobro(db, cobro.id_factura_cobro) if factura else Decimal("0.00")
             else:
                 factura = await db.get(FacturaServicio, cobro.id_factura_servicio)
                 codigo = factura.codigo_factura if factura else None
