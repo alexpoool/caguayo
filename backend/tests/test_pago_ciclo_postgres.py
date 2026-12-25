@@ -740,29 +740,42 @@ async def test_devolucion_rechaza_revertir_mas_de_lo_aplicado(pago_db):
     cobro = await db.get(FacturaCobro, id_cobro)
     cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
     factura = await db.get(FacturaServicio, id_factura)
+    otro_cobro, _, _ = await _crear_cobro_servicio_adicional(
+        db, usuario_id=usuario, moneda_id=factura.id_moneda,
+        token=uuid4().hex, cliente_id=cliente_id,
+    )
     pago = await PagoService.create(
-        db, _payload_pago(id_cobro, cliente_id, factura.id_moneda, monto="2.00"), usuario
+        db,
+        _payload_pago(
+            id_cobro, cliente_id, factura.id_moneda, monto="3.00",
+            aplicaciones=[
+                {"id_factura_cobro": id_cobro, "monto_aplicado": "1.00"},
+                {"id_factura_cobro": otro_cobro, "monto_aplicado": "2.00"},
+            ],
+        ),
+        usuario,
     )
     distribucion = (await db.execute(select(DistribucionPago).where(
-        DistribucionPago.id_pago == pago["id_pago"]
+        DistribucionPago.id_pago == pago["id_pago"],
+        DistribucionPago.id_factura_cobro == id_cobro,
     ))).scalar_one()
 
     with pytest.raises(ValueError, match="supera el importe aún aplicado"):
         await PagoService.crear_devolucion(
             db, pago["id_pago"],
             DevolucionCreate(
-                fecha=date.today(), monto=Decimal("2.01"), razon="Reversión excesiva",
+                fecha=date.today(), monto=Decimal("1.01"), razon="Reversión excesiva",
                 tipo="PARCIAL",
                 reversiones=[{
                     "id_distribucion": distribucion.id_distribucion,
-                    "monto_revertido": Decimal("2.01"),
+                    "monto_revertido": Decimal("1.01"),
                 }],
             ),
             usuario,
         )
 
     await db.refresh(factura)
-    assert factura.pagado == Decimal("2.00")
+    assert factura.pagado == Decimal("1.00")
     assert (await PagoService.get(db, pago["id_pago"]))["estado"] == "APLICADO"
 
 
