@@ -1,4 +1,4 @@
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from decimal import Decimal
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select, func
@@ -2469,6 +2469,14 @@ class OfertaServicioService:
                 raise BusinessLogicError(
                     "La emisión superaría el valor disponible de la etapa considerando los documentos ya emitidos."
                 )
+            proyecto = await db.get(ProyectoServicio, etapa.id_proyecto_servicio)
+            cliente = await db.get(Cliente, proyecto.id_cliente) if proyecto and proyecto.id_cliente else None
+            plazo_pago_dias = cliente.plazo_pago_dias if cliente else None
+            fecha_emision = oferta.fecha or date.today()
+            fecha_vencimiento = (
+                fecha_emision + timedelta(days=plazo_pago_dias)
+                if plazo_pago_dias is not None else None
+            )
             factura = FacturaServicio(
                 id_etapa=etapa_id,
                 id_certificacion=oferta.id_certificacion,
@@ -2476,7 +2484,9 @@ class OfertaServicioService:
                 id_oferta_version=version.id_oferta_version,
                 alcance=oferta.alcance,
                 id_moneda=oferta.id_moneda,
-                fecha=oferta.fecha,
+                fecha=fecha_emision,
+                fecha_vencimiento=fecha_vencimiento,
+                plazo_pago_dias=plazo_pago_dias,
                 descripcion=oferta.descripcion,
                 importe=oferta.importe,
                 pagado=Decimal("0.00"),
