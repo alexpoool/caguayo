@@ -31,7 +31,7 @@ async def estado_cuenta_servicios(
     situacion: Optional[str] = Query(None, pattern="^(PENDIENTE|PARCIAL|PAGADA)$"),
     tramo_antiguedad: Optional[str] = Query(
         None,
-        pattern="^(SIN_VENCIMIENTO|NO_VENCIDO|1_30|31_60|61_90|MAS_90|SALDADA)$",
+        pattern="^(SIN_VENCIMIENTO|NO_VENCIDO|TRAMO_1|TRAMO_2|TRAMO_3|MAS_3|SALDADA)$",
     ),
     fecha_corte: Optional[date] = Query(None),
     dias_tramo_1: int = Query(30, gt=0, le=3650),
