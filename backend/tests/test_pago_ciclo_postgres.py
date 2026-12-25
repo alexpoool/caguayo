@@ -1010,7 +1010,7 @@ async def test_rectificacion_servicio_rechaza_motivo_clave_o_importe_invalidos(p
 async def test_prefactura_servicio_con_pago_se_convierte_sin_perder_saldo(pago_db):
     from src.models.servicio import Etapa, ItemFacturaServicio
     from src.services.servicio_service import FacturaServicioService
-    from src.services.errors import BusinessLogicError
+    from src.core.exceptions import BusinessLogicError
 
     db, usuario, id_cobro, id_factura = pago_db
     prefactura = await db.get(FacturaServicio, id_factura)
@@ -1074,7 +1074,7 @@ async def test_prefactura_servicio_con_pago_se_convierte_sin_perder_saldo(pago_d
 async def test_prefactura_servicio_no_se_convierte_antes_de_concluir_trabajo(pago_db):
     from src.models.servicio import Etapa, ItemFacturaServicio
     from src.services.servicio_service import FacturaServicioService
-    from src.core.errors import BusinessLogicError
+    from src.core.exceptions import BusinessLogicError
 
     db, usuario, _, id_factura = pago_db
     prefactura = await db.get(FacturaServicio, id_factura)
