@@ -6,6 +6,7 @@ import os
 
 import pytest
 import sqlalchemy as sa
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
 
@@ -14,8 +15,12 @@ def engine():
     url = os.environ.get("DATABASE_URL")
     if not url:
         pytest.skip("DATABASE_URL no configurada; requiere PostgreSQL de CI")
-    sync_url = url.replace("+asyncpg", "+psycopg2")
-    engine = sa.create_engine(sync_url)
+    parsed = make_url(url)
+    if parsed.get_backend_name() != "postgresql":
+        pytest.fail("Las pruebas documentales requieren PostgreSQL.")
+    # Normaliza cualquier driver async/sync a psycopg2, que ya forma parte
+    # de las dependencias del proyecto (psycopg2-binary).
+    engine = sa.create_engine(parsed.set(drivername="postgresql+psycopg2"))
     try:
         with engine.connect() as connection:
             connection.execute(sa.text("SELECT 1"))
