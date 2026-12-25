@@ -24,6 +24,9 @@ from src.models.pago import (
 from src.dto.pago_dto import PagoCreate, DevolucionCreate, EntregaDevolucionCreate
 from src.services.pago_service import PagoService
 from src.models.servicio import FacturaServicio
+from src.models.movimiento_monetario_cliente import MovimientoMonetarioClienteEvento
+from src.dto.movimiento_monetario_cliente_dto import MovimientoMonetarioClienteCreate
+from src.services.movimiento_monetario_cliente_service import MovimientoMonetarioClienteService
 
 
 @pytest_asyncio.fixture
@@ -1357,3 +1360,112 @@ async def test_estado_cuenta_rechaza_limites_antiguedad_no_crecientes(pago_db):
             dias_tramo_2=20,
             dias_tramo_3=90,
         )
+
+
+@pytest.mark.asyncio
+async def test_movimiento_entrada_confirma_pago_y_anula_en_transaccion(pago_db):
+    db, usuario, id_cobro, factura_id = pago_db
+    factura = await db.get(FacturaServicio, factura_id)
+    cliente_id = (await PagoService._resolver_factura(
+        db, await db.get(FacturaCobro, id_cobro)
+    ))[1]
+    token = uuid4().hex
+    movimiento = await MovimientoMonetarioClienteService.crear(
+        db,
+        MovimientoMonetarioClienteCreate(
+            id_cliente=cliente_id,
+            id_moneda=factura.id_moneda,
+            id_factura_servicio=factura_id,
+            tipo="ENTRADA",
+            concepto="Cobro confirmado desde movimiento",
+            monto=Decimal("3.00"),
+            fecha_efectiva=date.today(),
+            medio_pago="TRANSFERENCIA",
+            justificante="Comprobante de prueba",
+            clave_idempotencia="MOV-" + token,
+        ),
+        usuario,
+    )
+
+    confirmado = await MovimientoMonetarioClienteService.confirmar(
+        db, movimiento.id_movimiento, usuario
+    )
+    repetido = await MovimientoMonetarioClienteService.confirmar(
+        db, movimiento.id_movimiento, usuario
+    )
+    assert confirmado.estado == "CONFIRMADO"
+    assert repetido.id_pago == confirmado.id_pago
+    assert confirmado.id_pago is not None
+    assert await db.get(Pago, confirmado.id_pago) is not None
+    assert len((await db.execute(
+        select(MovimientoMonetarioClienteEvento).where(
+            MovimientoMonetarioClienteEvento.id_movimiento == movimiento.id_movimiento,
+            MovimientoMonetarioClienteEvento.evento == "CONFIRMADO",
+        )
+    )).scalars().all()) == 1
+
+    anulado = await MovimientoMonetarioClienteService.anular(
+        db, movimiento.id_movimiento, "Registro duplicado", usuario
+    )
+    assert anulado.estado == "ANULADO"
+    assert anulado.id_devolucion is not None
+    assert await db.get(DevolucionPago, anulado.id_devolucion) is not None
+    assert await PagoService._pagado_cobro(db, id_cobro) == Decimal("0.00")
+
+
+@pytest.mark.asyncio
+async def test_movimiento_salida_devuelve_y_anulacion_crea_pago_compensatorio(pago_db):
+    db, usuario, id_cobro, factura_id = pago_db
+    factura = await db.get(FacturaServicio, factura_id)
+    cliente_id = (await PagoService._resolver_factura(
+        db, await db.get(FacturaCobro, id_cobro)
+    ))[1]
+    token = uuid4().hex
+    pago = await PagoService.create(
+        db,
+        PagoCreate(
+            id_cliente=cliente_id,
+            id_moneda=factura.id_moneda,
+            fecha=date.today(),
+            monto=Decimal("5.00"),
+            referencia="ORIG-" + token[:30],
+            clave_idempotencia="ORIG-" + token,
+            aplicaciones=[{
+                "id_factura_cobro": id_cobro,
+                "monto_aplicado": Decimal("5.00"),
+            }],
+        ),
+        usuario,
+    )
+    movimiento = await MovimientoMonetarioClienteService.crear(
+        db,
+        MovimientoMonetarioClienteCreate(
+            id_cliente=cliente_id,
+            id_moneda=factura.id_moneda,
+            id_pago=pago["id_pago"],
+            tipo="SALIDA",
+            concepto="Devolución de pago",
+            monto=Decimal("2.00"),
+            fecha_efectiva=date.today(),
+            medio_pago="TRANSFERENCIA",
+            justificante="Autorización de devolución",
+            clave_idempotencia="SAL-" + token,
+        ),
+        usuario,
+    )
+
+    confirmado = await MovimientoMonetarioClienteService.confirmar(
+        db, movimiento.id_movimiento, usuario
+    )
+    assert confirmado.estado == "CONFIRMADO"
+    assert confirmado.id_devolucion is not None
+    assert await PagoService._pagado_cobro(db, id_cobro) == Decimal("3.00")
+
+    anulado = await MovimientoMonetarioClienteService.anular(
+        db, movimiento.id_movimiento, "Devolución revertida", usuario
+    )
+    assert anulado.estado == "ANULADO"
+    assert anulado.id_pago_compensatorio is not None
+    compensatorio = await PagoService.get(db, anulado.id_pago_compensatorio)
+    assert compensatorio["monto"] == Decimal("2.00")
+    assert await PagoService._pagado_cobro(db, id_cobro) == Decimal("5.00")
