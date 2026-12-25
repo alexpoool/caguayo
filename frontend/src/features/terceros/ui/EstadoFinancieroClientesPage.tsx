@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, PageHeader } from '@/shared/ui/components';
 import { useAuth } from '@/shared/ui/auth';
@@ -37,6 +37,7 @@ export function EstadoFinancieroClientesPage() {
         {clientes.data?.map(c => <option key={c.id_cliente} value={c.id_cliente}>{c.nombre}</option>)}
       </select>
       {clientes.isError && <p role="alert">No se pudieron cargar los clientes.</p>}
+      {id > 0 && <Link to={`/clientes/${id}/estado-cuenta-servicios`} className="inline-flex items-center rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white">Consultar estado de cuenta completo</Link>}
     </Card>
     {!id ? <p className="text-gray-500">Selecciona un cliente para consultar su actividad financiera.</p> : <>
       <Card hover={false} className="space-y-3 p-4">
