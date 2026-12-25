@@ -191,6 +191,8 @@ export interface FacturaServicio {
   codigo_factura?: string;
   id_moneda?: number;
   fecha?: string;
+  fecha_vencimiento?: string | null;
+  plazo_pago_dias?: number | null;
   descripcion?: string;
   importe: number;
   importe_vigente?: number | null;
@@ -209,6 +211,8 @@ export interface FacturaServicioCreate {
   codigo_factura?: string;
   id_moneda?: number;
   fecha?: string;
+  fecha_vencimiento?: string | null;
+  plazo_pago_dias?: number | null;
   descripcion?: string;
   importe?: number;
   pagado?: number;
