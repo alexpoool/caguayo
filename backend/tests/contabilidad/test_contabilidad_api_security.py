@@ -117,3 +117,30 @@ def test_router_movimientos_cliente_solo_expone_consulta_hoy():
         if "movimientos-cliente" in ruta.path
     ]
     assert rutas == [("/pagos/movimientos-cliente", "GET")]
+
+def test_rutas_documentales_de_facturas_generales_y_servicios_estan_registradas():
+    from src.routes.servicios import facturas_servicio_router
+    from src.routes.ventas_operaciones import facturas_router
+
+    servicio = {
+        (ruta.path, metodo)
+        for ruta in facturas_servicio_router.routes
+        for metodo in (ruta.methods or set())
+    }
+    general = {
+        (ruta.path, metodo)
+        for ruta in facturas_router.routes
+        for metodo in (ruta.methods or set())
+    }
+
+    assert ("/facturas-servicio/{id}/rectificaciones", "POST") in servicio
+    assert ("/facturas-servicio/{id}/versiones", "GET") in servicio
+    assert ("/facturas-servicio/{id}/versiones/comparar", "GET") in servicio
+    assert ("/facturas-servicio/{id}/historial", "GET") in servicio
+    assert ("/facturas-servicio/{id}/aprobar", "POST") in servicio
+
+    assert ("/facturas/{factura_id}/rectificaciones", "POST") in general
+    assert ("/facturas/{factura_id}/versiones", "GET") in general
+    assert ("/facturas/{factura_id}/versiones/comparar", "GET") in general
+    assert ("/facturas/{factura_id}/historial", "GET") in general
+    assert ("/facturas/{factura_id}/aprobar", "POST") in general
