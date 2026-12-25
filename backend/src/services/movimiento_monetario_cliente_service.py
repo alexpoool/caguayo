@@ -16,7 +16,7 @@ from src.models.movimiento_monetario_cliente import (
     MovimientoMonetarioClienteEvento,
 )
 from src.models.pago import (
-    Pago, DistribucionPago, DevolucionPago, ReversionDistribucionPago,
+    Pago, FacturaCobro, DistribucionPago, DevolucionPago, ReversionDistribucionPago,
 )
 from src.models.servicio import FacturaServicio
 from src.services.pago_service import PagoService, _money
@@ -37,6 +37,13 @@ class MovimientoMonetarioClienteService:
             pago = await db.get(Pago, data.id_pago)
             if not pago or pago.id_cliente != data.id_cliente or pago.id_moneda != data.id_moneda:
                 raise ValueError("El pago de origen no corresponde al cliente y moneda indicados.")
+            origenes = (await db.execute(
+                select(FacturaCobro.tipo_origen)
+                .join(DistribucionPago, DistribucionPago.id_factura_cobro == FacturaCobro.id_factura_cobro)
+                .where(DistribucionPago.id_pago == pago.id_pago)
+            )).scalars().all()
+            if not origenes or any(tipo != "FACTURA_SERVICIO" for tipo in origenes):
+                raise ValueError("Las salidas de este circuito solo pueden referirse a pagos aplicados exclusivamente a facturas de servicios.")
         existente = (await db.execute(
             select(MovimientoMonetarioCliente).where(
                 MovimientoMonetarioCliente.clave_idempotencia == data.clave_idempotencia
@@ -96,7 +103,12 @@ class MovimientoMonetarioClienteService:
     @staticmethod
     async def _distribuciones_disponibles(db: AsyncSession, id_pago: int):
         filas = (await db.execute(
-            select(DistribucionPago).where(DistribucionPago.id_pago == id_pago)
+            select(DistribucionPago)
+            .join(FacturaCobro, FacturaCobro.id_factura_cobro == DistribucionPago.id_factura_cobro)
+            .where(
+                DistribucionPago.id_pago == id_pago,
+                FacturaCobro.tipo_origen == "FACTURA_SERVICIO",
+            )
             .order_by(DistribucionPago.id_distribucion).with_for_update()
         )).scalars().all()
         resultado = []
