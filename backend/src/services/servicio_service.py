@@ -1298,6 +1298,10 @@ class FacturaServicioService:
                 id_moneda=prefactura.id_moneda,
                 fecha=date.today(),
                 descripcion=prefactura.descripcion,
+                # La tabla conserva estas columnas históricas como NOT NULL;
+                # la factura definitiva hereda los valores de la prefactura.
+                cantidad=prefactura.cantidad,
+                precio=prefactura.precio,
                 importe=prefactura.importe,
                 # Campo de compatibilidad/proyección; la obligación y sus cobros
                 # siguen perteneciendo a la prefactura original.
@@ -1361,6 +1365,10 @@ class FacturaServicioService:
             await db.commit()
             await db.refresh(factura)
             return FacturaServicioRead(**factura.model_dump())
+        except BusinessLogicError:
+            # Las validaciones ocurren antes de modificar datos; conservar
+            # la sesión del llamador cuando la conversión se rechaza.
+            raise
         except Exception:
             await db.rollback()
             raise
