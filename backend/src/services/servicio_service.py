@@ -884,6 +884,18 @@ class FacturaServicioService:
             valores["id_etapa"] = etapa.id_etapa
             valores["importe"] = importe
             valores["codigo_factura"] = None
+            proyecto = await db.get(ProyectoServicio, etapa.id_proyecto_servicio)
+            cliente = await db.get(Cliente, proyecto.id_cliente) if proyecto and proyecto.id_cliente else None
+            plazo_configurado = (
+                data.plazo_pago_dias
+                if data.plazo_pago_dias is not None
+                else cliente.plazo_pago_dias if cliente else None
+            )
+            valores["plazo_pago_dias"] = plazo_configurado
+            fecha_emision = valores.get("fecha") or date.today()
+            if valores.get("fecha_vencimiento") is None and plazo_configurado is not None:
+                from datetime import timedelta
+                valores["fecha_vencimiento"] = fecha_emision + timedelta(days=plazo_configurado)
             if id_usuario is not None:
                 valores["id_usuario"] = id_usuario
             factura = FacturaServicio(**valores)
