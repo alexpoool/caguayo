@@ -1188,3 +1188,45 @@ async def test_factura_cobro_rechaza_origen_inconsistente_y_duplicado(pago_db):
                 id_factura_servicio=id_factura,
             ))
             await db.flush()
+
+
+@pytest.mark.asyncio
+async def test_estado_cuenta_servicios_resume_obligacion_sin_duplicar_prefactura(pago_db):
+    from src.services.estado_cuenta_servicios_service import EstadoCuentaServiciosService
+
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    _, cliente_id, _, _, _, _ = await PagoService._resolver_factura(db, cobro)
+
+    estado = await EstadoCuentaServiciosService.consultar(
+        db, id_cliente=cliente_id
+    )
+
+    assert estado["cliente"]["id_cliente"] == cliente_id
+    assert len(estado["documentos"]) == 1
+    documento = estado["documentos"][0]
+    assert documento["id_factura_servicio"] == id_factura
+    assert documento["importe_vigente"] == Decimal("100.00")
+    assert documento["pagado"] == Decimal("0.00")
+    assert documento["saldo_pendiente"] == Decimal("100.00")
+    assert documento["estado_financiero"] == "PENDIENTE"
+    assert len(estado["resumen_por_moneda"]) == 1
+    assert estado["resumen_por_moneda"][0]["saldo_pendiente"] == Decimal("100.00")
+    assert estado["pagos"] == []
+
+
+@pytest.mark.asyncio
+async def test_estado_cuenta_servicios_rechaza_rango_de_fechas_invertido(pago_db):
+    from src.services.estado_cuenta_servicios_service import EstadoCuentaServiciosService
+
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    _, cliente_id, _, _, _, _ = await PagoService._resolver_factura(db, cobro)
+
+    with pytest.raises(ValueError, match="fecha inicial"):
+        await EstadoCuentaServiciosService.consultar(
+            db,
+            id_cliente=cliente_id,
+            fecha_desde=date(2026, 12, 25),
+            fecha_hasta=date(2026, 12, 1),
+        )
