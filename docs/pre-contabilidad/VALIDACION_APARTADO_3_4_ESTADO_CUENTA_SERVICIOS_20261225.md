@@ -1,0 +1,136 @@
+# Validación funcional y de pruebas — apartado 3.4
+## Estado de cuenta de servicios por cliente
+
+- **Proyecto:** ERP Caguayo.
+- **Rama evaluada:** `integracion/pre-contabilidad-desde-dev`.
+- **Commit de referencia:** `b6b408fb` (incluye el ajuste final de las pruebas frontend).
+- **Fecha:** 2026-12-25 (UTC-05:00).
+- **Alcance:** estado de cuenta de servicios, vencimientos, antigüedad, pagos y movimientos monetarios de clientes.
+- **Exclusiones:** RRHH, nómina, liquidaciones y personas. No se evaluaron ni se contabilizan sus pruebas o resultados.
+- **Base de datos:** las pruebas PostgreSQL reportadas se ejecutaron en la base desechable `caguayo_documental_test`; este informe no autoriza operaciones sobre `caguayo_sa`.
+
+## 1. Resultado ejecutivo
+
+La entrega del estado de cuenta de servicios tiene una implementación funcional sustancial y una batería dirigida aprobada. La evidencia comunicada y revisada es:
+
+| Verificación | Resultado |
+|---|---:|
+| Pruebas backend de la batería dirigida | 73 aprobadas |
+| Fallos / errores backend | 0 / 0 |
+| TypeScript — `pnpm typecheck` | Sin errores |
+| Pruebas frontend de `EstadoCuentaServiciosPage` | 5 aprobadas |
+| Fallos frontend | 0 |
+| **Total de pruebas aprobadas** | **78** |
+
+Las 73 pruebas backend corresponden a los archivos dirigidos de estado de cuenta, pagos, movimientos monetarios y facturación documental. Las cinco pruebas frontend cubren representación de información, filtros, validación de tramos, exportación CSV e impresión/PDF.
+
+La ejecución frontend fue realizada en Lubuntu después de actualizar la rama hasta `b6b408fb`. Vitest mostró dos advertencias de compatibilidad futura de React Router; no son fallos. El typecheck terminó sin errores.
+
+**Conclusión:** la batería ejecutada está aprobada. Esto no constituye certificación integral del apartado 3.4: quedan requisitos funcionales y pruebas de aceptación pendientes, detallados más abajo.
+
+## 2. Evidencia técnica inspeccionada
+
+Se revisaron en la rama indicada:
+
+- `backend/src/routes/estado_cuenta_servicios.py`: endpoint GET, autenticación Bearer, validación del permiso `clientes.movimientos.ver`, filtros y traducción de errores a HTTP.
+- `backend/src/services/estado_cuenta_servicios_service.py`: proyección de facturas de servicios, pagos, saldos, prefacturas convertidas, rectificaciones, vencimientos, antigüedad y movimientos.
+- `frontend/src/features/terceros/ui/EstadoCuentaServiciosPage.tsx`: resumen, filtros, documentos, pagos, movimientos, CSV e impresión.
+- `docs/pre-contabilidad/ESTADO_CUENTA_MOVIMIENTOS_CLIENTE.md`: reglas y alcance funcional documentados.
+
+Las pruebas frontend ejecutadas son:
+`frontend/src/features/terceros/ui/EstadoCuentaServiciosPage.test.tsx`.
+
+La prueba de ruta backend ejecutada es:
+`backend/tests/test_estado_cuenta_servicios_route.py`.
+
+Los resultados de 73 pruebas backend proceden del informe local de ejecución comunicado por el usuario; el resultado frontend procede de la salida de terminal del 2026-12-25. No se afirma que GitHub Actions haya ejecutado o aprobado estas pruebas.
+
+## 3. Requisitos implementados con evidencia
+
+| Requisito | Estado | Evidencia / observación |
+|---|---|---|
+| Estado de cuenta limitado inicialmente a facturas de servicios | Implementado | La consulta obtiene `FacturaServicio` y su proyecto/etapa; no mezcla facturas generales de proyectos. |
+| Resumen por moneda | Implementado | Facturado, cobrado, saldo pendiente y saldo vencido por moneda. |
+| Documentos, pagos y movimientos en una consulta | Implementado | La respuesta devuelve documentos, pagos deduplicados y movimientos monetarios. |
+| Prefactura convertida sin duplicar obligación | Implementado | La consulta toma la prefactura como obligación original y presenta la factura definitiva relacionada. |
+| Estado financiero independiente del documental | Implementado | El estado financiero se deriva de importe, distribuciones y saldo; el documento vigente se muestra por separado. |
+| Filtros de fechas, moneda y situación financiera | Implementado | Endpoint y pantalla transmiten estos filtros; pruebas de ruta y frontend aprobadas. |
+| Fecha de corte y tramos configurables | Implementado | Límites positivos y estrictamente crecientes; validación backend y frontend. |
+| Sin vencimiento automático cuando no hay fecha ni plazo | Implementado | Se clasifica como `SIN_VENCIMIENTO`; no se incluye en saldo vencido ni en tramos. |
+| Precedencia de vencimiento documental y plazo copiado al emitir | Implementado | Campos en cliente/factura; la fecha concreta prevalece y el plazo se conserva como snapshot. |
+| Facturas existentes sin vencimiento retroactivo | Implementado en migración | Migración aditiva; campos nuevos quedan NULL, sin backfill automático. |
+| Autenticación y permiso de consulta | Probado en la ruta | Casos de token ausente/inválido y permiso insuficiente; también se comprueba que no se consulta el servicio sin permiso. |
+| Exportación CSV | Implementada y probada | Incluye resumen, documentos, pagos y movimientos. |
+| Impresión / guardar como PDF | Implementado y probado | Se invoca el diálogo de impresión del navegador. |
+| Movimientos pendientes no alteran el saldo confirmado | Implementado | Se muestran como seguimiento; no se suman a cobros ni reducen saldos. |
+| Trazabilidad documental de rectificación | Parcialmente implementada | Se expone fecha y motivo de la última rectificación consultada. |
+
+## 4. Requisitos pendientes o con evidencia insuficiente
+
+Los puntos siguientes no se consideran aprobados por las 78 pruebas realizadas:
+
+### 4.1 Rectificaciones en el resumen financiero — pendiente
+
+El resumen por moneda expone facturado, cobrado, pendiente y vencido, pero no un total rectificado independiente. En cada documento se exponen importe original, importe vigente y metadatos de la última rectificación.
+
+**Trabajo pendiente:** definir y calcular el acumulado rectificado sin sumar dos veces documentos/versiones, y añadir pruebas de rectificación parcial, total y múltiples rectificaciones.
+
+### 4.2 Filtro de movimientos por tipo — pendiente
+
+La pantalla y el endpoint de consulta inspeccionados filtran por fechas, moneda, situación financiera y tramo de antigüedad. No exponen un filtro específico por tipo de movimiento.
+
+**Trabajo pendiente:** añadir el filtro de tipo al contrato API, servicio y pantalla, y probar combinaciones con los demás filtros.
+
+### 4.3 Detalle completo y trazabilidad de movimientos — pendiente
+
+La respuesta backend incluye referencia, justificante, origen, destino, factura asociada, pago asociado, fechas y motivo de rechazo. Sin embargo, la tabla principal de la pantalla solo muestra fecha efectiva, tipo, concepto, importe, estado y justificante; no ofrece una vista de detalle completa equivalente para cada movimiento.
+
+**Trabajo pendiente:** incorporar detalle expandible o una vista de movimiento que presente toda la trazabilidad, incluyendo historial de cambios, usuario, autorización y motivo cuando estén disponibles.
+
+### 4.4 Antigüedad de movimientos pendientes — pendiente de verificar
+
+La regla exige que los movimientos pendientes no caduquen y que los antiguos generen advertencias. La consulta devuelve fecha prevista y fecha de creación, pero la pantalla revisada no muestra una alerta de antigüedad de movimientos pendientes.
+
+**Trabajo pendiente:** mostrar advertencia informativa basada en la antigüedad, sin caducar ni cambiar automáticamente el estado del movimiento. Añadir pruebas de movimientos antiguos y de permanencia indefinida.
+
+### 4.5 Ciclo de vida de movimientos — aceptación integral pendiente
+
+La documentación define creación, confirmación, rechazo, anulación y reversión, con permisos separados. La ruta de estado de cuenta revisada es de solo lectura; las cinco pruebas frontend y las seis pruebas de ruta no prueban el ciclo completo de escritura.
+
+**Trabajo pendiente:** verificar por separado los endpoints/servicios de cada transición, autorización efectiva, motivo obligatorio, auditoría, idempotencia, conservación de origen/destino y prohibición de modificar silenciosamente movimientos confirmados. Probar que los movimientos pendientes no afectan saldos y que al confirmar se enlazan con el hecho económico definitivo sin duplicarlo.
+
+### 4.6 Asignación efectiva de permisos — pendiente
+
+La ruta comprueba el permiso `clientes.movimientos.ver`. La documentación indica que la migración registra los códigos, pero que la asignación a grupos se realiza mediante la administración de permisos existente.
+
+**Trabajo pendiente:** verificar la asignación real a roles/grupos autorizados en un entorno controlado y probar usuario autorizado y no autorizado. La prueba unitaria de la dependencia no sustituye esta comprobación de configuración.
+
+### 4.7 Filtros y coherencia de movimientos — pruebas pendientes
+
+Debe comprobarse que los filtros de período y moneda no excluyan indebidamente movimientos pendientes cuya fecha efectiva no esté informada, y que la fecha prevista y la fecha de registro sigan disponibles para seguimiento. También debe comprobarse la coherencia de los filtros de situación financiera frente al listado de movimientos.
+
+### 4.8 Exportación e impresión — cobertura de contenido pendiente
+
+Las pruebas verifican la generación del CSV y la invocación de impresión. Falta una prueba de aceptación que contraste el contenido completo exportado/impreso con los filtros activos, la moneda, los tramos configurados, las rectificaciones y el detalle trazable de movimientos.
+
+## 5. Plan de cierre recomendado
+
+Orden de trabajo:
+
+1. Añadir el total rectificado por moneda y pruebas para rectificaciones sucesivas, sin duplicar versiones documentales.
+2. Añadir filtro de tipo de movimiento en API y frontend.
+3. Incorporar vista de detalle completa de movimientos y advertencias para pendientes antiguos, sin caducidad automática.
+4. Completar pruebas de creación, confirmación, rechazo, anulación y reversión; verificar autorización, motivos, auditoría e idempotencia.
+5. Verificar asignación efectiva de permisos a grupos/roles.
+6. Añadir pruebas de integración de filtros, exportación e impresión con movimientos pendientes y rectificaciones.
+7. Ejecutar nuevamente la batería dirigida backend, typecheck y pruebas frontend después de los cambios.
+
+## 6. Criterio de cierre
+
+El apartado 3.4 podrá considerarse validado cuando los pendientes de la sección 4 estén implementados o resueltos mediante una decisión funcional explícita, tengan pruebas de aceptación y se obtenga una nueva ejecución sin fallos.
+
+Hasta entonces, el estado es:
+
+**IMPLEMENTACIÓN PARCIALMENTE VALIDADA — 78 PRUEBAS APROBADAS — CIERRE FUNCIONAL PENDIENTE.**
+
+Este informe no cierra la Fase 1 general ni modifica sus hallazgos históricos. Tampoco amplía el alcance a RRHH, nómina, liquidaciones o personas.
