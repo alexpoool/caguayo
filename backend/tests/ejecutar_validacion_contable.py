@@ -35,6 +35,8 @@ TESTS_INCLUIDOS = [
     # Movimientos monetarios de clientes.
     TESTS / "test_movimientos_monetarios_cliente.py",
     TESTS / "contabilidad/test_movimiento_monetario_cliente_postgres.py",
+    # Autenticación, permisos y superficie HTTP del circuito de pagos.
+    TESTS / "contabilidad/test_contabilidad_api_security.py",
 ]
 
 
