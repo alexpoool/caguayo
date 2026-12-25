@@ -1230,3 +1230,55 @@ async def test_estado_cuenta_servicios_rechaza_rango_de_fechas_invertido(pago_db
             fecha_desde=date(2026, 12, 25),
             fecha_hasta=date(2026, 12, 1),
         )
+
+
+@pytest.mark.asyncio
+async def test_estado_cuenta_servicios_calcula_tramo_de_31_a_60_dias(pago_db):
+    from src.services.estado_cuenta_servicios_service import EstadoCuentaServiciosService
+
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    factura = await db.get(FacturaServicio, id_factura)
+    _, cliente_id, _, _, _, _ = await PagoService._resolver_factura(db, cobro)
+
+    factura.fecha_vencimiento = date(2026, 11, 24)
+    await db.flush()
+
+    estado = await EstadoCuentaServiciosService.consultar(
+        db,
+        id_cliente=cliente_id,
+        fecha_corte=date(2026, 12, 25),
+    )
+
+    documento = estado["documentos"][0]
+    assert documento["dias_vencida"] == 31
+    assert documento["situacion_vencimiento"] == "VENCIDA"
+    assert documento["tramo_antiguedad"] == "31_60"
+    assert estado["resumen_por_moneda"][0]["saldo_vencido"] == Decimal("100.00")
+    assert estado["resumen_por_moneda"][0]["antiguedad"]["31_60"] == Decimal("100.00")
+
+
+@pytest.mark.asyncio
+async def test_estado_cuenta_servicios_no_asigna_vencimiento_automatico(pago_db):
+    from src.services.estado_cuenta_servicios_service import EstadoCuentaServiciosService
+
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    factura = await db.get(FacturaServicio, id_factura)
+    _, cliente_id, _, _, _, _ = await PagoService._resolver_factura(db, cobro)
+
+    factura.fecha_vencimiento = None
+    factura.plazo_pago_dias = None
+    await db.flush()
+
+    estado = await EstadoCuentaServiciosService.consultar(
+        db,
+        id_cliente=cliente_id,
+        fecha_corte=date(2026, 12, 25),
+    )
+
+    documento = estado["documentos"][0]
+    assert documento["fecha_vencimiento"] is None
+    assert documento["situacion_vencimiento"] == "SIN_VENCIMIENTO"
+    assert documento["tramo_antiguedad"] == "SIN_VENCIMIENTO"
+    assert estado["resumen_por_moneda"][0]["saldo_vencido"] == Decimal("0.00")
