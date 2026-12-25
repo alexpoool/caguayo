@@ -18,7 +18,7 @@ from src.models.movimiento_monetario_cliente import (
 from src.models.pago import (
     Pago, FacturaCobro, DistribucionPago, DevolucionPago, ReversionDistribucionPago,
 )
-from src.models.servicio import FacturaServicio
+from src.models.servicio import FacturaServicio, Etapa, ProyectoServicio, Certificacion
 from src.services.pago_service import PagoService, _money
 
 
@@ -31,6 +31,16 @@ class MovimientoMonetarioClienteService:
             documento = await db.get(FacturaServicio, data.id_factura_servicio)
             if not documento:
                 raise ValueError("La factura de servicio indicada no existe.")
+            if documento.tipo not in {"FACTURA", "PREFACTURA"} or documento.estado not in {"APROBADA", "EMITIDA", "CONVERTIDA", "PENDIENTE"}:
+                raise ValueError("Solo se admiten facturas o prefacturas de servicios vigentes.")
+            etapa_id = documento.id_etapa
+            if not etapa_id and documento.id_certificacion:
+                certificacion = await db.get(Certificacion, documento.id_certificacion)
+                etapa_id = certificacion.id_etapa if certificacion else None
+            etapa = await db.get(Etapa, etapa_id) if etapa_id else None
+            proyecto = await db.get(ProyectoServicio, etapa.id_proyecto_servicio) if etapa else None
+            if not proyecto or proyecto.id_cliente != data.id_cliente or documento.id_moneda != data.id_moneda:
+                raise ValueError("La factura no corresponde al cliente y moneda indicados.")
         else:
             if not data.id_pago or data.id_factura_servicio:
                 raise ValueError("Una salida debe identificar el pago original cuya devolución se solicita.")
