@@ -23,8 +23,17 @@ async def contabilidad_db():
     if not raw:
         pytest.skip("DATABASE_URL no configurada")
     url = make_url(raw)
-    if url.get_backend_name() != "postgresql" or url.database != "caguayo_documental_test":
-        pytest.fail("Solo se permite PostgreSQL caguayo_documental_test")
+    esperado = os.environ.get("CAGUAYO_TEST_DB_NAME", "caguayo_documental_test")
+    if esperado != "caguayo_documental_test":
+        pytest.fail("CAGUAYO_TEST_DB_NAME debe ser caguayo_documental_test")
+    if url.get_backend_name() != "postgresql" or url.database != esperado:
+        pytest.fail(
+            "Solo se permite PostgreSQL caguayo_documental_test; "
+            f"base recibida: {url.database or '(sin nombre)'}, "
+            f"backend: {url.get_backend_name()}"
+        )
+    if os.environ.get("AUTH_DATABASE", esperado) != esperado:
+        pytest.fail("AUTH_DATABASE debe ser caguayo_documental_test")
 
     engine = create_async_engine(raw, poolclass=NullPool)
     try:
