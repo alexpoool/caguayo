@@ -110,3 +110,26 @@ class MovimientoMonetarioCliente(SQLModel, table=True):
             server_default=text("CURRENT_TIMESTAMP"),
         ),
     )
+
+
+class MovimientoMonetarioClienteEvento(SQLModel, table=True):
+    """Historial append-only de transiciones del movimiento monetario."""
+    __tablename__ = "movimiento_monetario_cliente_evento"
+    __table_args__ = (
+        Index("idx_mov_cliente_evento_movimiento", "id_movimiento", "creado_en"),
+    )
+
+    id_evento: Optional[int] = Field(default=None, primary_key=True)
+    id_movimiento: int = Field(foreign_key="movimiento_monetario_cliente.id_movimiento")
+    evento: str = Field(sa_column=Column(String(20), nullable=False))
+    estado_anterior: str = Field(sa_column=Column(String(20), nullable=False))
+    estado_nuevo: str = Field(sa_column=Column(String(20), nullable=False))
+    motivo: Optional[str] = Field(default=None, sa_column=Column(Text))
+    id_pago_generado: Optional[int] = Field(default=None, foreign_key="pago.id_pago")
+    id_devolucion_generada: Optional[int] = Field(default=None, foreign_key="devolucion_pago.id_devolucion")
+    id_pago_compensatorio: Optional[int] = Field(default=None, foreign_key="pago.id_pago")
+    id_usuario: int = Field(foreign_key="usuarios.id_usuario")
+    creado_en: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")),
+    )
