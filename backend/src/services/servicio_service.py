@@ -1299,6 +1299,8 @@ class FacturaServicioService:
                 fecha=date.today(),
                 descripcion=prefactura.descripcion,
                 importe=prefactura.importe,
+                # Campo de compatibilidad/proyección; la obligación y sus cobros
+                # siguen perteneciendo a la prefactura original.
                 pagado=prefactura.pagado or Decimal("0.00"),
                 observaciones=prefactura.observaciones,
                 cuenta_factura=prefactura.cuenta_factura,
