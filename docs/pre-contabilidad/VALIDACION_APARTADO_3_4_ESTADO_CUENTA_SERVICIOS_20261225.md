@@ -134,3 +134,29 @@ Hasta entonces, el estado es:
 **IMPLEMENTACIÓN PARCIALMENTE VALIDADA — 78 PRUEBAS APROBADAS — CIERRE FUNCIONAL PENDIENTE.**
 
 Este informe no cierra la Fase 1 general ni modifica sus hallazgos históricos. Tampoco amplía el alcance a RRHH, nómina, liquidaciones o personas.
+
+
+## 7. Avance de correcciones posteriores a la auditoría
+
+Se incorporó una primera tanda de cambios en la rama `integracion/pre-contabilidad-desde-dev` (ocho commits consecutivos, último: `60c733a90c15c68bd51a2400bc896726fabced23`):
+
+- Filtro `tipo_movimiento=ENTRADA|SALIDA` en endpoint, servicio de consulta, cliente API y pantalla.
+- Campo `total_rectificado` por moneda, como diferencia neta entre importe original e importe vigente; se presenta en pantalla y CSV.
+- Ajuste de `PagoService._importe_servicio` para que, al consultar la prefactura original, también considere rectificaciones documentadas sobre su factura definitiva.
+- Detalle ampliado de movimientos con fechas, referencias, justificantes, origen/destino, vínculos económicos y datos de responsables/confirmación/rechazo.
+- Antigüedad en días de movimientos pendientes, sin caducidad automática.
+- CSV ampliado con los campos disponibles del movimiento.
+- Pruebas de ruta y de interfaz actualizadas para el nuevo filtro y el detalle.
+
+**Estas modificaciones todavía no tienen una nueva ejecución de pruebas registrada.** Las 78 pruebas aprobadas mencionadas en las secciones anteriores corresponden a la versión anterior y no deben atribuirse a estos cambios.
+
+### Pendientes que permanecen abiertos
+
+1. El router de pagos solo expone una consulta GET de movimientos de cliente; no se encontraron operaciones de creación, confirmación, rechazo y anulación para esta entidad. No se implementaron aquí porque sus efectos económicos y reglas de transición necesitan definirse antes de escribir o revertir pagos.
+2. El modelo no registra quién anuló un movimiento, cuándo ni el motivo, y no existe un historial append-only de transiciones para esta entidad.
+3. Verificar asignación efectiva de permisos a grupos/roles.
+4. Añadir pruebas de servicio con PostgreSQL desechable para rectificaciones sucesivas, prefactura convertida, total rectificado por moneda y filtro de tipo de movimiento.
+5. Completar pruebas de aceptación del contenido exportado e impreso con rectificaciones y movimientos pendientes.
+6. Ejecutar de nuevo las pruebas backend dirigidas, `pnpm typecheck` y Vitest de la pantalla.
+
+**Estado actualizado: CAMBIOS PUBLICADOS — VALIDACIÓN PENDIENTE — CIERRE FUNCIONAL NO AUTORIZADO.**
