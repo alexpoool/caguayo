@@ -3,7 +3,7 @@
 Es una proyección de las entidades económicas/documentales existentes; no crea
 ni modifica pagos, distribuciones, facturas o movimientos.
 """
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -32,6 +32,8 @@ class EstadoCuentaServiciosService:
         fecha_hasta: date | None = None,
         id_moneda: int | None = None,
         situacion: str | None = None,
+        tramo_antiguedad: str | None = None,
+        fecha_corte: date | None = None,
     ) -> dict:
         if fecha_desde and fecha_hasta and fecha_desde > fecha_hasta:
             raise ValueError("La fecha inicial no puede ser posterior a la fecha final.")
@@ -76,6 +78,10 @@ class EstadoCuentaServiciosService:
         documentos = []
         resumen = {}
         pagos_unicos = {}
+        fecha_corte = fecha_corte or date.today()
+        tramos_validos = {"SIN_VENCIMIENTO", "NO_VENCIDO", "1_30", "31_60", "61_90", "MAS_90", "SALDADA"}
+        if tramo_antiguedad and tramo_antiguedad.upper() not in tramos_validos:
+            raise ValueError("Tramo de antigüedad no válido.")
 
         for factura, etapa, proyecto in filas:
             cobro = (
@@ -117,6 +123,33 @@ class EstadoCuentaServiciosService:
                 )
             ).scalar_one_or_none()
 
+            fecha_vencimiento = factura.fecha_vencimiento
+            if fecha_vencimiento is None and factura.fecha and factura.plazo_pago_dias:
+                fecha_vencimiento = factura.fecha + timedelta(days=factura.plazo_pago_dias)
+            if saldo <= 0:
+                situacion_vencimiento = "SALDADA"
+                dias_vencida = 0
+                tramo = "SALDADA"
+            elif fecha_vencimiento is None:
+                situacion_vencimiento = "SIN_VENCIMIENTO"
+                dias_vencida = None
+                tramo = "SIN_VENCIMIENTO"
+            elif fecha_vencimiento >= fecha_corte:
+                situacion_vencimiento = "NO_VENCIDA"
+                dias_vencida = 0
+                tramo = "NO_VENCIDO"
+            else:
+                dias_vencida = (fecha_corte - fecha_vencimiento).days
+                situacion_vencimiento = "VENCIDA"
+                tramo = (
+                    "1_30" if dias_vencida <= 30
+                    else "31_60" if dias_vencida <= 60
+                    else "61_90" if dias_vencida <= 90
+                    else "MAS_90"
+                )
+            if tramo_antiguedad and tramo != tramo_antiguedad.upper():
+                continue
+
             rectificacion = (
                 await db.execute(
                     select(AuditoriaDocumental)
@@ -157,8 +190,10 @@ class EstadoCuentaServiciosService:
                 "pagado": pagado,
                 "saldo_pendiente": saldo,
                 "estado_financiero": estado_financiero,
-                "fecha_vencimiento": None,
-                "situacion_vencimiento": "SIN_VENCIMIENTO",
+                "fecha_vencimiento": fecha_vencimiento,
+                "situacion_vencimiento": situacion_vencimiento,
+                "dias_vencida": dias_vencida,
+                "tramo_antiguedad": tramo,
             })
 
             key = factura.id_moneda
@@ -170,11 +205,21 @@ class EstadoCuentaServiciosService:
                     "total_facturado": Decimal("0.00"),
                     "total_pagado": Decimal("0.00"),
                     "saldo_pendiente": Decimal("0.00"),
+                    "saldo_vencido": Decimal("0.00"),
+                    "antiguedad": {
+                        "1_30": Decimal("0.00"),
+                        "31_60": Decimal("0.00"),
+                        "61_90": Decimal("0.00"),
+                        "MAS_90": Decimal("0.00"),
+                    },
                     "cantidad_documentos": 0,
                 }
             resumen[key]["total_facturado"] += importe
             resumen[key]["total_pagado"] += pagado
             resumen[key]["saldo_pendiente"] += saldo
+            if saldo > 0 and tramo in {"1_30", "31_60", "61_90", "MAS_90"}:
+                resumen[key]["saldo_vencido"] += saldo
+                resumen[key]["antiguedad"][tramo] += saldo
             resumen[key]["cantidad_documentos"] += 1
 
         movimientos_stmt = select(MovimientoMonetarioCliente).where(
@@ -212,6 +257,8 @@ class EstadoCuentaServiciosService:
                 "fecha_hasta": fecha_hasta,
                 "id_moneda": id_moneda,
                 "situacion": situacion.upper() if situacion else None,
+                "tramo_antiguedad": tramo_antiguedad.upper() if tramo_antiguedad else None,
+                "fecha_corte": fecha_corte,
             },
             "resumen_por_moneda": list(resumen.values()),
             "documentos": documentos,
