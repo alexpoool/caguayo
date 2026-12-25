@@ -1,6 +1,6 @@
 from sqlmodel import SQLModel, Field, Relationship
 from typing import Optional, List, TYPE_CHECKING
-from sqlalchemy import Column, String, Index
+from sqlalchemy import CheckConstraint, Column, String, Index
 from datetime import date
 
 if TYPE_CHECKING:
