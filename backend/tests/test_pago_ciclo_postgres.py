@@ -294,7 +294,8 @@ async def test_pago_rechaza_reutilizar_clave_idempotencia_con_otros_datos(pago_d
         monto="1.00", referencia="IDEMPOTENCIA-" + uuid4().hex,
     )
     primero = await PagoService.create(db, payload, usuario)
-    alterado = payload.model_copy(update={
+    alterado = PagoCreate.model_validate({
+        **payload.model_dump(),
         "monto": Decimal("2.00"),
         "aplicaciones": [{
             "id_factura_cobro": id_cobro,
