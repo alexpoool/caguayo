@@ -1309,6 +1309,8 @@ class FacturaServicioService:
                 alcance=prefactura.alcance,
                 id_moneda=prefactura.id_moneda,
                 fecha=date.today(),
+                fecha_vencimiento=prefactura.fecha_vencimiento,
+                plazo_pago_dias=prefactura.plazo_pago_dias,
                 descripcion=prefactura.descripcion,
                 # La tabla conserva estas columnas históricas como NOT NULL;
                 # la factura definitiva hereda los valores de la prefactura.
