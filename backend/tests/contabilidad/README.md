@@ -7,6 +7,13 @@ admiten `caguayo_documental_test`.
 Cobertura añadida:
 - Versionado documental: secuencia por documento, snapshots, unicidad y
   protección append-only.
+- Rectificación de facturas de servicio: validación, idempotencia, conflicto de
+  claves, auditoría, generación de versión y reversión del cobro indebido.
+- Prefacturas de servicios: cobro previo, conversión al concluir el trabajo,
+  conservación del importe pagado y rechazo de conversiones repetidas o
+  prematuras.
+- Seguridad del router de pagos: ausencia de token, token inválido, usuario
+  sin grupo, permisos de consulta/registro/anulación/devolución y rutas expuestas.
 - Movimientos monetarios: permanencia de pendientes antiguos, idempotencia,
   importe positivo, tipo/estado admitidos y factura obligatoria para entradas.
 
