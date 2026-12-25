@@ -15,8 +15,26 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 TESTS = BACKEND / "tests"
 RESULTADOS = TESTS / "resultados" / "validacion_contable"
+# Se incluyen únicamente pruebas del alcance contable/documental y de clientes.
+# Se excluyen expresamente RRHH, nómina, liquidaciones y pruebas generales que
+# mutan módulos ajenos al alcance.
 TESTS_INCLUIDOS = [
+    # Pagos: integración PostgreSQL y reglas unitarias.
     TESTS / "test_pago_ciclo_postgres.py",
+    TESTS / "test_pago_reglas_negocio.py",
+    TESTS / "test_pago_unificado_dto.py",
+    # Facturación, ofertas y prefacturas existentes.
+    TESTS / "test_factura_creacion_regresion.py",
+    TESTS / "test_prefacturas_factura.py",
+    TESTS / "test_ofertas_tienda.py",
+    # Versionado documental, esquema y restricciones PostgreSQL.
+    TESTS / "test_facturacion_documental_models.py",
+    TESTS / "test_facturacion_documental_postgres.py",
+    TESTS / "test_diagnostico_facturacion_postgres.py",
+    TESTS / "contabilidad/test_versionado_documental_postgres.py",
+    # Movimientos monetarios de clientes.
+    TESTS / "test_movimientos_monetarios_cliente.py",
+    TESTS / "contabilidad/test_movimiento_monetario_cliente_postgres.py",
 ]
 
 
@@ -75,12 +93,15 @@ def main() -> int:
         "--junitxml", str(junit_path),
         *[str(path) for path in TESTS_INCLUIDOS],
     ]
+    entorno_tests = os.environ.copy()
+    entorno_tests["CAGUAYO_TEST_DB_NAME"] = "caguayo_documental_test"
+    entorno_tests["AUTH_DATABASE"] = "caguayo_documental_test"
     cabecera = [
         "VALIDACIÓN CONTABLE - CAGUAYO",
         f"Fecha: {datetime.now().astimezone().isoformat()}",
         f"Directorio backend: {BACKEND}",
         f"Base de datos: {destino}",
-        "Alcance actual: ciclo de pagos, distribuciones, anulaciones y devoluciones.",
+        "Alcance: pagos, reglas DTO, facturación/ofertas/prefacturas, versionado documental y movimientos monetarios.",
         "Comando: " + " ".join(comando),
         "=" * 78,
         "",
@@ -98,6 +119,7 @@ def main() -> int:
             encoding="utf-8",
             errors="replace",
             bufsize=1,
+            env=entorno_tests,
         )
         assert proceso.stdout is not None
         for linea in proceso.stdout:
