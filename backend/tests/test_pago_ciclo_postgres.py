@@ -891,8 +891,8 @@ async def test_entregas_parciales_completan_devolucion_sin_excederla(pago_db):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_rectificacion_servicio_registra_auditoria_y_version(contabilidad_fixture_pago):
-    db, usuario, id_cobro, id_factura = contabilidad_fixture_pago
+async def test_rectificacion_servicio_registra_auditoria_y_version(pago_db):
+    db, usuario, id_cobro, id_factura = pago_db
     from src.models.facturacion_documental import AuditoriaDocumental, FacturaVersion
 
     resultado = await PagoService.rectificar_factura_servicio(
@@ -919,11 +919,11 @@ async def test_rectificacion_servicio_registra_auditoria_y_version(contabilidad_
 
 
 @pytest.mark.asyncio
-async def test_rectificacion_servicio_es_idempotente_y_detecta_conflicto(contabilidad_fixture_pago):
+async def test_rectificacion_servicio_es_idempotente_y_detecta_conflicto(pago_db):
     from src.services.pago_service import IdempotencyConflictError
     from src.models.facturacion_documental import AuditoriaDocumental, FacturaVersion
 
-    db, usuario, id_cobro, id_factura = contabilidad_fixture_pago
+    db, usuario, id_cobro, id_factura = pago_db
     clave = "rectif-idem-" + uuid4().hex
     primera = await PagoService.rectificar_factura_servicio(
         db, id_factura, Decimal("90.00"), "Rectificación idempotente", clave, usuario,
@@ -952,11 +952,11 @@ async def test_rectificacion_servicio_es_idempotente_y_detecta_conflicto(contabi
 
 
 @pytest.mark.asyncio
-async def test_rectificacion_servicio_reversa_pago_indebido_y_versiona(contabilidad_fixture_pago):
+async def test_rectificacion_servicio_reversa_pago_indebido_y_versiona(pago_db):
     from src.models.facturacion_documental import FacturaVersion
     from src.models.pago import DevolucionPago, ReversionDistribucionPago
 
-    db, usuario, id_cobro, id_factura = contabilidad_fixture_pago
+    db, usuario, id_cobro, id_factura = pago_db
     cobro = await db.get(FacturaCobro, id_cobro)
     cliente_id = (await PagoService._resolver_factura(db, cobro))[1]
     factura = await db.get(FacturaServicio, id_factura)
@@ -990,8 +990,8 @@ async def test_rectificacion_servicio_reversa_pago_indebido_y_versiona(contabili
 
 
 @pytest.mark.asyncio
-async def test_rectificacion_servicio_rechaza_motivo_clave_o_importe_invalidos(contabilidad_fixture_pago):
-    db, usuario, _, id_factura = contabilidad_fixture_pago
+async def test_rectificacion_servicio_rechaza_motivo_clave_o_importe_invalidos(pago_db):
+    db, usuario, _, id_factura = pago_db
     for importe, motivo, clave in (
         (Decimal("-0.01"), "Motivo", "clave-1"),
         (Decimal("10.00"), "   ", "clave-2"),
