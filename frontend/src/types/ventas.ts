@@ -65,6 +65,7 @@ export interface Cliente {
   tipo_relacion: 'CLIENTE' | 'PROVEEDOR' | 'AMBAS';
   estado: 'ACTIVO' | 'INACTIVO';
   fecha_registro: string;
+  plazo_pago_dias?: number | null;
   /** false cuando el registro migró con algún campo corregido: hay que revisarlo */
   valido?: boolean;
   /** campo que hay que corregir, p. ej. 'carnet_identidad' */
@@ -99,6 +100,7 @@ export interface ClienteCreate {
   tipo_relacion?: 'CLIENTE' | 'PROVEEDOR' | 'AMBAS';
   estado?: 'ACTIVO' | 'INACTIVO';
   fecha_registro?: string;
+  plazo_pago_dias?: number | null;
   cuentas?: Array<{
     id_cliente?: number;
     id_moneda?: number;
