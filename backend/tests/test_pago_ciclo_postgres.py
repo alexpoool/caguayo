@@ -469,8 +469,7 @@ async def test_varios_pagos_parciales_se_aplican_a_una_factura(pago_db):
     assert estado_cobro["monto_sin_distribuir"] == Decimal("0.00")
 
 
-@pytest.mark.asyncio
-async def test_devolucion_rechaza_razon_vacia_o_solo_espacios():
+def test_devolucion_rechaza_razon_vacia_o_solo_espacios():
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError, match="razón de la devolución es obligatoria"):
