@@ -77,7 +77,7 @@ describe('EstadoCuentaServiciosPage', () => {
     expect(await screen.findByText('Cliente de prueba · NIT: 123')).toBeInTheDocument();
     expect(screen.getByText('FS-0033')).toBeInTheDocument();
     expect(screen.getByText('31 días')).toBeInTheDocument();
-    expect(screen.getByText(/REF-8/)).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === 'SUMMARY' && element.textContent?.includes('REF-8') === true)).toBeInTheDocument();
     expect(screen.getByText('Ajuste justificado')).toBeInTheDocument();
     expect(screen.getByText('Los movimientos pendientes no reducen el saldo.')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('El cliente tiene saldos vencidos.');
@@ -117,7 +117,7 @@ describe('EstadoCuentaServiciosPage', () => {
   });
 
   it('exporta el estado consultado a un archivo CSV', async () => {
-    const createObjectURL = vi.fn(() => 'blob:estado-cuenta');
+    const createObjectURL = vi.fn<(obj: Blob) => string>(() => 'blob:estado-cuenta');
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
     const descargas: string[] = [];
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
