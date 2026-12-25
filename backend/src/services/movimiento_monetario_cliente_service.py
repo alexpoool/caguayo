@@ -149,7 +149,9 @@ class MovimientoMonetarioClienteService:
                 raise ValueError("La factura de servicio vinculada ya no existe.")
             cobro = await PagoService._cobro_servicio_por_documento(db, factura.id_factura_servicio)
             if not cobro:
-                cobro = await PagoService._ensure_cobro(db, "FACTURA_SERVICIO", factura.id_factura_servicio)
+                # Una factura definitiva convertida conserva la obligación de su prefactura.
+                id_obligacion = factura.id_prefactura_origen or factura.id_factura_servicio
+                cobro = await PagoService._ensure_cobro(db, "FACTURA_SERVICIO", id_obligacion)
             _, cliente, moneda, importe, pagado, _ = await PagoService._resolver_factura(db, cobro)
             if cliente != movimiento.id_cliente or moneda != movimiento.id_moneda:
                 raise ValueError("La factura no corresponde al cliente y moneda del movimiento.")
