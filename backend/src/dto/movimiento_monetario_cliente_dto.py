@@ -23,7 +23,7 @@ class MovimientoMonetarioClienteCreate(SQLModel):
     destino: Optional[str] = None
     clave_idempotencia: str = Field(min_length=1, max_length=120)
 
-    @field_validator("tipo", "clave_idempotencia")
+    @field_validator("tipo", "clave_idempotencia", mode="before")
     @classmethod
     def normalizar_textos(cls, value: str) -> str:
         value = value.strip().upper()
