@@ -88,7 +88,7 @@ export function EstadoCuentaServiciosPage() {
       [],
       ['Resumen por moneda'],
       ['Moneda', 'Facturado', 'Cobrado', 'Pendiente', 'Vencido', '1-' + limite1, (limite1 + 1) + '-' + limite2, (limite2 + 1) + '-' + limite3, 'Más de ' + limite3],
-      ...data.resumen_por_moneda.map(x => [x.moneda, x.total_facturado, x.total_pagado, x.saldo_pendiente, x.saldo_vencido, x.antiguedad?.['1_30'], x.antiguedad?.['31_60'], x.antiguedad?.['61_90'], x.antiguedad?.MAS_90]),
+      ...data.resumen_por_moneda.map(x => [x.moneda, x.total_facturado, x.total_pagado, x.saldo_pendiente, x.saldo_vencido, x.antiguedad?.TRAMO_1, x.antiguedad?.TRAMO_2, x.antiguedad?.TRAMO_3, x.antiguedad?.MAS_3]),
       [],
       ['Documentos', 'Tipo', 'Emisión', 'Vencimiento', 'Importe vigente', 'Cobrado', 'Pendiente', 'Estado', 'Antigüedad'],
       ...data.documentos.map(x => [x.codigo_factura || x.codigo_prefactura || x.id_factura_servicio, x.tipo_documento, x.fecha_emision, x.fecha_vencimiento, x.importe_vigente, x.pagado, x.saldo_pendiente, x.estado_financiero, x.tramo_antiguedad]),
@@ -128,7 +128,7 @@ export function EstadoCuentaServiciosPage() {
         <label className="text-sm">Fecha de corte<input type="date" value={fechaCorte} onChange={e => setFechaCorte(e.target.value)} className="mt-1 w-full rounded border p-2" /></label>
         <label className="text-sm">Moneda<select value={monedaId} onChange={e => setMonedaId(e.target.value)} className="mt-1 w-full rounded border bg-white p-2"><option value="">Todas</option>{monedas.data?.map(m => <option key={m.id_moneda} value={m.id_moneda}>{m.denominacion}</option>)}</select></label>
         <label className="text-sm">Situación financiera<select value={situacion} onChange={e => setSituacion(e.target.value)} className="mt-1 w-full rounded border bg-white p-2"><option value="">Todas</option><option value="PENDIENTE">Pendiente</option><option value="PARCIAL">Parcial</option><option value="PAGADA">Pagada</option></select></label>
-        <label className="text-sm">Antigüedad<select value={tramo} onChange={e => setTramo(e.target.value)} className="mt-1 w-full rounded border bg-white p-2"><option value="">Todos</option><option value="SIN_VENCIMIENTO">Sin vencimiento</option><option value="NO_VENCIDO">No vencido</option><option value="1_30">Primer tramo</option><option value="31_60">Segundo tramo</option><option value="61_90">Tercer tramo</option><option value="MAS_90">Más antiguo</option><option value="SALDADA">Saldada</option></select></label>
+        <label className="text-sm">Antigüedad<select value={tramo} onChange={e => setTramo(e.target.value)} className="mt-1 w-full rounded border bg-white p-2"><option value="">Todos</option><option value="SIN_VENCIMIENTO">Sin vencimiento</option><option value="NO_VENCIDO">No vencido</option><option value="TRAMO_1">Primer tramo</option><option value="TRAMO_2">Segundo tramo</option><option value="TRAMO_3">Tercer tramo</option><option value="MAS_3">Más antiguo</option><option value="SALDADA">Saldada</option></select></label>
       </div>
       <div className="rounded-lg border p-3">
         <h3 className="mb-2 text-sm font-semibold">Configurar tramos de antigüedad (días)</h3>
@@ -161,7 +161,7 @@ export function EstadoCuentaServiciosPage() {
               <div><p className="text-gray-500">Vencido</p><p className={`font-semibold ${n(x.saldo_vencido) > 0 ? 'text-red-700' : ''}`}>{money(x.saldo_vencido, x.simbolo_moneda || '')}</p></div>
             </div>
             <div className="mt-3 border-t pt-3 text-xs text-gray-600">
-              {[`1–${limite1}: ${money(x.antiguedad?.['1_30'])}`, `${limite1 + 1}–${limite2}: ${money(x.antiguedad?.['31_60'])}`, `${limite2 + 1}–${limite3}: ${money(x.antiguedad?.['61_90'])}`, `>${limite3}: ${money(x.antiguedad?.MAS_90)}`].join(' · ')}
+              {[`1–${limite1}: ${money(x.antiguedad?.TRAMO_1)}`, `${limite1 + 1}–${limite2}: ${money(x.antiguedad?.TRAMO_2)}`, `${limite2 + 1}–${limite3}: ${money(x.antiguedad?.TRAMO_3)}`, `>${limite3}: ${money(x.antiguedad?.MAS_3)}`].join(' · ')}
             </div>
           </Card>)}
           {!data.resumen_por_moneda.length && <p className="text-sm text-gray-500">No hay documentos para los filtros seleccionados.</p>}
