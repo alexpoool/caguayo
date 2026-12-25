@@ -121,3 +121,16 @@ El historial se conserva en `movimiento_monetario_cliente_evento`. La migración
 Permisos nuevos registrados por migración: `clientes.movimientos.crear`, `clientes.movimientos.confirmar`, `clientes.movimientos.rechazar` y `clientes.movimientos.anular`. La migración no asigna permisos automáticamente a grupos productivos; esa asignación debe realizarse mediante la administración de permisos.
 
 **Validación:** cambios publicados; migración, permisos productivos y pruebas dirigidas aún pendientes de ejecución. No se ha ejecutado migración ni se ha modificado ninguna base de datos desde esta implementación.
+
+
+## Resultado de validación CI
+
+El commit `7b033b17868eedf4ce4912542569d15ba3cb7e0f` pasó el workflow PostgreSQL desechable:
+
+- Cadena Alembic completa desde base vacía: correcta.
+- Una única revisión final: correcta.
+- Compilación Python y lint dirigido: correctos.
+- Suite seleccionada: **81 aprobadas, 0 fallidas, 0 errores, 0 omitidas**.
+- Incluye pruebas PostgreSQL de confirmación/anulación de entradas y salidas.
+
+Esta validación corresponde al entorno temporal de GitHub Actions. No ejecuta ni modifica la base local `caguayo_documental_test`. Permanecen pendientes la interfaz de gestión de movimientos y la asignación/verificación de permisos en grupos productivos.
