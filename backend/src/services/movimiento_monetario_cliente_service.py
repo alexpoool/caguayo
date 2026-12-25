@@ -48,7 +48,15 @@ class MovimientoMonetarioClienteService:
                 and existente.tipo == data.tipo
                 and existente.id_factura_servicio == data.id_factura_servicio
                 and existente.id_pago == data.id_pago
-                and _money(existente.monto) == _money(data.monto)\n                and existente.id_usuario_creador == id_usuario
+                and existente.id_moneda == data.id_moneda
+                and _money(existente.monto) == _money(data.monto)
+                and existente.fecha_efectiva == data.fecha_efectiva
+                and existente.fecha_prevista == data.fecha_prevista
+                and existente.medio_pago == data.medio_pago
+                and existente.referencia == data.referencia
+                and existente.concepto == data.concepto
+                and existente.justificante == data.justificante
+                and existente.id_usuario_creador == id_usuario
             )
             if not misma:
                 raise ValueError("La clave de idempotencia ya pertenece a otro movimiento.")
