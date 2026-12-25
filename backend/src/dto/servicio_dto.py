@@ -280,7 +280,7 @@ class FacturaServicioUpdate(BusinessDecimalDTO):
     id_moneda: Optional[int] = None
     fecha: Optional[date] = None
     fecha_vencimiento: Optional[date] = None
-    plazo_pago_dias: Optional[int] = None
+    plazo_pago_dias: Optional[int] = Field(default=None, ge=1)
     descripcion: Optional[str] = None
     importe: Optional[Decimal] = None
     observaciones: Optional[str] = None
