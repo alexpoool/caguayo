@@ -128,6 +128,7 @@ export interface ClienteUpdate {
   tipo_relacion?: 'CLIENTE' | 'PROVEEDOR' | 'AMBAS';
   estado?: 'ACTIVO' | 'INACTIVO';
   fecha_registro?: string;
+  plazo_pago_dias?: number | null;
   cuentas?: Array<{
     id_cliente?: number;
     id_moneda?: number;
