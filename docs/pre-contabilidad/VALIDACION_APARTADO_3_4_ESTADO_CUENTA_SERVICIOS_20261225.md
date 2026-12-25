@@ -160,3 +160,34 @@ Se incorporó una primera tanda de cambios en la rama `integracion/pre-contabili
 6. Ejecutar de nuevo las pruebas backend dirigidas, `pnpm typecheck` y Vitest de la pantalla.
 
 **Estado actualizado: CAMBIOS PUBLICADOS — VALIDACIÓN PENDIENTE — CIERRE FUNCIONAL NO AUTORIZADO.**
+
+
+## 8. Implementación del ciclo de vida monetario — 25/12/2026
+
+Se publicó una implementación inicial del ciclo de vida en la rama de trabajo:
+
+- DTO para registrar entradas y salidas con clave idempotente y validación del medio de pago.
+- Registro de movimientos pendientes mediante `POST /pagos/movimientos-cliente`.
+- Confirmación de entrada: crea un `Pago` real aplicado a la factura de servicio indicada.
+- Confirmación de salida: crea una `DevolucionPago` real y revierte las distribuciones del pago original.
+- Rechazo: exige motivo y no genera registros económicos.
+- Anulación de entrada: crea una devolución de anulación del pago generado.
+- Anulación de salida: crea un pago compensatorio aplicado a las mismas obligaciones y por los importes revertidos.
+- Cada transición crea un evento en `movimiento_monetario_cliente_evento`; el trigger PostgreSQL impide modificar o borrar esos eventos.
+- Bloqueo `FOR UPDATE` del movimiento y operaciones de pago/devolución con commit diferido para que la transición, el efecto económico y su evento queden en una única transacción.
+- Endpoints de historial y permisos específicos registrados en el catálogo.
+
+La migración nueva es `ciclo_movimientos_cliente_20261225`, descendiente de `vencimientos_facturas_servicio_20261225`. Su downgrade está bloqueado para impedir la eliminación del historial financiero.
+
+### Límites y validación pendiente
+
+1. **No se ejecutó la migración.** La base `caguayo_documental_test` no se ha tocado en esta tanda.
+2. No se ejecutaron pytest, typecheck ni Vitest. El nuevo test unitario se publicó, pero no hay resultado de ejecución.
+3. La asignación de los cuatro permisos nuevos a grupos productivos no se realiza automáticamente; debe verificarse con el administrador de permisos.
+4. La interfaz frontend todavía no incorpora formularios/acciones para crear, confirmar, rechazar y anular movimientos; la API ya expone esas operaciones.
+5. Deben probarse en PostgreSQL desechable los cuatro caminos económicos, las reversiones parciales, el pago compensatorio, los reintentos concurrentes y la atomicidad ante fallos.
+6. La anulación de una salida registra el pago compensatorio acordado y aplicado a las obligaciones originales; la ejecución material de cualquier cobro posterior conserva su circuito normal y no se presume que el dinero haya sido recibido físicamente por esta operación.
+
+Este avance sustituye el pendiente anterior de ausencia de endpoints backend, pero **no equivale a validación funcional ni autoriza cierre del apartado 3.4**.
+
+**Estado: CICLO DE VIDA IMPLEMENTADO EN BACKEND — MIGRACIÓN Y PRUEBAS PENDIENTES — FRONTEND PENDIENTE — CIERRE NO AUTORIZADO.**
