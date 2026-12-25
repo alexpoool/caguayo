@@ -117,12 +117,13 @@ async def crear_version_factura(db, entidad_tipo: str, entidad_id: int, snapshot
             text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
             {"lock_key": f"factura_version:{tipo}:{entidad_id}"},
         )
-    ultima = (await db.exec(
+    resultado = await db.execute(
         select(FacturaVersion)
         .where(FacturaVersion.entidad_tipo == tipo, FacturaVersion.entidad_id == entidad_id)
         .order_by(FacturaVersion.numero_version.desc())
         .limit(1)
-    )).first()
+    )
+    ultima = resultado.scalars().first()
     version = FacturaVersion(
         entidad_tipo=tipo, entidad_id=entidad_id,
         numero_version=(ultima.numero_version if ultima else 0) + 1,
