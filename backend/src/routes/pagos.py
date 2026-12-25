@@ -87,7 +87,7 @@ async def listar_pagos(id_cliente: Optional[int] = None, authorization: Optional
 @router.post("/movimientos-cliente", status_code=201)
 async def crear_movimiento_cliente(data: MovimientoMonetarioClienteCreate, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_session)):
     user = await _usuario_actual(authorization, db)
-    await _exigir_funcionalidad(db, user, "clientes.movimientos.registrar")
+    await _exigir_funcionalidad(db, user, "clientes.movimientos.crear")
     try:
         return await MovimientoMonetarioClienteService.crear(db, data, user.id_usuario)
     except ValueError as error:
