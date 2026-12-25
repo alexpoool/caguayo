@@ -317,6 +317,11 @@ class ClienteService:
                 },
                 exclude_none=True,
             )
+            if "plazo_pago_dias" in cliente_update.model_fields_set:
+                update_data["plazo_pago_dias"] = cliente_update.plazo_pago_dias
+
+        if isinstance(cliente_update, dict) and "plazo_pago_dias" in cliente_update:
+            update_data["plazo_pago_dias"] = cliente_update["plazo_pago_dias"]
 
         # Update manual de campos (evitar usar repo.update con dict)
         tipo_persona_anterior = db_cliente.tipo_persona
