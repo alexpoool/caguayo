@@ -23,12 +23,20 @@ class MovimientoMonetarioClienteCreate(SQLModel):
     destino: Optional[str] = None
     clave_idempotencia: str = Field(min_length=1, max_length=120)
 
-    @field_validator("tipo", "medio_pago", "clave_idempotencia")
+    @field_validator("tipo", "clave_idempotencia")
     @classmethod
     def normalizar_textos(cls, value: str) -> str:
         value = value.strip().upper()
         if not value:
             raise ValueError("El valor no puede estar vacío.")
+        return value
+
+    @field_validator("medio_pago")
+    @classmethod
+    def validar_medio_pago(cls, value: str) -> str:
+        value = value.strip().upper()
+        if value not in {"TRANSFERENCIA", "EFECTIVO", "CHEQUE", "OTRO"}:
+            raise ValueError("medio_pago debe ser TRANSFERENCIA, EFECTIVO, CHEQUE u OTRO.")
         return value
 
     @field_validator("concepto", "justificante")
