@@ -38,6 +38,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/caguayo_documental_test
       AUTH_DATABASE: caguayo_documental_test
+      CAGUAYO_TEST_DB_NAME: caguayo_documental_test
       SECRET_KEY: ci-only-not-for-production
       ENVIRONMENT: test
       KAFKA_ENABLED: "false"
