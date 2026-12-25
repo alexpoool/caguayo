@@ -1253,11 +1253,12 @@ class FacturaServicioService:
         id_usuario: Optional[int] = None,
     ) -> FacturaServicioRead:
         try:
-            prefactura = (await db.exec(
+            resultado_prefactura = await db.execute(
                 select(FacturaServicio)
                 .where(FacturaServicio.id_factura_servicio == id)
                 .with_for_update()
-            )).first()
+            )
+            prefactura = resultado_prefactura.scalars().first()
             if not prefactura:
                 return None
             if prefactura.tipo != "PREFACTURA":
@@ -1272,9 +1273,13 @@ class FacturaServicioService:
             if not etapa_id and prefactura.id_certificacion:
                 certificacion = await db.get(Certificacion, prefactura.id_certificacion)
                 etapa_id = certificacion.id_etapa if certificacion else None
-            etapa = (await db.exec(
-                select(Etapa).where(Etapa.id_etapa == etapa_id).with_for_update()
-            )).first() if etapa_id else None
+            if etapa_id:
+                resultado_etapa = await db.execute(
+                    select(Etapa).where(Etapa.id_etapa == etapa_id).with_for_update()
+                )
+                etapa = resultado_etapa.scalars().first()
+            else:
+                etapa = None
             if not etapa or not etapa.trabajo_concluido:
                 raise BusinessLogicError(
                     "La prefactura solo puede convertirse cuando el trabajo de la etapa haya sido declarado concluido."
