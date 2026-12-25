@@ -1257,9 +1257,9 @@ async def test_estado_cuenta_servicios_calcula_tramo_de_31_a_60_dias(pago_db):
     documento = estado["documentos"][0]
     assert documento["dias_vencida"] == 31
     assert documento["situacion_vencimiento"] == "VENCIDA"
-    assert documento["tramo_antiguedad"] == "31_60"
+    assert documento["tramo_antiguedad"] == "TRAMO_2"
     assert estado["resumen_por_moneda"][0]["saldo_vencido"] == Decimal("100.00")
-    assert estado["resumen_por_moneda"][0]["antiguedad"]["31_60"] == Decimal("100.00")
+    assert estado["resumen_por_moneda"][0]["antiguedad"]["TRAMO_2"] == Decimal("100.00")
 
 
 @pytest.mark.asyncio
@@ -1313,3 +1313,47 @@ async def test_estado_cuenta_calcula_vencimiento_desde_plazo_capturado(pago_db):
     assert documento["situacion_vencimiento"] == "NO_VENCIDA"
     assert documento["tramo_antiguedad"] == "NO_VENCIDO"
     assert estado["resumen_por_moneda"][0]["saldo_vencido"] == Decimal("0.00")
+
+
+@pytest.mark.asyncio
+async def test_estado_cuenta_usa_limites_de_antiguedad_configurados(pago_db):
+    from src.services.estado_cuenta_servicios_service import EstadoCuentaServiciosService
+
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    factura = await db.get(FacturaServicio, id_factura)
+    _, cliente_id, _, _, _, _ = await PagoService._resolver_factura(db, cobro)
+    factura.fecha_vencimiento = date(2026, 12, 1)
+    await db.flush()
+
+    estado = await EstadoCuentaServiciosService.consultar(
+        db,
+        id_cliente=cliente_id,
+        fecha_corte=date(2026, 12, 25),
+        dias_tramo_1=10,
+        dias_tramo_2=20,
+        dias_tramo_3=30,
+    )
+
+    documento = estado["documentos"][0]
+    assert documento["dias_vencida"] == 24
+    assert documento["tramo_antiguedad"] == "TRAMO_3"
+    assert estado["resumen_por_moneda"][0]["antiguedad"]["TRAMO_3"] == Decimal("100.00")
+
+
+@pytest.mark.asyncio
+async def test_estado_cuenta_rechaza_limites_antiguedad_no_crecientes(pago_db):
+    from src.services.estado_cuenta_servicios_service import EstadoCuentaServiciosService
+
+    db, usuario, id_cobro, id_factura = pago_db
+    cobro = await db.get(FacturaCobro, id_cobro)
+    _, cliente_id, _, _, _, _ = await PagoService._resolver_factura(db, cobro)
+
+    with pytest.raises(ValueError, match="positivos y crecientes"):
+        await EstadoCuentaServiciosService.consultar(
+            db,
+            id_cliente=cliente_id,
+            dias_tramo_1=30,
+            dias_tramo_2=20,
+            dias_tramo_3=90,
+        )
