@@ -19,6 +19,10 @@ if TYPE_CHECKING:
 class Cliente(SQLModel, table=True):
     __tablename__ = "clientes"
     __table_args__ = (
+        CheckConstraint(
+            "plazo_pago_dias IS NULL OR plazo_pago_dias > 0",
+            name="ck_clientes_plazo_pago_positivo",
+        ),
         Index("idx_clientes_codigo", "codigo"),
         Index("idx_clientes_nit", "nit"),
         Index("idx_convenio_cliente", "id_cliente"),
@@ -47,6 +51,8 @@ class Cliente(SQLModel, table=True):
     tipo_relacion: str = Field(max_length=20)  # CLIENTE, PROVEEDOR, AMBAS
     estado: str = Field(max_length=20)  # ACTIVO, INACTIVO
     fecha_registro: date = Field(default=date.today())
+    # Plazo predeterminado para nuevas facturas de servicios. NULL = sin plazo.
+    plazo_pago_dias: Optional[int] = Field(default=None, ge=1)
 
     # Marcaje de datos que necesitaron un arreglo para migrarse: `valido` es
     # False cuando el registro entró con algún campo corregido, y `campo`/`razon`
