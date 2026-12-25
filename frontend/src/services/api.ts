@@ -1563,3 +1563,27 @@ export const dj08Service = {
     return { blob, nombre };
   },
 };
+
+
+export const estadoCuentaServiciosService = {
+  async consultar(idCliente: number, filtros: {
+    fecha_desde?: string;
+    fecha_hasta?: string;
+    id_moneda?: number;
+    situacion?: string;
+    tramo_antiguedad?: string;
+    fecha_corte?: string;
+    dias_tramo_1?: number;
+    dias_tramo_2?: number;
+    dias_tramo_3?: number;
+  } = {}): Promise<any> {
+    const params = new URLSearchParams();
+    Object.entries(filtros).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+    });
+    const query = params.toString();
+    return apiClient.get(
+      `/clientes/${idCliente}/estado-cuenta/servicios${query ? `?${query}` : ''}`,
+    );
+  },
+};
