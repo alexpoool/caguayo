@@ -77,7 +77,7 @@ jobs:
 
       - name: Check Python syntax and focused lint
         run: |
-          uv run python -m compileall -q src/services/servicio_service.py src/services/contrato_service.py src/services/pago_service.py src/routes/servicios.py src/routes/ventas_operaciones.py src/models/facturacion_documental.py tests/test_facturacion_documental_models.py tests/test_facturacion_documental_postgres.py
+          uv run python -m compileall -q src/services/servicio_service.py src/services/contrato_service.py src/services/pago_service.py src/routes/servicios.py src/routes/ventas_operaciones.py src/models/facturacion_documental.py tests/test_facturacion_documental_models.py tests/test_facturacion_documental_postgres.py tests/test_estado_cuenta_servicios_route.py
           uv run ruff check --per-file-ignores 'src/services/servicio_service.py:E712' src/services/servicio_service.py src/services/contrato_service.py src/services/pago_service.py src/models/facturacion_documental.py tests/test_facturacion_documental_models.py tests/test_facturacion_documental_postgres.py
 
       - name: Run documentary model and PostgreSQL migration tests
