@@ -266,8 +266,8 @@ class PagoService:
                 restante -= valor
             if restante:
                 raise ValueError("El cobro registrado no coincide con sus distribuciones vigentes.")
-            await db.flush()
-            await PagoService._sincronizar_proyeccion_servicio(db, cobro, factura)
+        await db.flush()
+        await PagoService._sincronizar_proyeccion_servicio(db, cobro, factura)
         registro = AuditoriaDocumental(
             entidad_tipo="FACTURA_SERVICIO", entidad_id=id_factura, evento="RECTIFICACION",
             id_usuario=id_usuario, motivo=motivo,
