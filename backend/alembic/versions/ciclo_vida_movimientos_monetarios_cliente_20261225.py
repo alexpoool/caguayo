@@ -88,6 +88,11 @@ def upgrade() -> None:
         BEFORE UPDATE OR DELETE ON movimiento_monetario_cliente_evento
         FOR EACH ROW EXECUTE FUNCTION impedir_mutacion_historial_movimiento_cliente()
     """)
+    op.execute("""
+        CREATE TRIGGER trg_historial_movimiento_cliente_no_truncate
+        BEFORE TRUNCATE ON movimiento_monetario_cliente_evento
+        FOR EACH STATEMENT EXECUTE FUNCTION impedir_mutacion_historial_movimiento_cliente()
+    """)
 
 
 def downgrade() -> None:
