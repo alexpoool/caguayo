@@ -51,3 +51,25 @@ La primera consulta de solo lectura está expuesta en:
 - Los movimientos pendientes se muestran para seguimiento, pero no se suman a los importes cobrados ni reducen saldos.
 
 Esta entrega no implementa todavía la captura, confirmación, rechazo o anulación de movimientos; exportación/impresión; interfaz; ni vencimientos y antigüedad de saldos. Las facturas sin vencimiento configurado deben permanecer como `SIN_VENCIMIENTO`; no se asigna un plazo automático. La fecha de vencimiento y las condiciones de pago requieren un diseño de datos y una migración aditiva independiente.
+
+
+## Vencimientos y antigüedad de saldos de servicios
+
+La configuración de pago queda definida en dos niveles:
+
+- `clientes.plazo_pago_dias`: plazo predeterminado en días para nuevas facturas de servicios. Debe ser mayor que cero; NULL significa que el cliente no tiene plazo predeterminado.
+- `factura_servicio.fecha_vencimiento`: fecha concreta que prevalece sobre cualquier plazo.
+- `factura_servicio.plazo_pago_dias`: copia del plazo aplicado al emitir la factura, para que un cambio posterior en la ficha del cliente no altere documentos ya emitidos.
+
+Al emitir una factura o prefactura, el sistema toma el plazo indicado en el documento si se proporciona; en caso contrario, copia el plazo predeterminado del cliente. Si no hay fecha concreta ni plazo, el documento queda sin vencimiento. La conversión de prefactura a factura definitiva conserva ambos valores y la obligación financiera original.
+
+La antigüedad se calcula con una fecha de corte consultable y solo sobre saldos pendientes:
+
+- `NO_VENCIDO`: vence en la fecha de corte o después.
+- `1_30`, `31_60`, `61_90`, `MAS_90`: días transcurridos desde el vencimiento.
+- `SIN_VENCIMIENTO`: no existe fecha ni plazo.
+- `SALDADA`: saldo pendiente igual o menor que cero.
+
+El resumen por moneda incorpora saldo vencido y desglose por tramo. Los documentos sin vencimiento no generan alertas ni entran en los tramos de antigüedad.
+
+La migración `vencimientos_facturas_servicio_20261225` es aditiva. No asigna vencimientos retroactivos a documentos existentes: sus nuevos campos quedan NULL hasta que se establezcan explícitamente.
