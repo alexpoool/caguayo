@@ -73,3 +73,6 @@ La antigüedad se calcula con una fecha de corte consultable y solo sobre saldos
 El resumen por moneda incorpora saldo vencido y desglose por tramo. Los documentos sin vencimiento no generan alertas ni entran en los tramos de antigüedad.
 
 La migración `vencimientos_facturas_servicio_20261225` es aditiva. No asigna vencimientos retroactivos a documentos existentes: sus nuevos campos quedan NULL hasta que se establezcan explícitamente.
+
+
+Los límites de antigüedad pueden configurarse en cada consulta mediante `dias_tramo_1`, `dias_tramo_2` y `dias_tramo_3`. Deben ser enteros positivos y estrictamente crecientes. Los códigos de tramo son ordinales (`TRAMO_1`, `TRAMO_2`, `TRAMO_3`, `MAS_3`) para que no se interpreten erróneamente como rangos fijos cuando se personalizan los límites.
