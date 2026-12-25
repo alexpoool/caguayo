@@ -181,13 +181,13 @@ La migración nueva es `ciclo_movimientos_cliente_20261225`, descendiente de `ve
 
 ### Límites y validación pendiente
 
-1. **No se ejecutó la migración.** La base `caguayo_documental_test` no se ha tocado en esta tanda.
-2. No se ejecutaron pytest, typecheck ni Vitest. El nuevo test unitario se publicó, pero no hay resultado de ejecución.
-3. La asignación de los cuatro permisos nuevos a grupos productivos no se realiza automáticamente; debe verificarse con el administrador de permisos.
-4. La interfaz frontend todavía no incorpora formularios/acciones para crear, confirmar, rechazar y anular movimientos; la API ya expone esas operaciones.
-5. Deben probarse en PostgreSQL desechable los cuatro caminos económicos, las reversiones parciales, el pago compensatorio, los reintentos concurrentes y la atomicidad ante fallos.
-6. La anulación de una salida registra el pago compensatorio acordado y aplicado a las obligaciones originales; la ejecución material de cualquier cobro posterior conserva su circuito normal y no se presume que el dinero haya sido recibido físicamente por esta operación.
+1. La migración `ciclo_movimientos_cliente_20261225` se aplicó correctamente en la base PostgreSQL desechable creada por GitHub Actions desde cero. La base local `caguayo_documental_test` no se ha tocado.
+2. La ejecución CI del commit `7b033b17868eedf4ce4912542569d15ba3cb7e0f` terminó correctamente: **81 pruebas aprobadas, 0 fallidas, 0 errores y 0 omitidas**. También finalizaron correctamente compilación Python y lint dirigido.
+3. Las pruebas PostgreSQL nuevas cubren confirmación de entrada, anulación de entrada, confirmación de salida y pago compensatorio al anular una salida. Las pruebas unitarias cubren DTO, motivos obligatorios e idempotencia de transiciones repetidas.
+4. La asignación de los permisos a grupos productivos no se realiza automáticamente; debe verificarse con el administrador de permisos.
+5. La interfaz frontend todavía no incorpora formularios/acciones para crear, confirmar, rechazar y anular movimientos; la API ya expone esas operaciones.
+6. Sigue pendiente ampliar cobertura de reintentos concurrentes y fallos intermedios de transacción. La anulación de una salida registra el pago compensatorio acordado y aplicado a las obligaciones originales; no presume que el dinero haya sido recibido físicamente por esa operación.
 
 Este avance sustituye el pendiente anterior de ausencia de endpoints backend, pero **no equivale a validación funcional ni autoriza cierre del apartado 3.4**.
 
-**Estado: CICLO DE VIDA IMPLEMENTADO EN BACKEND — MIGRACIÓN Y PRUEBAS PENDIENTES — FRONTEND PENDIENTE — CIERRE NO AUTORIZADO.**
+**Estado: CICLO DE VIDA BACKEND VALIDADO EN CI (81/81) — PERMISOS PRODUCTIVOS Y FRONTEND PENDIENTES — CIERRE NO AUTORIZADO.**
