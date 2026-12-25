@@ -37,9 +37,14 @@ class EstadoCuentaServiciosService:
         dias_tramo_1: int = 30,
         dias_tramo_2: int = 60,
         dias_tramo_3: int = 90,
+        tipo_movimiento: str | None = None,
     ) -> dict:
         if fecha_desde and fecha_hasta and fecha_desde > fecha_hasta:
             raise ValueError("La fecha inicial no puede ser posterior a la fecha final.")
+        if tipo_movimiento:
+            tipo_movimiento = tipo_movimiento.upper()
+            if tipo_movimiento not in {"ENTRADA", "SALIDA"}:
+                raise ValueError("Tipo de movimiento no válido.")
 
         cliente = await db.get(Cliente, id_cliente)
         if not cliente:
@@ -208,6 +213,7 @@ class EstadoCuentaServiciosService:
                     "moneda": moneda.nombre if moneda else None,
                     "simbolo_moneda": moneda.simbolo if moneda else None,
                     "total_facturado": Decimal("0.00"),
+                    "total_rectificado": Decimal("0.00"),
                     "total_pagado": Decimal("0.00"),
                     "saldo_pendiente": Decimal("0.00"),
                     "saldo_vencido": Decimal("0.00"),
@@ -219,7 +225,10 @@ class EstadoCuentaServiciosService:
                     },
                     "cantidad_documentos": 0,
                 }
+            importe_original = Decimal(str(factura.importe or 0))
             resumen[key]["total_facturado"] += importe
+            # Diferencia neta: positivo reduce la obligación; negativo la aumenta.
+            resumen[key]["total_rectificado"] += importe_original - importe
             resumen[key]["total_pagado"] += pagado
             resumen[key]["saldo_pendiente"] += saldo
             if saldo > 0 and tramo in {"TRAMO_1", "TRAMO_2", "TRAMO_3", "MAS_3"}:
@@ -242,6 +251,10 @@ class EstadoCuentaServiciosService:
             movimientos_stmt = movimientos_stmt.where(
                 MovimientoMonetarioCliente.fecha_efectiva <= fecha_hasta
             )
+        if tipo_movimiento:
+            movimientos_stmt = movimientos_stmt.where(
+                MovimientoMonetarioCliente.tipo == tipo_movimiento
+            )
         movimientos = (
             await db.execute(
                 movimientos_stmt.order_by(
@@ -263,6 +276,7 @@ class EstadoCuentaServiciosService:
                 "id_moneda": id_moneda,
                 "situacion": situacion.upper() if situacion else None,
                 "tramo_antiguedad": tramo_antiguedad.upper() if tramo_antiguedad else None,
+                "tipo_movimiento": tipo_movimiento,
                 "fecha_corte": fecha_corte,
                 "limites_antiguedad": {
                     "dias_tramo_1": dias_tramo_1,
@@ -294,6 +308,17 @@ class EstadoCuentaServiciosService:
                     "id_factura_servicio": m.id_factura_servicio,
                     "id_pago": m.id_pago,
                     "motivo_rechazo": m.motivo_rechazo,
+                    "medio_pago": m.medio_pago,
+                    "clave_idempotencia": m.clave_idempotencia,
+                    "id_usuario_creador": m.id_usuario_creador,
+                    "id_usuario_confirmador": m.id_usuario_confirmador,
+                    "confirmado_en": m.confirmado_en,
+                    "id_usuario_rechazo": m.id_usuario_rechazo,
+                    "rechazado_en": m.rechazado_en,
+                    "dias_pendiente": (
+                        max((fecha_corte - m.creado_en.date()).days, 0)
+                        if m.estado == "PENDIENTE" and m.creado_en else None
+                    ),
                 }
                 for m in movimientos
             ],
