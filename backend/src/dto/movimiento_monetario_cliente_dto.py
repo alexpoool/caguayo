@@ -17,7 +17,7 @@ class MovimientoMonetarioClienteCreate(SQLModel):
     fecha_efectiva: date
     fecha_prevista: Optional[date] = None
     medio_pago: str = Field(default="TRANSFERENCIA", max_length=50)
-    referencia: Optional[str] = Field(default=None, max_length=150)
+    referencia: Optional[str] = Field(default=None, max_length=100)
     justificante: str = Field(min_length=1, max_length=5000)
     origen: Optional[str] = None
     destino: Optional[str] = None
