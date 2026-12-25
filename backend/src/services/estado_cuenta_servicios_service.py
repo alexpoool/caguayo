@@ -84,7 +84,7 @@ class EstadoCuentaServiciosService:
         fecha_corte = fecha_corte or date.today()
         if not (0 < dias_tramo_1 < dias_tramo_2 < dias_tramo_3):
             raise ValueError("Los límites de antigüedad deben ser positivos y crecientes.")
-        tramos_validos = {"SIN_VENCIMIENTO", "NO_VENCIDO", "1_30", "31_60", "61_90", "MAS_90", "SALDADA"}
+        tramos_validos = {"SIN_VENCIMIENTO", "NO_VENCIDO", "TRAMO_1", "TRAMO_2", "TRAMO_3", "MAS_3", "SALDADA"}
         if tramo_antiguedad and tramo_antiguedad.upper() not in tramos_validos:
             raise ValueError("Tramo de antigüedad no válido.")
 
@@ -147,10 +147,10 @@ class EstadoCuentaServiciosService:
                 dias_vencida = (fecha_corte - fecha_vencimiento).days
                 situacion_vencimiento = "VENCIDA"
                 tramo = (
-                    "1_30" if dias_vencida <= dias_tramo_1
-                    else "31_60" if dias_vencida <= dias_tramo_2
-                    else "61_90" if dias_vencida <= dias_tramo_3
-                    else "MAS_90"
+                    "TRAMO_1" if dias_vencida <= dias_tramo_1
+                    else "TRAMO_2" if dias_vencida <= dias_tramo_2
+                    else "TRAMO_3" if dias_vencida <= dias_tramo_3
+                    else "MAS_3"
                 )
             if tramo_antiguedad and tramo != tramo_antiguedad.upper():
                 continue
@@ -212,17 +212,17 @@ class EstadoCuentaServiciosService:
                     "saldo_pendiente": Decimal("0.00"),
                     "saldo_vencido": Decimal("0.00"),
                     "antiguedad": {
-                        "1_30": Decimal("0.00"),
-                        "31_60": Decimal("0.00"),
-                        "61_90": Decimal("0.00"),
-                        "MAS_90": Decimal("0.00"),
+                        "TRAMO_1": Decimal("0.00"),
+                        "TRAMO_2": Decimal("0.00"),
+                        "TRAMO_3": Decimal("0.00"),
+                        "MAS_3": Decimal("0.00"),
                     },
                     "cantidad_documentos": 0,
                 }
             resumen[key]["total_facturado"] += importe
             resumen[key]["total_pagado"] += pagado
             resumen[key]["saldo_pendiente"] += saldo
-            if saldo > 0 and tramo in {"1_30", "31_60", "61_90", "MAS_90"}:
+            if saldo > 0 and tramo in {"TRAMO_1", "TRAMO_2", "TRAMO_3", "MAS_3"}:
                 resumen[key]["saldo_vencido"] += saldo
                 resumen[key]["antiguedad"][tramo] += saldo
             resumen[key]["cantidad_documentos"] += 1
