@@ -1572,6 +1572,7 @@ export const estadoCuentaServiciosService = {
     id_moneda?: number;
     situacion?: string;
     tramo_antiguedad?: string;
+    tipo_movimiento?: string;
     fecha_corte?: string;
     dias_tramo_1?: number;
     dias_tramo_2?: number;
