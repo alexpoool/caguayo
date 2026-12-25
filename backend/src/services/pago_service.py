@@ -454,7 +454,7 @@ class PagoService:
         return await PagoService.get(db, pago.id_pago)
 
     @staticmethod
-    async def create(db: AsyncSession, data: PagoCreate, id_usuario: int):
+    async def create(db: AsyncSession, data: PagoCreate, id_usuario: int, *, commit: bool = True):
         referencia_normalizada = _normalizar_referencia(data.referencia)
         if not referencia_normalizada:
             raise ValueError("La referencia del pago es obligatoria.")
@@ -528,7 +528,8 @@ class PagoService:
                         if factura_servicio:
                             await PagoService._sincronizar_proyeccion_servicio(db, cobro, factura_servicio)
                 await db.refresh(pago)
-            await db.commit()
+            if commit:
+                await db.commit()
             return await PagoService.get(db, pago.id_pago)
         except IntegrityError:
             # Puede ser una carrera: otra solicitud con la misma clave ganó el INSERT.
@@ -712,7 +713,7 @@ class PagoService:
         return [await PagoService._devolucion_read(db, row) for row in rows]
 
     @staticmethod
-    async def crear_devolucion(db: AsyncSession, id_pago: int, data: DevolucionCreate, id_usuario: int):
+    async def crear_devolucion(db: AsyncSession, id_pago: int, data: DevolucionCreate, id_usuario: int, *, commit: bool = True):
         monto = _money(data.monto)
         razon = data.razon.strip()
         if not razon:
@@ -804,7 +805,8 @@ class PagoService:
                 pago.estado = "DEVUELTO" if total_devuelto + monto == _money(pago.monto) else "DEVOLUCION_PARCIAL"
                 db.add(pago)
             await db.flush()
-        await db.commit()
+        if commit:
+            await db.commit()
         return await PagoService._devolucion_read(db, devolucion)
 
     @staticmethod
