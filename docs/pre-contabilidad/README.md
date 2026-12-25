@@ -48,3 +48,10 @@ La rama `pre-contabilidad` se utiliza para diagnosticar, documentar y preparar l
 ## Exclusión de RRHH
 
 RRHH está completamente fuera del alcance de la preparación contable. No se investigan sus datos, código, procesos, pruebas ni resultados. La guía de OpenCode contiene las salvaguardas obligatorias para mantener esta exclusión.
+
+
+## Validación del apartado 3.4 — estado de cuenta de servicios
+
+- [Validación funcional y de pruebas del apartado 3.4](VALIDACION_APARTADO_3_4_ESTADO_CUENTA_SERVICIOS_20261225.md): registra 73 pruebas backend y 5 frontend aprobadas, typecheck limpio, alcance de la evidencia y requisitos que aún impiden el cierre funcional.
+
+La validación del apartado 3.4 es independiente del cierre de la Fase 1 general. No modifica las conclusiones históricas de esa fase.
