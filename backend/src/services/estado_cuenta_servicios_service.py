@@ -34,6 +34,9 @@ class EstadoCuentaServiciosService:
         situacion: str | None = None,
         tramo_antiguedad: str | None = None,
         fecha_corte: date | None = None,
+        dias_tramo_1: int = 30,
+        dias_tramo_2: int = 60,
+        dias_tramo_3: int = 90,
     ) -> dict:
         if fecha_desde and fecha_hasta and fecha_desde > fecha_hasta:
             raise ValueError("La fecha inicial no puede ser posterior a la fecha final.")
@@ -79,6 +82,8 @@ class EstadoCuentaServiciosService:
         resumen = {}
         pagos_unicos = {}
         fecha_corte = fecha_corte or date.today()
+        if not (0 < dias_tramo_1 < dias_tramo_2 < dias_tramo_3):
+            raise ValueError("Los límites de antigüedad deben ser positivos y crecientes.")
         tramos_validos = {"SIN_VENCIMIENTO", "NO_VENCIDO", "1_30", "31_60", "61_90", "MAS_90", "SALDADA"}
         if tramo_antiguedad and tramo_antiguedad.upper() not in tramos_validos:
             raise ValueError("Tramo de antigüedad no válido.")
@@ -142,9 +147,9 @@ class EstadoCuentaServiciosService:
                 dias_vencida = (fecha_corte - fecha_vencimiento).days
                 situacion_vencimiento = "VENCIDA"
                 tramo = (
-                    "1_30" if dias_vencida <= 30
-                    else "31_60" if dias_vencida <= 60
-                    else "61_90" if dias_vencida <= 90
+                    "1_30" if dias_vencida <= dias_tramo_1
+                    else "31_60" if dias_vencida <= dias_tramo_2
+                    else "61_90" if dias_vencida <= dias_tramo_3
                     else "MAS_90"
                 )
             if tramo_antiguedad and tramo != tramo_antiguedad.upper():
@@ -259,6 +264,11 @@ class EstadoCuentaServiciosService:
                 "situacion": situacion.upper() if situacion else None,
                 "tramo_antiguedad": tramo_antiguedad.upper() if tramo_antiguedad else None,
                 "fecha_corte": fecha_corte,
+                "limites_antiguedad": {
+                    "dias_tramo_1": dias_tramo_1,
+                    "dias_tramo_2": dias_tramo_2,
+                    "dias_tramo_3": dias_tramo_3,
+                },
             },
             "resumen_por_moneda": list(resumen.values()),
             "documentos": documentos,
