@@ -22,7 +22,7 @@ describe('MovimientosClienteAcciones', () => {
     mocks.permisos.clear();
     mocks.post.mockResolvedValue({});
     mocks.get.mockResolvedValue([]);
-    Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: () => 'clave-prueba' });
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => { if (array) new Uint8Array(array.buffer, array.byteOffset, array.byteLength).fill(1); return array; });
   });
   it('no ofrece acciones sin permisos', () => {
     montar();
@@ -40,7 +40,7 @@ describe('MovimientosClienteAcciones', () => {
     fireEvent.change(screen.getByLabelText('Justificante'), { target: { value: 'DOC-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar pendiente' }));
     await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/pagos/movimientos-cliente', expect.objectContaining({
-      id_cliente: 12, id_moneda: 1, tipo: 'ENTRADA', id_factura_servicio: 33, monto: '10.00', clave_idempotencia: 'clave-prueba',
+      id_cliente: 12, id_moneda: 1, tipo: 'ENTRADA', id_factura_servicio: 33, monto: '10.00', clave_idempotencia: '01010101010101010101010101010101',
     })));
   });
   it('confirma pendientes y exige motivo para anular confirmados', async () => {
