@@ -191,3 +191,32 @@ La migración nueva es `ciclo_movimientos_cliente_20261225`, descendiente de `ve
 Este avance sustituye el pendiente anterior de ausencia de endpoints backend, pero **no equivale a validación funcional ni autoriza cierre del apartado 3.4**.
 
 **Estado: CICLO DE VIDA BACKEND VALIDADO EN CI (81/81) — PERMISOS PRODUCTIVOS Y FRONTEND PENDIENTES — CIERRE NO AUTORIZADO.**
+
+
+## 9. Interfaz del ciclo de vida monetario
+
+Se incorporó a la pantalla de estado de cuenta de servicios el componente
+`MovimientosClienteAcciones`, que consume los endpoints existentes:
+
+- Registro pendiente de entrada o salida, con moneda, documento o pago de
+  origen, importe, fechas, medio de pago, concepto y justificante.
+- Clave idempotente generada en el cliente y conservada durante reintentos
+  del mismo formulario.
+- Confirmación y rechazo de pendientes; anulación de confirmados.
+- Motivo obligatorio para rechazo y anulación.
+- Consulta del historial y actualización de la consulta tras cada operación.
+- Visibilidad de acciones según las funcionalidades de la sesión. La
+  autorización efectiva continúa correspondiendo al backend.
+
+Se añadieron pruebas de interfaz para permisos, registro, confirmación,
+rechazo, anulación e historial. **No se ha ejecutado esta nueva batería ni
+el typecheck en esta intervención.** Los 81 resultados anteriores no cubren
+estos cambios.
+
+Pendiente: ejecutar Vitest y typecheck; validar en navegador con usuarios de
+prueba; comprobar asignación efectiva de permisos en un entorno controlado;
+ampliar pruebas PostgreSQL de concurrencia y rollback; verificar el contenido
+de exportación e impresión y repetir la batería dirigida. No se han asignado
+permisos productivos ni modificado bases reales.
+
+**Estado: INTERFAZ IMPLEMENTADA — VALIDACIÓN Y CIERRE PENDIENTES.**
