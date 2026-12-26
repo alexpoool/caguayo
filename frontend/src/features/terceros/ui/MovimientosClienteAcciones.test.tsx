@@ -22,7 +22,7 @@ describe('MovimientosClienteAcciones', () => {
     mocks.permisos.clear();
     mocks.post.mockResolvedValue({});
     mocks.get.mockResolvedValue([]);
-    vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => { if (array) new Uint8Array(array.buffer, array.byteOffset, array.byteLength).fill(1); return array; });
+    Object.defineProperty(crypto, 'getRandomValues', { configurable: true, value: (array: Uint8Array) => array.fill(1) });
   });
   it('no ofrece acciones sin permisos', () => {
     montar();
