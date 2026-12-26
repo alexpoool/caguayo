@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { MovimientosClienteAcciones } from './MovimientosClienteAcciones';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Download, Printer, AlertTriangle, FileText } from 'lucide-react';
@@ -190,6 +191,7 @@ export function EstadoCuentaServiciosPage() {
       </section>
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Movimientos monetarios</h2>
+        <MovimientosClienteAcciones clienteId={clienteId} documentos={data.documentos} pagos={data.pagos as Array<{ id_pago: number; referencia?: string | null }>} monedas={monedas.data || []} movimientos={data.movimientos as Array<{ id_movimiento: number; estado: string }>} />
         {data.movimientos.length ? <div className="space-y-2">{data.movimientos.map((m, i) => <details open key={m.id_movimiento ?? i} className="rounded-lg border bg-white p-3"><summary className="cursor-pointer text-sm"><span className="font-semibold">{m.tipo} · {m.concepto}</span> · {money(m.monto)} · {m.estado}{m.estado === 'PENDIENTE' && Number.isFinite(Number(m.dias_pendiente)) ? <span className="ml-2 text-amber-700">Pendiente desde hace {m.dias_pendiente} días</span> : null}</summary><dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">{[['ID',m.id_movimiento],['Fecha efectiva',m.fecha_efectiva],['Fecha prevista',m.fecha_prevista],['Creado',m.creado_en],['Moneda',m.id_moneda],['Medio de pago',m.medio_pago],['Referencia',m.referencia],['Justificante',m.justificante],['Origen',m.origen],['Destino',m.destino],['Factura de servicio',m.id_factura_servicio],['Pago relacionado',m.id_pago],['Usuario creador',m.id_usuario_creador],['Usuario confirmador',m.id_usuario_confirmador],['Confirmado en',m.confirmado_en],['Usuario de rechazo',m.id_usuario_rechazo],['Rechazado en',m.rechazado_en],['Motivo de rechazo',m.motivo_rechazo],['Clave de idempotencia',m.clave_idempotencia]].map(([label,value]) => <div key={String(label)}><dt className="text-gray-500">{label}</dt><dd className="break-words">{value ?? '—'}</dd></div>)}</dl></details>)}</div> : <p className="text-sm text-gray-500">No hay movimientos monetarios registrados.</p>}
       </section>
       {data.nota && <p className="text-xs text-gray-500">{data.nota}</p>}
