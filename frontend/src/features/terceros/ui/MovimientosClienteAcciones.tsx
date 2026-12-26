@@ -13,7 +13,11 @@ const hoy = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const nuevaClave = () => crypto.randomUUID();
+// getRandomValues también funciona en instalaciones HTTP de la red local.
+const nuevaClave = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+};
 const errorTexto = (e: unknown) => e instanceof Error ? e.message : 'No se pudo completar la operación.';
 
 export function MovimientosClienteAcciones({ clienteId, documentos, pagos, monedas, movimientos }: Props) {
