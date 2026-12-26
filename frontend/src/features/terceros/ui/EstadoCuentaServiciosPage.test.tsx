@@ -9,6 +9,8 @@ const api = vi.hoisted(() => ({
   consultar: vi.fn(),
 }));
 
+vi.mock('@/shared/ui/auth', () => ({ useAuth: () => ({ hasFuncionalidad: () => false }) }));
+
 vi.mock('@/services/api', () => ({
   clientesService: { getCliente: api.getCliente },
   monedaService: { getMonedas: api.getMonedas },
