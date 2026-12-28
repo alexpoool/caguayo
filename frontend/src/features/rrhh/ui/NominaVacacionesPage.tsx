@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { ArrowLeft, CheckCircle2, Plus, Trash2, Wallet } from 'lucide-react';
 import { useCasosUsoNominaVacaciones } from './casos-uso-context';
 import type { CasosUsoNominaVacaciones } from '../domain/nomina-vacaciones';
-import type { RrhhNominaVacacionesCandidato } from '../domain/rrhh';
+import type { RrhhNominaVacacionesCandidato } from '@/types/rrhh';
 import { PageHeader, Button, Card, CardContent, ConfirmModal } from '@/shared/ui/components';
 
 const money = (v: number | string | null | undefined) =>
