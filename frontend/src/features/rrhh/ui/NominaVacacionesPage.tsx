@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { ArrowLeft, CheckCircle2, Plus, Trash2, Users, Wallet } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Plus, Trash2, Wallet } from 'lucide-react';
 import { useCasosUsoRrhh } from './casos-uso-context';
 import type { CasosUsoRrhh } from '../application/casos-uso';
 import type { RrhhNominaVacacionesCandidato } from '../domain/rrhh';
@@ -89,7 +89,7 @@ function DetalleVacaciones({ id }: { id: number }) {
       fecha: e.fecha_pago ?? '', monto: e.monto == null ? '' : String(e.monto),
       metodo: e.metodo_id == null ? (detalle.data.metodo_pago_id == null ? '' : String(detalle.data.metodo_pago_id)) : String(e.metodo_id), referencia: e.referencia ?? '',
     }])));
-  }, [detalle.data?.empleados]);
+  }, [detalle.data?.empleados, detalle.data?.metodo_pago_id]);
   useEffect(() => { if (candidatos.data) setSeleccion(new Set(candidatos.data.filter(x=>x.seleccionado).map(x=>x.empleado_id))); }, [candidatos.data]);
   const editable = detalle.data?.estado === 'pre_nomina';
   const refrescar = () => {
