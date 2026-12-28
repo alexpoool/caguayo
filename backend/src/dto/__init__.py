@@ -752,3 +752,16 @@ CompraRead.model_rebuild(
 )
 
 from .rrhh_contrato_dto import RrhhContratoCreate, RrhhContratoUpdate, RrhhContratoRead, RrhhAltaIntegradaCreate, RrhhAltaIntegradaRead
+
+from .rrhh_nomina_vacaciones_dto import (
+    RrhhNominaVacacionesCreate,
+    RrhhNominaVacacionesUpdate,
+    RrhhNominaVacacionesConceptosUpdate,
+    RrhhNominaVacacionesSeleccion,
+    RrhhNominaVacacionesPagoItem,
+    RrhhNominaVacacionesPagosEntrada,
+    RrhhNominaVacacionesEmpleadoRead,
+    RrhhNominaVacacionesCandidato,
+    RrhhNominaVacacionesListado,
+    RrhhNominaVacacionesDetalle,
+)
