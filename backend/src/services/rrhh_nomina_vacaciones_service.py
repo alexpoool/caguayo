@@ -334,17 +334,17 @@ class RrhhNominaVacacionesService:
                 continue
             c = candidatos[empleado_id]
             salario = _dinero(c.salario_disponible)
-            dev = _dinero(salario)
+            bon = _dinero(c.bonificaciones)
+            ded = _dinero(c.deducciones)
+            dev = _dinero(salario + bon)
             impuesto = _dinero(impuesto_sobre_promedio(dev, cabecera.porcentaje_impuesto))
-            neto = neto_a_cobrar(dev, impuesto, CERO)
+            neto = neto_a_cobrar(dev, impuesto, ded)
             db.add(RrhhNominaVacacionesEmpleado(
                 id_nomina_vacaciones=nomina_id, empleado_id=empleado_id,
                 dias_disponibles=c.dias_disponibles, salario_disponible=c.salario_disponible,
                 dias_consumidos=c.dias_disponibles, salario_consumido=salario,
-                bonificaciones=c.bonificaciones, deducciones=c.deducciones,
-                devengado=_dinero(salario + c.bonificaciones), impuesto=impuesto,
-                salario_neto=neto_a_cobrar(_dinero(salario + c.bonificaciones), impuesto, c.deducciones),
-                neto_a_cobrar=neto_a_cobrar(_dinero(salario + c.bonificaciones), impuesto, c.deducciones),
+                bonificaciones=bon, deducciones=ded, devengado=dev,
+                impuesto=impuesto, salario_neto=neto, neto_a_cobrar=neto,
             ))
         await db.commit()
         return await self.get(db, nomina_id)
