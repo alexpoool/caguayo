@@ -29,11 +29,26 @@ class RrhhNominaVacacionesUpdate(SQLModel):
     )
 
 
+class RrhhNominaVacacionesCondicionExtraItem(SQLModel):
+    condicion_extra_id: int = Field(ge=1)
+    cantidad_horas: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
+
+
+class RrhhNominaVacacionesCondicionExtraRead(SQLModel):
+    id: int
+    condicion_extra_id: int
+    nombre: str
+    cantidad_horas: Decimal
+    tarifa_hora_aplicada: Decimal
+    pago: Decimal
+
+
 class RrhhNominaVacacionesConceptosUpdate(SQLModel):
     dias_consumidos: Decimal = Field(ge=0, max_digits=12, decimal_places=4)
     bonificaciones: Decimal = Field(default=Decimal("0"), ge=0, max_digits=12, decimal_places=2)
     deducciones: Decimal = Field(default=Decimal("0"), ge=0, max_digits=12, decimal_places=2)
-    pat: Decimal = Field(default=Decimal("0"), ge=0, max_digits=12, decimal_places=2)
+    pat: Optional[Decimal] = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    condiciones_extra: Optional[list[RrhhNominaVacacionesCondicionExtraItem]] = None
 
 
 class RrhhNominaVacacionesSeleccion(SQLModel):
