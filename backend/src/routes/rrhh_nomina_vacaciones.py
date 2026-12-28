@@ -11,7 +11,7 @@ from src.dto.rrhh_nomina_vacaciones_dto import (
     RrhhNominaVacacionesCreate, RrhhNominaVacacionesUpdate,
     RrhhNominaVacacionesConceptosUpdate, RrhhNominaVacacionesSeleccion,
     RrhhNominaVacacionesPagosEntrada, RrhhNominaVacacionesListado,
-    RrhhNominaVacacionesDetalle, RrhhNominaVacacionesCandidato,
+    RrhhNominaVacacionesDetalle, RrhhNominaVacacionesCandidato,\n    RrhhNominaVacacionesCondicionExtraRead,
 )
 from src.services.rrhh_nomina_vacaciones_service import rrhh_nomina_vacaciones_service
 
@@ -60,6 +60,16 @@ async def candidatos(nomina_id: int, db: AsyncSession = Depends(get_session)):
 async def guardar_empleados(nomina_id: int, datos: RrhhNominaVacacionesSeleccion, db: AsyncSession = Depends(get_session)):
     return await rrhh_nomina_vacaciones_service.guardar_empleados(db, nomina_id, datos)
 
+
+
+@rrhh_nomina_vacaciones_router.get(
+    "/{nomina_id}/empleados/{empleado_id}/condiciones-extra",
+    response_model=list[RrhhNominaVacacionesCondicionExtraRead],
+)
+async def listar_condiciones_extra(nomina_id: int, empleado_id: int, db: AsyncSession = Depends(get_session)):
+    return await rrhh_nomina_vacaciones_service.listar_condiciones_extra_empleado(
+        db, nomina_id, empleado_id
+    )
 
 @rrhh_nomina_vacaciones_router.put("/{nomina_id}/empleados/{empleado_id}/conceptos", response_model=RrhhNominaVacacionesDetalle)
 async def actualizar_conceptos(nomina_id: int, empleado_id: int, datos: RrhhNominaVacacionesConceptosUpdate, db: AsyncSession = Depends(get_session)):
