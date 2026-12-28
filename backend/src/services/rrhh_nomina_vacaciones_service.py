@@ -367,6 +367,12 @@ class RrhhNominaVacacionesService:
         ))).all()
         por_id = {x.empleado_id: x for x in existentes}
         for empleado_id in set(por_id) - set(datos.empleado_ids):
+            condiciones = (await db.exec(select(RrhhNominaVacacionesEmpleadoCondicionExtra).where(
+                RrhhNominaVacacionesEmpleadoCondicionExtra.id_nomina_vacaciones == nomina_id,
+                RrhhNominaVacacionesEmpleadoCondicionExtra.id_empleado == empleado_id,
+            ))).all()
+            for condicion in condiciones:
+                await db.delete(condicion)
             await db.delete(por_id[empleado_id])
         for empleado_id in datos.empleado_ids:
             if empleado_id in por_id:
