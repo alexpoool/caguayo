@@ -27,6 +27,9 @@ function ListadoVacaciones({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10));
   const [monedaId, setMonedaId] = useState('');
   const [impuesto, setImpuesto] = useState('5');
+  const [tasa, setTasa] = useState('1');
+  const [metodoId, setMetodoId] = useState('');
+  const tiposPago = useQuery({ queryKey: ['rrhh','tipos-pago'], queryFn: () => casosUso.listarTiposPago() });
   const monedas = useQuery({ queryKey: ['rrhh','monedas'], queryFn: () => casosUso.getMonedas(0, 100) });
   const nominas = useQuery({ queryKey: ['rrhh','nomina-vacaciones'], queryFn: () => casosUso.listarNominasVacaciones() });
   useEffect(() => {
@@ -35,7 +38,7 @@ function ListadoVacaciones({ casosUso }: { casosUso: CasosUsoRrhh }) {
   const crear = useMutation({
     mutationFn: () => casosUso.crearNominaVacaciones({
       descripcion: descripcion.trim(), fecha, moneda_id: Number(monedaId),
-      metodo_pago_id: null, tasa: 1, porcentaje_impuesto: Number(impuesto),
+      metodo_pago_id: metodoId ? Number(metodoId) : null, tasa: Number(tasa), porcentaje_impuesto: Number(impuesto),
     }),
     onSuccess: (fila) => {
       queryClient.invalidateQueries({ queryKey: ['rrhh','nomina-vacaciones'] });
@@ -56,8 +59,10 @@ function ListadoVacaciones({ casosUso }: { casosUso: CasosUsoRrhh }) {
       <label className="text-sm">Descripción<input value={descripcion} onChange={e=>setDescripcion(e.target.value)} className="mt-1 w-full rounded-md border px-3 py-2" placeholder="Nómina de vacaciones"/></label>
       <label className="text-sm">Fecha<input type="date" value={fecha} onChange={e=>setFecha(e.target.value)} className="mt-1 w-full rounded-md border px-3 py-2"/></label>
       <label className="text-sm">Moneda<select value={monedaId} onChange={e=>setMonedaId(e.target.value)} className="mt-1 w-full rounded-md border px-3 py-2">{(monedas.data ?? []).map(m=><option key={m.id_moneda} value={m.id_moneda}>{m.nombre} ({m.simbolo})</option>)}</select></label>
+      <label className="text-sm">Método de pago<select value={metodoId} onChange={e=>setMetodoId(e.target.value)} className="mt-1 w-full rounded-md border px-3 py-2"><option value="">Sin definir</option>{(tiposPago.data ?? []).map(m=><option key={m.id_tipo_pago} value={m.id_tipo_pago}>{m.nombre}</option>)}</select></label>
+      <label className="text-sm">Tasa de cambio<input type="number" min="0" step="0.01" value={tasa} onChange={e=>setTasa(e.target.value)} className="mt-1 w-full rounded-md border px-3 py-2"/></label>
       <label className="text-sm">Impuesto (%)<input type="number" min="0" max="100" step="0.01" value={impuesto} onChange={e=>setImpuesto(e.target.value)} className="mt-1 w-full rounded-md border px-3 py-2"/></label>
-      <div className="flex justify-end gap-2 md:col-span-4"><Button variant="outline" onClick={()=>setNuevo(false)}>Cancelar</Button><Button disabled={!descripcion.trim() || !fecha || !monedaId || crear.isPending} onClick={()=>crear.mutate()}>Crear nómina</Button></div>
+      <div className="flex justify-end gap-2 md:col-span-4"><Button variant="outline" onClick={()=>setNuevo(false)}>Cancelar</Button><Button disabled={!descripcion.trim() || !fecha || !monedaId || Number(tasa)<0 || Number(impuesto)<0 || Number(impuesto)>100 || crear.isPending} onClick={()=>crear.mutate()}>Crear nómina</Button></div>
     </CardContent></Card>}
     <Card><CardContent className="p-0">
       {nominas.isLoading ? <p className="p-6 text-sm text-gray-500">Cargando nóminas…</p> : !nominas.data?.length ? <p className="p-6 text-sm text-gray-500">Todavía no hay nóminas de vacaciones.</p> :
