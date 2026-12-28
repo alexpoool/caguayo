@@ -87,7 +87,7 @@ function DetalleVacaciones({ id }: { id: number }) {
     if (!detalle.data?.empleados) return;
     setPagos(Object.fromEntries(detalle.data.empleados.map(e => [e.empleado_id, {
       fecha: e.fecha_pago ?? '', monto: e.monto == null ? '' : String(e.monto),
-      metodo: e.metodo_id == null ? (detalle.data.metodo_pago_id == null ? '' : String(detalle.data.metodo_pago_id)) : String(e.metodo_id), referencia: e.referencia ?? '',
+      metodo: e.metodo_id == null ? '' : String(e.metodo_id), referencia: e.referencia ?? '',
     }])));
   }, [detalle.data?.empleados, detalle.data?.metodo_pago_id]);
   useEffect(() => { if (candidatos.data) setSeleccion(new Set(candidatos.data.filter(x=>x.seleccionado).map(x=>x.empleado_id))); }, [candidatos.data]);
