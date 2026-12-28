@@ -1,0 +1,126 @@
+name: Inventario unificado - Fase 2
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "backend/src/services/stock_service.py"
+      - "backend/src/services/documento_stock_service.py"
+      - "backend/src/services/movimiento_service.py"
+      - "backend/src/services/existencia_service.py"
+      - "backend/src/services/contrato_service.py"
+      - "backend/src/services/liquidacion_service.py"
+      - "backend/src/services/oferta_tienda_service.py"
+      - "backend/src/repository/oferta_tienda_repo.py"
+      - "backend/src/dto/oferta_tienda_dto.py"
+      - "backend/src/models/oferta_tienda.py"
+      - "backend/src/repository/existencia_repo.py"
+      - "backend/src/routes/existencias.py"
+      - "backend/src/models/stock.py"
+      - "backend/src/models/movimiento.py"
+      - "backend/src/models/detalle_compra.py"
+      - "backend/src/models/detalle_venta.py"
+      - "backend/src/models/item_factura.py"
+      - "backend/src/models/item_venta_efectivo.py"
+      - "backend/src/models/oferta_tienda.py"
+      - "backend/alembic/versions/inventario_*.py"
+      - "backend/tests/test_stock_service.py"
+      - "backend/tests/test_documento_stock_service.py"
+      - ".github/workflows/inventory-stock-phase2.yml"
+  push:
+    branches: [feat/inventario-stock-unificado-fase2]
+    paths:
+      - "backend/**"
+      - ".github/workflows/inventory-stock-phase2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inventory-stock-phase2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inventory-backend:
+    name: Stock, origen, migraciones y pruebas
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: caguayo_inventory_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d caguayo_inventory_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/caguayo_inventory_test
+      AUTH_DATABASE: caguayo_inventory_test
+      SECRET_KEY: inventory-phase2-ci-only
+      ENVIRONMENT: test
+      KAFKA_ENABLED: "false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Check syntax
+        run: uv run python -m compileall -q src tests
+
+      - name: Lint inventory files
+        run: |
+          uv run ruff check \
+            src/services/stock_service.py \
+            src/services/documento_stock_service.py \
+            src/services/movimiento_service.py \
+            src/services/existencia_service.py \
+            src/services/contrato_service.py \
+            src/services/liquidacion_service.py \
+            src/services/oferta_tienda_service.py \
+            src/repository/oferta_tienda_repo.py \
+            src/dto/oferta_tienda_dto.py \
+            src/models/oferta_tienda.py \
+            src/repository/existencia_repo.py \
+            src/routes/existencias.py \
+            src/models/stock.py \
+            src/models/movimiento.py \
+            src/models/detalle_compra.py \
+            src/models/detalle_venta.py \
+            src/models/item_factura.py \
+            src/models/item_venta_efectivo.py \
+            src/models/oferta_tienda.py \
+            tests/test_stock_service.py \
+            tests/test_documento_stock_service.py
+
+      - name: Verify migration graph
+        run: |
+          uv run alembic heads
+          uv run alembic history
+
+      - name: Apply migrations to disposable PostgreSQL
+        run: uv run alembic upgrade head
+
+      - name: Run inventory unit tests
+        run: uv run pytest -q tests/test_stock_service.py tests/test_documento_stock_service.py

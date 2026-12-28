@@ -89,6 +89,7 @@ export function useOfertas(
           precio_venta: p.precio_venta,
           id_moneda: p.id_moneda,
           id_anexo: p.id_anexo ?? null,
+          id_item_anexo: p.id_item_anexo ?? null,
         })),
       };
       try {
@@ -115,6 +116,7 @@ export function useOfertas(
         precio_venta: p.precio_venta,
         id_moneda: p.id_moneda,
         id_anexo: p.id_anexo ?? null,
+        id_item_anexo: p.id_item_anexo ?? null,
       })),
     };
     try {

@@ -26,7 +26,6 @@ import { ConfirmDeleteModal } from "./components/modals/ConfirmDeleteModal";
 import { useFacturas } from "./hooks/useFacturas";
 import { usePagos } from "./hooks/usePagos";
 import { useProductSelection } from "./hooks/useProductSelection";
-import { useStockVentas } from "../hooks/useStockVentas";
 import { formatFecha } from "@/utils/fecha";
 import { nombreMostrado } from "@/utils/nombre";
 import { empresaActual } from '@/config/branding';
@@ -372,16 +371,6 @@ export function FacturasPage({
     ];
   }, [contratosBusqueda, contratoSeleccionado]);
 
-  const currentDependenciaId = user?.dependencia?.id_dependencia ?? null;
-  const { data: stockData = [] } = useStockVentas(casosUso, {
-    idDependencia: currentDependenciaId,
-  });
-  const stockMap = useMemo(() => {
-    const map = new Map<number, number>();
-    stockData.forEach((item: any) => map.set(item.id_producto, item.stock));
-    return map;
-  }, [stockData]);
-
   /**
    * Infinite scroll: sentinel ref + IntersectionObserver
    */
@@ -428,11 +417,15 @@ export function FacturasPage({
 
   // Cargar datos iniciales y facturas cuando cambian
   const productosSource = useMemo(() => {
-    if (!facturasHook.selectedContratoId) return itemsAnexo;
+    const idDependencia = user?.dependencia?.id_dependencia;
+    const itemsDeDependencia = idDependencia
+      ? itemsAnexo.filter((item: any) => item.id_dependencia === idDependencia)
+      : itemsAnexo;
+    if (!facturasHook.selectedContratoId) return itemsDeDependencia;
     const contrato = contratos.find(c => c.id_contrato === facturasHook.selectedContratoId);
-    if (!contrato) return itemsAnexo;
+    if (!contrato) return itemsDeDependencia;
     const monedaContrato = contrato.id_moneda;
-    return itemsAnexo
+    return itemsDeDependencia
       .filter((item: any) => {
         if (item.id_moneda === monedaContrato) return true;
         return item.precios?.some((p: any) => p.id_moneda === monedaContrato);
@@ -448,7 +441,7 @@ export function FacturasPage({
           id_moneda: monedaContrato,
         };
       });
-  }, [itemsAnexo, facturasHook.selectedContratoId, contratos]);
+  }, [itemsAnexo, facturasHook.selectedContratoId, contratos, user?.dependencia?.id_dependencia]);
 
 	useEffect(() => {
     loadInitialData();
@@ -479,9 +472,9 @@ export function FacturasPage({
     setIsSavingFactura(true);
     try {
       // La pre-factura no toca stock: el backend lo valida al aprobarla.
-      if (!esPreFactura) {
+      if (!esPreFactura && !facturasHook.editingId) {
         const stockErrors = productSelectionHook.selectedProducts.filter((p) => {
-          const stock = stockMap.get(p.id_producto) ?? 0;
+          const stock = p.stock_disponible ?? 0;
           return p.cantidad > stock;
         });
         if (stockErrors.length > 0) {
@@ -824,16 +817,24 @@ export function FacturasPage({
       onProductSearchChange={(search: string) =>
         productSelectionHook.setProductSearch(search)
       }
-      onAddProduct={(id: number) => {
-        if (!esPreFactura) {
-          const stock = stockMap.get(id) ?? 0;
-          if (stock < 1) {
-            const pr = productosSource.find((p: any) => p.id_producto === id);
-            toast.error(`"${pr?.nombre || pr?.nombre || `ID ${id}`}" no tiene stock disponible`);
-            return;
-          }
+      onAddProduct={(id: number, idItemAnexo?: number, idAnexo?: number) => {
+        const origen = productosSource.find((p: any) =>
+          p.id_producto === id &&
+          (idItemAnexo != null
+            ? p.id_item_anexo === idItemAnexo
+            : p.id_item_anexo == null && (p.id_anexo ?? 1) === (idAnexo ?? 1))
+        ) as any;
+        if (!esPreFactura && Number(origen?.cantidad ?? 0) < 1) {
+          toast.error(`"${origen?.nombre || `ID ${id}`}" no tiene stock disponible en el origen seleccionado`);
+          return;
         }
-        productSelectionHook.addProduct(id, productosSource as Productos[]);
+        productSelectionHook.addProduct(
+          id,
+          productosSource as Productos[],
+          undefined,
+          idItemAnexo,
+          idAnexo,
+        );
       }}
       onUpdateCantidad={(id: number, cant: number) =>
         productSelectionHook.updateCantidad(id, cant)

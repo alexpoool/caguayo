@@ -56,6 +56,7 @@ class Movimiento(SQLModel, table=True):
         default=None, foreign_key="liquidacion.id_liquidacion"
     )
     estado: str = Field(default="pendiente", max_length=20)
+    stock_aplicado: bool = Field(default=False)
     codigo: Optional[str] = Field(default=None, max_length=100)
     id_convenio: Optional[int] = Field(default=None, foreign_key="convenio.id_convenio")
     id_cliente: Optional[int] = Field(default=None, foreign_key="clientes.id_cliente")

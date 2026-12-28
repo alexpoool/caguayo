@@ -25,7 +25,7 @@ interface OfertaFormProps {
   onClienteSearch?: (term: string) => void;
   onFormDataChange: (data: Record<string, any>) => void;
   onProductSearchChange: (search: string) => void;
-  onAddProduct: (id: number) => void;
+  onAddProduct: (id: number, idItemAnexo?: number, idAnexo?: number) => void;
   onUpdateCantidad: (id: number, cantidad: number) => void;
   onUpdatePrecio: (id: number, precio: number) => void;
   onRemoveProduct: (id: number) => void;

@@ -8,7 +8,6 @@ if TYPE_CHECKING:
     from .contrato import Contrato
     from .producto import Productos
     from .moneda import Moneda
-    from .anexo import Anexo
 
 
 class OfertaTienda(SQLModel, table=True):
@@ -56,6 +55,7 @@ class ItemOfertaTienda(SQLModel, table=True):
     __table_args__ = (
         Index("idx_item_oferta_tienda_oferta", "id_oferta_tienda"),
         Index("idx_item_oferta_tienda_producto", "id_producto"),
+        Index("ix_item_oferta_tienda_item_anexo", "id_item_anexo"),
     )
 
     id_item_oferta_tienda: Optional[int] = Field(
@@ -71,6 +71,7 @@ class ItemOfertaTienda(SQLModel, table=True):
     id_anexo: Optional[int] = Field(
         default=None, foreign_key="anexo.id_anexo", nullable=True
     )
+    id_item_anexo: Optional[int] = Field(default=None, foreign_key="item_anexo.id_item_anexo")
 
     oferta: "OfertaTienda" = Relationship(back_populates="items_oferta_tienda")
     producto: Optional["Productos"] = Relationship()

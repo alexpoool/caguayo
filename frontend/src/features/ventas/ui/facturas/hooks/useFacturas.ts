@@ -54,26 +54,7 @@ export function useFacturas(
       return { success: false, message: validacionGeneral.errors.join('\n• ') };
     }
     try {
-      // La pre-factura no toca stock: el backend lo valida al aprobarla.
-      if (!esPreFactura && !editingId && selectedProducts.length > 0) {
-        const idDependencia = userDependenciaId;
-        
-        const validacion = await casosUso.validarExistencias(
-          selectedProducts.map((p: any) => ({
-            id_producto: p.id_producto,
-            cantidad: p.cantidad
-          })),
-          idDependencia ? Number(idDependencia) : undefined
-        );
-        
-        if (!validacion.valido) {
-          const erroresMsg = validacion.errores
-            .map((e: any) => `• ${e.mensaje}`)
-            .join('\n');
-          return { success: false, message: `Stock insuficiente:\n${erroresMsg}` };
-        }
-      }
-      
+      // El backend valida el stock de cada línea contra su origen exacto.
       if (editingId) {
         await casosUso.actualizarFactura(editingId, data);
       } else {

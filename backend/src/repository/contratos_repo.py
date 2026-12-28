@@ -418,7 +418,8 @@ class VentaEfectivoRepository(
 
         venta = VentaEfectivo(**venta_dict)
         db.add(venta)
-        await db.commit()
+        # El servicio crea items y movimientos dentro de esta misma transacción.
+        await db.flush()
         await db.refresh(venta)
         return venta
 
@@ -503,6 +504,7 @@ class ItemFacturaRepository(CRUDBase[ItemFactura, ItemFacturaCreate, dict]):
                     "precio_venta": item["precio_venta"],
                     "id_moneda": item["id_moneda"],
                     "id_anexo": item.get("id_anexo"),
+                    "id_item_anexo": item.get("id_item_anexo"),
                 }
                 db_item = ItemFactura(**item_dict)
                 db.add(db_item)
@@ -570,6 +572,7 @@ class ItemVentaEfectivoRepository(
                     "precio_venta": item["precio_venta"],
                     "id_moneda": item["id_moneda"],
                     "id_anexo": id_anexo,
+                    "id_item_anexo": id_item_anexo,
                 }
                 db_item = ItemVentaEfectivo(**item_dict)
                 db.add(db_item)

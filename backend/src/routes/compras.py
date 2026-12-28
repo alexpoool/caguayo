@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
-from src.database.connection import get_auth_session, get_session
+from src.database.connection import get_session
 from src.dto.compras_dto import CompraCreate, CompraRead, CompraUpdate
 from src.services.compra_service import CompraService
 from src.utils.auth import verify_auth
@@ -87,7 +87,8 @@ async def actualizar_compra(
         await verify_auth(authorization, db)
         return await CompraService.update(db, id_compra, update_data)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        status_code = 404 if "no encontrada" in str(e).lower() else 409
+        raise HTTPException(status_code=status_code, detail=str(e))
     except HTTPException:
         raise
     except Exception:

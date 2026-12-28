@@ -603,7 +603,9 @@ export function OfertasTiendaPage({ casosUso }: { casosUso: CasosUsoVentas }) {
           onProductSearchChange={(search: string) =>
             productSelectionHook.setProductSearch(search)
           }
-          onAddProduct={(id: number) => productSelectionHook.addProduct(id, productosSource as Productos[])}
+          onAddProduct={(id: number, idItemAnexo?: number, idAnexo?: number) =>
+            productSelectionHook.addProduct(id, productosSource as Productos[], undefined, idItemAnexo, idAnexo)
+          }
           onUpdateCantidad={(id: number, cant: number) =>
             productSelectionHook.updateCantidad(id, cant)
           }

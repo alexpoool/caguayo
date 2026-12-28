@@ -20,7 +20,6 @@ import {
 } from "@/shared/ui/components";
 import type { CasosUsoVentas } from '../application/casos-uso';
 import { useDependenciasFiltradas } from "@/hooks/useDependenciasFiltradas";
-import { useStockVentas } from "./hooks/useStockVentas";
 import { useAuth } from "@/shared/ui/auth";
 import { useInfiniteList } from "@/shared/ui/hooks/useInfiniteList";
 import type {
@@ -60,8 +59,6 @@ export function VentasEfectivoPage({ casosUso }: { casosUso: CasosUsoVentas }) {
   const {
     items,
     isFetchingMore,
-    hasMore,
-    loadMore,
     searchTerm,
     setSearch,
     refresh,
@@ -78,48 +75,17 @@ export function VentasEfectivoPage({ casosUso }: { casosUso: CasosUsoVentas }) {
   const [monedas, setMonedas] = useState<any[]>([]);
   const { user: sesion } = useAuth();
   const user = (sesion ?? {}) as NonNullable<typeof sesion>;
-  const currentDependenciaId = user.dependencia?.id_dependencia ?? null;
   const hoy = toISODateLocal();
   const nombreCajero = [user.nombre, user.primer_apellido, user.segundo_apellido]
     .filter(Boolean)
     .join(" ")
     .trim();
   const userDependenciaId = user.dependencia?.id_dependencia ?? "";
-  const { data: stockData = [] } = useStockVentas(casosUso, {
-    idDependencia: currentDependenciaId,
-  });
-
-  // Scroll infinito con IntersectionObserver
-  useEffect(() => {
-    if (!hasMore || isFetchingMore) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && hasMore) {
-          loadMore();
-        }
-      },
-      { threshold: 0.1 },
-    );
-
-    if (loadMoreRef.current) {
-      observer.observe(loadMoreRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, [hasMore, isFetchingMore, loadMore]);
-
-  const stockMap = useMemo(() => {
-    const map = new Map<number, number>();
-    stockData.forEach((item: any) => map.set(item.id_producto, item.stock));
-    return map;
-  }, [stockData]);
-
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState<
-    { id_producto: number; cantidad: number; precio_venta: number; id_moneda?: number; id_item_anexo?: number; precios?: { id_moneda: number; precio_venta: number }[] }[]
+    { id_producto: number; cantidad: number; precio_venta: number; id_moneda?: number; id_anexo?: number; id_item_anexo?: number; stock_disponible?: number; precios?: { id_moneda: number; precio_venta: number | null; precio_compra: number | null }[] }[]
   >([]);
   const [productSearch, setProductSearch] = useState("");
   const [detailModal, setDetailModal] = useState<{
@@ -172,10 +138,9 @@ const loadInitialData = async () => {
     }
     setIsSaving(true);
     try {
-      const stockErrors = selectedProducts.filter((p) => {
-        const stock = stockMap.get(p.id_producto) ?? 0;
-        return p.cantidad > stock;
-      });
+      const stockErrors = editingId ? [] : selectedProducts.filter((p) =>
+        p.cantidad > (p.stock_disponible ?? 0)
+      );
       if (stockErrors.length > 0) {
         const names = stockErrors.map((p) => {
           const pr = productos.find((pr) => pr.id_producto === p.id_producto);
@@ -185,24 +150,7 @@ const loadInitialData = async () => {
         return;
       }
 
-      if (!editingId && selectedProducts.length > 0) {
-        const idDependencia = formData.id_dependencia;
-        const validacion = await casosUso.validarExistencias(
-          selectedProducts.map((p) => ({
-            id_producto: p.id_producto,
-            cantidad: p.cantidad,
-          })),
-          idDependencia ? Number(idDependencia) : undefined
-        );
-        if (!validacion.valido) {
-          const erroresMsg = validacion.errores
-            .map((e: any) => `• ${e.mensaje}`)
-            .join('\n');
-          toast.error(`Stock insuficiente:\n${erroresMsg}`);
-          return;
-        }
-      }
-
+      // La API valida cada línea contra su origen y dependencia exactos.
       const data = {
         slip: formData.slip || "",
         fecha: formData.fecha || hoy,
@@ -214,6 +162,7 @@ const loadInitialData = async () => {
           cantidad: p.cantidad,
           precio_venta: p.precio_venta,
           id_moneda: formData.id_moneda ? Number(formData.id_moneda) : monedas[0]?.id_moneda,
+          id_anexo: p.id_anexo,
           id_item_anexo: p.id_item_anexo,
           precios: p.precios?.filter(pr => pr.id_moneda !== (formData.id_moneda ? Number(formData.id_moneda) : monedas[0]?.id_moneda)),
         })),
@@ -280,6 +229,8 @@ const loadInitialData = async () => {
           cantidad: p.cantidad,
           precio_venta: p.precio_venta || 0,
           id_moneda: p.id_moneda,
+          id_anexo: p.id_anexo ?? 1,
+          id_item_anexo: p.id_item_anexo,
           precios: p.precios || [],
         })) || [],
       );
@@ -289,22 +240,41 @@ const loadInitialData = async () => {
     setView("form");
   };
 
-  const addProduct = (id: number) => {
-    const producto = productos.find((p) => p.id_producto === id);
-    const stock = stockMap.get(id) ?? 0;
-    if (stock < 1) {
-      toast.error(`"${producto?.nombre}" no tiene stock disponible`);
+  const addProduct = (
+    id: number,
+    idItemAnexo?: number,
+    idAnexo?: number,
+  ) => {
+    const producto = productos.find((p) =>
+      p.id_producto === id &&
+      p.id_dependencia === Number(formData.id_dependencia) &&
+      (idItemAnexo != null
+        ? p.id_item_anexo === idItemAnexo
+        : p.id_item_anexo == null && (p.id_anexo ?? 1) === (idAnexo ?? 1))
+    );
+    if (!producto || Number(producto.cantidad ?? 0) < 1) {
+      toast.error(`"${producto?.nombre || `ID ${id}`}" no tiene stock disponible en ese origen`);
       return;
     }
-    if (!selectedProducts.find((p) => p.id_producto === id)) {
+    const alreadySelected = selectedProducts.some((p) =>
+      producto.id_item_anexo != null
+        ? p.id_item_anexo === producto.id_item_anexo
+        : p.id_item_anexo == null &&
+          p.id_producto === id &&
+          (p.id_anexo ?? 1) === (producto.id_anexo ?? 1)
+    );
+    if (!alreadySelected) {
       setSelectedProducts([
         ...selectedProducts,
         {
           id_producto: id,
           cantidad: 1,
-          precio_venta: producto ? Number(producto.precio_venta) : 0,
-          id_moneda: formData.id_moneda ? Number(formData.id_moneda) : undefined,
-          id_item_anexo: producto?.id_item_anexo,
+          precio_venta: Number(producto.precio_venta) || 0,
+          id_moneda: formData.id_moneda ? Number(formData.id_moneda) : producto.id_moneda,
+          id_anexo: producto.id_anexo ?? 1,
+          id_item_anexo: producto.id_item_anexo,
+          stock_disponible: Number(producto.cantidad ?? 0),
+          precios: producto.precios,
         },
       ]);
     }
@@ -312,19 +282,21 @@ const loadInitialData = async () => {
   const updateCantidad = (id: number, qty: number) => {
     setSelectedProducts(
       selectedProducts.map((p) =>
-        p.id_producto === id ? { ...p, cantidad: qty } : p,
+        (p.id_item_anexo ?? p.id_producto) === id ? { ...p, cantidad: qty } : p,
       ),
     );
   };
   const updatePrecioVenta = (id: number, precio: number) => {
     setSelectedProducts(
       selectedProducts.map((p) =>
-        p.id_producto === id ? { ...p, precio_venta: precio } : p,
+        (p.id_item_anexo ?? p.id_producto) === id ? { ...p, precio_venta: precio } : p,
       ),
     );
   };
   const removeProduct = (id: number) => {
-    setSelectedProducts(selectedProducts.filter((p) => p.id_producto !== id));
+    setSelectedProducts(
+      selectedProducts.filter((p) => (p.id_item_anexo ?? p.id_producto) !== id),
+    );
   };
   const calcMonto = (): number => {
     const total = selectedProducts.reduce((acc, p) => {
@@ -334,13 +306,14 @@ const loadInitialData = async () => {
   };
 
   const productosPorMonedaSeleccionada = useMemo(() => {
-    if (!formData.id_moneda) return productos;
-    const monedaId = Number(formData.id_moneda);
-    return productos.filter((p) => p.id_moneda === monedaId);
-  }, [productos, formData.id_moneda]);
+    return productos.filter((p) =>
+      (!formData.id_moneda || p.id_moneda === Number(formData.id_moneda)) &&
+      p.id_dependencia === Number(formData.id_dependencia)
+    );
+  }, [productos, formData.id_moneda, formData.id_dependencia]);
 
   const idsSeleccionados = useMemo(
-    () => new Set(selectedProducts.map((p) => p.id_producto)),
+    () => new Set(selectedProducts.map((p) => p.id_item_anexo ?? `${p.id_producto}-${p.id_anexo ?? 1}`)),
     [selectedProducts],
   );
 
@@ -351,7 +324,7 @@ const loadInitialData = async () => {
       .filter(
         (p) =>
           p.nombre.toLowerCase().includes(search) &&
-          !idsSeleccionados.has(p.id_producto),
+          !idsSeleccionados.has(p.id_item_anexo ?? `${p.id_producto}-${p.id_anexo ?? 1}`),
       )
       .slice(0, 10);
   }, [productosPorMonedaSeleccionada, productSearch, idsSeleccionados]);
@@ -598,9 +571,10 @@ const loadInitialData = async () => {
               <select
                 className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white"
                 value={formData.id_dependencia || ""}
-                onChange={(e: any) =>
-                  setFormData({ ...formData, id_dependencia: e.target.value })
-                }
+                onChange={(e: any) => {
+                  setFormData({ ...formData, id_dependencia: e.target.value });
+                  setSelectedProducts([]);
+                }}
               >
                 <option value="">{isLoadingDependencias ? 'Cargando...' : 'Seleccionar dependencia'}</option>
                 {!isLoadingDependencias && dependencias.map((d) => (
@@ -635,8 +609,8 @@ const loadInitialData = async () => {
               productSearch={productSearch}
               onProductSearchChange={setProductSearch}
               productosFiltrados={productosFiltrados as any}
-              onAddProduct={(id) => {
-                addProduct(id);
+              onAddProduct={(id, idItemAnexo, idAnexo) => {
+                addProduct(id, idItemAnexo, idAnexo);
                 setProductSearch("");
               }}
               onUpdateCantidad={updateCantidad}

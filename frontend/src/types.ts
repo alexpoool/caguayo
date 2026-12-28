@@ -11,6 +11,9 @@ export interface Productos {
   precio_minimo: number;
   cantidad?: number;
   stock?: number;
+  id_anexo?: number;
+  id_item_anexo?: number;
+  nombre_anexo?: string;
   subcategoria?: {
     id_subcategoria: number;
     nombre: string;

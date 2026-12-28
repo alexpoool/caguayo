@@ -9,7 +9,10 @@ export interface SelectedProduct {
   precio_compra?: number;
   id_moneda?: number;
   id_anexo?: number;
-  precios?: { id_moneda: number; precio_venta: number; precio_compra?: number }[];
+  id_item_anexo?: number;
+  nombre_anexo?: string;
+  stock_disponible?: number;
+  precios?: { id_moneda: number; precio_venta: number | null; precio_compra: number | null }[];
 }
 
 export function useProductSelection() {
@@ -28,7 +31,13 @@ export function useProductSelection() {
       .filter(
         (p) =>
           p.nombre.toLowerCase().includes(search) &&
-          !selectedProducts.some((sp) => sp.id_producto === p.id_producto)
+          !selectedProducts.some((sp) =>
+            p.id_item_anexo != null
+              ? sp.id_item_anexo === p.id_item_anexo
+              : sp.id_item_anexo == null &&
+                sp.id_producto === p.id_producto &&
+                (sp.id_anexo ?? 1) === (p.id_anexo ?? 1)
+          )
       )
       .slice(0, 10);
   };
@@ -36,9 +45,27 @@ export function useProductSelection() {
   /**
    * Agrega un producto a la selección
    */
-  const addProduct = (id: number, productos: Productos[], idMoneda?: number) => {
-    const producto = productos.find((p: any) => p.id_producto === id);
-    if (!selectedProducts.find((p) => p.id_producto === id)) {
+  const addProduct = (
+    id: number,
+    productos: Productos[],
+    idMoneda?: number,
+    idItemAnexo?: number,
+    idAnexo?: number,
+  ) => {
+    const producto = productos.find((p: any) =>
+      p.id_producto === id &&
+      (idItemAnexo != null
+        ? p.id_item_anexo === idItemAnexo
+        : (p.id_item_anexo == null && (p.id_anexo ?? 1) === (idAnexo ?? 1)))
+    );
+    const yaSeleccionado = selectedProducts.some((p) =>
+      producto?.id_item_anexo != null
+        ? p.id_item_anexo === producto.id_item_anexo
+        : p.id_item_anexo == null &&
+          p.id_producto === id &&
+          (p.id_anexo ?? 1) === ((producto as any)?.id_anexo ?? 1)
+    );
+    if (producto && !yaSeleccionado) {
       const itemMoneda = idMoneda || (producto as any)?.id_moneda;
       const itemPrecioCompra = (producto as any)?.precio_compra;
       setSelectedProducts([
@@ -49,7 +76,10 @@ export function useProductSelection() {
           precio_venta: producto ? Number(producto.precio_venta) : 0,
           precio_compra: producto ? Number(itemPrecioCompra || producto.precio_compra || 0) : 0,
           id_moneda: itemMoneda,
-          id_anexo: (producto as any)?.id_anexo,
+          id_anexo: (producto as any)?.id_anexo ?? 1,
+          id_item_anexo: (producto as any)?.id_item_anexo,
+          nombre_anexo: (producto as any)?.nombre_anexo,
+          stock_disponible: Number((producto as any)?.cantidad ?? 0),
         },
       ]);
     }
@@ -61,7 +91,7 @@ export function useProductSelection() {
   const updateCantidad = (id: number, cantidad: number) => {
     setSelectedProducts(
       selectedProducts.map((p) =>
-        p.id_producto === id ? { ...p, cantidad } : p
+        (p.id_item_anexo ?? p.id_producto) === id ? { ...p, cantidad } : p
       )
     );
   };
@@ -72,7 +102,7 @@ export function useProductSelection() {
   const updatePrecioVenta = (id: number, precio: number) => {
     setSelectedProducts(
       selectedProducts.map((p) =>
-        p.id_producto === id ? { ...p, precio_venta: precio } : p
+        (p.id_item_anexo ?? p.id_producto) === id ? { ...p, precio_venta: precio } : p
       )
     );
   };
@@ -83,7 +113,7 @@ export function useProductSelection() {
   const updatePrecioCompra = (id: number, precio: number) => {
     setSelectedProducts(
       selectedProducts.map((p) =>
-        p.id_producto === id ? { ...p, precio_compra: precio } : p
+        (p.id_item_anexo ?? p.id_producto) === id ? { ...p, precio_compra: precio } : p
       )
     );
   };
@@ -93,7 +123,7 @@ export function useProductSelection() {
    */
   const removeProduct = (id: number) => {
     setSelectedProducts(
-      selectedProducts.filter((p) => p.id_producto !== id)
+      selectedProducts.filter((p) => (p.id_item_anexo ?? p.id_producto) !== id)
     );
   };
 
@@ -123,7 +153,9 @@ export function useProductSelection() {
         precio_venta: p.precio_venta || 0,
         precio_compra: p.precio_compra || 0,
         id_moneda: p.id_moneda,
-        id_anexo: p.id_anexo ?? null,
+        id_anexo: p.id_anexo ?? 1,
+        id_item_anexo: p.id_item_anexo ?? undefined,
+        nombre_anexo: p.nombre_anexo,
         precios: p.precios || [],
       }))
     );

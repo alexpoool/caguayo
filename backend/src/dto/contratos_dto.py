@@ -162,6 +162,7 @@ class ItemFacturaBase(SQLModel):
     precio_venta: Decimal = Field(ge=0)
     id_moneda: int = Field(gt=0)
     codigo: Optional[str] = None
+    id_item_anexo: Optional[int] = None
 
 
 class ItemFacturaCreate(ItemFacturaBase):

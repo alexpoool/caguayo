@@ -62,6 +62,7 @@ class MovimientoRead(MovimientoBase):
     id_movimiento: int
     fecha: datetime
     estado: str = "pendiente"
+    stock_aplicado: bool = False
     codigo: Optional[str] = None
     tipo_movimiento: Optional[TipoMovimientoRead] = None
     dependencia: Optional[DependenciaRead] = None
