@@ -19,3 +19,6 @@ def test_nomina_vacaciones_detail_is_unique_per_employee_and_batch():
         if constraint.__class__.__name__ == "UniqueConstraint"
     }
     assert ("id_nomina_vacaciones", "id_empleado") in unique
+    checks = {constraint.name for constraint in table.constraints if constraint.__class__.__name__ == "CheckConstraint"}
+    assert "chk_nom_vac_dias_consumidos_disponibles" in checks
+    assert "chk_nom_vac_salario_consumido_disponible" in checks
