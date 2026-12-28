@@ -1,4 +1,4 @@
-from src.models import RrhhNominaVacaciones, RrhhNominaVacacionesEmpleado
+from src.models import SQLModel, RrhhNominaVacaciones, RrhhNominaVacacionesEmpleado
 
 
 def test_nomina_vacaciones_tables_are_registered():
