@@ -50,13 +50,6 @@ import type {
 	RrhhMovimientoUpdate,
 	RrhhConsolidado,
 	RrhhNominaListado,
-	RrhhNominaVacacionesListado,
-	RrhhNominaVacacionesDetalle,
-	RrhhNominaVacacionesCreate,
-	RrhhNominaVacacionesCandidato,
-	RrhhNominaVacacionesConceptosUpdate,
-	RrhhNominaVacacionesPagoItem,
-	RrhhNominaVacacionesCondicionExtraRead,
 	RrhhNominaDetalle,
 	RrhhNominaCreate,
 	RrhhNominaUpdate,
@@ -494,18 +487,6 @@ export const rrhhService = {
 		return await apiClient.get("/rrhh/movimientos/consolidado", params);
 	},
 
-
-	listarNominasVacaciones: async (params?: { estado?: string; buscar?: string }): Promise<RrhhNominaVacacionesListado[]> => apiClient.get("/rrhh/nomina-vacaciones", params),
-	obtenerNominaVacaciones: async (id: number): Promise<RrhhNominaVacacionesDetalle> => apiClient.get(`/rrhh/nomina-vacaciones/${id}`),
-	crearNominaVacaciones: async (data: RrhhNominaVacacionesCreate): Promise<RrhhNominaVacacionesDetalle> => apiClient.post("/rrhh/nomina-vacaciones", data),
-	actualizarNominaVacaciones: async (id: number, data: Partial<RrhhNominaVacacionesCreate>): Promise<RrhhNominaVacacionesDetalle> => apiClient.put(`/rrhh/nomina-vacaciones/${id}`, data),
-	eliminarNominaVacaciones: async (id: number): Promise<{ accion: string }> => apiClient.delete(`/rrhh/nomina-vacaciones/${id}`),
-	candidatosNominaVacaciones: async (id: number): Promise<RrhhNominaVacacionesCandidato[]> => apiClient.get(`/rrhh/nomina-vacaciones/${id}/candidatos`),
-	guardarEmpleadosNominaVacaciones: async (id: number, empleadoIds: number[]): Promise<RrhhNominaVacacionesDetalle> => apiClient.put(`/rrhh/nomina-vacaciones/${id}/empleados`, { empleado_ids: empleadoIds }),
-	actualizarConceptosNominaVacaciones: async (id: number, empleadoId: number, data: RrhhNominaVacacionesConceptosUpdate): Promise<RrhhNominaVacacionesDetalle> => apiClient.put(`/rrhh/nomina-vacaciones/${id}/empleados/${empleadoId}/conceptos`, data),
-	obtenerCondicionesExtraNominaVacaciones: async (id: number, empleadoId: number): Promise<RrhhNominaVacacionesCondicionExtraRead[]> => apiClient.get(`/rrhh/nomina-vacaciones/${id}/empleados/${empleadoId}/condiciones-extra`),
-	confirmarNominaVacaciones: async (id: number): Promise<RrhhNominaVacacionesDetalle> => apiClient.post(`/rrhh/nomina-vacaciones/${id}/confirmar`, {}),
-	guardarPagosNominaVacaciones: async (id: number, pagos: RrhhNominaVacacionesPagoItem[]): Promise<RrhhNominaVacacionesDetalle> => apiClient.put(`/rrhh/nomina-vacaciones/${id}/pagos`, { pagos }),
 
 	// ── Nómina (Fase 6) ─────────────────────────────────────────────────────
 	listarNominas: async (params?: {
