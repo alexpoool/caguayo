@@ -9,4 +9,4 @@ La nómina de vacaciones utiliza cabecera y detalle propios y no modifica los ac
 - Los consumos parciales son permitidos. El salario consumido se calcula proporcionalmente a los días consumidos.
 - La confirmación vuelve a validar los saldos y bloquea las filas fuente dentro de la transacción para impedir consumos concurrentes duplicados.
 - Una nómina confirmada se anula lógicamente; al anularla, sus consumos dejan de descontarse y el saldo vuelve a estar disponible.
-- Bonificaciones, deducciones, P.A.T., impuesto y pagos se mantienen como conceptos del detalle de la nómina de vacaciones.
+- Bonificaciones y deducciones se calculan con los movimientos vigentes en la fecha de la nómina y siguen siendo editables.\n- P.A.T. conserva su catálogo de condiciones extra, horas, tarifa histórica y pago, mediante una tabla puente específica de vacaciones.\n- Impuesto y pagos se gestionan en el detalle de la nómina de vacaciones.
