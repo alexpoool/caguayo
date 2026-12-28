@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
+from types import SimpleNamespace
 
 from fastapi import HTTPException
 from sqlalchemy import or_, func
@@ -217,6 +218,14 @@ class RrhhNominaVacacionesService:
             RrhhNominaVacacionesEmpleado.id_nomina_vacaciones == nomina_id
         ))).all()
         seleccionados = {x.empleado_id: x for x in detalle}
+        from src.services.rrhh_nomina_service import rrhh_nomina_service
+        ventana = SimpleNamespace(inicio_periodo=cabecera.fecha, fin_periodo=cabecera.fecha)
+        bonificaciones_calculadas = await rrhh_nomina_service._sumar_movimientos(
+            db, ventana, empleados, "bonificacion"
+        )
+        deducciones_calculadas = await rrhh_nomina_service._sumar_movimientos(
+            db, ventana, empleados, "deduccion"
+        )
         dept_ids = {e.departamento_id for e in empleados if e.departamento_id}
         puesto_ids = {e.puesto_id for e in empleados if e.puesto_id}
         departamentos = {
@@ -237,8 +246,8 @@ class RrhhNominaVacacionesService:
             salario = fila.salario_disponible if fila else saldo["salario"]
             dias_consumidos = fila.dias_consumidos if fila else dias
             salario_consumido = fila.salario_consumido if fila else salario
-            bon = fila.bonificaciones if fila else CERO
-            ded = fila.deducciones if fila else CERO
+            bon = fila.bonificaciones if fila else bonificaciones_calculadas.get(empleado.id, CERO)
+            ded = fila.deducciones if fila else deducciones_calculadas.get(empleado.id, CERO)
             pat = fila.pat if fila else CERO
             dev = _dinero(salario_consumido + bon + pat)
             impuesto = impuesto_sobre_promedio(dev, cabecera.porcentaje_impuesto)
@@ -332,7 +341,10 @@ class RrhhNominaVacacionesService:
                 id_nomina_vacaciones=nomina_id, empleado_id=empleado_id,
                 dias_disponibles=c.dias_disponibles, salario_disponible=c.salario_disponible,
                 dias_consumidos=c.dias_disponibles, salario_consumido=salario,
-                devengado=dev, impuesto=impuesto, salario_neto=neto, neto_a_cobrar=neto,
+                bonificaciones=c.bonificaciones, deducciones=c.deducciones,
+                devengado=_dinero(salario + c.bonificaciones), impuesto=impuesto,
+                salario_neto=neto_a_cobrar(_dinero(salario + c.bonificaciones), impuesto, c.deducciones),
+                neto_a_cobrar=neto_a_cobrar(_dinero(salario + c.bonificaciones), impuesto, c.deducciones),
             ))
         await db.commit()
         return await self.get(db, nomina_id)
