@@ -13,7 +13,7 @@ from src.domain.rrhh_nomina_calc import impuesto_sobre_promedio, neto_a_cobrar, 
 from src.models import (
     Moneda, RrhhEmpleado, RrhhDepartamento, RrhhPuesto, RrhhTipoPago,
     RrhhNomina, StockVacaciones, StockSalarios,
-    RrhhNominaVacaciones, RrhhNominaVacacionesEmpleado,
+    RrhhNominaVacaciones, RrhhNominaVacacionesEmpleado,\n    RrhhNominaVacacionesEmpleadoCondicionExtra, RrhhCondicionExtra,
 )
 from src.dto.rrhh_nomina_vacaciones_dto import (
     RrhhNominaVacacionesCreate, RrhhNominaVacacionesUpdate,
@@ -408,7 +408,37 @@ class RrhhNominaVacacionesService:
         fila.salario_consumido = salario
         fila.bonificaciones = _dinero(datos.bonificaciones)
         fila.deducciones = _dinero(datos.deducciones)
-        fila.pat = _dinero(datos.pat)
+        if datos.condiciones_extra is not None:
+            anteriores = (await db.exec(select(RrhhNominaVacacionesEmpleadoCondicionExtra).where(
+                RrhhNominaVacacionesEmpleadoCondicionExtra.id_nomina_vacaciones == nomina_id,
+                RrhhNominaVacacionesEmpleadoCondicionExtra.id_empleado == empleado_id,
+            ))).all()
+            for anterior in anteriores:
+                await db.delete(anterior)
+            ids = [x.condicion_extra_id for x in datos.condiciones_extra]
+            if len(ids) != len(set(ids)):
+                raise HTTPException(422, "No repitas una condición extra en el mismo empleado")
+            catalogo = {}
+            if ids:
+                catalogo = {x.id: x for x in (await db.exec(select(RrhhCondicionExtra).where(
+                    RrhhCondicionExtra.id.in_(ids), RrhhCondicionExtra.activo == True
+                ))).all()}
+            if len(catalogo) != len(set(ids)):
+                raise HTTPException(422, "Una condición extra no existe o está inactiva")
+            total_pat = CERO
+            for item in datos.condiciones_extra:
+                condicion = catalogo[item.condicion_extra_id]
+                horas = _dinero(item.cantidad_horas)
+                pago = _dinero(horas * condicion.tarifa_x_hora)
+                total_pat += pago
+                db.add(RrhhNominaVacacionesEmpleadoCondicionExtra(
+                    id_nomina_vacaciones=nomina_id, id_empleado=empleado_id,
+                    id_condicion_extra=condicion.id, cantidad_horas=horas,
+                    tarifa_hora_aplicada=condicion.tarifa_x_hora, pago=pago,
+                ))
+            fila.pat = _dinero(total_pat)
+        elif datos.pat is not None:
+            fila.pat = _dinero(datos.pat)
         fila.devengado = _dinero(salario + fila.bonificaciones + fila.pat)
         fila.impuesto = _dinero(impuesto_sobre_promedio(fila.devengado, cabecera.porcentaje_impuesto))
         fila.neto_a_cobrar = neto_a_cobrar(fila.devengado, fila.impuesto, fila.deducciones)
@@ -417,6 +447,30 @@ class RrhhNominaVacacionesService:
         db.add(fila)
         await db.commit()
         return await self.get(db, nomina_id)
+
+
+    async def listar_condiciones_extra_empleado(self, db, nomina_id, empleado_id):
+        await self._cabecera(db, nomina_id)
+        filas = (await db.exec(
+            select(RrhhNominaVacacionesEmpleadoCondicionExtra, RrhhCondicionExtra)
+            .join(
+                RrhhCondicionExtra,
+                RrhhCondicionExtra.id == RrhhNominaVacacionesEmpleadoCondicionExtra.id_condicion_extra,
+            )
+            .where(
+                RrhhNominaVacacionesEmpleadoCondicionExtra.id_nomina_vacaciones == nomina_id,
+                RrhhNominaVacacionesEmpleadoCondicionExtra.id_empleado == empleado_id,
+            )
+            .order_by(RrhhNominaVacacionesEmpleadoCondicionExtra.id)
+        )).all()
+        return [
+            RrhhNominaVacacionesCondicionExtraRead(
+                id=fila.id, condicion_extra_id=fila.id_condicion_extra,
+                nombre=condicion.nombre, cantidad_horas=fila.cantidad_horas,
+                tarifa_hora_aplicada=fila.tarifa_hora_aplicada, pago=fila.pago,
+            )
+            for fila, condicion in filas
+        ]
 
     async def confirmar(self, db, nomina_id):
         cabecera = await self._cabecera(db, nomina_id)
