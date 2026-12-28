@@ -50,6 +50,7 @@ import type {
   RrhhNominaVacacionesCandidato,
   RrhhNominaVacacionesConceptosUpdate,
   RrhhNominaVacacionesPagoItem,
+  RrhhNominaVacacionesCondicionExtraRead,
   RrhhNominaConceptosUpdate,
   RrhhNominaCondicionExtraRead,
   RrhhCondicionExtra,
@@ -203,6 +204,7 @@ export interface RrhhRepositorio {
   candidatosNominaVacaciones: (id: number) => Promise<RrhhNominaVacacionesCandidato[]>;
   guardarEmpleadosNominaVacaciones: (id: number, empleadoIds: number[]) => Promise<RrhhNominaVacacionesDetalle>;
   actualizarConceptosNominaVacaciones: (id: number, empleadoId: number, data: RrhhNominaVacacionesConceptosUpdate) => Promise<RrhhNominaVacacionesDetalle>;
+  obtenerCondicionesExtraNominaVacaciones: (id: number, empleadoId: number) => Promise<RrhhNominaVacacionesCondicionExtraRead[]>;
   confirmarNominaVacaciones: (id: number) => Promise<RrhhNominaVacacionesDetalle>;
   guardarPagosNominaVacaciones: (id: number, pagos: RrhhNominaVacacionesPagoItem[]) => Promise<RrhhNominaVacacionesDetalle>;
   listarNominas: (params?: { skip?: number; limit?: number; estado?: RrhhEstadoNomina; desde?: string; hasta?: string; buscar?: string; }) => Promise<RrhhNominaListado[]>;
