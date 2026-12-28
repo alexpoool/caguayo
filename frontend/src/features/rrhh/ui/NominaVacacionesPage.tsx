@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
-  ArrowLeft, CheckCircle2, Filter, Loader2, MoreVertical, Pencil,
+  ArrowLeft, CheckCircle2, Loader2, MoreVertical, Pencil,
   RefreshCw, Search, Trash2, Users, Wallet,
 } from 'lucide-react';
 import type { CasosUsoNominaVacaciones } from '../domain/nomina-vacaciones';
@@ -202,7 +202,7 @@ function NominaVacacionesFormModal({ casosUso, isOpen, onClose, nomina = null }:
     },
     onError: e => toast.error(e instanceof Error ? e.message : 'No se pudo guardar la nómina'),
   });
-  const set = (key: keyof typeof FORM_EMPTY, value: string | number) => setForm(prev => ({ ...prev, [key]: value as never }));
+  const set = <K extends keyof typeof FORM_EMPTY,>(key: K, value: typeof FORM_EMPTY[K]) => setForm(prev => ({ ...prev, [key]: value }));
   const validar = () => {
     const next: Record<string, string> = {};
     if (!form.descripcion.trim()) next.descripcion = 'La descripción es obligatoria';
@@ -318,12 +318,12 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
     onSuccess: async () => { await refrescar(); toast.success('Pagos actualizados'); },
     onError: e => toast.error(e instanceof Error ? e.message : 'No se pudieron guardar los pagos'),
   });
-  const candidatosSeleccionados = (candidatos.data ?? []).filter(f => seleccion.has(f.empleado_id));
-  const filas = editable ? candidatosSeleccionados : (detalle.data?.empleados ?? []);
-  const totales = useMemo(() => filas.reduce((a, f) => ({
+  const filas = editable ? (candidatos.data ?? []) : (detalle.data?.empleados ?? []);
+  const filasSeleccionadas = editable ? filas.filter(f => seleccion.has(f.empleado_id)) : filas;
+  const totales = useMemo(() => filasSeleccionadas.reduce((a, f) => ({
     dev: a.dev + Number(f.devengado), imp: a.imp + Number(f.impuesto),
     ded: a.ded + Number(f.deducciones), net: a.net + Number(f.neto_a_cobrar),
-  }), { dev: 0, imp: 0, ded: 0, net: 0 }), [filas]);
+  }), { dev: 0, imp: 0, ded: 0, net: 0 }), [filasSeleccionadas]);
   const grupos = useMemo(() => {
     const map = new Map<string, { nombre: string; filas: typeof filas }>();
     for (const f of filas) {
