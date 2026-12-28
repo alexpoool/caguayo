@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { ArrowLeft, CheckCircle2, Plus, Trash2, Wallet } from 'lucide-react';
-import { useCasosUsoNominaVacaciones } from './casos-uso-context';
 import type { CasosUsoNominaVacaciones } from '../domain/nomina-vacaciones';
 import type { RrhhNominaVacacionesCandidato } from '@/types/rrhh';
 import { PageHeader, Button, Card, CardContent, ConfirmModal } from '@/shared/ui/components';
@@ -72,8 +71,7 @@ function ListadoVacaciones({ casosUso }: { casosUso: CasosUsoNominaVacaciones })
   </div>;
 }
 
-function DetalleVacaciones({ id }: { id: number }) {
-  const casosUso = useCasosUsoNominaVacaciones();
+function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNominaVacaciones }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [seleccion, setSeleccion] = useState<Set<number>>(new Set());
