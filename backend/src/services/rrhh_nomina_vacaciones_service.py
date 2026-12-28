@@ -9,7 +9,7 @@ from sqlalchemy import or_, func
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from src.domain.rrhh_nomina_calc import impuesto_sobre_promedio, neto_a_cobrar, redondear
+from src.domain.rrhh_nomina_calc import impuesto_sobre_promedio, neto_a_cobrar
 from src.models import (
     Moneda, RrhhEmpleado, RrhhDepartamento, RrhhPuesto, RrhhTipoPago,
     RrhhNomina, StockVacaciones, StockSalarios,
