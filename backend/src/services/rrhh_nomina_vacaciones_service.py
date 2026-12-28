@@ -22,6 +22,7 @@ from src.dto.rrhh_nomina_vacaciones_dto import (
     RrhhNominaVacacionesPagosEntrada, RrhhNominaVacacionesListado,
     RrhhNominaVacacionesDetalle, RrhhNominaVacacionesEmpleadoRead,
     RrhhNominaVacacionesCandidato,
+    RrhhNominaVacacionesCondicionExtraRead,
 )
 
 CERO = Decimal("0.00")
