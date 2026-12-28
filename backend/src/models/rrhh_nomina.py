@@ -227,6 +227,144 @@ class StockSalarios(SQLModel, table=True):
     salario_acumulado: Decimal = Field(default=Decimal("0.00"), sa_type=Numeric(12, 2), ge=0)
 
 
+class RrhhNominaVacaciones(SQLModel, table=True):
+    """Cabecera independiente de una nómina de vacaciones."""
+
+    __tablename__ = "nomina_vacaciones"
+    __table_args__ = (
+        CheckConstraint("tasa >= 0", name="chk_nomina_vacaciones_tasa"),
+        CheckConstraint(
+            "porcentaje_impuesto >= 0 AND porcentaje_impuesto <= 100",
+            name="chk_nomina_vacaciones_porcentaje",
+        ),
+        CheckConstraint(
+            "estado IN ('pre_nomina','nomina','anulada')",
+            name="chk_nomina_vacaciones_estado",
+        ),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    descripcion: str = Field(max_length=200)
+    fecha: date = Field(default_factory=date.today)
+    moneda_id: int = Field(sa_column=Column(
+        Integer, ForeignKey("moneda.id_moneda", ondelete="RESTRICT"),
+        nullable=False,
+    ))
+    metodo_pago_id: Optional[int] = Field(default=None, sa_column=Column(
+        Integer, ForeignKey("tipos_pago.id_tipo_pago", ondelete="RESTRICT"),
+        nullable=True,
+    ))
+    tasa: Decimal = Field(default=Decimal("1.00"), sa_type=Numeric(12, 2), ge=0)
+    porcentaje_impuesto: Decimal = Field(
+        default=Decimal("0.00"), sa_type=Numeric(5, 2), ge=0, le=100
+    )
+    estado: str = Field(default="pre_nomina", max_length=20)
+    created_at: datetime = Field(
+        default_factory=_now,
+        sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")},
+    )
+    updated_at: datetime = Field(
+        default_factory=_now,
+        sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")},
+    )
+
+
+class RrhhNominaVacacionesEmpleado(SQLModel, table=True):
+    """Detalle y consumo congelado de vacaciones por empleado."""
+
+    __tablename__ = "nomina_vacaciones_empleados"
+    __table_args__ = (
+        UniqueConstraint(
+            "id_nomina_vacaciones", "id_empleado",
+            name="uq_nomina_vacaciones_empleado",
+        ),
+        CheckConstraint("dias_disponibles >= 0", name="chk_nom_vac_dias_disponibles"),
+        CheckConstraint("salario_disponible >= 0", name="chk_nom_vac_salario_disponible"),
+        CheckConstraint("dias_consumidos >= 0", name="chk_nom_vac_dias_consumidos"),
+        CheckConstraint("dias_consumidos <= dias_disponibles", name="chk_nom_vac_dias_consumidos_disponibles"),
+        CheckConstraint("salario_consumido >= 0", name="chk_nom_vac_salario_consumido"),
+        CheckConstraint("salario_consumido <= salario_disponible", name="chk_nom_vac_salario_consumido_disponible"),
+        CheckConstraint("bonificaciones >= 0", name="chk_nom_vac_bonificaciones"),
+        CheckConstraint("deducciones >= 0", name="chk_nom_vac_deducciones"),
+        CheckConstraint("pat >= 0", name="chk_nom_vac_pat"),
+        CheckConstraint("devengado >= 0", name="chk_nom_vac_devengado"),
+        CheckConstraint("impuesto >= 0", name="chk_nom_vac_impuesto"),
+        CheckConstraint("neto_a_cobrar >= 0", name="chk_nom_vac_neto"),
+        CheckConstraint("monto IS NULL OR monto > 0", name="chk_nom_vac_monto"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    id_nomina_vacaciones: int = Field(sa_column=Column(
+        Integer, ForeignKey("nomina_vacaciones.id", ondelete="CASCADE"),
+        nullable=False,
+    ))
+    id_empleado: int = Field(sa_column=Column(
+        Integer, ForeignKey("empleados.id", ondelete="RESTRICT"),
+        nullable=False,
+    ))
+    dias_disponibles: Decimal = Field(default=Decimal("0.0000"), sa_type=Numeric(12, 4), ge=0)
+    salario_disponible: Decimal = Field(default=Decimal("0.00"), sa_type=Numeric(12, 2), ge=0)
+    dias_consumidos: Decimal = Field(default=Decimal("0.0000"), sa_type=Numeric(12, 4), ge=0)
+    salario_consumido: Decimal = Field(default=Decimal("0.00"), sa_type=Numeric(12, 2), ge=0)
+    bonificaciones: Decimal = Field(default=Decimal("0.00"), sa_type=Numeric(12, 2), ge=0)
+    deducciones: Decimal = Field(default=Decimal("0.00"), sa_type=Numeric(12, 2), ge=0)
+    pat: Decimal = Field(default=Decimal("0.00"), sa_type=Numeric(12, 2), ge=0)
+    devengado: Decimal = Field(default=Decimal("0.00"), sa_type=Numeric(12, 2), ge=0)
+    impuesto: Decimal = Field(default=Decimal("0.00"), sa_type=Numeric(12, 2), ge=0)
+    salario_neto: Decimal = Field(default=Decimal("0.00"), sa_type=Numeric(12, 2), ge=0)
+    neto_a_cobrar: Decimal = Field(default=Decimal("0.00"), sa_type=Numeric(12, 2), ge=0)
+    bonificaciones_ajustadas: bool = Field(default=False)
+    deducciones_ajustadas: bool = Field(default=False)
+    pat_ajustado: bool = Field(default=False)
+    fecha_pago: Optional[date] = None
+    monto: Optional[Decimal] = Field(default=None, sa_type=Numeric(12, 2), gt=0)
+    metodo_id: Optional[int] = Field(default=None, sa_column=Column(
+        Integer, ForeignKey("tipos_pago.id_tipo_pago", ondelete="RESTRICT"),
+        nullable=True,
+    ))
+    referencia: Optional[str] = Field(default=None, max_length=50)
+    created_at: datetime = Field(
+        default_factory=_now,
+        sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")},
+    )
+    updated_at: datetime = Field(
+        default_factory=_now,
+        sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")},
+    )
+
+
+class RrhhNominaVacacionesEmpleadoCondicionExtra(SQLModel, table=True):
+    """Detalle de condiciones especiales P.A.T. de una nómina vacacional."""
+
+    __tablename__ = "nomina_vacaciones_condiciones_extra"
+    __table_args__ = (
+        UniqueConstraint(
+            "id_nomina_vacaciones", "id_empleado", "id_condicion_extra",
+            name="uq_nom_vac_condicion_empleado",
+        ),
+        CheckConstraint("cantidad_horas >= 0", name="chk_nom_vac_cond_horas"),
+        CheckConstraint("tarifa_hora_aplicada >= 0", name="chk_nom_vac_cond_tarifa"),
+        CheckConstraint("pago >= 0", name="chk_nom_vac_cond_pago"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    id_nomina_vacaciones: int = Field(sa_column=Column(
+        Integer, ForeignKey("nomina_vacaciones.id", ondelete="CASCADE"),
+        nullable=False,
+    ))
+    id_empleado: int = Field(sa_column=Column(
+        Integer, ForeignKey("empleados.id", ondelete="CASCADE"),
+        nullable=False,
+    ))
+    id_condicion_extra: int = Field(sa_column=Column(
+        Integer, ForeignKey("condiciones_extra.id", ondelete="RESTRICT"),
+        nullable=False,
+    ))
+    cantidad_horas: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=10, ge=0)
+    tarifa_hora_aplicada: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12, ge=0)
+    pago: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12, ge=0)
+
+
 class RrhhCondicionExtra(SQLModel, table=True):
     """Catálogo de condiciones especiales remuneradas por hora."""
 

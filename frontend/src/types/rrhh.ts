@@ -1186,3 +1186,46 @@ export interface RrhhAltaIntegradaRead {
   empleado: RrhhEmpleado;
   contrato: RrhhContrato;
 }
+
+
+export type RrhhEstadoNominaVacaciones = 'pre_nomina' | 'nomina' | 'anulada';
+export interface RrhhNominaVacacionesListado {
+  id: number; descripcion: string; fecha: string; moneda_id: number;
+  moneda_nombre: string | null; moneda_simbolo: string | null;
+  metodo_pago_id: number | null; metodo_pago_nombre: string | null;
+  tasa: number | string; porcentaje_impuesto: number | string;
+  estado: RrhhEstadoNominaVacaciones; cantidad_empleados: number;
+  total_devengado: number | string; total_impuesto: number | string;
+  total_deducciones: number | string; total_neto: number | string;
+  total_pagado: number | string; cantidad_pagos: number;
+}
+export interface RrhhNominaVacacionesEmpleado {
+  id: number; empleado_id: number; empleado_codigo: string | null;
+  empleado_nombre: string | null; puesto_nombre: string | null;
+  departamento_id: number | null; departamento_nombre: string | null;
+  dias_disponibles: number | string; salario_disponible: number | string;
+  dias_consumidos: number | string; salario_consumido: number | string;
+  bonificaciones: number | string; deducciones: number | string; pat: number | string;
+  devengado: number | string; impuesto: number | string; neto_a_cobrar: number | string;
+  fecha_pago: string | null; monto: number | string | null;
+  metodo_id: number | null; metodo_nombre: string | null; referencia: string | null;
+}
+export type RrhhNominaVacacionesCandidato = Omit<RrhhNominaVacacionesEmpleado, 'id'> & { id: number | null; seleccionado: boolean };
+export interface RrhhNominaVacacionesDetalle extends RrhhNominaVacacionesListado { empleados: RrhhNominaVacacionesEmpleado[]; }
+export interface RrhhNominaVacacionesCreate {
+  descripcion: string; fecha: string; moneda_id: number; metodo_pago_id: number | null;
+  tasa: number; porcentaje_impuesto: number;
+}
+export interface RrhhNominaVacacionesConceptosUpdate {
+  dias_consumidos: number; bonificaciones: number; deducciones: number; pat?: number;
+  condiciones_extra?: { condicion_extra_id: number; cantidad_horas: number }[];
+}
+export interface RrhhNominaVacacionesPagoItem {
+  empleado_id: number; fecha_pago?: string | null; monto?: number | string | null;
+  metodo_id?: number | null; referencia?: string | null;
+}
+
+export interface RrhhNominaVacacionesCondicionExtraRead {
+  id: number; condicion_extra_id: number; nombre: string;
+  cantidad_horas: number | string; tarifa_hora_aplicada: number | string; pago: number | string;
+}

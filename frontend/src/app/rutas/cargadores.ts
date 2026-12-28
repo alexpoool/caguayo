@@ -69,6 +69,8 @@ export const cargarRrhhNomina = () =>
   import('../container/rrhh/NominaPageContainer');
 export const cargarRrhhNominaDetalle = () =>
   import('../container/rrhh/NominaDetallePageContainer');
+export const cargarRrhhNominaVacaciones = () =>
+  import('../container/rrhh/NominaVacacionesPageContainer');
 export const cargarRrhhNominaPagos = () =>
   import('../container/rrhh/NominaPagosPageContainer');
 export const cargarRrhhPagosResultado = () =>
@@ -188,6 +190,7 @@ const PRECARGA: EntradaPrecarga[] = [
   { prefijo: '/rrhh/empleados', cargar: cargarRrhhEmpleados },
   { prefijo: '/rrhh/asistencia', cargar: cargarRrhhAsistencia },
   { prefijo: '/rrhh/movimientos', cargar: cargarRrhhMovimientos },
+  { prefijo: '/rrhh/nomina-vacaciones', cargar: cargarRrhhNominaVacaciones },
   { prefijo: '/rrhh/nomina', exacto: true, cargar: cargarRrhhNomina },
   { prefijo: '/rrhh/nomina', cargar: cargarRrhhNominaDetalle },
   { prefijo: '/rrhh/pagos-resultado/nuevo', cargar: cargarRrhhPagoResultadoNuevo },

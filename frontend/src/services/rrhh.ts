@@ -487,6 +487,7 @@ export const rrhhService = {
 		return await apiClient.get("/rrhh/movimientos/consolidado", params);
 	},
 
+
 	// ── Nómina (Fase 6) ─────────────────────────────────────────────────────
 	listarNominas: async (params?: {
 		skip?: number;

@@ -188,6 +188,7 @@ export interface RrhhRepositorio {
   updateBonificacion: (id: number, data: RrhhMovimientoUpdate) => Promise<RrhhBonificacion>;
   deleteBonificacion: (id: number) => Promise<RrhhEliminarResponse>;
   consolidadoMovimientos: (params?: { desde?: string; hasta?: string; }) => Promise<RrhhConsolidado>;
+
   listarNominas: (params?: { skip?: number; limit?: number; estado?: RrhhEstadoNomina; desde?: string; hasta?: string; buscar?: string; }) => Promise<RrhhNominaListado[]>;
   obtenerNomina: (id: number) => Promise<RrhhNominaDetalle>;
   crearNomina: (data: RrhhNominaCreate) => Promise<RrhhNominaDetalle>;
