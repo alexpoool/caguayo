@@ -765,3 +765,8 @@ from .rrhh_nomina_vacaciones_dto import (
     RrhhNominaVacacionesListado,
     RrhhNominaVacacionesDetalle,
 )
+
+from .rrhh_nomina_vacaciones_dto import (
+    RrhhNominaVacacionesCondicionExtraItem,
+    RrhhNominaVacacionesCondicionExtraRead,
+)
