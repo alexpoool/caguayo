@@ -362,7 +362,7 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
     </div>
     <Card>
       <CardHeader className="pb-2">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold text-gray-800">{editable ? 'Empleados candidatos' : 'Detalle por empleado'}</h2><p className="text-xs text-gray-500">{editable ? 'Selecciona los empleados que recibirán esta liquidación y define sus días a consumir desde Opciones.' : 'Los días y el salario consumidos quedan bloqueados tras confirmar.'}</p></div><span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">{filas.length} seleccionado{filas.length === 1 ? '' : 's'}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold text-gray-800">{editable ? 'Empleados candidatos' : 'Detalle por empleado'}</h2><p className="text-xs text-gray-500">{editable ? 'Selecciona los empleados que recibirán esta liquidación y define sus días a consumir desde Opciones.' : 'Los días y el salario consumidos quedan bloqueados tras confirmar.'}</p></div><span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">{editable ? seleccion.size : filas.length} seleccionado{(editable ? seleccion.size : filas.length) === 1 ? '' : 's'}</span></div>
       </CardHeader>
       <CardContent>
         {editable && candidatos.isLoading ? <LoadingRows /> : editable && candidatos.isError ? <ErrorState message="No se pudieron cargar los empleados candidatos" onRetry={() => candidatos.refetch()} /> : (editable ? (candidatos.data ?? []).length === 0 : filas.length === 0) ? <EmptyState message="No hay empleados con saldos de vacaciones disponibles." /> : <div className="space-y-4">
@@ -375,7 +375,7 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
                 {editable && <input type="checkbox" aria-label={`Seleccionar departamento ${grupo.nombre}`} checked={todos} ref={el => { if (el) el.indeterminate = algunos && !todos; }} onChange={e => marcarGrupo(ids, e.target.checked)} />}
                 <Users className="h-4 w-4 text-gray-400" /><span className="flex-1 font-semibold text-gray-800">{grupo.nombre}</span><span className="text-xs text-gray-500">{ids.length}</span>
               </div>
-              <div className="hidden gap-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid md:grid-cols-[minmax(180px,1.5fr)_90px_90px_120px_120px_90px_90px_90px_100px_90px]">
+              <div className={`hidden gap-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid ${editable ? "md:grid-cols-[minmax(180px,1.5fr)_90px_90px_120px_120px_90px_90px_90px_100px_90px]" : "md:grid-cols-[minmax(180px,1.5fr)_90px_90px_120px_120px_90px_90px_90px_100px]"}`}>
                 {editable && <span>Incluir</span>}<span>Empleado</span><span className="text-right">Días disp.</span><span className="text-right">Días a consumir</span><span className="text-right">Salario disp.</span><span className="text-right">A cobrar</span><span className="text-right">Bon</span><span className="text-right">P.A.T.</span><span className="text-right">Impu / Deduc</span><span className="text-right">Neto</span>
               </div>
               {grupo.filas.map(f => <VacationEmployeeRow key={f.empleado_id} fila={f} editable={!!editable} seleccionada={seleccion.has(f.empleado_id)} onToggle={() => alternar(f.empleado_id)} onEdit={() => setEditar(f as RrhhNominaVacacionesCandidato)} />)}
@@ -397,7 +397,7 @@ function VacationEmployeeRow({ fila, editable, seleccionada, onToggle, onEdit }:
   editable: boolean; seleccionada: boolean; onToggle: () => void; onEdit: () => void;
 }) {
   return <>
-    <div className="hidden items-center gap-3 border-t px-4 py-3 text-sm md:grid md:grid-cols-[minmax(180px,1.5fr)_90px_90px_120px_120px_90px_90px_90px_100px_90px]">
+    <div className={`hidden items-center gap-3 border-t px-4 py-3 text-sm md:grid ${editable ? "md:grid-cols-[minmax(180px,1.5fr)_90px_90px_120px_120px_90px_90px_90px_100px_90px]" : "md:grid-cols-[minmax(180px,1.5fr)_90px_90px_120px_120px_90px_90px_90px_100px]"}`}>
       {editable && <div><input type="checkbox" checked={seleccionada} onChange={onToggle} aria-label={`Incluir a ${fila.empleado_nombre ?? 'empleado'}`} /></div>}
       <div className="min-w-0"><div className="truncate font-medium text-gray-900">{fila.empleado_nombre}</div><div className="truncate text-xs text-gray-500">{fila.puesto_nombre ?? fila.departamento_nombre ?? '—'}</div></div>
       <span className="text-right tabular-nums">{number(fila.dias_disponibles)}</span><span className="text-right tabular-nums">{number(fila.dias_consumidos)}</span><span className="text-right tabular-nums">{money(fila.salario_disponible)}</span><span className="text-right font-medium tabular-nums">{money(fila.salario_consumido)}</span><span className="text-right tabular-nums">{money(fila.bonificaciones)}</span><span className="text-right tabular-nums">{money(fila.pat)}</span><span className="text-right tabular-nums">{money(fila.impuesto)} / {money(fila.deducciones)}</span><span className="text-right font-semibold tabular-nums">{money(fila.neto_a_cobrar)}</span>
