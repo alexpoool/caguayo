@@ -187,6 +187,23 @@ class RrhhNominaVacacionesService:
         for key, value in cambios.items():
             if value is not None:
                 setattr(fila, key, value)
+        if "porcentaje_impuesto" in cambios:
+            detalles = (await db.exec(select(RrhhNominaVacacionesEmpleado).where(
+                RrhhNominaVacacionesEmpleado.id_nomina_vacaciones == nomina_id
+            ))).all()
+            for detalle in detalles:
+                detalle.devengado = _dinero(
+                    detalle.salario_consumido + detalle.bonificaciones + detalle.pat
+                )
+                detalle.impuesto = _dinero(
+                    impuesto_sobre_promedio(detalle.devengado, fila.porcentaje_impuesto)
+                )
+                detalle.neto_a_cobrar = neto_a_cobrar(
+                    detalle.devengado, detalle.impuesto, detalle.deducciones
+                )
+                detalle.salario_neto = detalle.neto_a_cobrar
+                detalle.updated_at = datetime.now()
+                db.add(detalle)
         fila.updated_at = datetime.now()
         db.add(fila)
         await db.commit()
@@ -219,15 +236,18 @@ class RrhhNominaVacacionesService:
         ))).all()
         seleccionados = {x.empleado_id: x for x in detalle}
         from src.services.rrhh_nomina_service import rrhh_nomina_service
+        from src.services.rrhh_contrato_query import contratos_vigentes
+        contratos = await contratos_vigentes(db, ids, cabecera.fecha)
+        salarios = {i: contrato.salario for i, contrato in contratos.items() if contrato.salario is not None}
         ventana = SimpleNamespace(inicio_periodo=cabecera.fecha, fin_periodo=cabecera.fecha)
         bonificaciones_calculadas = await rrhh_nomina_service._sumar_movimientos(
-            db, ventana, empleados, "bonificacion"
+            db, ventana, empleados, "bonificacion", salarios
         )
         deducciones_calculadas = await rrhh_nomina_service._sumar_movimientos(
-            db, ventana, empleados, "deduccion"
+            db, ventana, empleados, "deduccion", salarios
         )
-        dept_ids = {e.departamento_id for e in empleados if e.departamento_id}
-        puesto_ids = {e.puesto_id for e in empleados if e.puesto_id}
+        dept_ids = {c.departamento_id for c in contratos.values() if c.departamento_id}
+        puesto_ids = {c.puesto_id for c in contratos.values() if c.puesto_id}
         departamentos = {
             x.id_departamento: x.nombre for x in (await db.exec(
                 select(RrhhDepartamento).where(RrhhDepartamento.id_departamento.in_(dept_ids))
@@ -257,9 +277,9 @@ class RrhhNominaVacacionesService:
                 empleado_id=empleado.id,
                 empleado_codigo=empleado.codigo_empleado,
                 empleado_nombre=f"{empleado.nombre} {empleado.apellido}".strip(),
-                puesto_nombre=puestos.get(empleado.puesto_id),
-                departamento_id=empleado.departamento_id,
-                departamento_nombre=departamentos.get(empleado.departamento_id),
+                puesto_nombre=puestos.get(contratos[empleado.id].puesto_id if empleado.id in contratos else empleado.puesto_id),
+                departamento_id=contratos[empleado.id].departamento_id if empleado.id in contratos else empleado.departamento_id,
+                departamento_nombre=departamentos.get(contratos[empleado.id].departamento_id if empleado.id in contratos else empleado.departamento_id),
                 dias_disponibles=_dias(dias), salario_disponible=_dinero(salario),
                 dias_consumidos=_dias(dias_consumidos),
                 salario_consumido=_dinero(salario_consumido),
