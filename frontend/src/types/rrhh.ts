@@ -1217,9 +1217,15 @@ export interface RrhhNominaVacacionesCreate {
   tasa: number; porcentaje_impuesto: number;
 }
 export interface RrhhNominaVacacionesConceptosUpdate {
-  dias_consumidos: number; bonificaciones: number; deducciones: number; pat: number;
+  dias_consumidos: number; bonificaciones: number; deducciones: number; pat?: number;
+  condiciones_extra?: { condicion_extra_id: number; cantidad_horas: number }[];
 }
 export interface RrhhNominaVacacionesPagoItem {
   empleado_id: number; fecha_pago?: string | null; monto?: number | string | null;
   metodo_id?: number | null; referencia?: string | null;
+}
+
+export interface RrhhNominaVacacionesCondicionExtraRead {
+  id: number; condicion_extra_id: number; nombre: string;
+  cantidad_horas: number | string; tarifa_hora_aplicada: number | string; pago: number | string;
 }
