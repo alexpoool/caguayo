@@ -190,7 +190,6 @@ const PRECARGA: EntradaPrecarga[] = [
   { prefijo: '/rrhh/empleados', cargar: cargarRrhhEmpleados },
   { prefijo: '/rrhh/asistencia', cargar: cargarRrhhAsistencia },
   { prefijo: '/rrhh/movimientos', cargar: cargarRrhhMovimientos },
-  { prefijo: '/rrhh/nomina-vacaciones', exacto: true, cargar: cargarRrhhNominaVacaciones },
   { prefijo: '/rrhh/nomina-vacaciones', cargar: cargarRrhhNominaVacaciones },
   { prefijo: '/rrhh/nomina', exacto: true, cargar: cargarRrhhNomina },
   { prefijo: '/rrhh/nomina', cargar: cargarRrhhNominaDetalle },
