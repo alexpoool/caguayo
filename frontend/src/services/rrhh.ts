@@ -56,6 +56,7 @@ import type {
 	RrhhNominaVacacionesCandidato,
 	RrhhNominaVacacionesConceptosUpdate,
 	RrhhNominaVacacionesPagoItem,
+	RrhhNominaVacacionesCondicionExtraRead,
 	RrhhNominaDetalle,
 	RrhhNominaCreate,
 	RrhhNominaUpdate,
@@ -502,6 +503,7 @@ export const rrhhService = {
 	candidatosNominaVacaciones: async (id: number): Promise<RrhhNominaVacacionesCandidato[]> => apiClient.get(`/rrhh/nomina-vacaciones/${id}/candidatos`),
 	guardarEmpleadosNominaVacaciones: async (id: number, empleadoIds: number[]): Promise<RrhhNominaVacacionesDetalle> => apiClient.put(`/rrhh/nomina-vacaciones/${id}/empleados`, { empleado_ids: empleadoIds }),
 	actualizarConceptosNominaVacaciones: async (id: number, empleadoId: number, data: RrhhNominaVacacionesConceptosUpdate): Promise<RrhhNominaVacacionesDetalle> => apiClient.put(`/rrhh/nomina-vacaciones/${id}/empleados/${empleadoId}/conceptos`, data),
+	obtenerCondicionesExtraNominaVacaciones: async (id: number, empleadoId: number): Promise<RrhhNominaVacacionesCondicionExtraRead[]> => apiClient.get(`/rrhh/nomina-vacaciones/${id}/empleados/${empleadoId}/condiciones-extra`),
 	confirmarNominaVacaciones: async (id: number): Promise<RrhhNominaVacacionesDetalle> => apiClient.post(`/rrhh/nomina-vacaciones/${id}/confirmar`, {}),
 	guardarPagosNominaVacaciones: async (id: number, pagos: RrhhNominaVacacionesPagoItem[]): Promise<RrhhNominaVacacionesDetalle> => apiClient.put(`/rrhh/nomina-vacaciones/${id}/pagos`, { pagos }),
 
