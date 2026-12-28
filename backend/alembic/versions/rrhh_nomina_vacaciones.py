@@ -95,8 +95,23 @@ def upgrade() -> None:
         sa.CheckConstraint("neto_a_cobrar >= 0", name="chk_nom_vac_neto"),
         sa.CheckConstraint("monto IS NULL OR monto > 0", name="chk_nom_vac_monto"),
     )
+    op.create_table(
+        "nomina_vacaciones_condiciones_extra",
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
+        sa.Column("id_nomina_vacaciones", sa.Integer(), sa.ForeignKey("nomina_vacaciones.id", ondelete="CASCADE"), nullable=False),
+        sa.Column("id_empleado", sa.Integer(), sa.ForeignKey("empleados.id", ondelete="CASCADE"), nullable=False),
+        sa.Column("id_condicion_extra", sa.Integer(), sa.ForeignKey("condiciones_extra.id", ondelete="RESTRICT"), nullable=False),
+        sa.Column("cantidad_horas", sa.Numeric(10, 2), nullable=False, server_default="0"),
+        sa.Column("tarifa_hora_aplicada", sa.Numeric(12, 2), nullable=False, server_default="0"),
+        sa.Column("pago", sa.Numeric(12, 2), nullable=False, server_default="0"),
+        sa.UniqueConstraint("id_nomina_vacaciones", "id_empleado", "id_condicion_extra", name="uq_nom_vac_condicion_empleado"),
+        sa.CheckConstraint("cantidad_horas >= 0", name="chk_nom_vac_cond_horas"),
+        sa.CheckConstraint("tarifa_hora_aplicada >= 0", name="chk_nom_vac_cond_tarifa"),
+        sa.CheckConstraint("pago >= 0", name="chk_nom_vac_cond_pago"),
+    )
 
 
 def downgrade() -> None:
+    op.drop_table("nomina_vacaciones_condiciones_extra")
     op.drop_table("nomina_vacaciones_empleados")
     op.drop_table("nomina_vacaciones")
