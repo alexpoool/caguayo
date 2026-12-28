@@ -99,6 +99,7 @@ import {
   cargarRrhhNomina,
   cargarRrhhNominaDetalle,
   cargarRrhhNominaPagos,
+  cargarRrhhNominaVacaciones,
   cargarRrhhObjetivos,
   cargarRrhhPagoResultadoDetalle,
   cargarRrhhPagoResultadoNuevo,
@@ -190,6 +191,7 @@ const RrhhMovimientosPage = lazy(() => cargarRrhhMovimientos().then(m => ({ defa
 const NominaPage = lazy(() => cargarRrhhNomina().then(m => ({ default: m.NominaPageContainer })));
 const NominaDetallePage = lazy(() => cargarRrhhNominaDetalle().then(m => ({ default: m.NominaDetallePageContainer })));
 const NominaPagosPage = lazy(() => cargarRrhhNominaPagos().then(m => ({ default: m.NominaPagosPageContainer })));
+const NominaVacacionesPage = lazy(() => cargarRrhhNominaVacaciones().then(m => ({ default: m.NominaVacacionesPageContainer })));
 const PagosResultadoPage = lazy(() => cargarRrhhPagosResultado().then(m => ({ default: m.PagosResultadoPageContainer })));
 const PagoResultadoNuevoPage = lazy(() => cargarRrhhPagoResultadoNuevo().then(m => ({ default: m.PagoResultadoNuevoPageContainer })));
 const PagoResultadoDetallePage = lazy(() => cargarRrhhPagoResultadoDetalle().then(m => ({ default: m.PagoResultadoDetallePageContainer })));
@@ -984,6 +986,7 @@ function App() {
                       label: 'Pagos',
                       items: [
                         { to: '/rrhh/nomina', label: 'Nómina', icon: Banknote, func: 'rrhh_nomina' },
+                        { to: '/rrhh/nomina-vacaciones', label: 'Nómina de vacaciones', icon: Wallet, func: 'rrhh_nomina' },
                         { to: '/rrhh/pagos-resultado', label: 'Pago por Resultado', icon: Target, func: 'rrhh_pagos' },
                       ],
                     },
@@ -1898,6 +1901,14 @@ function App() {
                       <RrhhMovimientosPage />
                     </ProtectedRoute>
                   }
+                />
+                <Route
+                  path="/rrhh/nomina-vacaciones"
+                  element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/nomina"><NominaVacacionesPage /></ProtectedRoute>}
+                />
+                <Route
+                  path="/rrhh/nomina-vacaciones/:id"
+                  element={<ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/nomina"><NominaVacacionesPage /></ProtectedRoute>}
                 />
                 <Route
                   path="/rrhh/nomina"
