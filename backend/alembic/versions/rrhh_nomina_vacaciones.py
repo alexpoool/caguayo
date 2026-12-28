@@ -7,7 +7,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "rrhh_nomina_vacaciones"
-down_revision = "rrhh_stock_salarios"
+down_revision = "rrhh_turnos_nocturnos"
 branch_labels = None
 depends_on = None
 
