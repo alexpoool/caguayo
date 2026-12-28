@@ -44,6 +44,12 @@ import type {
   RrhhEvaluacionUpdate,
   RrhhMovimientoUpdate,
   RrhhNominaCandidato,
+  RrhhNominaVacacionesListado,
+  RrhhNominaVacacionesDetalle,
+  RrhhNominaVacacionesCreate,
+  RrhhNominaVacacionesCandidato,
+  RrhhNominaVacacionesConceptosUpdate,
+  RrhhNominaVacacionesPagoItem,
   RrhhNominaConceptosUpdate,
   RrhhNominaCondicionExtraRead,
   RrhhCondicionExtra,
@@ -188,6 +194,17 @@ export interface RrhhRepositorio {
   updateBonificacion: (id: number, data: RrhhMovimientoUpdate) => Promise<RrhhBonificacion>;
   deleteBonificacion: (id: number) => Promise<RrhhEliminarResponse>;
   consolidadoMovimientos: (params?: { desde?: string; hasta?: string; }) => Promise<RrhhConsolidado>;
+
+  listarNominasVacaciones: (params?: { estado?: string; buscar?: string }) => Promise<RrhhNominaVacacionesListado[]>;
+  obtenerNominaVacaciones: (id: number) => Promise<RrhhNominaVacacionesDetalle>;
+  crearNominaVacaciones: (data: RrhhNominaVacacionesCreate) => Promise<RrhhNominaVacacionesDetalle>;
+  actualizarNominaVacaciones: (id: number, data: Partial<RrhhNominaVacacionesCreate>) => Promise<RrhhNominaVacacionesDetalle>;
+  eliminarNominaVacaciones: (id: number) => Promise<{ accion: string }>;
+  candidatosNominaVacaciones: (id: number) => Promise<RrhhNominaVacacionesCandidato[]>;
+  guardarEmpleadosNominaVacaciones: (id: number, empleadoIds: number[]) => Promise<RrhhNominaVacacionesDetalle>;
+  actualizarConceptosNominaVacaciones: (id: number, empleadoId: number, data: RrhhNominaVacacionesConceptosUpdate) => Promise<RrhhNominaVacacionesDetalle>;
+  confirmarNominaVacaciones: (id: number) => Promise<RrhhNominaVacacionesDetalle>;
+  guardarPagosNominaVacaciones: (id: number, pagos: RrhhNominaVacacionesPagoItem[]) => Promise<RrhhNominaVacacionesDetalle>;
   listarNominas: (params?: { skip?: number; limit?: number; estado?: RrhhEstadoNomina; desde?: string; hasta?: string; buscar?: string; }) => Promise<RrhhNominaListado[]>;
   obtenerNomina: (id: number) => Promise<RrhhNominaDetalle>;
   crearNomina: (data: RrhhNominaCreate) => Promise<RrhhNominaDetalle>;
