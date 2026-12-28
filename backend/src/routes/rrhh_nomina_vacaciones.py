@@ -11,7 +11,8 @@ from src.dto.rrhh_nomina_vacaciones_dto import (
     RrhhNominaVacacionesCreate, RrhhNominaVacacionesUpdate,
     RrhhNominaVacacionesConceptosUpdate, RrhhNominaVacacionesSeleccion,
     RrhhNominaVacacionesPagosEntrada, RrhhNominaVacacionesListado,
-    RrhhNominaVacacionesDetalle, RrhhNominaVacacionesCandidato,\n    RrhhNominaVacacionesCondicionExtraRead,
+    RrhhNominaVacacionesDetalle, RrhhNominaVacacionesCandidato,
+    RrhhNominaVacacionesCondicionExtraRead,
 )
 from src.services.rrhh_nomina_vacaciones_service import rrhh_nomina_vacaciones_service
 
