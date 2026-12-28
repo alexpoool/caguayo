@@ -36,3 +36,13 @@ def test_vacation_payroll_detail_restricts_consumption_to_snapshot():
     checks = {c.name: str(c.sqltext) for c in table.constraints if c.__class__.__name__ == "CheckConstraint"}
     assert checks["chk_nom_vac_dias_consumidos_disponibles"] == "dias_consumidos <= dias_disponibles"
     assert checks["chk_nom_vac_salario_consumido_disponible"] == "salario_consumido <= salario_disponible"
+
+def test_vacation_payroll_pat_conditions_table_is_registered():
+    table = SQLModel.metadata.tables["nomina_vacaciones_condiciones_extra"]
+    assert {"id_nomina_vacaciones", "id_empleado", "id_condicion_extra", "cantidad_horas", "tarifa_hora_aplicada", "pago"} <= set(table.columns.keys())
+    unique = {
+        tuple(column.name for column in constraint.columns)
+        for constraint in table.constraints
+        if constraint.__class__.__name__ == "UniqueConstraint"
+    }
+    assert ("id_nomina_vacaciones", "id_empleado", "id_condicion_extra") in unique
