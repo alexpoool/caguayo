@@ -1,7 +1,7 @@
 """Crear cabecera y detalle independientes para nómina de vacaciones.
 
 Revision ID: rrhh_nomina_vacaciones
-Revises: rrhh_stock_salarios
+Revises: rrhh_turnos_nocturnos
 """
 from alembic import op
 import sqlalchemy as sa
@@ -84,7 +84,9 @@ def upgrade() -> None:
         sa.CheckConstraint("dias_disponibles >= 0", name="chk_nom_vac_dias_disponibles"),
         sa.CheckConstraint("salario_disponible >= 0", name="chk_nom_vac_salario_disponible"),
         sa.CheckConstraint("dias_consumidos >= 0", name="chk_nom_vac_dias_consumidos"),
+        sa.CheckConstraint("dias_consumidos <= dias_disponibles", name="chk_nom_vac_dias_consumidos_disponibles"),
         sa.CheckConstraint("salario_consumido >= 0", name="chk_nom_vac_salario_consumido"),
+        sa.CheckConstraint("salario_consumido <= salario_disponible", name="chk_nom_vac_salario_consumido_disponible"),
         sa.CheckConstraint("bonificaciones >= 0", name="chk_nom_vac_bonificaciones"),
         sa.CheckConstraint("deducciones >= 0", name="chk_nom_vac_deducciones"),
         sa.CheckConstraint("pat >= 0", name="chk_nom_vac_pat"),
