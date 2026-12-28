@@ -736,7 +736,7 @@ function App() {
   const location = useLocation();
   // La nómina necesita todo el ancho disponible para mostrar sus columnas y acciones.
   const hideSidebar =
-    location.pathname === '/perfil' || /^\/rrhh\/nomina\/\d+$/.test(location.pathname);
+    location.pathname === '/perfil' || /^\/rrhh\/(nomina|nomina-vacaciones)\/\d+$/.test(location.pathname);
   // All hooks must be called before any early returns
   useEffect(() => {
     // Only redirect to login if we're not loading and not authenticated, and not already on login or register page
