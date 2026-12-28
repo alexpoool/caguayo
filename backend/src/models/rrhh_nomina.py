@@ -333,6 +333,38 @@ class RrhhNominaVacacionesEmpleado(SQLModel, table=True):
     )
 
 
+class RrhhNominaVacacionesEmpleadoCondicionExtra(SQLModel, table=True):
+    """Detalle de condiciones especiales P.A.T. de una nómina vacacional."""
+
+    __tablename__ = "nomina_vacaciones_condiciones_extra"
+    __table_args__ = (
+        UniqueConstraint(
+            "id_nomina_vacaciones", "id_empleado", "id_condicion_extra",
+            name="uq_nom_vac_condicion_empleado",
+        ),
+        CheckConstraint("cantidad_horas >= 0", name="chk_nom_vac_cond_horas"),
+        CheckConstraint("tarifa_hora_aplicada >= 0", name="chk_nom_vac_cond_tarifa"),
+        CheckConstraint("pago >= 0", name="chk_nom_vac_cond_pago"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    id_nomina_vacaciones: int = Field(sa_column=Column(
+        Integer, ForeignKey("nomina_vacaciones.id", ondelete="CASCADE"),
+        nullable=False,
+    ))
+    id_empleado: int = Field(sa_column=Column(
+        Integer, ForeignKey("empleados.id", ondelete="CASCADE"),
+        nullable=False,
+    ))
+    id_condicion_extra: int = Field(sa_column=Column(
+        Integer, ForeignKey("condiciones_extra.id", ondelete="RESTRICT"),
+        nullable=False,
+    ))
+    cantidad_horas: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=10, ge=0)
+    tarifa_hora_aplicada: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12, ge=0)
+    pago: Decimal = Field(default=Decimal("0.00"), decimal_places=2, max_digits=12, ge=0)
+
+
 class RrhhCondicionExtra(SQLModel, table=True):
     """Catálogo de condiciones especiales remuneradas por hora."""
 
