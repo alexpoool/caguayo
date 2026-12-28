@@ -1,4 +1,4 @@
-import type { CasosUsoRrhh } from './casos-uso';
+import type { CasosUsoRrhh } from '../application/casos-uso';
 import type {
   RrhhNominaVacacionesListado,
   RrhhNominaVacacionesDetalle,
