@@ -216,6 +216,19 @@ class RrhhNominaVacacionesService:
             await db.commit()
             return {"accion": "eliminado"}
         if fila.estado == "nomina":
+            pagos = (await db.exec(select(RrhhNominaVacacionesEmpleado).where(
+                RrhhNominaVacacionesEmpleado.id_nomina_vacaciones == nomina_id,
+                or_(
+                    RrhhNominaVacacionesEmpleado.fecha_pago.is_not(None),
+                    RrhhNominaVacacionesEmpleado.monto.is_not(None),
+                ),
+            ))).all()
+            if pagos:
+                raise HTTPException(
+                    409,
+                    "No se puede anular una nómina de vacaciones con pagos registrados. "
+                    "Primero debe resolverse la reversión del pago.",
+                )
             fila.estado = "anulada"
             fila.updated_at = datetime.now()
             db.add(fila)
@@ -262,6 +275,8 @@ class RrhhNominaVacacionesService:
         for empleado in empleados:
             saldo = balances.get(empleado.id, {"dias": Decimal("0"), "salario": CERO})
             fila = seleccionados.get(empleado.id)
+            if fila is None and saldo["dias"] <= 0 and saldo["salario"] <= 0:
+                continue
             dias = fila.dias_disponibles if fila else saldo["dias"]
             salario = fila.salario_disponible if fila else saldo["salario"]
             dias_consumidos = fila.dias_consumidos if fila else dias
