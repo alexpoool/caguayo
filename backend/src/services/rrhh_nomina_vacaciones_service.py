@@ -81,7 +81,7 @@ class RrhhNominaVacacionesService:
 
         usados = await db.exec(
             select(
-                RrhhNominaVacacionesEmpleado.empleado_id,
+                RrhhNominaVacacionesEmpleado.id_empleado,
                 func.coalesce(func.sum(RrhhNominaVacacionesEmpleado.dias_consumidos), 0),
                 func.coalesce(func.sum(RrhhNominaVacacionesEmpleado.salario_consumido), 0),
             )
@@ -90,10 +90,10 @@ class RrhhNominaVacacionesService:
                 RrhhNominaVacaciones.id == RrhhNominaVacacionesEmpleado.id_nomina_vacaciones,
             )
             .where(
-                RrhhNominaVacacionesEmpleado.empleado_id.in_(empleado_ids),
+                RrhhNominaVacacionesEmpleado.id_empleado.in_(empleado_ids),
                 RrhhNominaVacaciones.estado == "nomina",
             )
-            .group_by(RrhhNominaVacacionesEmpleado.empleado_id)
+            .group_by(RrhhNominaVacacionesEmpleado.id_empleado)
         )
         salida = {i: {"dias": Decimal("0"), "salario": CERO} for i in empleado_ids}
         for fila in filas_v:
@@ -249,7 +249,7 @@ class RrhhNominaVacacionesService:
         detalle = (await db.exec(select(RrhhNominaVacacionesEmpleado).where(
             RrhhNominaVacacionesEmpleado.id_nomina_vacaciones == nomina_id
         ))).all()
-        seleccionados = {x.empleado_id: x for x in detalle}
+        seleccionados = {x.id_empleado: x for x in detalle}
         from src.services.rrhh_nomina_service import rrhh_nomina_service
         from src.services.rrhh_contrato_query import contratos_vigentes
         contratos = await contratos_vigentes(db, ids, cabecera.fecha)
@@ -317,7 +317,7 @@ class RrhhNominaVacacionesService:
             RrhhNominaVacacionesEmpleado.id_nomina_vacaciones == nomina_id
         ).order_by(RrhhNominaVacacionesEmpleado.id))).all()
         empleados = {x.id: x for x in (await db.exec(
-            select(RrhhEmpleado).where(RrhhEmpleado.id.in_({f.empleado_id for f in filas}))
+            select(RrhhEmpleado).where(RrhhEmpleado.id.in_({f.id_empleado for f in filas}))
         )).all()} if filas else {}
         metodos = {x.id_tipo_pago: x.nombre for x in (await db.exec(
             select(RrhhTipoPago).where(RrhhTipoPago.id_tipo_pago.in_(
@@ -336,14 +336,14 @@ class RrhhNominaVacacionesService:
         )).all()} if puesto_ids else {}
         detalle = []
         for fila in filas:
-            emp = empleados.get(fila.empleado_id)
+            emp = empleados.get(fila.id_empleado)
             detalle.append(RrhhNominaVacacionesEmpleadoRead(
-                id=fila.id, empleado_id=fila.empleado_id,
+                id=fila.id, empleado_id=fila.id_empleado,
                 empleado_codigo=emp.codigo_empleado if emp else None,
                 empleado_nombre=f"{emp.nombre} {emp.apellido}".strip() if emp else None,
-                puesto_nombre=puestos.get(contratos[fila.empleado_id].puesto_id if fila.empleado_id in contratos else emp.puesto_id) if emp else None,
-                departamento_id=contratos[fila.empleado_id].departamento_id if fila.empleado_id in contratos else (emp.departamento_id if emp else None),
-                departamento_nombre=departamentos.get(contratos[fila.empleado_id].departamento_id if fila.empleado_id in contratos else (emp.departamento_id if emp else None)),
+                puesto_nombre=puestos.get(contratos[fila.id_empleado].puesto_id if fila.id_empleado in contratos else emp.puesto_id) if emp else None,
+                departamento_id=contratos[fila.id_empleado].departamento_id if fila.id_empleado in contratos else (emp.departamento_id if emp else None),
+                departamento_nombre=departamentos.get(contratos[fila.id_empleado].departamento_id if fila.id_empleado in contratos else (emp.departamento_id if emp else None)),
                 dias_disponibles=fila.dias_disponibles, salario_disponible=fila.salario_disponible,
                 dias_consumidos=fila.dias_consumidos, salario_consumido=fila.salario_consumido,
                 bonificaciones=fila.bonificaciones, deducciones=fila.deducciones, pat=fila.pat,
@@ -365,7 +365,7 @@ class RrhhNominaVacacionesService:
         existentes = (await db.exec(select(RrhhNominaVacacionesEmpleado).where(
             RrhhNominaVacacionesEmpleado.id_nomina_vacaciones == nomina_id
         ))).all()
-        por_id = {x.empleado_id: x for x in existentes}
+        por_id = {x.id_empleado: x for x in existentes}
         for empleado_id in set(por_id) - set(datos.empleado_ids):
             condiciones = (await db.exec(select(RrhhNominaVacacionesEmpleadoCondicionExtra).where(
                 RrhhNominaVacacionesEmpleadoCondicionExtra.id_nomina_vacaciones == nomina_id,
@@ -385,7 +385,7 @@ class RrhhNominaVacacionesService:
             impuesto = _dinero(impuesto_sobre_promedio(dev, cabecera.porcentaje_impuesto))
             neto = neto_a_cobrar(dev, impuesto, ded)
             db.add(RrhhNominaVacacionesEmpleado(
-                id_nomina_vacaciones=nomina_id, empleado_id=empleado_id,
+                id_nomina_vacaciones=nomina_id, id_empleado=empleado_id,
                 dias_disponibles=c.dias_disponibles, salario_disponible=c.salario_disponible,
                 dias_consumidos=c.dias_disponibles, salario_consumido=salario,
                 bonificaciones=bon, deducciones=ded, devengado=dev,
@@ -399,7 +399,7 @@ class RrhhNominaVacacionesService:
         self._editable(cabecera)
         fila = (await db.exec(select(RrhhNominaVacacionesEmpleado).where(
             RrhhNominaVacacionesEmpleado.id_nomina_vacaciones == nomina_id,
-            RrhhNominaVacacionesEmpleado.empleado_id == empleado_id,
+            RrhhNominaVacacionesEmpleado.id_empleado == empleado_id,
         ))).first()
         if not fila:
             raise HTTPException(404, "El empleado no pertenece a esta nómina de vacaciones")
@@ -485,18 +485,18 @@ class RrhhNominaVacacionesService:
         self._editable(cabecera)
         filas = (await db.exec(select(RrhhNominaVacacionesEmpleado).where(
             RrhhNominaVacacionesEmpleado.id_nomina_vacaciones == nomina_id
-        ).order_by(RrhhNominaVacacionesEmpleado.empleado_id))).all()
+        ).order_by(RrhhNominaVacacionesEmpleado.id_empleado))).all()
         if not filas:
             raise HTTPException(400, "Selecciona al menos un empleado antes de confirmar")
         # Bloquea los registros fuente; dos nóminas concurrentes no podrán
         # consumir el mismo saldo sin que la segunda vuelva a validar.
-        balances = await self._balances(db, {f.empleado_id for f in filas}, bloquear=True)
+        balances = await self._balances(db, {f.id_empleado for f in filas}, bloquear=True)
         for fila in filas:
-            saldo = balances[fila.empleado_id]
+            saldo = balances[fila.id_empleado]
             if fila.dias_consumidos > saldo["dias"] or fila.salario_consumido > saldo["salario"]:
                 raise HTTPException(
                     409,
-                    f"El saldo de vacaciones de {fila.empleado_id} cambió. Actualiza la selección antes de confirmar.",
+                    f"El saldo de vacaciones de {fila.id_empleado} cambió. Actualiza la selección antes de confirmar.",
                 )
         cabecera.estado = "nomina"
         cabecera.updated_at = datetime.now()
@@ -511,7 +511,7 @@ class RrhhNominaVacacionesService:
         filas = (await db.exec(select(RrhhNominaVacacionesEmpleado).where(
             RrhhNominaVacacionesEmpleado.id_nomina_vacaciones == nomina_id
         ))).all()
-        por_empleado = {x.empleado_id: x for x in filas}
+        por_empleado = {x.id_empleado: x for x in filas}
         ids = [x.empleado_id for x in datos.pagos]
         if len(ids) != len(set(ids)):
             raise HTTPException(422, "No repitas empleados en los pagos")
