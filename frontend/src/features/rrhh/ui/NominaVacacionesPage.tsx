@@ -72,8 +72,17 @@ function DetalleVacaciones({ id }: { id: number }) {
   const [seleccion, setSeleccion] = useState<Set<number>>(new Set());
   const [editar, setEditar] = useState<RrhhNominaVacacionesCandidato | null>(null);
   const [confirmar, setConfirmar] = useState(false);
+  const [pagos, setPagos] = useState<Record<number, { fecha: string; monto: string; metodo: string; referencia: string }>>({});
   const detalle = useQuery({ queryKey: ['rrhh','nomina-vacaciones',id], queryFn: () => casosUso.obtenerNominaVacaciones(id) });
   const candidatos = useQuery({ queryKey: ['rrhh','nomina-vacaciones',id,'candidatos'], queryFn: () => casosUso.candidatosNominaVacaciones(id) });
+  const tiposPago = useQuery({ queryKey: ['rrhh','tipos-pago'], queryFn: () => casosUso.listarTiposPago() });
+  useEffect(() => {
+    if (!detalle.data?.empleados) return;
+    setPagos(Object.fromEntries(detalle.data.empleados.map(e => [e.empleado_id, {
+      fecha: e.fecha_pago ?? '', monto: e.monto == null ? '' : String(e.monto),
+      metodo: e.metodo_id == null ? '' : String(e.metodo_id), referencia: e.referencia ?? '',
+    }])));
+  }, [detalle.data?.empleados]);
   useEffect(() => { if (candidatos.data) setSeleccion(new Set(candidatos.data.filter(x=>x.seleccionado).map(x=>x.empleado_id))); }, [candidatos.data]);
   const editable = detalle.data?.estado === 'pre_nomina';
   const refrescar = () => {
@@ -91,15 +100,26 @@ function DetalleVacaciones({ id }: { id: number }) {
     onSuccess: () => { refrescar(); setConfirmar(false); toast.success('Nómina de vacaciones confirmada'); },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'No se pudo confirmar'),
   });
+  const guardarPagos = useMutation({
+    mutationFn: () => casosUso.guardarPagosNominaVacaciones(id, detalle.data!.empleados.map(e => ({
+      empleado_id: e.empleado_id, fecha_pago: pagos[e.empleado_id]?.fecha || null,
+      monto: pagos[e.empleado_id]?.monto ? Number(pagos[e.empleado_id].monto) : null,
+      metodo_id: pagos[e.empleado_id]?.metodo ? Number(pagos[e.empleado_id].metodo) : null,
+      referencia: pagos[e.empleado_id]?.referencia || null,
+    }))),
+    onSuccess: () => { refrescar(); toast.success('Pagos actualizados'); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : 'No se pudieron guardar los pagos'),
+  });
   const conceptos = useMutation({
     mutationFn: (v: { empleadoId: number; dias: number; bon: number; ded: number; pat: number }) =>
       casosUso.actualizarConceptosNominaVacaciones(id,v.empleadoId,{dias_consumidos:v.dias,bonificaciones:v.bon,deducciones:v.ded,pat:v.pat}),
     onSuccess: () => { refrescar(); setEditar(null); toast.success('Conceptos actualizados'); },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'No se pudieron actualizar los conceptos'),
   });
-  const totales = useMemo(() => (detalle.data?.empleados ?? []).reduce((a,e)=>({
+  const filasTotales = editable ? (candidatos.data ?? []).filter(e => seleccion.has(e.empleado_id)) : (detalle.data?.empleados ?? []);
+  const totales = useMemo(() => filasTotales.reduce((a,e)=>({
     dev:a.dev+Number(e.devengado), net:a.net+Number(e.neto_a_cobrar),
-  }),{dev:0,net:0}),[detalle.data]);
+  }),{dev:0,net:0}),[filasTotales]);
   if (detalle.isLoading || !detalle.data) return <p className="p-6 text-sm text-gray-500">Cargando nómina…</p>;
   const filas = editable ? (candidatos.data ?? []) : detalle.data.empleados;
   return <div className="space-y-4">
@@ -111,7 +131,7 @@ function DetalleVacaciones({ id }: { id: number }) {
       <div className="overflow-x-auto"><table className="w-full min-w-[950px] text-sm"><thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr>{editable&&<th className="px-2 py-2"/>}<th className="px-3 py-2 text-left">Empleado</th><th className="px-3 py-2 text-right">Días disponibles</th><th className="px-3 py-2 text-right">Días trab.</th><th className="px-3 py-2 text-right">Salario disponible</th><th className="px-3 py-2 text-right">A cobrar</th><th className="px-3 py-2 text-right">Bon</th><th className="px-3 py-2 text-right">P.A.T.</th><th className="px-3 py-2 text-right">Impu</th><th className="px-3 py-2 text-right">Deduc</th><th className="px-3 py-2 text-right">Neto</th><th/></tr></thead><tbody>{filas.map((f:any)=><tr key={f.empleado_id} className="border-t"><td className="px-2 py-2">{editable&&<input type="checkbox" checked={seleccion.has(f.empleado_id)} onChange={e=>setSeleccion(prev=>{const n=new Set(prev);e.target.checked?n.add(f.empleado_id):n.delete(f.empleado_id);return n;})}/>}</td><td className="px-3 py-2"><div className="font-medium">{f.empleado_nombre}</div><div className="text-xs text-gray-500">{f.departamento_nombre ?? 'Sin departamento'}</div></td><td className="px-3 py-2 text-right">{number(f.dias_disponibles)}</td><td className="px-3 py-2 text-right">{number(f.dias_consumidos)}</td><td className="px-3 py-2 text-right">{money(f.salario_disponible)}</td><td className="px-3 py-2 text-right font-medium">{money(f.salario_consumido)}</td><td className="px-3 py-2 text-right">{money(f.bonificaciones)}</td><td className="px-3 py-2 text-right">{money(f.pat)}</td><td className="px-3 py-2 text-right">{money(f.impuesto)}</td><td className="px-3 py-2 text-right">{money(f.deducciones)}</td><td className="px-3 py-2 text-right font-semibold">{money(f.neto_a_cobrar)}</td><td className="px-3 py-2 text-right">{editable&&f.seleccionado&&<Button size="sm" variant="outline" onClick={()=>setEditar(f)}>Opciones</Button>}</td></tr>)}</tbody></table></div>
       {editable && <div className="flex justify-end"><Button disabled={confirmarMutation.isPending || detalle.data.empleados.length===0} onClick={()=>setConfirmar(true)}><CheckCircle2 className="mr-2 h-4 w-4"/>Confirmar nómina</Button></div>}
     </CardContent></Card>
-    {!editable && <Card><CardContent className="p-4"><h2 className="mb-3 font-semibold">Estado de pagos</h2>{detalle.data.empleados.map(e=><div key={e.empleado_id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm"><span>{e.empleado_nombre}</span><span>{e.fecha_pago ? `Pagado ${money(e.monto)}` : 'Pendiente de pago'}</span></div>)}</CardContent></Card>}
+    {!editable && <Card><CardContent className="space-y-3 p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-semibold">Pagos por empleado</h2><Button onClick={()=>guardarPagos.mutate()} disabled={guardarPagos.isPending}>Guardar pagos</Button></div><div className="overflow-x-auto"><table className="w-full min-w-[800px] text-sm"><thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr><th className="px-3 py-2 text-left">Empleado</th><th className="px-3 py-2">Fecha</th><th className="px-3 py-2">Monto</th><th className="px-3 py-2">Método</th><th className="px-3 py-2">Referencia</th></tr></thead><tbody>{detalle.data.empleados.map(e=>{const p=pagos[e.empleado_id] ?? {fecha:'',monto:'',metodo:'',referencia:''};return <tr key={e.empleado_id} className="border-t"><td className="px-3 py-2">{e.empleado_nombre}</td><td className="px-3 py-2"><input type="date" value={p.fecha} onChange={ev=>setPagos(prev=>({...prev,[e.empleado_id]:{...p,fecha:ev.target.value}}))} className="rounded border px-2 py-1"/></td><td className="px-3 py-2"><input type="number" min="0.01" step="0.01" value={p.monto} onChange={ev=>setPagos(prev=>({...prev,[e.empleado_id]:{...p,monto:ev.target.value}}))} className="w-28 rounded border px-2 py-1"/></td><td className="px-3 py-2"><select value={p.metodo} onChange={ev=>setPagos(prev=>({...prev,[e.empleado_id]:{...p,metodo:ev.target.value}}))} className="rounded border px-2 py-1"><option value="">Pendiente</option>{(tiposPago.data ?? []).map(m=><option key={m.id_tipo_pago} value={m.id_tipo_pago}>{m.nombre}</option>)}</select></td><td className="px-3 py-2"><input value={p.referencia} onChange={ev=>setPagos(prev=>({...prev,[e.empleado_id]:{...p,referencia:ev.target.value}}))} className="w-32 rounded border px-2 py-1"/></td></tr>})}</tbody></table></div></CardContent></Card>}
     {editar && <EditarVacaciones fila={editar} pending={conceptos.isPending} onClose={()=>setEditar(null)} onSave={(v)=>conceptos.mutate({empleadoId:editar.empleado_id,...v})}/>}
     <ConfirmModal isOpen={confirmar} title="Confirmar nómina de vacaciones" message="Se reservarán los días y salarios seleccionados. Los saldos se volverán a validar para evitar consumirlos dos veces." confirmText="Confirmar" type="warning" onConfirm={()=>confirmarMutation.mutate()} onClose={()=>setConfirmar(false)}/>
   </div>;
