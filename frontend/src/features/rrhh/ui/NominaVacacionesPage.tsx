@@ -3,8 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { ArrowLeft, CheckCircle2, Plus, Trash2, Wallet } from 'lucide-react';
-import { useCasosUsoRrhh } from './casos-uso-context';
-import type { CasosUsoRrhh } from '../application/casos-uso';
+import { useCasosUsoNominaVacaciones } from './casos-uso-context';
+import type { CasosUsoNominaVacaciones } from '../domain/nomina-vacaciones';
 import type { RrhhNominaVacacionesCandidato } from '../domain/rrhh';
 import { PageHeader, Button, Card, CardContent, ConfirmModal } from '@/shared/ui/components';
 
@@ -13,12 +13,12 @@ const money = (v: number | string | null | undefined) =>
 const number = (v: number | string | null | undefined) =>
   new Intl.NumberFormat('es-CU', { maximumFractionDigits: 4 }).format(Number(v ?? 0));
 
-export function NominaVacacionesPage({ casosUso }: { casosUso: CasosUsoRrhh }) {
+export function NominaVacacionesPage({ casosUso }: { casosUso: CasosUsoNominaVacaciones }) {
   const { id } = useParams<{ id?: string }>();
   return id ? <DetalleVacaciones id={Number(id)} /> : <ListadoVacaciones casosUso={casosUso} />;
 }
 
-function ListadoVacaciones({ casosUso }: { casosUso: CasosUsoRrhh }) {
+function ListadoVacaciones({ casosUso }: { casosUso: CasosUsoNominaVacaciones }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [nuevo, setNuevo] = useState(false);
@@ -73,7 +73,7 @@ function ListadoVacaciones({ casosUso }: { casosUso: CasosUsoRrhh }) {
 }
 
 function DetalleVacaciones({ id }: { id: number }) {
-  const casosUso = useCasosUsoRrhh();
+  const casosUso = useCasosUsoNominaVacaciones();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [seleccion, setSeleccion] = useState<Set<number>>(new Set());
@@ -148,7 +148,7 @@ function DetalleVacaciones({ id }: { id: number }) {
   </div>;
 }
 
-function EditarVacaciones({casosUso,nominaId,fila,pending,onClose,onSave}:{casosUso:CasosUsoRrhh;nominaId:number;fila:RrhhNominaVacacionesCandidato;pending:boolean;onClose:()=>void;onSave:(v:{dias:number;bon:number;ded:number;condiciones_extra:{condicion_extra_id:number;cantidad_horas:number}[]})=>void}) {
+function EditarVacaciones({casosUso,nominaId,fila,pending,onClose,onSave}:{casosUso:CasosUsoNominaVacaciones;nominaId:number;fila:RrhhNominaVacacionesCandidato;pending:boolean;onClose:()=>void;onSave:(v:{dias:number;bon:number;ded:number;condiciones_extra:{condicion_extra_id:number;cantidad_horas:number}[]})=>void}) {
   const catalogo = useQuery({queryKey:['rrhh','nomina','condiciones-extra'],queryFn:()=>casosUso.listarCondicionesExtra()});
   const aplicadas = useQuery({queryKey:['rrhh','nomina-vacaciones',nominaId,'empleado',fila.empleado_id,'condiciones-extra'],queryFn:()=>casosUso.obtenerCondicionesExtraNominaVacaciones(nominaId,fila.empleado_id)});
   const [dias,setDias]=useState(String(fila.dias_consumidos));
