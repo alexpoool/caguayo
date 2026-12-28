@@ -222,6 +222,7 @@ const RUTAS_BASE: RutaConfig[] = [
   { path: '/rrhh/contratos', modulo: 'rrhh', funcionalidades: ['rrhh_empleados'] },
   { path: '/rrhh/asistencia', modulo: 'rrhh', funcionalidades: ['rrhh_asistencia'] },
   { path: '/rrhh/movimientos', modulo: 'rrhh', funcionalidades: FUNCIONALIDADES_POR_MODULO.rrhh },
+  { path: '/rrhh/nomina-vacaciones', modulo: 'rrhh', funcionalidades: ['rrhh_nomina'] },
   { path: '/rrhh/nomina', modulo: 'rrhh', funcionalidades: ['rrhh_nomina'] },
   { path: '/rrhh/pagos-resultado', modulo: 'rrhh', funcionalidades: ['rrhh_pagos'] },
   { path: '/rrhh/solicitudes', modulo: 'rrhh', funcionalidades: ['rrhh_solicitudes'] },
