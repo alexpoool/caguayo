@@ -15,7 +15,7 @@ const number = (v: number | string | null | undefined) =>
 
 export function NominaVacacionesPage({ casosUso }: { casosUso: CasosUsoNominaVacaciones }) {
   const { id } = useParams<{ id?: string }>();
-  return id ? <DetalleVacaciones id={Number(id)} /> : <ListadoVacaciones casosUso={casosUso} />;
+  return id ? <DetalleVacaciones id={Number(id)} casosUso={casosUso} /> : <ListadoVacaciones casosUso={casosUso} />;
 }
 
 function ListadoVacaciones({ casosUso }: { casosUso: CasosUsoNominaVacaciones }) {
