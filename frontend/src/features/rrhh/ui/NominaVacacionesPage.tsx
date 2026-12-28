@@ -118,8 +118,8 @@ function DetalleVacaciones({ id }: { id: number }) {
     onError: (e) => toast.error(e instanceof Error ? e.message : 'No se pudieron guardar los pagos'),
   });
   const conceptos = useMutation({
-    mutationFn: (v: { empleadoId: number; dias: number; bon: number; ded: number; pat: number }) =>
-      casosUso.actualizarConceptosNominaVacaciones(id,v.empleadoId,{dias_consumidos:v.dias,bonificaciones:v.bon,deducciones:v.ded,pat:v.pat}),
+    mutationFn: (v: { empleadoId: number; dias: number; bon: number; ded: number; condiciones_extra: { condicion_extra_id: number; cantidad_horas: number }[] }) =>
+      casosUso.actualizarConceptosNominaVacaciones(id,v.empleadoId,{dias_consumidos:v.dias,bonificaciones:v.bon,deducciones:v.ded,condiciones_extra:v.condiciones_extra}),
     onSuccess: () => { refrescar(); setEditar(null); toast.success('Conceptos actualizados'); },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'No se pudieron actualizar los conceptos'),
   });
@@ -139,15 +139,46 @@ function DetalleVacaciones({ id }: { id: number }) {
       {editable && <div className="flex justify-end"><Button disabled={confirmarMutation.isPending || detalle.data.empleados.length===0} onClick={()=>setConfirmar(true)}><CheckCircle2 className="mr-2 h-4 w-4"/>Confirmar nómina</Button></div>}
     </CardContent></Card>
     {!editable && <Card><CardContent className="space-y-3 p-4"><div className="flex items-center justify-between gap-2"><h2 className="font-semibold">Pagos por empleado</h2><Button onClick={()=>guardarPagos.mutate()} disabled={guardarPagos.isPending}>Guardar pagos</Button></div><div className="overflow-x-auto"><table className="w-full min-w-[800px] text-sm"><thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr><th className="px-3 py-2 text-left">Empleado</th><th className="px-3 py-2">Fecha</th><th className="px-3 py-2">Monto</th><th className="px-3 py-2">Método</th><th className="px-3 py-2">Referencia</th></tr></thead><tbody>{detalle.data.empleados.map(e=>{const p=pagos[e.empleado_id] ?? {fecha:'',monto:'',metodo:'',referencia:''};return <tr key={e.empleado_id} className="border-t"><td className="px-3 py-2">{e.empleado_nombre}</td><td className="px-3 py-2"><input type="date" value={p.fecha} onChange={ev=>setPagos(prev=>({...prev,[e.empleado_id]:{...p,fecha:ev.target.value}}))} className="rounded border px-2 py-1"/></td><td className="px-3 py-2"><input type="number" min="0.01" step="0.01" value={p.monto} onChange={ev=>setPagos(prev=>({...prev,[e.empleado_id]:{...p,monto:ev.target.value}}))} className="w-28 rounded border px-2 py-1"/></td><td className="px-3 py-2"><select value={p.metodo} onChange={ev=>setPagos(prev=>({...prev,[e.empleado_id]:{...p,metodo:ev.target.value}}))} className="rounded border px-2 py-1"><option value="">Pendiente</option>{(tiposPago.data ?? []).map(m=><option key={m.id_tipo_pago} value={m.id_tipo_pago}>{m.nombre}</option>)}</select></td><td className="px-3 py-2"><input value={p.referencia} onChange={ev=>setPagos(prev=>({...prev,[e.empleado_id]:{...p,referencia:ev.target.value}}))} className="w-32 rounded border px-2 py-1"/></td></tr>})}</tbody></table></div></CardContent></Card>}
-    {editar && <EditarVacaciones fila={editar} pending={conceptos.isPending} onClose={()=>setEditar(null)} onSave={(v)=>conceptos.mutate({empleadoId:editar.empleado_id,...v})}/>}
+    {editar && <EditarVacaciones casosUso={casosUso} nominaId={id} fila={editar} pending={conceptos.isPending} onClose={()=>setEditar(null)} onSave={(v)=>conceptos.mutate({empleadoId:editar.empleado_id,...v})}/ >}
     <ConfirmModal isOpen={confirmar} title="Confirmar nómina de vacaciones" message="Se reservarán los días y salarios seleccionados. Los saldos se volverán a validar para evitar consumirlos dos veces." confirmText="Confirmar" type="warning" onConfirm={()=>confirmarMutation.mutate()} onClose={()=>setConfirmar(false)}/>
   </div>;
 }
 
-function EditarVacaciones({fila,pending,onClose,onSave}:{fila:RrhhNominaVacacionesCandidato;pending:boolean;onClose:()=>void;onSave:(v:{dias:number;bon:number;ded:number;pat:number})=>void}) {
+function EditarVacaciones({casosUso,nominaId,fila,pending,onClose,onSave}:{casosUso:CasosUsoRrhh;nominaId:number;fila:RrhhNominaVacacionesCandidato;pending:boolean;onClose:()=>void;onSave:(v:{dias:number;bon:number;ded:number;condiciones_extra:{condicion_extra_id:number;cantidad_horas:number}[]})=>void}) {
+  const catalogo = useQuery({queryKey:['rrhh','nomina','condiciones-extra'],queryFn:()=>casosUso.listarCondicionesExtra()});
+  const aplicadas = useQuery({queryKey:['rrhh','nomina-vacaciones',nominaId,'empleado',fila.empleado_id,'condiciones-extra'],queryFn:()=>casosUso.obtenerCondicionesExtraNominaVacaciones(nominaId,fila.empleado_id)});
   const [dias,setDias]=useState(String(fila.dias_consumidos));
   const [bon,setBon]=useState(String(fila.bonificaciones));
   const [ded,setDed]=useState(String(fila.deducciones));
-  const [pat,setPat]=useState(String(fila.pat));
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><div className="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl"><h2 className="font-semibold">Opciones de {fila.empleado_nombre}</h2><p className="text-xs text-gray-500">El salario se calcula proporcionalmente a los días consumidos.</p>{[['Días a consumir',dias,setDias],['Bonificaciones',bon,setBon],['Deducciones',ded,setDed],['P.A.T.',pat,setPat]].map(([label,value,setter]:any)=><label key={label} className="block text-sm">{label}<input type="number" min="0" step={label==='Días a consumir'?'0.0001':'0.01'} max={label==='Días a consumir'?Number(fila.dias_disponibles):undefined} value={value} onChange={e=>setter(e.target.value)} className="mt-1 w-full rounded-md border px-3 py-2"/></label>)}<p className="text-xs text-gray-500">Saldo: {number(fila.dias_disponibles)} días · {money(fila.salario_disponible)}</p><div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Cancelar</Button><Button disabled={pending || [dias,bon,ded,pat].some(x=>!Number.isFinite(Number(x))||Number(x)<0)} onClick={()=>onSave({dias:Number(dias),bon:Number(bon),ded:Number(ded),pat:Number(pat)})}>Guardar</Button></div></div></div>;
+  const [condiciones,setCondiciones]=useState<{condicion_extra_id:number;cantidad_horas:string}[]>([]);
+  const [nuevaCondicion,setNuevaCondicion]=useState('');
+  const [horas,setHoras]=useState('0');
+  useEffect(()=>{setCondiciones((aplicadas.data??[]).map(x=>({condicion_extra_id:x.condicion_extra_id,cantidad_horas:String(x.cantidad_horas)})));},[aplicadas.data]);
+  const agregar=()=>{const id=Number(nuevaCondicion);if(!id||condiciones.some(x=>x.condicion_extra_id===id))return;setCondiciones(prev=>[...prev,{condicion_extra_id:id,cantidad_horas:horas}]);setNuevaCondicion('');setHoras('0');};
+  const totalPat=condiciones.reduce((sum,x)=>sum+Number(x.cantidad_horas)*Number(catalogo.data?.find(c=>c.id===x.condicion_extra_id)?.tarifa_x_hora??0),0);
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><div className="w-full max-w-xl max-h-[90dvh] space-y-3 overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
+    <h2 className="font-semibold">Opciones de {fila.empleado_nombre}</h2>
+    <p className="text-xs text-gray-500">El salario se calcula proporcionalmente a los días consumidos.</p>
+    <label className="block text-sm">Días a consumir<input type="number" min="0" max={Number(fila.dias_disponibles)} step="0.0001" value={dias} onChange={e=>setDias(e.target.value)} className="mt-1 w-full rounded-md border px-3 py-2"/></label>
+    <label className="block text-sm">Bonificaciones<input type="number" min="0" step="0.01" value={bon} onChange={e=>setBon(e.target.value)} className="mt-1 w-full rounded-md border px-3 py-2"/></label>
+    <label className="block text-sm">Deducciones<input type="number" min="0" step="0.01" value={ded} onChange={e=>setDed(e.target.value)} className="mt-1 w-full rounded-md border px-3 py-2"/></label>
+    <section className="space-y-2 rounded-lg border p-3">
+      <h3 className="text-sm font-semibold">P.A.T. — condiciones extra</h3>
+      <div className="grid grid-cols-[1fr_100px_auto] gap-2">
+        <select value={nuevaCondicion} onChange={e=>setNuevaCondicion(e.target.value)} className="min-w-0 rounded-md border px-2 py-2">
+          <option value="">Seleccionar condición</option>{(catalogo.data??[]).map(x=><option key={x.id} value={x.id}>{x.nombre} · {money(x.tarifa_x_hora)}/h</option>)}
+        </select>
+        <input type="number" min="0" step="0.01" value={horas} onChange={e=>setHoras(e.target.value)} aria-label="Horas" className="rounded-md border px-2 py-2"/>
+        <Button type="button" size="sm" onClick={agregar} disabled={!nuevaCondicion||Number(horas)<0}>Añadir</Button>
+      </div>
+      {condiciones.map(x=>{const item=catalogo.data?.find(c=>c.id===x.condicion_extra_id);return <div key={x.condicion_extra_id} className="grid grid-cols-[1fr_100px_auto] items-center gap-2 text-sm">
+        <span>{item?.nombre??'Condición'} · {money(item?.tarifa_x_hora)}/h</span>
+        <input type="number" min="0" step="0.01" value={x.cantidad_horas} onChange={e=>setCondiciones(prev=>prev.map(y=>y.condicion_extra_id===x.condicion_extra_id?{...y,cantidad_horas:e.target.value}:y))} aria-label="Horas aplicadas" className="rounded-md border px-2 py-1"/>
+        <button type="button" onClick={()=>setCondiciones(prev=>prev.filter(y=>y.condicion_extra_id!==x.condicion_extra_id))} className="text-red-600">Quitar</button>
+      </div>})}
+      <p className="text-right text-sm">P.A.T. calculado: <strong>{money(totalPat)}</strong></p>
+    </section>
+    <p className="text-xs text-gray-500">Saldo disponible: {number(fila.dias_disponibles)} días · {money(fila.salario_disponible)}</p>
+    <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Cancelar</Button><Button disabled={pending||[dias,bon,ded,...condiciones.map(x=>x.cantidad_horas)].some(x=>!Number.isFinite(Number(x))||Number(x)<0)||Number(dias)>Number(fila.dias_disponibles)} onClick={()=>onSave({dias:Number(dias),bon:Number(bon),ded:Number(ded),condiciones_extra:condiciones.map(x=>({condicion_extra_id:x.condicion_extra_id,cantidad_horas:Number(x.cantidad_horas)}))})}>Guardar</Button></div>
+  </div></div>;
 }
