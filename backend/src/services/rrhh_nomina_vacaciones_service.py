@@ -322,8 +322,10 @@ class RrhhNominaVacacionesService:
                 {f.metodo_id for f in filas if f.metodo_id}
             ))
         )).all()} if any(f.metodo_id for f in filas) else {}
-        dept_ids = {e.departamento_id for e in empleados.values() if e.departamento_id}
-        puesto_ids = {e.puesto_id for e in empleados.values() if e.puesto_id}
+        from src.services.rrhh_contrato_query import contratos_vigentes
+        contratos = await contratos_vigentes(db, set(empleados), cabecera.fecha)
+        dept_ids = {c.departamento_id for c in contratos.values() if c.departamento_id}
+        puesto_ids = {c.puesto_id for c in contratos.values() if c.puesto_id}
         departamentos = {x.id_departamento: x.nombre for x in (await db.exec(
             select(RrhhDepartamento).where(RrhhDepartamento.id_departamento.in_(dept_ids))
         )).all()} if dept_ids else {}
@@ -337,9 +339,9 @@ class RrhhNominaVacacionesService:
                 id=fila.id, empleado_id=fila.empleado_id,
                 empleado_codigo=emp.codigo_empleado if emp else None,
                 empleado_nombre=f"{emp.nombre} {emp.apellido}".strip() if emp else None,
-                puesto_nombre=puestos.get(emp.puesto_id) if emp else None,
-                departamento_id=emp.departamento_id if emp else None,
-                departamento_nombre=departamentos.get(emp.departamento_id) if emp else None,
+                puesto_nombre=puestos.get(contratos[fila.empleado_id].puesto_id if fila.empleado_id in contratos else emp.puesto_id) if emp else None,
+                departamento_id=contratos[fila.empleado_id].departamento_id if fila.empleado_id in contratos else (emp.departamento_id if emp else None),
+                departamento_nombre=departamentos.get(contratos[fila.empleado_id].departamento_id if fila.empleado_id in contratos else (emp.departamento_id if emp else None)),
                 dias_disponibles=fila.dias_disponibles, salario_disponible=fila.salario_disponible,
                 dias_consumidos=fila.dias_consumidos, salario_consumido=fila.salario_consumido,
                 bonificaciones=fila.bonificaciones, deducciones=fila.deducciones, pat=fila.pat,
