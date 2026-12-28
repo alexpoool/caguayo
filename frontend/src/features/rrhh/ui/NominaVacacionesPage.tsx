@@ -39,6 +39,8 @@ const STATUS: Record<string, { label: string; className: string }> = {
   nomina: { label: 'Confirmada', className: 'bg-green-100 text-green-700' },
   anulada: { label: 'Anulada', className: 'bg-gray-100 text-gray-600' },
 };
+const EMPTY_CANDIDATES: RrhhNominaVacacionesCandidato[] = [];
+const EMPTY_EMPLOYEES: RrhhNominaVacacionesDetalle['empleados'] = [];
 const FORM_EMPTY = {
   descripcion: '',
   fecha: new Date().toISOString().slice(0, 10),
@@ -318,8 +320,10 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
     onSuccess: async () => { await refrescar(); toast.success('Pagos actualizados'); },
     onError: e => toast.error(e instanceof Error ? e.message : 'No se pudieron guardar los pagos'),
   });
-  const filas = editable ? (candidatos.data ?? []) : (detalle.data?.empleados ?? []);
-  const filasSeleccionadas = editable ? filas.filter(f => seleccion.has(f.empleado_id)) : filas;
+  const candidatosData = candidatos.data ?? EMPTY_CANDIDATES;
+  const empleadosData = detalle.data?.empleados ?? EMPTY_EMPLOYEES;
+  const filas = editable ? candidatosData : empleadosData;
+  const filasSeleccionadas = useMemo(() => editable ? filas.filter(f => seleccion.has(f.empleado_id)) : filas, [editable, filas, seleccion]);
   const totales = useMemo(() => filasSeleccionadas.reduce((a, f) => ({
     dev: a.dev + Number(f.devengado), imp: a.imp + Number(f.impuesto),
     ded: a.ded + Number(f.deducciones), net: a.net + Number(f.neto_a_cobrar),
