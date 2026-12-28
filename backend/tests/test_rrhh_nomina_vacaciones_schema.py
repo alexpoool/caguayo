@@ -1,4 +1,13 @@
-from decimal import Decimal\n\nfrom src.models import SQLModel
+from decimal import Decimal
+
+import pytest
+
+from src.models import SQLModel
+from src.services.rrhh_nomina_vacaciones_service import (
+    _dias,
+    _dinero,
+    rrhh_nomina_vacaciones_service,
+)
 
 
 def test_nomina_vacaciones_tables_are_registered():
@@ -23,8 +32,6 @@ def test_nomina_vacaciones_detail_is_unique_per_employee_and_batch():
     assert "chk_nom_vac_dias_consumidos_disponibles" in checks
     assert "chk_nom_vac_salario_consumido_disponible" in checks
 
-from src.services.rrhh_nomina_vacaciones_service import _dias, _dinero
-
 
 def test_vacation_payroll_consumption_rounding():
     assert _dias("1.23456") == Decimal("1.2346")
@@ -37,6 +44,7 @@ def test_vacation_payroll_detail_restricts_consumption_to_snapshot():
     assert checks["chk_nom_vac_dias_consumidos_disponibles"] == "dias_consumidos <= dias_disponibles"
     assert checks["chk_nom_vac_salario_consumido_disponible"] == "salario_consumido <= salario_disponible"
 
+
 def test_vacation_payroll_pat_conditions_table_is_registered():
     table = SQLModel.metadata.tables["nomina_vacaciones_condiciones_extra"]
     assert {"id_nomina_vacaciones", "id_empleado", "id_condicion_extra", "cantidad_horas", "tarifa_hora_aplicada", "pago"} <= set(table.columns.keys())
@@ -46,3 +54,12 @@ def test_vacation_payroll_pat_conditions_table_is_registered():
         if constraint.__class__.__name__ == "UniqueConstraint"
     }
     assert ("id_nomina_vacaciones", "id_empleado", "id_condicion_extra") in unique
+
+
+@pytest.mark.asyncio
+async def test_balances_consulta_consumos_con_id_empleado(db_session):
+    saldos = await rrhh_nomina_vacaciones_service._balances(
+        db_session, {999999999}
+    )
+    assert saldos[999999999]["dias"] == Decimal("0")
+    assert saldos[999999999]["salario"] == Decimal("0.00")
