@@ -520,7 +520,7 @@ class RrhhNominaVacacionesService:
             fila = por_empleado.get(item.empleado_id)
             if not fila:
                 raise HTTPException(422, f"El empleado {item.empleado_id} no pertenece a esta nómina")
-            if item.fecha_pago is None and item.metodo_id is None:
+            if item.fecha_pago is None and item.metodo_id is None and item.monto is None:
                 fila.fecha_pago = fila.monto = fila.metodo_id = fila.referencia = None
             else:
                 if item.monto is None or item.metodo_id is None:
