@@ -120,7 +120,7 @@ function DetalleVacaciones({ id }: { id: number }) {
   const conceptos = useMutation({
     mutationFn: (v: { empleadoId: number; dias: number; bon: number; ded: number; condiciones_extra: { condicion_extra_id: number; cantidad_horas: number }[] }) =>
       casosUso.actualizarConceptosNominaVacaciones(id,v.empleadoId,{dias_consumidos:v.dias,bonificaciones:v.bon,deducciones:v.ded,condiciones_extra:v.condiciones_extra}),
-    onSuccess: () => { refrescar(); setEditar(null); toast.success('Conceptos actualizados'); },
+    onSuccess: (_data, variables) => { refrescar(); queryClient.invalidateQueries({ queryKey: ['rrhh','nomina-vacaciones',id,'empleado',variables.empleadoId,'condiciones-extra'] }); setEditar(null); toast.success('Conceptos actualizados'); },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'No se pudieron actualizar los conceptos'),
   });
   const filasTotales = editable ? (candidatos.data ?? []).filter(e => seleccion.has(e.empleado_id)) : (detalle.data?.empleados ?? []);
