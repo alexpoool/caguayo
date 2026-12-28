@@ -1,13 +1,13 @@
 """Crear cabecera y detalle independientes para nómina de vacaciones.
 
 Revision ID: rrhh_nomina_vacaciones
-Revises: rrhh_turnos_nocturnos
+Revises: rrhh_stock_salarios
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "rrhh_nomina_vacaciones"
-down_revision = "rrhh_turnos_nocturnos"
+down_revision = "rrhh_stock_salarios"
 branch_labels = None
 depends_on = None
 
