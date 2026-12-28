@@ -374,15 +374,19 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
             const ids = grupo.filas.map(f => f.empleado_id);
             const todos = ids.length > 0 && ids.every(x => seleccion.has(x));
             const algunos = ids.some(x => seleccion.has(x));
-            return <section key={grupo.clave} className="overflow-hidden rounded-lg border border-gray-200">
+            return <section key={grupo.clave} className="rounded-lg border border-gray-200">
               <div className={`flex items-center gap-3 px-4 py-3 ${editable && todos ? 'bg-brand-50' : 'bg-gray-50'}`}>
                 {editable && <input type="checkbox" aria-label={`Seleccionar departamento ${grupo.nombre}`} checked={todos} ref={el => { if (el) el.indeterminate = algunos && !todos; }} onChange={e => marcarGrupo(ids, e.target.checked)} />}
                 <Users className="h-4 w-4 text-gray-400" /><span className="flex-1 font-semibold text-gray-800">{grupo.nombre}</span><span className="text-xs text-gray-500">{ids.length}</span>
               </div>
-              <div className={`hidden min-w-[1420px] gap-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid ${editable ? "md:grid-cols-[32px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
-                {editable && <span>Incluir</span>}<span>Empleado</span><span className="text-right">Días disp.</span><span className="text-right">Días a consumir</span><span className="text-right">Salario disp.</span><span className="text-right">A cobrar</span><span className="text-right">Bon</span><span className="text-right">P.A.T.</span><span className="text-right">Impuesto</span><span className="text-right">Deducciones</span><span className="text-right">Neto</span>{editable && <span className="text-right">Opciones</span>}
+              <div className="overflow-x-auto">
+                <div className={`min-w-[1420px] ${editable ? "md:grid-cols-[32px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
+                  <div className={`hidden gap-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid ${editable ? "md:grid-cols-[32px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
+                    {editable && <span>Incluir</span>}<span>Empleado</span><span className="text-right">Días disp.</span><span className="text-right">Días a consumir</span><span className="text-right">Salario disp.</span><span className="text-right">A cobrar</span><span className="text-right">Bon</span><span className="text-right">P.A.T.</span><span className="text-right">Impuesto</span><span className="text-right">Deducciones</span><span className="text-right">Neto</span>{editable && <span className="text-right">Opciones</span>}
+                  </div>
+                  {grupo.filas.map(f => <VacationEmployeeRow key={f.empleado_id} fila={f} editable={!!editable} seleccionada={seleccion.has(f.empleado_id)} onToggle={() => alternar(f.empleado_id)} onEdit={() => setEditar(f as RrhhNominaVacacionesCandidato)} />)}
+                </div>
               </div>
-              {grupo.filas.map(f => <VacationEmployeeRow key={f.empleado_id} fila={f} editable={!!editable} seleccionada={seleccion.has(f.empleado_id)} onToggle={() => alternar(f.empleado_id)} onEdit={() => setEditar(f as RrhhNominaVacacionesCandidato)} />)}
             </section>;
           })}
           {editable && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-100 bg-brand-50/60 px-4 py-3"><span className="text-sm font-semibold text-brand-700">Totales de la selección ({seleccion.size})</span><div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-700"><span>Devengado: <strong>{money(totales.dev)}</strong></span><span>Impuesto: <strong>{money(totales.imp)}</strong></span><span>Deducciones: <strong>{money(totales.ded)}</strong></span><span>Neto: <strong className="text-brand-700">{money(totales.net)}</strong></span></div></div>}
@@ -401,16 +405,32 @@ function VacationEmployeeRow({ fila, editable, seleccionada, onToggle, onEdit }:
   editable: boolean; seleccionada: boolean; onToggle: () => void; onEdit: () => void;
 }) {
   return <>
-    <div className={`hidden items-center gap-3 border-t px-4 py-3 text-sm md:grid ${editable ? "md:grid-cols-[minmax(180px,1.5fr)_90px_90px_120px_120px_90px_90px_90px_100px_90px]" : "md:grid-cols-[minmax(180px,1.5fr)_90px_90px_120px_120px_90px_90px_90px_100px]"}`}>
+    <div className={`hidden min-w-[1420px] items-center gap-3 border-t px-4 py-3 text-sm md:grid ${editable ? "md:grid-cols-[32px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
       {editable && <div><input type="checkbox" checked={seleccionada} onChange={onToggle} aria-label={`Incluir a ${fila.empleado_nombre ?? 'empleado'}`} /></div>}
       <div className="min-w-0"><div className="truncate font-medium text-gray-900">{fila.empleado_nombre}</div><div className="truncate text-xs text-gray-500">{fila.puesto_nombre ?? fila.departamento_nombre ?? '—'}</div></div>
-      <span className="text-right tabular-nums">{number(fila.dias_disponibles)}</span><span className="text-right tabular-nums">{number(fila.dias_consumidos)}</span><span className="text-right tabular-nums">{money(fila.salario_disponible)}</span><span className="text-right font-medium tabular-nums">{money(fila.salario_consumido)}</span><span className="text-right tabular-nums">{money(fila.bonificaciones)}</span><span className="text-right tabular-nums">{money(fila.pat)}</span><span className="text-right tabular-nums">{money(fila.impuesto)} / {money(fila.deducciones)}</span><span className="text-right font-semibold tabular-nums">{money(fila.neto_a_cobrar)}</span>
-      {editable && seleccionada && <div className="col-span-full flex justify-end"><Button size="sm" variant="outline" onClick={onEdit}><MoreVertical className="h-4 w-4" />Opciones</Button></div>}
+      <span className="text-right tabular-nums">{number(fila.dias_disponibles)}</span>
+      <span className="text-right tabular-nums">{number(fila.dias_consumidos)}</span>
+      <span className="text-right tabular-nums">{money(fila.salario_disponible)}</span>
+      <span className="text-right font-medium tabular-nums">{money(fila.salario_consumido)}</span>
+      <span className="text-right tabular-nums">{money(fila.bonificaciones)}</span>
+      <span className="text-right tabular-nums">{money(fila.pat)}</span>
+      <span className="text-right tabular-nums">{money(fila.impuesto)}</span>
+      <span className="text-right tabular-nums">{money(fila.deducciones)}</span>
+      <span className="text-right font-semibold tabular-nums">{money(fila.neto_a_cobrar)}</span>
+      {editable && <div className="flex justify-end"><IconButton label={seleccionada ? "Opciones del empleado" : "Incluye al empleado para habilitar opciones"} icon={<MoreVertical className="h-4 w-4" />} onClick={onEdit} disabled={!seleccionada} /></div>}
     </div>
     <div className="space-y-2 border-t p-3 md:hidden">
-      <div className="flex items-start gap-2">{editable && <input type="checkbox" checked={seleccionada} onChange={onToggle} aria-label={`Incluir a ${fila.empleado_nombre ?? 'empleado'}`} className="mt-1" />}<div className="min-w-0 flex-1"><div className="font-medium">{fila.empleado_nombre}</div><div className="text-xs text-gray-500">{fila.puesto_nombre ?? fila.departamento_nombre ?? '—'}</div></div>{editable && seleccionada && <IconButton label="Opciones" icon={<MoreVertical className="h-4 w-4" />} onClick={onEdit} />}</div>
+      <div className="flex items-start gap-2">{editable && <input type="checkbox" checked={seleccionada} onChange={onToggle} aria-label={`Incluir a ${fila.empleado_nombre ?? 'empleado'}`} className="mt-1" />}<div className="min-w-0 flex-1"><div className="font-medium">{fila.empleado_nombre}</div><div className="text-xs text-gray-500">{fila.puesto_nombre ?? fila.departamento_nombre ?? '—'}</div></div>{editable && <IconButton label={seleccionada ? "Opciones del empleado" : "Incluye al empleado para habilitar opciones"} icon={<MoreVertical className="h-4 w-4" />} onClick={onEdit} disabled={!seleccionada} />}</div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        <Data label="Días disponibles" value={number(fila.dias_disponibles)} /><Data label="Días a consumir" value={number(fila.dias_consumidos)} /><Data label="Salario disponible" value={money(fila.salario_disponible)} /><Data label="A cobrar" value={money(fila.salario_consumido)} /><Data label="Bonificaciones" value={money(fila.bonificaciones)} /><Data label="P.A.T." value={money(fila.pat)} /><Data label="Impuesto" value={money(fila.impuesto)} /><Data label="Deducciones" value={money(fila.deducciones)} /><Data label="Neto" value={money(fila.neto_a_cobrar)} strong />
+        <Data label="Días disponibles" value={number(fila.dias_disponibles)} />
+        <Data label="Días a consumir" value={number(fila.dias_consumidos)} />
+        <Data label="Salario disponible" value={money(fila.salario_disponible)} />
+        <Data label="A cobrar" value={money(fila.salario_consumido)} />
+        <Data label="Bonificaciones" value={money(fila.bonificaciones)} />
+        <Data label="P.A.T." value={money(fila.pat)} />
+        <Data label="Impuesto" value={money(fila.impuesto)} />
+        <Data label="Deducciones" value={money(fila.deducciones)} />
+        <Data label="Neto" value={money(fila.neto_a_cobrar)} strong />
       </div>
     </div>
   </>;
