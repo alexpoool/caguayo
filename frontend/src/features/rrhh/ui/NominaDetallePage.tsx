@@ -53,14 +53,6 @@ const fmtNumero = (v: number | string | null | undefined) =>
         Number(v)
       );
 
-const fmtDiasVacaciones = (v: number | string | null | undefined) =>
-  v === null || v === undefined || v === ''
-    ? '—'
-    : getCachedNumberFormat('es-CU', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }).format(Number(v));
-
 /** `2026-10-01` → `01/10/2026`. Devuelve el original si no es una fecha ISO. */
 const fmtFecha = (v: string | null | undefined) => {
   if (!v) return '—';
