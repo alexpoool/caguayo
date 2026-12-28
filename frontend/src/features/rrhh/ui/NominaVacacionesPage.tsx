@@ -380,7 +380,7 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
                 <Users className="h-4 w-4 text-gray-400" /><span className="flex-1 font-semibold text-gray-800">{grupo.nombre}</span><span className="text-xs text-gray-500">{ids.length}</span>
               </div>
               <div className="overflow-x-auto">
-                <div className={`min-w-[1420px] ${editable ? "md:grid-cols-[32px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
+                <div className="md:min-w-[1420px]">
                   <div className={`hidden gap-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid ${editable ? "md:grid-cols-[32px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
                     {editable && <span>Incluir</span>}<span>Empleado</span><span className="text-right">Días disp.</span><span className="text-right">Días a consumir</span><span className="text-right">Salario disp.</span><span className="text-right">A cobrar</span><span className="text-right">Bon</span><span className="text-right">P.A.T.</span><span className="text-right">Impuesto</span><span className="text-right">Deducciones</span><span className="text-right">Neto</span>{editable && <span className="text-right">Opciones</span>}
                   </div>
@@ -462,6 +462,7 @@ function EditarVacaciones({ casosUso, nominaId, fila, pending, onClose, onSave }
         <Field label="Bonificaciones"><Input type="number" min="0" step="0.01" value={bon} onChange={e => setBon(e.target.value)} /></Field>
         <Field label="Deducciones"><Input type="number" min="0" step="0.01" value={ded} onChange={e => setDed(e.target.value)} /></Field>
       </div>
+      <p className="text-xs text-gray-500">Las bonificaciones y deducciones se precargan con los movimientos calculados para la fecha de esta nómina. Puedes ajustarlas aquí; los importes se recalculan al guardar.</p>
       <section className="space-y-3 rounded-lg border p-3">
         <div><h3 className="text-sm font-semibold">P.A.T. — condiciones extra</h3><p className="text-xs text-gray-500">Selecciona las condiciones y sus horas aplicadas.</p></div>
         <div className="grid grid-cols-[minmax(0,1fr)_90px_auto] gap-2">
