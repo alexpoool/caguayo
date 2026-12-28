@@ -13,7 +13,8 @@ from src.domain.rrhh_nomina_calc import impuesto_sobre_promedio, neto_a_cobrar, 
 from src.models import (
     Moneda, RrhhEmpleado, RrhhDepartamento, RrhhPuesto, RrhhTipoPago,
     RrhhNomina, StockVacaciones, StockSalarios,
-    RrhhNominaVacaciones, RrhhNominaVacacionesEmpleado,\n    RrhhNominaVacacionesEmpleadoCondicionExtra, RrhhCondicionExtra,
+    RrhhNominaVacaciones, RrhhNominaVacacionesEmpleado,
+    RrhhNominaVacacionesEmpleadoCondicionExtra, RrhhCondicionExtra,
 )
 from src.dto.rrhh_nomina_vacaciones_dto import (
     RrhhNominaVacacionesCreate, RrhhNominaVacacionesUpdate,
