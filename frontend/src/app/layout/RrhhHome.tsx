@@ -63,6 +63,14 @@ const SUBMODULOS: SubmoduloCard[] = [
     ruta: '/rrhh/nomina',
   },
   {
+    id: 'nomina-vacaciones',
+    nombre: 'Nómina de vacaciones',
+    descripcion: 'Liquidación de días y salario acumulados.',
+    icon: <FileText className="h-5 w-5" />,
+    fase: 6,
+    ruta: '/rrhh/nomina-vacaciones',
+  },
+  {
     id: 'solicitudes',
     nombre: 'Solicitudes',
     descripcion: 'Vacaciones y permisos con flujo de aprobación.',
