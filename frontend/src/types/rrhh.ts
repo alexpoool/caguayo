@@ -705,6 +705,8 @@ export interface RrhhCatalogoConfig {
   motivoAusencia?: boolean;
   /** Catálogo de tipos de ausencia. */
   tipoAusencia?: boolean;
+  /** Oculta el catálogo en las pestañas del módulo RRHH; solo se abre desde Configuración. */
+  soloConfiguracion?: boolean;
 }
 
 export const RRHH_CATALOGOS: RrhhCatalogoConfig[] = [
@@ -719,6 +721,7 @@ export const RRHH_CATALOGOS: RrhhCatalogoConfig[] = [
     maxNombre: 100,
     descripcion: 'Clasificación general de las ausencias.',
     tipoAusencia: true,
+    soloConfiguracion: true,
   },
   {
     id: 'ausencias',
@@ -731,6 +734,7 @@ export const RRHH_CATALOGOS: RrhhCatalogoConfig[] = [
     maxNombre: 120,
     descripcion: 'Motivos de ausencia y porcentaje de descuento predeterminado.',
     motivoAusencia: true,
+    soloConfiguracion: true,
   },
   {
     id: 'tipos-contrato',
