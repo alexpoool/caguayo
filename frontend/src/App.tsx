@@ -483,7 +483,7 @@ const ADMIN_SECCIONES: { id: string; label: string; items: AdminSeccionItem[] }[
       { to: '/configuracion/rrhh/tipos-deducciones', label: 'Tipos de deducción', icon: DollarSign, func: 'rrhh_catalogos' },
       { to: '/configuracion/rrhh/tipos-pago', label: 'Tipos de pago', icon: Wallet, func: 'rrhh_catalogos' },
       { to: '/configuracion/rrhh/tipos-ausencia', label: 'Tipos de ausencia', icon: ClipboardList, func: 'rrhh_catalogos' },
-      { to: '/configuracion/rrhh/ausencias', label: 'Ausencias', icon: CalendarOff, func: 'rrhh_catalogos' },
+      { to: '/configuracion/rrhh/ausencias', label: 'Ausencias', icon: CalendarDays, func: 'rrhh_catalogos' },
 
       { to: '/configuracion/rrhh/tipos-evaluacion', label: 'Tipos de evaluación', icon: ClipboardCheck, func: 'rrhh_catalogos' },
       { to: '/configuracion/rrhh/periodos', label: 'Periodos', icon: Clock, func: 'rrhh_catalogos' },
