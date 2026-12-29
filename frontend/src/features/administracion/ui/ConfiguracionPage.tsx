@@ -1975,6 +1975,24 @@ const {
             <p className="text-gray-500 text-sm">Administración</p>
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => navigate('/configuracion/rrhh/tipos-ausencia')}
+          >
+            Tipos de ausencia
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => navigate('/configuracion/rrhh/ausencias')}
+          >
+            Ausencias
+          </Button>
+        </div>
       </div>
 
       {/* Vista de lista */}
