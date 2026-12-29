@@ -298,7 +298,8 @@ async def _cambiar_estado(db: AsyncSession, item_id: int, estado: str):
     elif item.estado != "pendiente":
         raise HTTPException(status_code=409, detail="Solo se puede cambiar el estado de una ausencia pendiente")
     item.estado = estado
-    item.fecha_aprobacion = datetime.now()
+    if estado == "aprobada":
+        item.fecha_aprobacion = datetime.now()
     db.add(item); await db.commit(); await db.refresh(item)
     return await _evento_read(db, item)
 
