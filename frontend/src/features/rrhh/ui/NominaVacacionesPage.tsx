@@ -382,7 +382,7 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
               <div className="overflow-x-auto">
                 <div className="md:min-w-[1420px]">
                   <div className={`hidden gap-x-1 gap-y-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid ${editable ? "md:grid-cols-[24px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
-                    {editable && <span aria-hidden="true" />}<span>Empleado</span><span className="text-right">Días disp.</span><span className="text-right">Días a consumir</span><span className="text-right">Salario disp.</span><span className="text-right">A cobrar</span><span className="text-right">Bon</span><span className="text-right">P.A.T.</span><span className="text-right">Impuesto</span><span className="text-right">Deducciones</span><span className="text-right">Neto</span>{editable && <span className="text-right">Opciones</span>}
+                    {editable && <span aria-hidden="true" />}<span>Empleado</span><span className="text-right leading-tight"><span className="block">Días</span><span className="block">acumulados</span></span><span className="text-right leading-tight"><span className="block">Días a</span><span className="block">consumir</span></span><span className="text-right">Acumulado</span><span className="text-right">A cobrar</span><span className="text-right">Bon</span><span className="text-right">P.A.T.</span><span className="text-right">Impuesto</span><span className="text-right">Deduc</span><span className="text-right">Neto</span>{editable && <span className="text-right">Opciones</span>}
                   </div>
                   {grupo.filas.map(f => <VacationEmployeeRow key={f.empleado_id} fila={f} editable={!!editable} seleccionada={seleccion.has(f.empleado_id)} onToggle={() => alternar(f.empleado_id)} onEdit={() => setEditar(f as RrhhNominaVacacionesCandidato)} />)}
                 </div>
@@ -422,9 +422,9 @@ function VacationEmployeeRow({ fila, editable, seleccionada, onToggle, onEdit }:
     <div className="space-y-2 border-t p-3 md:hidden">
       <div className="flex items-start gap-2">{editable && <input type="checkbox" checked={seleccionada} onChange={onToggle} aria-label={`Incluir a ${fila.empleado_nombre ?? 'empleado'}`} className="mt-1" />}<div className="min-w-0 flex-1"><div className="font-medium">{fila.empleado_nombre}</div><div className="text-xs text-gray-500">{fila.puesto_nombre ?? fila.departamento_nombre ?? '—'}</div></div>{editable && <IconButton label={seleccionada ? "Opciones del empleado" : "Incluye al empleado para habilitar opciones"} icon={<MoreVertical className="h-4 w-4" />} onClick={onEdit} disabled={!seleccionada} />}</div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        <Data label="Días disponibles" value={number(fila.dias_disponibles)} />
+        <Data label="Días acumulados" value={number(fila.dias_disponibles)} />
         <Data label="Días a consumir" value={number(fila.dias_consumidos)} />
-        <Data label="Salario disponible" value={money(fila.salario_disponible)} />
+        <Data label="Salario acumulado" value={money(fila.salario_disponible)} />
         <Data label="A cobrar" value={money(fila.salario_consumido)} />
         <Data label="Bonificaciones" value={money(fila.bonificaciones)} />
         <Data label="P.A.T." value={money(fila.pat)} />
@@ -455,7 +455,7 @@ function EditarVacaciones({ casosUso, nominaId, fila, pending, onClose, onSave }
   return <ModalOverlay isOpen onClose={onClose} ariaLabel={`Opciones de ${fila.empleado_nombre ?? 'empleado'}`} className="items-center justify-center p-4">
     <div className="w-full max-w-xl max-h-[90dvh] space-y-4 overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
       <div className="border-b pb-3"><h2 className="font-semibold text-gray-900">Opciones de {fila.empleado_nombre}</h2><p className="mt-1 text-sm text-gray-500">Los importes de la nómina se recalculan al guardar los cambios.</p></div>
-      <div className="rounded-lg bg-gray-50 p-3 text-sm"><div className="flex justify-between"><span className="text-gray-500">Días disponibles</span><strong>{number(fila.dias_disponibles)}</strong></div><div className="mt-1 flex justify-between"><span className="text-gray-500">Salario disponible</span><strong>{money(fila.salario_disponible)}</strong></div><p className="mt-2 text-xs text-gray-500">El salario a cobrar se calcula proporcionalmente a los días consumidos.</p></div>
+      <div className="rounded-lg bg-gray-50 p-3 text-sm"><div className="flex justify-between"><span className="text-gray-500">Días acumulados</span><strong>{number(fila.dias_disponibles)}</strong></div><div className="mt-1 flex justify-between"><span className="text-gray-500">Salario acumulado</span><strong>{money(fila.salario_disponible)}</strong></div><p className="mt-2 text-xs text-gray-500">El salario a cobrar se calcula proporcionalmente a los días consumidos.</p></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Días a consumir"><Input type="number" min="0" max={Number(fila.dias_disponibles)} step="0.0001" value={dias} onChange={e => setDias(e.target.value)} /></Field>
         <Field label="Salario a cobrar"><div className="rounded-md border bg-gray-50 px-3 py-2 text-sm font-semibold tabular-nums">{money(Number(fila.salario_disponible) * (Number(fila.dias_disponibles) > 0 ? Number(dias) / Number(fila.dias_disponibles) : 0))}</div></Field>
