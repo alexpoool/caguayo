@@ -350,6 +350,7 @@ class RrhhNominaVacacionesSolicitud(SQLModel, table=True):
         Index(
             "uq_nom_vac_solicitud_activa", "solicitud_id", unique=True,
             postgresql_where=text("estado <> 'liberada'"),
+            sqlite_where=text("estado <> 'liberada'"),
         ),
     )
 
