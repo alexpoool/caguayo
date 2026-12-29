@@ -88,7 +88,7 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
     ? (tabParam as string)
     : RRHH_CATALOGOS.some((c) => c.id === tabInicial)
       ? (tabInicial as string)
-      : RRHH_CATALOGOS[0].id;
+      : (RRHH_CATALOGOS.find((c) => !c.soloConfiguracion)?.id ?? RRHH_CATALOGOS[0].id);
   const config = RRHH_CATALOGOS.find((c) => c.id === tabId) as RrhhCatalogoConfig;
   // Abierto desde Administración: sin pestañas, con el nombre del catálogo.
   const embebido = Boolean(tabInicial);
