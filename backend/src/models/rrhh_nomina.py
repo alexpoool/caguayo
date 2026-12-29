@@ -344,7 +344,7 @@ class RrhhNominaVacacionesSolicitud(SQLModel, table=True):
         ),
         CheckConstraint("dias_laborables > 0", name="chk_nom_vac_sol_dias"),
         CheckConstraint(
-            "estado IN ('asignada','consumida','liberada')",
+            "estado IN ('asignada','reservada','consumida','liberada')",
             name="chk_nom_vac_sol_estado",
         ),
         Index(
