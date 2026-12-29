@@ -13,4 +13,5 @@ La nómina de vacaciones utiliza cabecera y detalle propios y no modifica los ac
 - La confirmación bloquea y valida las solicitudes, comprueba su estado aprobado y marca la relación como consumida dentro de la misma transacción.
 - La confirmación vuelve a validar los saldos y bloquea las filas fuente dentro de la transacción para impedir consumos concurrentes duplicados.
 - Una nómina confirmada se anula lógicamente; al anularla sin pagos, sus relaciones con solicitudes pasan a `liberada`, los consumos dejan de descontarse y las solicitudes pueden asignarse de nuevo.
-- Bonificaciones y deducciones se calculan con los movimientos vigentes en la fecha de la nómina y siguen siendo editables.\n- P.A.T. conserva su catálogo de condiciones extra, horas, tarifa histórica y pago, mediante una tabla puente específica de vacaciones.\n- Impuesto y pagos se gestionan en el detalle de la nómina de vacaciones.
+- Bonificaciones y deducciones se calculan con los movimientos vigentes en la fecha de la nómina y siguen siendo editables.
+- P.A.T. conserva su catálogo de condiciones extra, horas, tarifa histórica y pago, mediante una tabla puente específica de vacaciones.\n- Impuesto y pagos se gestionan en el detalle de la nómina de vacaciones.
