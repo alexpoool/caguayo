@@ -75,7 +75,7 @@ class RrhhNominaVacacionesService:
             .where(
                 RrhhNominaVacacionesSolicitud.estado == "reservada",
                 RrhhNominaVacaciones.estado == "nomina",
-                RrhhSolicitud.fecha_fin <= date.today(),
+                RrhhSolicitud.fecha_fin < date.today(),
             )
             .with_for_update()
         )).all()
@@ -84,7 +84,7 @@ class RrhhNominaVacacionesService:
         for asociacion in asociaciones:
             solicitud = solicitudes_map[asociacion.solicitud_id]
             asociacion.estado = (
-                "consumida" if solicitud.fecha_fin <= date.today() else "reservada"
+                "consumida" if solicitud.fecha_fin < date.today() else "reservada"
             )
             db.add(asociacion)
         await db.commit()
