@@ -603,7 +603,7 @@ class RrhhNominaVacacionesService:
             catalogo = {}
             if ids:
                 catalogo = {x.id: x for x in (await db.exec(select(RrhhCondicionExtra).where(
-                    RrhhCondicionExtra.id.in_(ids), RrhhCondicionExtra.activo == True
+                    RrhhCondicionExtra.id.in_(ids), RrhhCondicionExtra.activo
                 ))).all()}
             if len(catalogo) != len(set(ids)):
                 raise HTTPException(422, "Una condición extra no existe o está inactiva")
