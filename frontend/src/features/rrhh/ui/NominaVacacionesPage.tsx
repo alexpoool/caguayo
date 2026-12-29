@@ -429,7 +429,7 @@ function VacationEmployeeRow({ fila, editable, seleccionada, onToggle, onEdit }:
         <Data label="Bonificaciones" value={money(fila.bonificaciones)} />
         <Data label="P.A.T." value={money(fila.pat)} />
         <Data label="Impuesto" value={money(fila.impuesto)} />
-        <Data label="Deducciones" value={money(fila.deducciones)} />
+        <Data label="Deduc" value={money(fila.deducciones)} />
         <Data label="Neto" value={money(fila.neto_a_cobrar)} strong />
       </div>
     </div>
