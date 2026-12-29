@@ -82,10 +82,7 @@ class RrhhNominaVacacionesService:
         if not asociaciones:
             return
         for asociacion in asociaciones:
-            solicitud = solicitudes_map[asociacion.solicitud_id]
-            asociacion.estado = (
-                "consumida" if solicitud.fecha_fin < date.today() else "reservada"
-            )
+            asociacion.estado = "consumida"
             db.add(asociacion)
         await db.commit()
 
@@ -715,7 +712,10 @@ class RrhhNominaVacacionesService:
                     f"El saldo de vacaciones de {fila.id_empleado} cambió. Actualiza la selección antes de confirmar.",
                 )
         for asociacion in asociaciones:
-            asociacion.estado = "consumida"
+            solicitud = solicitudes_map[asociacion.solicitud_id]
+            asociacion.estado = (
+                "consumida" if solicitud.fecha_fin < date.today() else "reservada"
+            )
             db.add(asociacion)
         cabecera.estado = "nomina"
         cabecera.updated_at = datetime.now()
