@@ -770,3 +770,10 @@ from .rrhh_nomina_vacaciones_dto import (
     RrhhNominaVacacionesCondicionExtraItem,
     RrhhNominaVacacionesCondicionExtraRead,
 )
+
+from .rrhh_ausencias_dto import (
+    RrhhTipoAusenciaCreate, RrhhTipoAusenciaUpdate, RrhhTipoAusenciaRead,
+    RrhhAusenciaCreate, RrhhAusenciaUpdate, RrhhAusenciaRead,
+    RrhhAusenciaEmpleadoCreate, RrhhAusenciaEmpleadoUpdate, RrhhAusenciaEmpleadoRead,
+    RrhhAusenciaNominaEmpleadoRead,
+)
