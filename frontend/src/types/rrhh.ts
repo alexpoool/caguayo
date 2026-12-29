@@ -651,7 +651,24 @@ export interface RrhhCalificacion {
   updated_at?: string;
 }
 
+export interface RrhhTipoAusencia { id: number; nombre: string; descripcion: string | null; activo: boolean; }
+export interface RrhhAusencia { id: number; id_tipo_ausencia: number; nombre: string; descripcion: string | null; porciento_a_descontar_default: number | string; activo: boolean; tipo_ausencia_nombre?: string | null; }
+export type RrhhEstadoAusencia = 'pendiente' | 'aprobada' | 'rechazada' | 'anulada';
+export interface RrhhAusenciaEmpleado {
+  id: number; id_empleado: number; empleado_nombre: string; departamento_nombre: string | null;
+  id_ausencia: number; ausencia_nombre: string; tipo_ausencia_nombre: string;
+  fecha_inicio: string; fecha_fin: string; porciento_a_descontar: number | string;
+  justificacion: string | null; observaciones: string | null; estado: RrhhEstadoAusencia;
+  fecha_registro: string; aprobado_por: number | null; fecha_aprobacion: string | null;
+}
+export interface RrhhAusenciaEmpleadoCreate {
+  id_empleado: number; id_ausencia: number; fecha_inicio: string; fecha_fin: string;
+  porciento_a_descontar?: number | null; justificacion?: string | null; observaciones?: string | null;
+}
+
 export type RrhhCatalogo =
+  | RrhhTipoAusencia
+  | RrhhAusencia
   | RrhhTipoContrato
   | RrhhTipoDeduccion
   | RrhhTipoBonificacion
@@ -684,9 +701,37 @@ export interface RrhhCatalogoConfig {
    * se embebe la página completa de la sección en vez de la lista genérica.
    */
   custom?: 'departamentos' | 'puestos';
+  /** Catálogo de motivos de ausencia: incluye FK al tipo y porcentaje predeterminado. */
+  motivoAusencia?: boolean;
+  /** Catálogo de tipos de ausencia. */
+  tipoAusencia?: boolean;
 }
 
 export const RRHH_CATALOGOS: RrhhCatalogoConfig[] = [
+  {
+    id: 'tipos-ausencia',
+    nombre: 'Tipos de ausencia',
+    ruta: '/rrhh/catalogos/tipos-ausencia',
+    pk: 'id',
+    tieneActivo: true,
+    tienePorcentaje: false,
+    tieneValor: false,
+    maxNombre: 100,
+    descripcion: 'Clasificación general de las ausencias.',
+    tipoAusencia: true,
+  },
+  {
+    id: 'ausencias',
+    nombre: 'Ausencias',
+    ruta: '/rrhh/catalogos/ausencias',
+    pk: 'id',
+    tieneActivo: true,
+    tienePorcentaje: false,
+    tieneValor: false,
+    maxNombre: 120,
+    descripcion: 'Motivos de ausencia y porcentaje de descuento predeterminado.',
+    motivoAusencia: true,
+  },
   {
     id: 'tipos-contrato',
     nombre: 'Tipos de contrato',
