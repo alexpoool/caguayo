@@ -380,8 +380,8 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
                 <Users className="h-4 w-4 text-gray-400" /><span className="flex-1 font-semibold text-gray-800">{grupo.nombre}</span><span className="text-xs text-gray-500">{ids.length}</span>
               </div>
               <div className="overflow-x-auto">
-                <div className="md:min-w-[1420px]">
-                  <div className={`hidden gap-x-1 gap-y-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid ${editable ? "md:grid-cols-[24px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
+                <div className="md:min-w-0">
+                  <div className={`hidden gap-x-1 gap-y-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid ${editable ? "md:grid-cols-[24px_minmax(140px,1fr)_76px_88px_100px_100px_76px_76px_76px_76px_88px_64px]" : "md:grid-cols-[minmax(140px,1fr)_76px_88px_100px_100px_76px_76px_76px_76px_88px]"}`}>
                     {editable && <span aria-hidden="true" />}<span>Empleado</span><span className="text-right leading-tight"><span className="block">Días</span><span className="block">acumulados</span></span><span className="text-right leading-tight"><span className="block">Días a</span><span className="block">consumir</span></span><span className="text-right">Acumulado</span><span className="text-right">A cobrar</span><span className="text-right">Bon</span><span className="text-right">P.A.T.</span><span className="text-right">Impuesto</span><span className="text-right">Deduc</span><span className="text-right">Neto</span>{editable && <span className="text-right">Opciones</span>}
                   </div>
                   {grupo.filas.map(f => <VacationEmployeeRow key={f.empleado_id} fila={f} editable={!!editable} seleccionada={seleccion.has(f.empleado_id)} onToggle={() => alternar(f.empleado_id)} onEdit={() => setEditar(f as RrhhNominaVacacionesCandidato)} />)}
@@ -405,7 +405,7 @@ function VacationEmployeeRow({ fila, editable, seleccionada, onToggle, onEdit }:
   editable: boolean; seleccionada: boolean; onToggle: () => void; onEdit: () => void;
 }) {
   return <>
-    <div className={`hidden min-w-[1420px] items-center gap-x-1 gap-y-3 border-t px-4 py-3 text-sm md:grid ${editable ? "md:grid-cols-[24px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
+    <div className={`hidden min-w-0 items-center gap-x-1 gap-y-3 border-t px-4 py-3 text-sm md:grid ${editable ? "md:grid-cols-[24px_minmax(140px,1fr)_76px_88px_100px_100px_76px_76px_76px_76px_88px_64px]" : "md:grid-cols-[minmax(140px,1fr)_76px_88px_100px_100px_76px_76px_76px_76px_88px]"}`}>
       {editable && <div><input type="checkbox" checked={seleccionada} onChange={onToggle} aria-label={`Incluir a ${fila.empleado_nombre ?? 'empleado'}`} /></div>}
       <div className="min-w-0"><div className="truncate font-medium text-gray-900">{fila.empleado_nombre}</div><div className="truncate text-xs text-gray-500">{fila.puesto_nombre ?? fila.departamento_nombre ?? '—'}</div></div>
       <span className="text-right tabular-nums">{number(fila.dias_disponibles)}</span>
