@@ -264,17 +264,39 @@ async def actualizar_ausencia(
     if not item: raise HTTPException(status_code=404, detail="Ausencia no encontrada")
     if item.estado != "pendiente": raise HTTPException(status_code=409, detail="Solo se pueden editar ausencias pendientes")
     values = data.model_dump(exclude_unset=True)
-    inicio = values.get("fecha_inicio", item.fecha_inicio); fin = values.get("fecha_fin", item.fecha_fin)
-    if fin < inicio: raise HTTPException(status_code=400, detail="La fecha final no puede ser anterior a la inicial")
-    for key, value in values.items(): setattr(item, key, value)
-    db.add(item); await db.commit(); await db.refresh(item)
+    inicio = values.get("fecha_inicio", item.fecha_inicio)
+    fin = values.get("fecha_fin", item.fecha_fin)
+    if fin < inicio:
+        raise HTTPException(status_code=400, detail="La fecha final no puede ser anterior a la inicial")
+    if "id_ausencia" in values:
+        motivo = await db.get(RrhhAusencia, values["id_ausencia"])
+        if not motivo or not motivo.activo:
+            raise HTTPException(status_code=400, detail="Selecciona un motivo de ausencia activo")
+    solapada = await db.exec(select(RrhhAusenciaEmpleado.id).where(
+        RrhhAusenciaEmpleado.id_empleado == item.id_empleado,
+        RrhhAusenciaEmpleado.id != item_id,
+        RrhhAusenciaEmpleado.estado.notin_(["rechazada", "anulada"]),
+        RrhhAusenciaEmpleado.fecha_inicio <= fin,
+        RrhhAusenciaEmpleado.fecha_fin >= inicio,
+    ).limit(1))
+    if solapada.first():
+        raise HTTPException(status_code=409, detail="El empleado ya tiene otra ausencia registrada que coincide con ese período")
+    for key, value in values.items():
+        setattr(item, key, value)
+    db.add(item)
+    await db.commit()
+    await db.refresh(item)
     return await _evento_read(db, item)
 
 
 async def _cambiar_estado(db: AsyncSession, item_id: int, estado: str):
     item = await db.get(RrhhAusenciaEmpleado, item_id)
     if not item: raise HTTPException(status_code=404, detail="Ausencia no encontrada")
-    if item.estado != "pendiente": raise HTTPException(status_code=409, detail="Solo se puede cambiar el estado de una ausencia pendiente")
+    if estado == "anulada":
+        if item.estado not in ("pendiente", "aprobada"):
+            raise HTTPException(status_code=409, detail="Solo se pueden anular ausencias pendientes o aprobadas")
+    elif item.estado != "pendiente":
+        raise HTTPException(status_code=409, detail="Solo se puede cambiar el estado de una ausencia pendiente")
     item.estado = estado
     item.fecha_aprobacion = datetime.now()
     db.add(item); await db.commit(); await db.refresh(item)
