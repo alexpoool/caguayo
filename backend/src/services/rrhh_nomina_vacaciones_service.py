@@ -10,11 +10,13 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.domain.rrhh_nomina_calc import impuesto_sobre_promedio, neto_a_cobrar
+from src.domain.rrhh_vacaciones_calc import dias_laborables_vacaciones
 from src.models import (
     Moneda, RrhhEmpleado, RrhhDepartamento, RrhhPuesto, RrhhTipoPago,
     RrhhNomina, StockVacaciones, StockSalarios,
     RrhhNominaVacaciones, RrhhNominaVacacionesEmpleado,
-    RrhhNominaVacacionesEmpleadoCondicionExtra, RrhhCondicionExtra,
+    RrhhNominaVacacionesEmpleadoCondicionExtra, RrhhNominaVacacionesSolicitud,
+    RrhhSolicitud, RrhhCondicionExtra,
 )
 from src.dto.rrhh_nomina_vacaciones_dto import (
     RrhhNominaVacacionesCreate, RrhhNominaVacacionesUpdate,
@@ -23,6 +25,7 @@ from src.dto.rrhh_nomina_vacaciones_dto import (
     RrhhNominaVacacionesDetalle, RrhhNominaVacacionesEmpleadoRead,
     RrhhNominaVacacionesCandidato,
     RrhhNominaVacacionesCondicionExtraRead,
+    RrhhNominaVacacionesSolicitudRead,
 )
 
 CERO = Decimal("0.00")
@@ -231,6 +234,18 @@ class RrhhNominaVacacionesService:
                     "No se puede anular una nómina de vacaciones con pagos registrados. "
                     "Primero debe resolverse la reversión del pago.",
                 )
+            asociaciones = (await db.exec(
+                select(RrhhNominaVacacionesSolicitud)
+                .join(
+                    RrhhNominaVacacionesEmpleado,
+                    RrhhNominaVacacionesEmpleado.id
+                    == RrhhNominaVacacionesSolicitud.id_nomina_vacaciones_empleado,
+                )
+                .where(RrhhNominaVacacionesEmpleado.id_nomina_vacaciones == nomina_id)
+            )).all()
+            for asociacion in asociaciones:
+                asociacion.estado = "liberada"
+                db.add(asociacion)
             fila.estado = "anulada"
             fila.updated_at = datetime.now()
             db.add(fila)
@@ -273,16 +288,63 @@ class RrhhNominaVacacionesService:
                 select(RrhhPuesto).where(RrhhPuesto.id_puesto.in_(puesto_ids))
             )).all()
         } if puesto_ids else {}
+        solicitudes = (await db.exec(
+            select(RrhhSolicitud).where(
+                RrhhSolicitud.empleado_id.in_(ids or {-1}),
+                RrhhSolicitud.tipo == "vacaciones",
+                RrhhSolicitud.estado == "aprobada",
+            ).order_by(RrhhSolicitud.fecha_inicio, RrhhSolicitud.id)
+        )).all() if ids else []
+        asociaciones_activas = (await db.exec(
+            select(RrhhNominaVacacionesSolicitud, RrhhNominaVacacionesEmpleado.id_nomina_vacaciones)
+            .join(
+                RrhhNominaVacacionesEmpleado,
+                RrhhNominaVacacionesEmpleado.id
+                == RrhhNominaVacacionesSolicitud.id_nomina_vacaciones_empleado,
+            )
+            .join(
+                RrhhNominaVacaciones,
+                RrhhNominaVacaciones.id == RrhhNominaVacacionesEmpleado.id_nomina_vacaciones,
+            )
+            .where(
+                RrhhNominaVacacionesSolicitud.estado != "liberada",
+                RrhhNominaVacaciones.estado != "anulada",
+            )
+        )).all()
+        solicitud_asignada = {asoc.solicitud_id: (asoc, nomina_asignada) for asoc, nomina_asignada in asociaciones_activas}
+        solicitudes_por_empleado = {}
+        for solicitud in solicitudes:
+            asociacion_actual = solicitud_asignada.get(solicitud.id)
+            if asociacion_actual and asociacion_actual[1] != nomina_id:
+                continue
+            dias_laborables = dias_laborables_vacaciones(
+                solicitud.fecha_inicio, solicitud.fecha_fin
+            )
+            if dias_laborables <= 0:
+                continue
+            solicitudes_por_empleado.setdefault(solicitud.empleado_id, []).append({
+                "solicitud_id": solicitud.id,
+                "fecha_inicio": solicitud.fecha_inicio,
+                "fecha_fin": solicitud.fecha_fin,
+                "motivo": solicitud.motivo,
+                "dias_laborables": dias_laborables,
+                "estado": asociacion_actual[0].estado if asociacion_actual else "disponible",
+            })
+
         salida = []
         for empleado in empleados:
             saldo = balances.get(empleado.id, {"dias": Decimal("0"), "salario": CERO})
             fila = seleccionados.get(empleado.id)
-            if fila is None and saldo["dias"] <= 0 and saldo["salario"] <= 0:
+            solicitudes_empleado = solicitudes_por_empleado.get(empleado.id, [])
+            if fila is None and not solicitudes_empleado:
                 continue
             dias = fila.dias_disponibles if fila else saldo["dias"]
             salario = fila.salario_disponible if fila else saldo["salario"]
-            dias_consumidos = fila.dias_consumidos if fila else dias
-            salario_consumido = fila.salario_consumido if fila else salario
+            dias_origen = sum(x["dias_laborables"] for x in solicitudes_empleado)
+            dias_consumidos = fila.dias_consumidos if fila else _dias(dias_origen)
+            salario_consumido = fila.salario_consumido if fila else (
+                _dinero(salario * dias_consumidos / dias) if dias else CERO
+            )
             bon = fila.bonificaciones if fila else bonificaciones_calculadas.get(empleado.id, CERO)
             ded = fila.deducciones if fila else deducciones_calculadas.get(empleado.id, CERO)
             pat = fila.pat if fila else CERO
@@ -307,6 +369,10 @@ class RrhhNominaVacacionesService:
                 metodo_id=fila.metodo_id if fila else None,
                 metodo_nombre=None, referencia=fila.referencia if fila else None,
                 seleccionado=fila is not None,
+                solicitudes=[
+                    RrhhNominaVacacionesSolicitudRead(**item)
+                    for item in solicitudes_empleado
+                ],
             ))
         return salida
 
@@ -334,6 +400,32 @@ class RrhhNominaVacacionesService:
         puestos = {x.id_puesto: x.nombre for x in (await db.exec(
             select(RrhhPuesto).where(RrhhPuesto.id_puesto.in_(puesto_ids))
         )).all()} if puesto_ids else {}
+        asociaciones = (await db.exec(
+            select(RrhhNominaVacacionesSolicitud).where(
+                RrhhNominaVacacionesSolicitud.id_nomina_vacaciones_empleado.in_(
+                    {f.id for f in filas}
+                )
+            ).order_by(RrhhNominaVacacionesSolicitud.id)
+        )).all() if filas else []
+        solicitud_ids = {a.solicitud_id for a in asociaciones}
+        solicitudes_map = {x.id: x for x in (await db.exec(
+            select(RrhhSolicitud).where(RrhhSolicitud.id.in_(solicitud_ids))
+        )).all()} if solicitud_ids else {}
+        solicitudes_por_detalle = {}
+        for asociacion in asociaciones:
+            solicitud = solicitudes_map.get(asociacion.solicitud_id)
+            if solicitud is None:
+                continue
+            solicitudes_por_detalle.setdefault(
+                asociacion.id_nomina_vacaciones_empleado, []
+            ).append(RrhhNominaVacacionesSolicitudRead(
+                solicitud_id=solicitud.id,
+                fecha_inicio=solicitud.fecha_inicio,
+                fecha_fin=solicitud.fecha_fin,
+                motivo=solicitud.motivo,
+                dias_laborables=asociacion.dias_laborables,
+                estado=asociacion.estado,
+            ))
         detalle = []
         for fila in filas:
             emp = empleados.get(fila.id_empleado)
@@ -351,6 +443,7 @@ class RrhhNominaVacacionesService:
                 neto_a_cobrar=fila.neto_a_cobrar, fecha_pago=fila.fecha_pago,
                 monto=fila.monto, metodo_id=fila.metodo_id,
                 metodo_nombre=metodos.get(fila.metodo_id), referencia=fila.referencia,
+                solicitudes=solicitudes_por_detalle.get(fila.id, []),
             ))
         return RrhhNominaVacacionesDetalle(**resumen.model_dump(), empleados=detalle)
 
@@ -378,19 +471,35 @@ class RrhhNominaVacacionesService:
             if empleado_id in por_id:
                 continue
             c = candidatos[empleado_id]
-            salario = _dinero(c.salario_disponible)
+            if not c.solicitudes:
+                raise HTTPException(422, f"El empleado {empleado_id} no tiene solicitudes de vacaciones aprobadas y disponibles")
+            dias_solicitados = _dias(sum(x.dias_laborables for x in c.solicitudes))
+            dias_disponibles = _dias(c.dias_disponibles)
+            salario_disponible = _dinero(c.salario_disponible)
+            if dias_solicitados > dias_disponibles or dias_disponibles <= 0:
+                raise HTTPException(409, f"Las solicitudes del empleado {empleado_id} exceden su saldo de días")
+            salario = _dinero(salario_disponible * dias_solicitados / dias_disponibles)
             bon = _dinero(c.bonificaciones)
             ded = _dinero(c.deducciones)
             dev = _dinero(salario + bon)
             impuesto = _dinero(impuesto_sobre_promedio(dev, cabecera.porcentaje_impuesto))
             neto = neto_a_cobrar(dev, impuesto, ded)
-            db.add(RrhhNominaVacacionesEmpleado(
+            detalle_empleado = RrhhNominaVacacionesEmpleado(
                 id_nomina_vacaciones=nomina_id, id_empleado=empleado_id,
-                dias_disponibles=c.dias_disponibles, salario_disponible=c.salario_disponible,
-                dias_consumidos=c.dias_disponibles, salario_consumido=salario,
+                dias_disponibles=dias_disponibles, salario_disponible=salario_disponible,
+                dias_consumidos=dias_solicitados, salario_consumido=salario,
                 bonificaciones=bon, deducciones=ded, devengado=dev,
                 impuesto=impuesto, salario_neto=neto, neto_a_cobrar=neto,
-            ))
+            )
+            db.add(detalle_empleado)
+            await db.flush()
+            for solicitud in c.solicitudes:
+                db.add(RrhhNominaVacacionesSolicitud(
+                    id_nomina_vacaciones_empleado=detalle_empleado.id,
+                    solicitud_id=solicitud.solicitud_id,
+                    dias_laborables=solicitud.dias_laborables,
+                    estado="asignada",
+                ))
         await db.commit()
         return await self.get(db, nomina_id)
 
@@ -404,6 +513,16 @@ class RrhhNominaVacacionesService:
         if not fila:
             raise HTTPException(404, "El empleado no pertenece a esta nómina de vacaciones")
         dias = _dias(datos.dias_consumidos)
+        asociaciones = (await db.exec(select(RrhhNominaVacacionesSolicitud).where(
+            RrhhNominaVacacionesSolicitud.id_nomina_vacaciones_empleado == fila.id,
+            RrhhNominaVacacionesSolicitud.estado != "liberada",
+        ))).all()
+        dias_origen = _dias(sum(a.dias_laborables for a in asociaciones))
+        if dias != dias_origen:
+            raise HTTPException(
+                422,
+                f"Los días consumidos deben coincidir con las solicitudes aprobadas asociadas ({dias_origen}).",
+            )
         if dias > fila.dias_disponibles:
             raise HTTPException(422, "Los días a consumir superan el saldo disponible")
         if fila.dias_disponibles == 0 and dias > 0:
@@ -488,6 +607,42 @@ class RrhhNominaVacacionesService:
         ).order_by(RrhhNominaVacacionesEmpleado.id_empleado))).all()
         if not filas:
             raise HTTPException(400, "Selecciona al menos un empleado antes de confirmar")
+        # La solicitud aprobada es la fuente auditable del consumo. Se bloquean
+        # sus filas y se valida que sigan aprobadas y pertenezcan al empleado.
+        detalle_ids = {f.id for f in filas}
+        asociaciones = (await db.exec(
+            select(RrhhNominaVacacionesSolicitud)
+            .where(
+                RrhhNominaVacacionesSolicitud.id_nomina_vacaciones_empleado.in_(detalle_ids),
+                RrhhNominaVacacionesSolicitud.estado == "asignada",
+            )
+            .with_for_update()
+        )).all()
+        if not asociaciones:
+            raise HTTPException(409, "Asocia solicitudes de vacaciones aprobadas antes de confirmar")
+        solicitudes_map = {x.id: x for x in (await db.exec(
+            select(RrhhSolicitud)
+            .where(RrhhSolicitud.id.in_({a.solicitud_id for a in asociaciones}))
+            .with_for_update()
+        )).all()}
+        detalle_por_id = {f.id: f for f in filas}
+        dias_por_detalle = {}
+        for asociacion in asociaciones:
+            solicitud = solicitudes_map.get(asociacion.solicitud_id)
+            detalle = detalle_por_id.get(asociacion.id_nomina_vacaciones_empleado)
+            if (
+                solicitud is None or detalle is None
+                or solicitud.estado != "aprobada"
+                or solicitud.tipo != "vacaciones"
+                or solicitud.empleado_id != detalle.id_empleado
+            ):
+                raise HTTPException(409, "Una solicitud asociada ya no está aprobada o no corresponde al empleado")
+            dias_por_detalle[detalle.id] = (
+                dias_por_detalle.get(detalle.id, 0) + asociacion.dias_laborables
+            )
+        for detalle in filas:
+            if _dias(dias_por_detalle.get(detalle.id, 0)) != _dias(detalle.dias_consumidos):
+                raise HTTPException(409, f"Los días consumidos del empleado {detalle.id_empleado} no coinciden con sus solicitudes")
         # Bloquea los registros fuente; dos nóminas concurrentes no podrán
         # consumir el mismo saldo sin que la segunda vuelva a validar.
         balances = await self._balances(db, {f.id_empleado for f in filas}, bloquear=True)
@@ -498,6 +653,9 @@ class RrhhNominaVacacionesService:
                     409,
                     f"El saldo de vacaciones de {fila.id_empleado} cambió. Actualiza la selección antes de confirmar.",
                 )
+        for asociacion in asociaciones:
+            asociacion.estado = "consumida"
+            db.add(asociacion)
         cabecera.estado = "nomina"
         cabecera.updated_at = datetime.now()
         db.add(cabecera)
