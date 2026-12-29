@@ -259,6 +259,7 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
         <PageHeader
           title={<span className="inline-flex items-center gap-2"><Settings className="h-5 w-5 text-brand-600" />{embebido ? config.nombre : 'Catálogos'}</span>}
           subtitle={embebido ? config.descripcion : 'Catálogos generales del módulo de Recursos Humanos.'}
+          actions={!config.custom ? <CreateButton label="Nuevo" onClick={handleNuevo} size="sm" /> : undefined}
         />
       )}
 
@@ -307,7 +308,6 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
               <option value="inactivo">Inactivos</option>
             </select>
           )}
-          <CreateButton label="Nuevo" onClick={handleNuevo} size="sm" className="ml-auto" />
         </div>
       )}
 
