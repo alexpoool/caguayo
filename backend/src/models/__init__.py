@@ -61,6 +61,7 @@ from .rrhh_catalogos import (
 from .rrhh_empleado import RrhhEmpleado, RrhhDepartamento, RrhhPuesto
 from .rrhh_deducciones import RrhhDeduccion, RrhhBonificacion
 from .rrhh_asistencia import RrhhAsistencia
+from .rrhh_ausencias import RrhhTipoAusencia, RrhhAusencia, RrhhAusenciaEmpleado, RrhhAusenciaNominaEmpleado
 from .rrhh_evaluacion import RrhhEvaluacion, RrhhObjetivo, RrhhEvaluacionObjetivo
 from .rrhh_solicitud import RrhhSolicitud
 from .rrhh_nomina import (
@@ -198,6 +199,10 @@ __all__ = [
     "RrhhDeduccion",
     "RrhhBonificacion",
     "RrhhAsistencia",
+    "RrhhTipoAusencia",
+    "RrhhAusencia",
+    "RrhhAusenciaEmpleado",
+    "RrhhAusenciaNominaEmpleado",
     "RrhhEvaluacion",
     "RrhhObjetivo",
     "RrhhEvaluacionObjetivo",
