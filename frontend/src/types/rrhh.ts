@@ -1205,7 +1205,7 @@ export interface RrhhNominaVacacionesSolicitud {
   fecha_fin: string;
   motivo: string | null;
   dias_laborables: number;
-  estado: 'disponible' | 'asignada' | 'consumida' | 'liberada';
+  estado: 'disponible' | 'asignada' | 'reservada' | 'consumida' | 'liberada';
 }
 export interface RrhhNominaVacacionesEmpleado {
   id: number; empleado_id: number; empleado_codigo: string | null;
