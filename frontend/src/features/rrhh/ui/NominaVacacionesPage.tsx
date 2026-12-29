@@ -34,13 +34,16 @@ const dateLabel = (v: string | null | undefined) => {
   const [year, month, day] = v.split('-');
   return year && month && day ? `${day}/${month}/${year}` : v;
 };
-const estadoSolicitudLabel = (estado: string) => ({
-  disponible: 'Disponible',
-  asignada: 'En pre-nómina',
-  reservada: 'Reservada hasta el fin de las vacaciones',
-  consumida: 'Consumida',
-  liberada: 'Liberada',
-}[estado] ?? estado);
+const estadoSolicitudLabel = (estado: string) => {
+  const labels: Record<string, string> = {
+    disponible: 'Disponible',
+    asignada: 'En pre-nómina',
+    reservada: 'Reservada hasta el fin de las vacaciones',
+    consumida: 'Consumida',
+    liberada: 'Liberada',
+  };
+  return labels[estado] ?? estado;
+};
 const STATUS: Record<string, { label: string; className: string }> = {
   pre_nomina: { label: 'Pre-nómina', className: 'bg-amber-100 text-amber-700' },
   nomina: { label: 'Confirmada', className: 'bg-green-100 text-green-700' },
