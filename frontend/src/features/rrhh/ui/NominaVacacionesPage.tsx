@@ -381,7 +381,7 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
               </div>
               <div className="overflow-x-auto">
                 <div className="md:min-w-[1420px]">
-                  <div className={`hidden gap-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid ${editable ? "md:grid-cols-[32px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
+                  <div className={`hidden gap-x-1 gap-y-3 border-b bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 md:grid ${editable ? "md:grid-cols-[24px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
                     {editable && <span>Incluir</span>}<span>Empleado</span><span className="text-right">Días disp.</span><span className="text-right">Días a consumir</span><span className="text-right">Salario disp.</span><span className="text-right">A cobrar</span><span className="text-right">Bon</span><span className="text-right">P.A.T.</span><span className="text-right">Impuesto</span><span className="text-right">Deducciones</span><span className="text-right">Neto</span>{editable && <span className="text-right">Opciones</span>}
                   </div>
                   {grupo.filas.map(f => <VacationEmployeeRow key={f.empleado_id} fila={f} editable={!!editable} seleccionada={seleccion.has(f.empleado_id)} onToggle={() => alternar(f.empleado_id)} onEdit={() => setEditar(f as RrhhNominaVacacionesCandidato)} />)}
@@ -405,7 +405,7 @@ function VacationEmployeeRow({ fila, editable, seleccionada, onToggle, onEdit }:
   editable: boolean; seleccionada: boolean; onToggle: () => void; onEdit: () => void;
 }) {
   return <>
-    <div className={`hidden min-w-[1420px] items-center gap-3 border-t px-4 py-3 text-sm md:grid ${editable ? "md:grid-cols-[32px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
+    <div className={`hidden min-w-[1420px] items-center gap-x-1 gap-y-3 border-t px-4 py-3 text-sm md:grid ${editable ? "md:grid-cols-[24px_minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px_76px]" : "md:grid-cols-[minmax(190px,1.5fr)_88px_105px_112px_112px_90px_90px_90px_90px_105px]"}`}>
       {editable && <div><input type="checkbox" checked={seleccionada} onChange={onToggle} aria-label={`Incluir a ${fila.empleado_nombre ?? 'empleado'}`} /></div>}
       <div className="min-w-0"><div className="truncate font-medium text-gray-900">{fila.empleado_nombre}</div><div className="truncate text-xs text-gray-500">{fila.puesto_nombre ?? fila.departamento_nombre ?? '—'}</div></div>
       <span className="text-right tabular-nums">{number(fila.dias_disponibles)}</span>
