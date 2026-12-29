@@ -34,6 +34,13 @@ const dateLabel = (v: string | null | undefined) => {
   const [year, month, day] = v.split('-');
   return year && month && day ? `${day}/${month}/${year}` : v;
 };
+const estadoSolicitudLabel = (estado: string) => ({
+  disponible: 'Disponible',
+  asignada: 'En pre-nómina',
+  reservada: 'Reservada hasta el fin de las vacaciones',
+  consumida: 'Consumida',
+  liberada: 'Liberada',
+}[estado] ?? estado);
 const STATUS: Record<string, { label: string; className: string }> = {
   pre_nomina: { label: 'Pre-nómina', className: 'bg-amber-100 text-amber-700' },
   nomina: { label: 'Confirmada', className: 'bg-green-100 text-green-700' },
@@ -458,7 +465,7 @@ function EditarVacaciones({ casosUso, nominaId, fila, pending, onClose, onSave }
       <div className="rounded-lg bg-gray-50 p-3 text-sm"><div className="flex justify-between"><span className="text-gray-500">Días acumulados</span><strong>{number(fila.dias_disponibles)}</strong></div><div className="mt-1 flex justify-between"><span className="text-gray-500">Salario acumulado</span><strong>{money(fila.salario_disponible)}</strong></div><p className="mt-2 text-xs text-gray-500">El salario a cobrar se calcula proporcionalmente a los días consumidos.</p></div>
       <div className="rounded-lg border border-brand-100 bg-brand-50/50 p-3">
         <h3 className="text-sm font-semibold text-gray-800">Solicitudes de vacaciones asociadas</h3>
-        {fila.solicitudes?.length ? <ul className="mt-2 space-y-1 text-xs text-gray-600">{fila.solicitudes.map(s => <li key={s.solicitud_id}>Solicitud #{s.solicitud_id}: {dateLabel(s.fecha_inicio)} al {dateLabel(s.fecha_fin)} · {s.dias_laborables} jornadas laborables · {s.estado}</li>)}</ul> : <p className="mt-2 text-xs text-amber-700">No hay solicitudes asociadas. Guarda la selección para vincular las solicitudes aprobadas disponibles.</p>}
+        {fila.solicitudes?.length ? <ul className="mt-2 space-y-1 text-xs text-gray-600">{fila.solicitudes.map(s => <li key={s.solicitud_id}>Solicitud #{s.solicitud_id}: {dateLabel(s.fecha_inicio)} al {dateLabel(s.fecha_fin)} · {s.dias_laborables} jornadas laborables · {estadoSolicitudLabel(s.estado)}</li>)}</ul> : <p className="mt-2 text-xs text-amber-700">No hay solicitudes asociadas. Guarda la selección para vincular las solicitudes aprobadas disponibles.</p>}
         <p className="mt-2 text-xs text-gray-500">Los días no se editan manualmente: se obtienen de las solicitudes aprobadas, contando lunes a sábado y excluyendo domingos.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
