@@ -369,7 +369,7 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold text-gray-800">{editable ? 'Empleados candidatos' : 'Detalle por empleado'}</h2><p className="text-xs text-gray-500">{editable ? 'Selecciona los empleados que recibirán esta liquidación y define sus días a consumir desde Opciones.' : 'Los días y el salario consumidos quedan bloqueados tras confirmar.'}</p></div><span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">{editable ? seleccion.size : filas.length} seleccionado{(editable ? seleccion.size : filas.length) === 1 ? '' : 's'}</span></div>
       </CardHeader>
       <CardContent>
-        {editable && candidatos.isLoading ? <LoadingRows /> : editable && candidatos.isError ? <ErrorState message="No se pudieron cargar los empleados candidatos" onRetry={() => candidatos.refetch()} /> : (editable ? (candidatos.data ?? []).length === 0 : filas.length === 0) ? <EmptyState message="No hay empleados con saldos de vacaciones disponibles." /> : <div className="space-y-4">
+        {editable && candidatos.isLoading ? <LoadingRows /> : editable && candidatos.isError ? <ErrorState message="No se pudieron cargar los empleados candidatos" onRetry={() => candidatos.refetch()} /> : (editable ? (candidatos.data ?? []).length === 0 : filas.length === 0) ? <EmptyState message="No hay solicitudes de vacaciones aprobadas disponibles para empleados con saldo." /> : <div className="space-y-4">
           {grupos.map(grupo => {
             const ids = grupo.filas.map(f => f.empleado_id);
             const todos = ids.length > 0 && ids.every(x => seleccion.has(x));
