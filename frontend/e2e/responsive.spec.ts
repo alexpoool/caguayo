@@ -179,6 +179,7 @@ const rutas = [
   '/rrhh/catalogos',
   '/rrhh/empleados',
   '/rrhh/asistencia',
+  '/rrhh/ausencias',
   '/rrhh/movimientos',
   '/rrhh/nomina',
   '/rrhh/pagos-resultado',
