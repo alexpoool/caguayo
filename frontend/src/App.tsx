@@ -82,6 +82,7 @@ import {
   cargarProyectosTareasEtapa,
   cargarReportes,
   cargarRrhhAsistencia,
+  cargarRrhhAusencias,
   cargarRrhhAuditoria,
   cargarRrhhCatalogos,
   cargarRrhhDepartamentos,
@@ -187,6 +188,7 @@ const CapacitacionPage = lazy(() => cargarRrhhCapacitacion().then(m => ({ defaul
 const EmpleadosPage = lazy(() => cargarRrhhEmpleados().then(m => ({ default: m.EmpleadosPageContainer })));
 const ContratosRrhhPage = lazy(() => cargarRrhhContratos().then(m => ({ default: m.ContratosPageContainer })));
 const AsistenciaPage = lazy(() => cargarRrhhAsistencia().then(m => ({ default: m.AsistenciaPageContainer })));
+const AusenciasPage = lazy(() => cargarRrhhAusencias().then(m => ({ default: m.AusenciasPageContainer })));
 const RrhhMovimientosPage = lazy(() => cargarRrhhMovimientos().then(m => ({ default: m.MovimientosPageContainer })));
 const NominaPage = lazy(() => cargarRrhhNomina().then(m => ({ default: m.NominaPageContainer })));
 const NominaDetallePage = lazy(() => cargarRrhhNominaDetalle().then(m => ({ default: m.NominaDetallePageContainer })));
@@ -1891,6 +1893,14 @@ function App() {
                   element={
                     <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/asistencia">
                       <AsistenciaPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/rrhh/ausencias"
+                  element={
+                    <ProtectedRoute moduloActivo={moduloActivo} currentPath="/rrhh/ausencias">
+                      <AusenciasPage />
                     </ProtectedRoute>
                   }
                 />
