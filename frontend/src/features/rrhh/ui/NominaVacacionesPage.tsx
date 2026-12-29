@@ -51,6 +51,7 @@ const STATUS: Record<string, { label: string; className: string }> = {
 };
 const EMPTY_CANDIDATES: RrhhNominaVacacionesCandidato[] = [];
 const EMPTY_EMPLOYEES: RrhhNominaVacacionesDetalle['empleados'] = [];
+type FilaNominaVacaciones = RrhhNominaVacacionesCandidato | RrhhNominaVacacionesDetalle['empleados'][number];
 const FORM_EMPTY = {
   descripcion: '',
   fecha: new Date().toISOString().slice(0, 10),
@@ -339,7 +340,7 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
     ded: a.ded + Number(f.deducciones), net: a.net + Number(f.neto_a_cobrar),
   }), { dev: 0, imp: 0, ded: 0, net: 0 }), [filasSeleccionadas]);
   const grupos = useMemo(() => {
-    const map = new Map<string, { nombre: string; filas: typeof filas }>();
+    const map = new Map<string, { nombre: string; filas: FilaNominaVacaciones[] }>();
     for (const f of filas) {
       const key = f.departamento_id == null ? 'sin-departamento' : String(f.departamento_id);
       const current = map.get(key) ?? { nombre: f.departamento_nombre || 'Sin departamento', filas: [] };
