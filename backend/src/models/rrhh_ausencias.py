@@ -24,7 +24,7 @@ class RrhhTipoAusencia(SQLModel, table=True):
 class RrhhAusencia(SQLModel, table=True):
     """Catálogo de motivos de ausencia y porcentaje de descuento predeterminado."""
     __tablename__ = "rrhh_ausencias"
-    __table_args__ = (CheckConstraint("porciento_a_descontar_default BETWEEN 0 AND 100", name="chk_rrhh_ausencias_porcentaje"),)
+    __table_args__ = (\n        CheckConstraint("porciento_a_descontar_default BETWEEN 0 AND 100", name="chk_rrhh_ausencias_porcentaje"),\n        UniqueConstraint("id_tipo_ausencia", "nombre", name="uq_rrhh_ausencia_tipo_nombre"),\n    )
     id: Optional[int] = Field(default=None, primary_key=True)
     id_tipo_ausencia: int = Field(sa_column=Column(Integer, ForeignKey("rrhh_tipo_ausencia.id", ondelete="RESTRICT"), nullable=False, index=True))
     nombre: str = Field(max_length=120, index=True)
