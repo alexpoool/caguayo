@@ -970,6 +970,10 @@ function App() {
                     disabled={!hasFuncionalidad('rrhh_asistencia')}>
                     <Clock className="w-6 h-6" />Asistencia
                   </SidebarLink>
+                  <SidebarLink slim={slimSidebar} to="/rrhh/ausencias" onClick={handleLinkClick}
+                    disabled={!hasFuncionalidad('rrhh_asistencia')}>
+                    <CalendarDays className="w-6 h-6" />Ausencias
+                  </SidebarLink>
                   <SidebarLink slim={slimSidebar} to="/rrhh/departamentos" onClick={handleLinkClick}
                     disabled={!hasFuncionalidad('rrhh_departamentos')}>
                     <Building className="w-6 h-6" />Departamentos
