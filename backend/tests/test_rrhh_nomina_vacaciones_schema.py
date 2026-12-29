@@ -78,3 +78,4 @@ def test_vacation_payroll_request_link_has_single_active_assignment():
     checks = {constraint.name for constraint in table.constraints if constraint.__class__.__name__ == "CheckConstraint"}
     assert "chk_nom_vac_sol_dias" in checks
     assert "chk_nom_vac_sol_estado" in checks
+    assert "reservada" in checks["chk_nom_vac_sol_estado"]
