@@ -661,6 +661,8 @@ class RrhhNominaVacacionesService:
                 dias_por_detalle.get(detalle.id, 0) + asociacion.dias_laborables
             )
         for detalle in filas:
+            if detalle.id not in dias_por_detalle:
+                raise HTTPException(409, f"El empleado {detalle.id_empleado} no tiene una solicitud aprobada asociada")
             if _dias(dias_por_detalle.get(detalle.id, 0)) != _dias(detalle.dias_consumidos):
                 raise HTTPException(409, f"Los días consumidos del empleado {detalle.id_empleado} no coinciden con sus solicitudes")
         # Bloquea los registros fuente; dos nóminas concurrentes no podrán
