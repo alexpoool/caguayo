@@ -468,9 +468,17 @@ class RrhhNominaVacacionesService:
                 await db.delete(condicion)
             await db.delete(por_id[empleado_id])
         for empleado_id in datos.empleado_ids:
-            if empleado_id in por_id:
-                continue
             c = candidatos[empleado_id]
+            detalle_empleado = por_id.get(empleado_id)
+            if detalle_empleado is not None:
+                asociaciones_existentes = (await db.exec(
+                    select(RrhhNominaVacacionesSolicitud).where(
+                        RrhhNominaVacacionesSolicitud.id_nomina_vacaciones_empleado == detalle_empleado.id,
+                        RrhhNominaVacacionesSolicitud.estado != "liberada",
+                    )
+                )).all()
+                if asociaciones_existentes:
+                    continue
             if not c.solicitudes:
                 raise HTTPException(422, f"El empleado {empleado_id} no tiene solicitudes de vacaciones aprobadas y disponibles")
             dias_solicitados = _dias(sum(x.dias_laborables for x in c.solicitudes))
@@ -479,18 +487,26 @@ class RrhhNominaVacacionesService:
             if dias_solicitados > dias_disponibles or dias_disponibles <= 0:
                 raise HTTPException(409, f"Las solicitudes del empleado {empleado_id} exceden su saldo de días")
             salario = _dinero(salario_disponible * dias_solicitados / dias_disponibles)
-            bon = _dinero(c.bonificaciones)
-            ded = _dinero(c.deducciones)
-            dev = _dinero(salario + bon)
+            bon = _dinero(detalle_empleado.bonificaciones if detalle_empleado else c.bonificaciones)
+            ded = _dinero(detalle_empleado.deducciones if detalle_empleado else c.deducciones)
+            pat = _dinero(detalle_empleado.pat if detalle_empleado else c.pat)
+            dev = _dinero(salario + bon + pat)
             impuesto = _dinero(impuesto_sobre_promedio(dev, cabecera.porcentaje_impuesto))
             neto = neto_a_cobrar(dev, impuesto, ded)
-            detalle_empleado = RrhhNominaVacacionesEmpleado(
-                id_nomina_vacaciones=nomina_id, id_empleado=empleado_id,
-                dias_disponibles=dias_disponibles, salario_disponible=salario_disponible,
-                dias_consumidos=dias_solicitados, salario_consumido=salario,
-                bonificaciones=bon, deducciones=ded, devengado=dev,
-                impuesto=impuesto, salario_neto=neto, neto_a_cobrar=neto,
-            )
+            if detalle_empleado is None:
+                detalle_empleado = RrhhNominaVacacionesEmpleado(
+                    id_nomina_vacaciones=nomina_id, id_empleado=empleado_id,
+                    bonificaciones=bon, deducciones=ded, pat=pat,
+                )
+            detalle_empleado.dias_disponibles = dias_disponibles
+            detalle_empleado.salario_disponible = salario_disponible
+            detalle_empleado.dias_consumidos = dias_solicitados
+            detalle_empleado.salario_consumido = salario
+            detalle_empleado.devengado = dev
+            detalle_empleado.impuesto = impuesto
+            detalle_empleado.salario_neto = neto
+            detalle_empleado.neto_a_cobrar = neto
+            detalle_empleado.updated_at = datetime.now()
             db.add(detalle_empleado)
             await db.flush()
             for solicitud in c.solicitudes:
