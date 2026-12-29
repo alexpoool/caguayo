@@ -470,6 +470,7 @@ class RrhhNominaVacacionesService:
         for empleado_id in datos.empleado_ids:
             c = candidatos[empleado_id]
             detalle_empleado = por_id.get(empleado_id)
+            ids_asociados = set()
             if detalle_empleado is not None:
                 asociaciones_existentes = (await db.exec(
                     select(RrhhNominaVacacionesSolicitud).where(
@@ -477,7 +478,8 @@ class RrhhNominaVacacionesService:
                         RrhhNominaVacacionesSolicitud.estado != "liberada",
                     )
                 )).all()
-                if asociaciones_existentes:
+                ids_asociados = {a.solicitud_id for a in asociaciones_existentes}
+                if not any(x.solicitud_id not in ids_asociados for x in c.solicitudes):
                     continue
             if not c.solicitudes:
                 raise HTTPException(422, f"El empleado {empleado_id} no tiene solicitudes de vacaciones aprobadas y disponibles")
@@ -510,6 +512,8 @@ class RrhhNominaVacacionesService:
             db.add(detalle_empleado)
             await db.flush()
             for solicitud in c.solicitudes:
+                if solicitud.solicitud_id in ids_asociados:
+                    continue
                 db.add(RrhhNominaVacacionesSolicitud(
                     id_nomina_vacaciones_empleado=detalle_empleado.id,
                     solicitud_id=solicitud.solicitud_id,
