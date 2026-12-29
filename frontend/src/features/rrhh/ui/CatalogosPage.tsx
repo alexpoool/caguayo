@@ -265,7 +265,7 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
       {/* Pestañas por catálogo (solo en el módulo RRHH) */}
       {!embebido && (
         <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-2">
-          {RRHH_CATALOGOS.map((cat) => (
+          {RRHH_CATALOGOS.filter((cat) => !cat.soloConfiguracion).map((cat) => (
             <button
               key={cat.id}
               type="button"
