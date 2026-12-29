@@ -263,6 +263,27 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
         />
       )}
 
+      {/* Catálogos de ausencias disponibles desde Administración. */}
+      {embebido && (
+        <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-2">
+          {RRHH_CATALOGOS.filter((cat) => cat.soloConfiguracion).map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => cambiarTab(cat.id)}
+              aria-current={cat.id === tabId ? 'page' : undefined}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                cat.id === tabId
+                  ? 'bg-brand-600 text-white'
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              {cat.nombre}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Pestañas por catálogo (solo en el módulo RRHH) */}
       {!embebido && (
         <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-2">
