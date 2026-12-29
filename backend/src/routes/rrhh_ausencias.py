@@ -53,9 +53,15 @@ async def _evento_read(db: AsyncSession, item: RrhhAusenciaEmpleado) -> RrhhAuse
     ausencia = await db.get(RrhhAusencia, item.id_ausencia)
     tipo = await db.get(RrhhTipoAusencia, ausencia.id_tipo_ausencia) if ausencia else None
     nombre = f"{empleado.nombre} {empleado.apellido}" if empleado else "Empleado"
+    departamento = (
+        await db.get(RrhhDepartamento, empleado.departamento_id)
+        if empleado and empleado.departamento_id
+        else None
+    )
     return RrhhAusenciaEmpleadoRead(
         id=item.id, id_empleado=item.id_empleado, empleado_nombre=nombre,
-        departamento_nombre=None, id_ausencia=item.id_ausencia,
+        departamento_nombre=departamento.nombre if departamento else None,
+        id_ausencia=item.id_ausencia,
         ausencia_nombre=ausencia.nombre if ausencia else "Ausencia",
         tipo_ausencia_nombre=tipo.nombre if tipo else "Tipo",
         fecha_inicio=item.fecha_inicio, fecha_fin=item.fecha_fin,
