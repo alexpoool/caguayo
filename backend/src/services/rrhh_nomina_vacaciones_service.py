@@ -54,6 +54,41 @@ class RrhhNominaVacacionesService:
         if fila.estado != "pre_nomina":
             raise HTTPException(409, "La nómina de vacaciones está confirmada y es de solo lectura")
 
+    async def _reconciliar_consumos(self, db: AsyncSession) -> None:
+        """Convierte reservas en consumos cuando termina el período disfrutado."""
+        asociaciones = (await db.exec(
+            select(RrhhNominaVacacionesSolicitud)
+            .join(
+                RrhhSolicitud,
+                RrhhSolicitud.id == RrhhNominaVacacionesSolicitud.solicitud_id,
+            )
+            .join(
+                RrhhNominaVacacionesEmpleado,
+                RrhhNominaVacacionesEmpleado.id
+                == RrhhNominaVacacionesSolicitud.id_nomina_vacaciones_empleado,
+            )
+            .join(
+                RrhhNominaVacaciones,
+                RrhhNominaVacaciones.id
+                == RrhhNominaVacacionesEmpleado.id_nomina_vacaciones,
+            )
+            .where(
+                RrhhNominaVacacionesSolicitud.estado == "reservada",
+                RrhhNominaVacaciones.estado == "nomina",
+                RrhhSolicitud.fecha_fin <= date.today(),
+            )
+            .with_for_update()
+        )).all()
+        if not asociaciones:
+            return
+        for asociacion in asociaciones:
+            solicitud = solicitudes_map[asociacion.solicitud_id]
+            asociacion.estado = (
+                "consumida" if solicitud.fecha_fin <= date.today() else "reservada"
+            )
+            db.add(asociacion)
+        await db.commit()
+
     async def _validar_catalogos(self, db, moneda_id, metodo_id):
         if moneda_id is not None and not await db.get(Moneda, moneda_id):
             raise HTTPException(404, "La moneda no existe")
@@ -162,6 +197,7 @@ class RrhhNominaVacacionesService:
         return salida
 
     async def listar(self, db, estado=None, buscar=None):
+        await self._reconciliar_consumos(db)
         query = select(RrhhNominaVacaciones)
         if estado:
             query = query.where(RrhhNominaVacaciones.estado == estado)
@@ -257,6 +293,7 @@ class RrhhNominaVacacionesService:
         return await rrhh_nomina_service._empleados_activos(db, fecha)
 
     async def candidatos(self, db, nomina_id):
+        await self._reconciliar_consumos(db)
         cabecera = await self._cabecera(db, nomina_id)
         empleados = await self._empleados(db, cabecera.fecha)
         ids = {e.id for e in empleados}
@@ -377,6 +414,7 @@ class RrhhNominaVacacionesService:
         return salida
 
     async def get(self, db, nomina_id):
+        await self._reconciliar_consumos(db)
         cabecera = await self._cabecera(db, nomina_id)
         resumen = (await self._resumen(db, [cabecera]))[0]
         filas = (await db.exec(select(RrhhNominaVacacionesEmpleado).where(
@@ -620,6 +658,7 @@ class RrhhNominaVacacionesService:
         ]
 
     async def confirmar(self, db, nomina_id):
+        await self._reconciliar_consumos(db)
         cabecera = await self._cabecera(db, nomina_id)
         self._editable(cabecera)
         filas = (await db.exec(select(RrhhNominaVacacionesEmpleado).where(
@@ -685,6 +724,7 @@ class RrhhNominaVacacionesService:
         return await self.get(db, nomina_id)
 
     async def guardar_pagos(self, db, nomina_id, datos: RrhhNominaVacacionesPagosEntrada):
+        await self._reconciliar_consumos(db)
         cabecera = await self._cabecera(db, nomina_id)
         if cabecera.estado != "nomina":
             raise HTTPException(409, "Confirma la nómina antes de registrar pagos")
