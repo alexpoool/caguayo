@@ -17,7 +17,7 @@ from src.dto.rrhh_ausencias_dto import (
 from src.models.rrhh_ausencias import (
     RrhhTipoAusencia, RrhhAusencia, RrhhAusenciaEmpleado,
 )
-from src.models.rrhh_empleado import RrhhEmpleado
+from src.models.rrhh_empleado import RrhhEmpleado, RrhhDepartamento
 
 from src.utils.auth import require_funcionalidad, verify_auth
 
