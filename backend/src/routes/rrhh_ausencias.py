@@ -1,6 +1,5 @@
 """API de catálogos y gestión de ausencias de RRHH."""
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
