@@ -1248,6 +1248,14 @@ export interface RrhhNominaVacacionesListado {
   total_deducciones: number | string; total_neto: number | string;
   total_pagado: number | string; cantidad_pagos: number;
 }
+export interface RrhhNominaVacacionesSolicitud {
+  solicitud_id: number;
+  fecha_inicio: string;
+  fecha_fin: string;
+  motivo: string | null;
+  dias_laborables: number;
+  estado: 'disponible' | 'asignada' | 'reservada' | 'consumida' | 'liberada';
+}
 export interface RrhhNominaVacacionesEmpleado {
   id: number; empleado_id: number; empleado_codigo: string | null;
   empleado_nombre: string | null; puesto_nombre: string | null;
@@ -1258,6 +1266,7 @@ export interface RrhhNominaVacacionesEmpleado {
   devengado: number | string; impuesto: number | string; neto_a_cobrar: number | string;
   fecha_pago: string | null; monto: number | string | null;
   metodo_id: number | null; metodo_nombre: string | null; referencia: string | null;
+  solicitudes: RrhhNominaVacacionesSolicitud[];
 }
 export type RrhhNominaVacacionesCandidato = Omit<RrhhNominaVacacionesEmpleado, 'id'> & { id: number | null; seleccionado: boolean };
 export interface RrhhNominaVacacionesDetalle extends RrhhNominaVacacionesListado { empleados: RrhhNominaVacacionesEmpleado[]; }

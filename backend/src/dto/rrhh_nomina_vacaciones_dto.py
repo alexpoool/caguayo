@@ -67,6 +67,15 @@ class RrhhNominaVacacionesPagosEntrada(SQLModel):
     pagos: list[RrhhNominaVacacionesPagoItem] = Field(default_factory=list)
 
 
+class RrhhNominaVacacionesSolicitudRead(SQLModel):
+    solicitud_id: int
+    fecha_inicio: date
+    fecha_fin: date
+    motivo: Optional[str] = None
+    dias_laborables: int
+    estado: str
+
+
 class RrhhNominaVacacionesEmpleadoRead(SQLModel):
     id: int
     empleado_id: int
@@ -90,6 +99,7 @@ class RrhhNominaVacacionesEmpleadoRead(SQLModel):
     metodo_id: Optional[int] = None
     metodo_nombre: Optional[str] = None
     referencia: Optional[str] = None
+    solicitudes: list[RrhhNominaVacacionesSolicitudRead] = Field(default_factory=list)
 
 
 class RrhhNominaVacacionesCandidato(RrhhNominaVacacionesEmpleadoRead):

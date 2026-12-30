@@ -21,7 +21,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Column, ForeignKey, CheckConstraint, Integer, Numeric, UniqueConstraint, text
+from sqlalchemy import Column, ForeignKey, CheckConstraint, Index, Integer, Numeric, UniqueConstraint, text
 from sqlmodel import Field, SQLModel
 
 
@@ -328,6 +328,45 @@ class RrhhNominaVacacionesEmpleado(SQLModel, table=True):
         sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")},
     )
     updated_at: datetime = Field(
+        default_factory=_now,
+        sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")},
+    )
+
+
+class RrhhNominaVacacionesSolicitud(SQLModel, table=True):
+    """Solicitud aprobada que justifica el consumo de vacaciones de un empleado."""
+
+    __tablename__ = "nomina_vacaciones_solicitudes"
+    __table_args__ = (
+        UniqueConstraint(
+            "id_nomina_vacaciones_empleado", "solicitud_id",
+            name="uq_nom_vac_detalle_solicitud",
+        ),
+        CheckConstraint("dias_laborables > 0", name="chk_nom_vac_sol_dias"),
+        CheckConstraint(
+            "estado IN ('asignada','reservada','consumida','liberada')",
+            name="chk_nom_vac_sol_estado",
+        ),
+        Index(
+            "uq_nom_vac_solicitud_activa", "solicitud_id", unique=True,
+            postgresql_where=text("estado <> 'liberada'"),
+            sqlite_where=text("estado <> 'liberada'"),
+        ),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    id_nomina_vacaciones_empleado: int = Field(sa_column=Column(
+        Integer,
+        ForeignKey("nomina_vacaciones_empleados.id", ondelete="CASCADE"),
+        nullable=False,
+    ))
+    solicitud_id: int = Field(sa_column=Column(
+        Integer, ForeignKey("solicitudes.id", ondelete="RESTRICT"),
+        nullable=False,
+    ))
+    dias_laborables: int = Field(ge=1)
+    estado: str = Field(default="asignada", max_length=20)
+    created_at: datetime = Field(
         default_factory=_now,
         sa_column_kwargs={"server_default": text("CURRENT_TIMESTAMP")},
     )

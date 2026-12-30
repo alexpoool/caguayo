@@ -13,6 +13,7 @@ from src.services.rrhh_nomina_vacaciones_service import (
 def test_nomina_vacaciones_tables_are_registered():
     assert "nomina_vacaciones" in SQLModel.metadata.tables
     assert "nomina_vacaciones_empleados" in SQLModel.metadata.tables
+    assert "nomina_vacaciones_solicitudes" in SQLModel.metadata.tables
 
 
 def test_nomina_vacaciones_detail_has_balance_and_consumption_columns():
@@ -63,3 +64,18 @@ async def test_balances_consulta_consumos_con_id_empleado(db_session):
     )
     assert saldos[999999999]["dias"] == Decimal("0")
     assert saldos[999999999]["salario"] == Decimal("0.00")
+
+
+
+def test_vacation_payroll_request_link_has_single_active_assignment():
+    table = SQLModel.metadata.tables["nomina_vacaciones_solicitudes"]
+    assert {"id_nomina_vacaciones_empleado", "solicitud_id", "dias_laborables", "estado"} <= set(table.columns.keys())
+    unique = {
+        tuple(column.name for column in index.columns)
+        for index in table.indexes if index.unique
+    }
+    assert ("solicitud_id",) in unique
+    checks = {constraint.name for constraint in table.constraints if constraint.__class__.__name__ == "CheckConstraint"}
+    assert "chk_nom_vac_sol_dias" in checks
+    assert "chk_nom_vac_sol_estado" in checks
+    assert "reservada" in checks["chk_nom_vac_sol_estado"]

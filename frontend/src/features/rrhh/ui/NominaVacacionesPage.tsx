@@ -34,6 +34,16 @@ const dateLabel = (v: string | null | undefined) => {
   const [year, month, day] = v.split('-');
   return year && month && day ? `${day}/${month}/${year}` : v;
 };
+const estadoSolicitudLabel = (estado: string) => {
+  const labels: Record<string, string> = {
+    disponible: 'Disponible',
+    asignada: 'En pre-nómina',
+    reservada: 'Reservada hasta el fin de las vacaciones',
+    consumida: 'Consumida',
+    liberada: 'Liberada',
+  };
+  return labels[estado] ?? estado;
+};
 const STATUS: Record<string, { label: string; className: string }> = {
   pre_nomina: { label: 'Pre-nómina', className: 'bg-amber-100 text-amber-700' },
   nomina: { label: 'Confirmada', className: 'bg-green-100 text-green-700' },
@@ -41,6 +51,7 @@ const STATUS: Record<string, { label: string; className: string }> = {
 };
 const EMPTY_CANDIDATES: RrhhNominaVacacionesCandidato[] = [];
 const EMPTY_EMPLOYEES: RrhhNominaVacacionesDetalle['empleados'] = [];
+type FilaNominaVacaciones = RrhhNominaVacacionesCandidato | RrhhNominaVacacionesDetalle['empleados'][number];
 const FORM_EMPTY = {
   descripcion: '',
   fecha: new Date().toISOString().slice(0, 10),
@@ -329,7 +340,7 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
     ded: a.ded + Number(f.deducciones), net: a.net + Number(f.neto_a_cobrar),
   }), { dev: 0, imp: 0, ded: 0, net: 0 }), [filasSeleccionadas]);
   const grupos = useMemo(() => {
-    const map = new Map<string, { nombre: string; filas: typeof filas }>();
+    const map = new Map<string, { nombre: string; filas: FilaNominaVacaciones[] }>();
     for (const f of filas) {
       const key = f.departamento_id == null ? 'sin-departamento' : String(f.departamento_id);
       const current = map.get(key) ?? { nombre: f.departamento_nombre || 'Sin departamento', filas: [] };
@@ -369,7 +380,7 @@ function DetalleVacaciones({ id, casosUso }: { id: number; casosUso: CasosUsoNom
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold text-gray-800">{editable ? 'Empleados candidatos' : 'Detalle por empleado'}</h2><p className="text-xs text-gray-500">{editable ? 'Selecciona los empleados que recibirán esta liquidación y define sus días a consumir desde Opciones.' : 'Los días y el salario consumidos quedan bloqueados tras confirmar.'}</p></div><span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">{editable ? seleccion.size : filas.length} seleccionado{(editable ? seleccion.size : filas.length) === 1 ? '' : 's'}</span></div>
       </CardHeader>
       <CardContent>
-        {editable && candidatos.isLoading ? <LoadingRows /> : editable && candidatos.isError ? <ErrorState message="No se pudieron cargar los empleados candidatos" onRetry={() => candidatos.refetch()} /> : (editable ? (candidatos.data ?? []).length === 0 : filas.length === 0) ? <EmptyState message="No hay empleados con saldos de vacaciones disponibles." /> : <div className="space-y-4">
+        {editable && candidatos.isLoading ? <LoadingRows /> : editable && candidatos.isError ? <ErrorState message="No se pudieron cargar los empleados candidatos" onRetry={() => candidatos.refetch()} /> : (editable ? (candidatos.data ?? []).length === 0 : filas.length === 0) ? <EmptyState message="No hay solicitudes de vacaciones aprobadas disponibles para empleados con saldo." /> : <div className="space-y-4">
           {grupos.map(grupo => {
             const ids = grupo.filas.map(f => f.empleado_id);
             const todos = ids.length > 0 && ids.every(x => seleccion.has(x));
@@ -407,7 +418,7 @@ function VacationEmployeeRow({ fila, editable, seleccionada, onToggle, onEdit }:
   return <>
     <div className={`hidden min-w-0 items-center gap-x-1 gap-y-3 border-t px-4 py-3 text-sm md:grid ${editable ? "md:grid-cols-[24px_minmax(140px,1fr)_76px_88px_100px_100px_76px_76px_76px_76px_88px_64px]" : "md:grid-cols-[minmax(140px,1fr)_76px_88px_100px_100px_76px_76px_76px_76px_88px]"}`}>
       {editable && <div><input type="checkbox" checked={seleccionada} onChange={onToggle} aria-label={`Incluir a ${fila.empleado_nombre ?? 'empleado'}`} /></div>}
-      <div className="min-w-0"><div className="truncate font-medium text-gray-900">{fila.empleado_nombre}</div><div className="truncate text-xs text-gray-500">{fila.puesto_nombre ?? fila.departamento_nombre ?? '—'}</div></div>
+      <div className="min-w-0"><div className="truncate font-medium text-gray-900">{fila.empleado_nombre}</div><div className="truncate text-xs text-gray-500">{fila.puesto_nombre ?? fila.departamento_nombre ?? '—'}</div>{fila.solicitudes?.length ? <div className="mt-1 space-y-0.5 text-[11px] text-gray-500">{fila.solicitudes.map(s => <div key={s.solicitud_id}>Solicitud #{s.solicitud_id} · {dateLabel(s.fecha_inicio)}–{dateLabel(s.fecha_fin)} · {s.dias_laborables} jornadas</div>)}</div> : <div className="mt-1 text-[11px] text-amber-700">Sin solicitud aprobada vinculada</div>}</div>
       <span className="text-right tabular-nums">{number(fila.dias_disponibles)}</span>
       <span className="text-right tabular-nums">{number(fila.dias_consumidos)}</span>
       <span className="text-right tabular-nums">{money(fila.salario_disponible)}</span>
@@ -420,7 +431,7 @@ function VacationEmployeeRow({ fila, editable, seleccionada, onToggle, onEdit }:
       {editable && <div className="flex justify-end"><IconButton label={seleccionada ? "Opciones del empleado" : "Incluye al empleado para habilitar opciones"} icon={<MoreVertical className="h-4 w-4" />} onClick={onEdit} disabled={!seleccionada} /></div>}
     </div>
     <div className="space-y-2 border-t p-3 md:hidden">
-      <div className="flex items-start gap-2">{editable && <input type="checkbox" checked={seleccionada} onChange={onToggle} aria-label={`Incluir a ${fila.empleado_nombre ?? 'empleado'}`} className="mt-1" />}<div className="min-w-0 flex-1"><div className="font-medium">{fila.empleado_nombre}</div><div className="text-xs text-gray-500">{fila.puesto_nombre ?? fila.departamento_nombre ?? '—'}</div></div>{editable && <IconButton label={seleccionada ? "Opciones del empleado" : "Incluye al empleado para habilitar opciones"} icon={<MoreVertical className="h-4 w-4" />} onClick={onEdit} disabled={!seleccionada} />}</div>
+      <div className="flex items-start gap-2">{editable && <input type="checkbox" checked={seleccionada} onChange={onToggle} aria-label={`Incluir a ${fila.empleado_nombre ?? 'empleado'}`} className="mt-1" />}<div className="min-w-0 flex-1"><div className="font-medium">{fila.empleado_nombre}</div><div className="text-xs text-gray-500">{fila.puesto_nombre ?? fila.departamento_nombre ?? '—'}</div>{fila.solicitudes?.length ? <div className="mt-1 space-y-0.5 text-[11px] text-gray-500">{fila.solicitudes.map(s => <div key={s.solicitud_id}>Solicitud #{s.solicitud_id} · {dateLabel(s.fecha_inicio)}–{dateLabel(s.fecha_fin)} · {s.dias_laborables} jornadas</div>)}</div> : <div className="mt-1 text-[11px] text-amber-700">Sin solicitud aprobada vinculada</div>}</div>{editable && <IconButton label={seleccionada ? "Opciones del empleado" : "Incluye al empleado para habilitar opciones"} icon={<MoreVertical className="h-4 w-4" />} onClick={onEdit} disabled={!seleccionada} />}</div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         <Data label="Días acumulados" value={number(fila.dias_disponibles)} />
         <Data label="Días a consumir" value={number(fila.dias_consumidos)} />
@@ -442,7 +453,7 @@ function EditarVacaciones({ casosUso, nominaId, fila, pending, onClose, onSave }
 }) {
   const catalogo = useQuery({ queryKey: ['rrhh', 'nomina', 'condiciones-extra'], queryFn: () => casosUso.listarCondicionesExtra() });
   const aplicadas = useQuery({ queryKey: ['rrhh', 'nomina-vacaciones', nominaId, 'empleado', fila.empleado_id, 'condiciones-extra'], queryFn: () => casosUso.obtenerCondicionesExtraNominaVacaciones(nominaId, fila.empleado_id) });
-  const [dias, setDias] = useState(String(fila.dias_consumidos));
+  const dias = String(fila.dias_consumidos);
   const [bon, setBon] = useState(String(fila.bonificaciones));
   const [ded, setDed] = useState(String(fila.deducciones));
   const [condiciones, setCondiciones] = useState<{ condicion_extra_id: number; cantidad_horas: string }[]>([]);
@@ -456,8 +467,13 @@ function EditarVacaciones({ casosUso, nominaId, fila, pending, onClose, onSave }
     <div className="w-full max-w-xl max-h-[90dvh] space-y-4 overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
       <div className="border-b pb-3"><h2 className="font-semibold text-gray-900">Opciones de {fila.empleado_nombre}</h2><p className="mt-1 text-sm text-gray-500">Los importes de la nómina se recalculan al guardar los cambios.</p></div>
       <div className="rounded-lg bg-gray-50 p-3 text-sm"><div className="flex justify-between"><span className="text-gray-500">Días acumulados</span><strong>{number(fila.dias_disponibles)}</strong></div><div className="mt-1 flex justify-between"><span className="text-gray-500">Salario acumulado</span><strong>{money(fila.salario_disponible)}</strong></div><p className="mt-2 text-xs text-gray-500">El salario a cobrar se calcula proporcionalmente a los días consumidos.</p></div>
+      <div className="rounded-lg border border-brand-100 bg-brand-50/50 p-3">
+        <h3 className="text-sm font-semibold text-gray-800">Solicitudes de vacaciones asociadas</h3>
+        {fila.solicitudes?.length ? <ul className="mt-2 space-y-1 text-xs text-gray-600">{fila.solicitudes.map(s => <li key={s.solicitud_id}>Solicitud #{s.solicitud_id}: {dateLabel(s.fecha_inicio)} al {dateLabel(s.fecha_fin)} · {s.dias_laborables} jornadas laborables · {estadoSolicitudLabel(s.estado)}</li>)}</ul> : <p className="mt-2 text-xs text-amber-700">No hay solicitudes asociadas. Guarda la selección para vincular las solicitudes aprobadas disponibles.</p>}
+        <p className="mt-2 text-xs text-gray-500">Los días no se editan manualmente: se obtienen de las solicitudes aprobadas, contando lunes a sábado y excluyendo domingos.</p>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Días a consumir"><Input type="number" min="0" max={Number(fila.dias_disponibles)} step="0.0001" value={dias} onChange={e => setDias(e.target.value)} /></Field>
+        <Field label="Días a consumir"><div className="rounded-md border bg-gray-50 px-3 py-2 text-sm font-semibold tabular-nums">{number(dias)}</div></Field>
         <Field label="Salario a cobrar"><div className="rounded-md border bg-gray-50 px-3 py-2 text-sm font-semibold tabular-nums">{money(Number(fila.salario_disponible) * (Number(fila.dias_disponibles) > 0 ? Number(dias) / Number(fila.dias_disponibles) : 0))}</div></Field>
         <Field label="Bonificaciones"><Input type="number" min="0" step="0.01" value={bon} onChange={e => setBon(e.target.value)} /></Field>
         <Field label="Deducciones"><Input type="number" min="0" step="0.01" value={ded} onChange={e => setDed(e.target.value)} /></Field>
