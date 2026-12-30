@@ -69,6 +69,13 @@ _SUBMODULOS = [
         fase=4,
     ),
     RrhhSubmodulo(
+        id="ausencias",
+        nombre="Ausencias",
+        descripcion="Registro y aprobación de ausencias de empleados",
+        funcionalidad="rrhh_asistencia",
+        fase=4,
+    ),
+    RrhhSubmodulo(
         id="deducciones",
         nombre="Deducciones",
         descripcion="Deducciones por empleado y periodo",

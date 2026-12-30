@@ -49,6 +49,8 @@ interface FormState {
   descripcion: string | null;
   es_porcentaje: boolean;
   valor: number;
+  id_tipo_ausencia: number | null;
+  porciento_a_descontar_default: number;
 }
 
 const FORM_INICIAL: FormState = {
@@ -56,6 +58,8 @@ const FORM_INICIAL: FormState = {
   descripcion: '',
   es_porcentaje: false,
   valor: 5,
+  id_tipo_ausencia: null,
+  porciento_a_descontar_default: 100,
 };
 
 /** Escalas admitidas en el catálogo «Calificaciones» (el backend solo
@@ -84,7 +88,7 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
     ? (tabParam as string)
     : RRHH_CATALOGOS.some((c) => c.id === tabInicial)
       ? (tabInicial as string)
-      : RRHH_CATALOGOS[0].id;
+      : (RRHH_CATALOGOS.find((c) => !c.soloConfiguracion)?.id ?? RRHH_CATALOGOS[0].id);
   const config = RRHH_CATALOGOS.find((c) => c.id === tabId) as RrhhCatalogoConfig;
   // Abierto desde Administración: sin pestañas, con el nombre del catálogo.
   const embebido = Boolean(tabInicial);
@@ -102,6 +106,12 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const queryKey = ['rrhh', 'catalogos', tabId, searchTerm, filtroEstado];
+  const tipoAusenciaConfig = RRHH_CATALOGOS.find((c) => c.tipoAusencia)!;
+  const tiposAusenciaQuery = useQuery({
+    queryKey: ['rrhh', 'catalogos', 'tipos-ausencia', 'activos'],
+    queryFn: () => casosUso.listarCatalogo(tipoAusenciaConfig, { limit: 500, activo: true }),
+    enabled: Boolean(config.motivoAusencia),
+  });
 
   const {
     data: items = [],
@@ -156,6 +166,8 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
       descripcion: (registro.descripcion as string | null) ?? '',
       es_porcentaje: (registro.es_porcentaje as boolean) ?? false,
       valor: (registro.valor as number) ?? 5,
+      id_tipo_ausencia: (registro.id_tipo_ausencia as number) ?? null,
+      porciento_a_descontar_default: Number(registro.porciento_a_descontar_default ?? 100),
     });
     setFormErrors({});
     setFormOpen(true);
@@ -173,6 +185,8 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
     else if (form.nombre.trim().length > config.maxNombre) {
       errs.nombre = `Máximo ${config.maxNombre} caracteres`;
     }
+    if (config.motivoAusencia && !form.id_tipo_ausencia) errs.id_tipo_ausencia = 'Selecciona un tipo de ausencia';
+    if (config.motivoAusencia && (form.porciento_a_descontar_default < 0 || form.porciento_a_descontar_default > 100)) errs.porciento_a_descontar_default = 'El porcentaje debe estar entre 0 y 100';
     if (config.tieneValor && !ESCALAS.includes(form.valor)) {
       errs.valor = 'La escala debe ser 1–5, 1–10 o 1–100';
     }
@@ -188,6 +202,10 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
       };
       if (config.tienePorcentaje) payload.es_porcentaje = form.es_porcentaje;
       if (config.tieneValor) payload.valor = form.valor;
+      if (config.motivoAusencia) {
+        payload.id_tipo_ausencia = form.id_tipo_ausencia;
+        payload.porciento_a_descontar_default = form.porciento_a_descontar_default;
+      }
 
       if (editing) {
         return await casosUso.updateCatalogo(
@@ -241,13 +259,14 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
         <PageHeader
           title={<span className="inline-flex items-center gap-2"><Settings className="h-5 w-5 text-brand-600" />{embebido ? config.nombre : 'Catálogos'}</span>}
           subtitle={embebido ? config.descripcion : 'Catálogos generales del módulo de Recursos Humanos.'}
+          actions={!config.custom ? <CreateButton label="Nuevo" onClick={handleNuevo} size="sm" /> : undefined}
         />
       )}
 
       {/* Pestañas por catálogo (solo en el módulo RRHH) */}
       {!embebido && (
         <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-2">
-          {RRHH_CATALOGOS.map((cat) => (
+          {RRHH_CATALOGOS.filter((cat) => !cat.soloConfiguracion).map((cat) => (
             <button
               key={cat.id}
               type="button"
@@ -289,7 +308,6 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
               <option value="inactivo">Inactivos</option>
             </select>
           )}
-          <CreateButton label="Nuevo" onClick={handleNuevo} size="sm" className="ml-auto" />
         </div>
       )}
 
@@ -359,6 +377,10 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
                       }
                       fields={[
                         { label: 'Descripción', value: (registro.descripcion as string | null) || '—' },
+                        ...(config.motivoAusencia ? [
+                          { label: 'Tipo', value: (registro.tipo_ausencia_nombre as string) || '—' },
+                          { label: 'Descuento predeterminado', value: `${registro.porciento_a_descontar_default}%` },
+                        ] : []),
                         ...(config.tieneValor
                           ? [{ label: 'Valor', value: registro.valor as number }]
                           : []),
@@ -392,6 +414,8 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
                   <TableRow>
                     <TableHead>Nombre</TableHead>
                     <TableHead>Descripción</TableHead>
+                    {config.motivoAusencia && <TableHead>Tipo</TableHead>}
+                    {config.motivoAusencia && <TableHead className="text-center">Descuento</TableHead>}
                     {config.tieneValor && (
                       <TableHead className="text-center">Valor</TableHead>
                     )}
@@ -415,6 +439,8 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
                         <TableCell className="max-w-[280px] truncate text-gray-500">
                           {(registro.descripcion as string | null) || '—'}
                         </TableCell>
+                        {config.motivoAusencia && <TableCell>{(registro.tipo_ausencia_nombre as string) || '—'}</TableCell>}
+                        {config.motivoAusencia && <TableCell className="text-center">{Number(registro.porciento_a_descontar_default).toLocaleString('es-ES')}%</TableCell>}
                         {config.tieneValor && (
                           <TableCell className="text-center">
                             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
@@ -522,6 +548,24 @@ export function CatalogosPage({ casosUso, tabInicial, onCambiarTab }: CatalogosP
                   </p>
                 )}
               </div>
+
+              {config.motivoAusencia && (
+                <div className="space-y-2">
+                  <Label htmlFor="id_tipo_ausencia">Tipo de ausencia *</Label>
+                  <select id="id_tipo_ausencia" value={form.id_tipo_ausencia ?? ''} onChange={(e) => setForm({ ...form, id_tipo_ausencia: e.target.value ? Number(e.target.value) : null })} className="h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-sm">
+                    <option value="">Seleccionar tipo</option>
+                    {(tiposAusenciaQuery.data || []).map((tipo) => <option key={comoRegistro(tipo).id as number} value={comoRegistro(tipo).id as number}>{comoRegistro(tipo).nombre as string}</option>)}
+                  </select>
+                  {formErrors.id_tipo_ausencia && <p className="text-xs text-red-600">{formErrors.id_tipo_ausencia}</p>}
+                </div>
+              )}
+              {config.motivoAusencia && (
+                <div className="space-y-2">
+                  <Label htmlFor="porciento_a_descontar_default">Descuento predeterminado (%) *</Label>
+                  <Input id="porciento_a_descontar_default" type="number" min={0} max={100} step={0.01} value={form.porciento_a_descontar_default} onChange={(e) => setForm({ ...form, porciento_a_descontar_default: Number(e.target.value) })} />
+                  {formErrors.porciento_a_descontar_default && <p className="text-xs text-red-600">{formErrors.porciento_a_descontar_default}</p>}
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="descripcion">Descripción</Label>

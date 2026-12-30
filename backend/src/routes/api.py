@@ -71,6 +71,7 @@ from .rrhh_catalogos import (
 from .rrhh_empleados import rrhh_empleados_router
 from .rrhh_contratos import rrhh_contratos_router
 from .rrhh_asistencia import rrhh_asistencia_router
+from .rrhh_ausencias import rrhh_ausencias_router, tipos_ausencia_router, catalogo_ausencias_router
 from .rrhh_movimientos import (
     rrhh_deducciones_router,
     rrhh_bonificaciones_router,
@@ -155,6 +156,9 @@ api_router.include_router(calificaciones_router)
 api_router.include_router(rrhh_empleados_router)
 api_router.include_router(rrhh_contratos_router)
 api_router.include_router(rrhh_asistencia_router)
+api_router.include_router(rrhh_ausencias_router)
+api_router.include_router(tipos_ausencia_router)
+api_router.include_router(catalogo_ausencias_router)
 api_router.include_router(rrhh_deducciones_router)
 api_router.include_router(rrhh_bonificaciones_router)
 api_router.include_router(rrhh_movimientos_router)
