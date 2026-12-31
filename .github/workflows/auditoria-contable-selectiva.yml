@@ -1,0 +1,72 @@
+name: Auditoría contable selectiva - sin migraciones
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auditoria-contable-selectiva-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  backend-contable:
+    name: Backend - pruebas contables aisladas
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout de la rama solicitada
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Instalar dependencias bloqueadas
+        run: uv sync --frozen
+
+      - name: Comprobar sintaxis del backend
+        run: uv run python -m compileall -q src
+
+      - name: Comprobar grafo Alembic sin conectar ni migrar
+        run: uv run alembic heads
+
+      - name: Lint focalizado de componentes contables
+        run: |
+          uv run ruff check \
+            src/dto/pago_dto.py \
+            src/services/pago_service.py \
+            src/models/facturacion_documental.py \
+            src/models/movimiento_monetario_cliente.py \
+            tests/test_facturacion_documental_models.py \
+            tests/test_pago_unificado_dto.py \
+            tests/test_factura_creacion_regresion.py
+
+      - name: Ejecutar pruebas contables unitarias seleccionadas
+        run: |
+          uv run pytest -q \
+            tests/test_facturacion_documental_models.py \
+            tests/test_pago_unificado_dto.py \
+            tests/test_factura_creacion_regresion.py \
+            --junitxml=../auditoria-contable-junit.xml
+
+      - name: Publicar informe JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auditoria-contable-selectiva
+          path: auditoria-contable-junit.xml
+          if-no-files-found: warn
+          retention-days: 30
